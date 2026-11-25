@@ -174,6 +174,46 @@
      Xcode가 Store 프로파일을 새 인증서로 다시 만들고 **올리는 것까지 한 번에 한다**
   - 내가 다시 `flutter build ipa`를 돌릴 필요는 없다. 아카이브는 이미 있다
 
+#### 풀렸다. IPA가 나왔다 (11-26 00:10)
+
+**① 서명은 Xcode가 고쳤다.** 사용자가 Apple ID를 넣고 Organizer에서 Distribute를
+눌렀더니, Xcode가 Store 프로파일을 새로 만들었다(배포 로그
+`IDEDistributionProvisioning.log`):
+`iOS Team Store Provisioning Profile: com.bull.parrokit`,
+UUID `44f759e3-d10b-4621-b758-9a3217a20815`, 만료 **2027-11-01** — 새 KR 인증서와
+같다. 위에 적은 '옛 인증서를 물고 있다'가 이것으로 사라졌다.
+
+**② 그런데 Organizer가 IPA를 만들다 죽었다. 까닭은 rsync다.**
+```
+rsync: on remote machine: --extended-attributes: unknown option
+rsync error: syntax or usage error (code 1) [server=3.4.1]
+Step "IDEDistributionCreateIPAStep" failed with error "Copy failed"
+```
+- `/opt/local/bin/rsync`(MacPorts) **3.4.1**이 PATH에서 먼저 잡힌다
+- `/usr/bin/rsync`는 애플 `openrsync`(protocol 29)
+- Xcode가 애플 rsync를 `-E`로 부르면 짝이 될 rsync를 PATH에서 찾는데 MacPorts
+  3.4.1을 집고, 그쪽은 `--extended-attributes`를 모른다. 로그의 `[server=3.4.1]`이
+  그 증거다. **서명과 아무 상관이 없다**
+- 업로드는 시작도 안 했다. 올라간 것은 없다
+
+**③ PATH를 씻고 기존 아카이브에서 IPA만 뽑았다.** 다시 빌드하지 않았다.
+```
+env PATH=/usr/bin:/bin:/usr/sbin:/sbin xcodebuild -exportArchive \
+  -archivePath build/ios/archive/Runner.xcarchive \
+  -exportOptionsPlist <scratchpad>/ExportOptions.plist \
+  -exportPath build/ios/ipa -allowProvisioningUpdates
+```
+`method`는 `app-store-connect`, `signingStyle`은 `automatic`. 결과
+**`** EXPORT SUCCEEDED **`**.
+
+- `build/ios/ipa/parrokit.ipa` — 122MB
+- 버전 2.0.0, 빌드 130
+- 박힌 프로파일이 위 ①의 새 프로파일이다(UUID로 맞춰 봤다)
+
+**남은 것: 올리기.** Transporter에 `parrokit.ipa`를 끌어다 놓으면 된다. 자격 증명이
+필요해서 내가 못 한다. Organizer를 다시 쓸 거면 PATH에서 MacPorts를 빼야 같은 자리에서
+또 죽지 않는다.
+
 
 ### 4. 업데이트 심사에서 걸릴 수 있는 것
 
@@ -499,8 +539,20 @@ Store 프로파일이 옛것(US, 2027-03-13 만료)을 물고 있고 키체인�
 Crashlytics 35곳, 규칙의 '옛 앱 없다', 그리고 이 항목). 기록을 믿지 말고 재는 것이
 6차에서 가장 값이 컸다.
 
-## 반복 8 (예정)
+## 반복 8 (2026-11-26) — 끝
 
-- '막고 있는 것'에서 코드로 풀 것이 더 없다. 남은 것은 전부 사용자 손이거나 판단이다
+Organizer 업로드가 막혀서 배포 로그를 읽었다. **서명이 아니라 rsync였다.**
+PATH를 씻고 IPA를 뽑아 냈다. 자세한 것은 3번 항목에 적었다.
+
+- 코드는 안 고쳤다. 저장소에 남긴 것도 없다(ExportOptions.plist는 스크래치패드에 뒀다)
+- `build/ios/ipa/parrokit.ipa` 122MB, 2.0.0+130, 새 Store 프로파일로 서명됨
+- 올리는 것은 자격 증명이 필요해서 사용자가 한다
+
+## 반복 9 (예정)
+
 - 할 일 후보: 7번의 App Check을 켤 수 있는지 보기(2.0.0이 퍼진 뒤라야 한다),
   R2 토큰 교체 확인(`functions:list --json`의 시크릿 버전이 2가 되면 바뀐 것)
+- 곁다리로 본 것(반복 8): 글 목록 쿼리가 `status`로 거르지 않는다.
+  `Post.status`가 있고 기본값이 `active`인데 `where('status')`를 쓰는 데가 한 곳도
+  없다. `reportCount`도 세기만 하고 아무도 안 본다. 4번 'UGC 필터'를 서버에 넣을 때
+  **상태로 숨기는 길이 아예 없다**는 뜻이라 같이 봐야 한다
