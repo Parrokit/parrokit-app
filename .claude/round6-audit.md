@@ -143,6 +143,38 @@
 - 1·2는 내가 거들 수 있다(빌드는 돌릴 수 있고, 올리는 것은 자격 증명이 있어야 한다).
   3~5는 브라우저 일이라 사용자가 한다
 
+#### 아카이브는 만들었다. 내보내기에서 막힌다 (11-26)
+
+- `flutter build ipa --release --export-method app-store`를 돌렸다.
+  **아카이브는 됐다**: `build/ios/archive/Runner.xcarchive` (844.6MB).
+  버전 2.0.0, 빌드 130, bundle `com.bull.parrokit`, 배포 대상 iOS 15.0
+- IPA로 내보내는 데서 멈춘다:
+  ```
+  error: exportArchive No Accounts
+  error: exportArchive Provisioning profile "iOS Team Store Provisioning Profile:
+  com.bull.parrokit" doesn't include signing certificate
+  "Apple Distribution: YU SEOK CHOUNG (X8P2QKDF7W)".
+  ```
+- **까닭: 같은 이름의 배포 인증서가 둘이고 프로파일이 옛것을 물고 있다.** 재 봤다
+
+  | | Store 프로파일 안의 것 | 키체인에 있는 것 |
+  |---|---|---|
+  | 국가 | `C=US` | `C=KR` |
+  | 만료 | 2027-03-13 | 2027-11-01 |
+
+  키체인에는 새것(KR) 하나뿐이다(`security find-identity`로 확인). Ad Hoc 프로파일은
+  2027-11-01 만료라 **새 인증서로 다시 만들어졌는데 Store 프로파일만 안 갔다**.
+  그래서 Ad Hoc(Firebase App Distribution) 빌드는 잘 나가고 App Store용만 막힌다
+- Xcode가 프로파일을 새로 만들어 주면 끝나는데 **`No Accounts`**다. 명령줄 쪽에서
+  쓸 Apple ID가 Xcode에 없다
+- **푸는 법(사용자가 한다. 어차피 올리는 것도 자격 증명이 필요하다)**
+  1. Xcode → Settings → Accounts에 Apple ID를 넣는다
+  2. 아카이브를 연다: `open build/ios/archive/Runner.xcarchive`
+  3. Organizer에서 **Distribute App → App Store Connect**.
+     Xcode가 Store 프로파일을 새 인증서로 다시 만들고 **올리는 것까지 한 번에 한다**
+  - 내가 다시 `flutter build ipa`를 돌릴 필요는 없다. 아카이브는 이미 있다
+
+
 ### 4. 업데이트 심사에서 걸릴 수 있는 것
 
 - **Paywall에 자동 갱신이라는 말이 없다**(11-25, 실기기 사진으로 봤다). 애플 3.1.2는
@@ -429,6 +461,17 @@ merge 쓰기 셋을 마저 봤다. **셋 다 멀쩡하다.** 코드는 안 고�
 - 11월에 올린 `1.0.6+1xx`는 전부 Firebase App Distribution(Ad Hoc)으로 간 것이다
 - ASC에 2.0.0 버전 기록도 빌드도 없다. **스크린샷만으로는 제출이 안 된다**
 - 번호를 하나씩 밀었다(옛 3~7번이 4~8번이 됐다)
+
+## 반복 6 덧붙임 — App Store 아카이브를 만들었다 (11-26)
+
+사용자가 "만들어라"고 해서 돌렸다. **아카이브는 됐고 IPA 내보내기에서 막힌다.**
+까닭과 푸는 법은 3번 항목에 적었다. 요점은 같은 이름의 배포 인증서가 둘인데
+Store 프로파일이 옛것(US, 2027-03-13 만료)을 물고 있고 키체인에는 새것(KR,
+2027-11-01 만료)뿐이라는 것이다. Xcode에 Apple ID가 없어 프로파일을 새로 만들지
+못한다.
+
+- 코드는 안 고쳤다. 서명 설정도 안 건드렸다
+- 디스크에 844.6MB짜리 아카이브가 생겼다. 올린 뒤에는 지워도 된다
 
 ## 반복 7 (예정)
 
