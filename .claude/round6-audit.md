@@ -297,6 +297,28 @@ env PATH=/usr/bin:/bin:/usr/sbin:/sbin xcodebuild -exportArchive \
     `sub_expire_{periodEnd}`로 이벤트 id와 무관하게 멱등이다(`subscriptionGrant.ts`)
   - 덤으로 실패가 RevenueCat 대시보드의 재전송 기록에 남아, 아래 '웹훅 실패 알림'도
     반쯤 풀린다
+#### (반복 11에서 쟀다) 장부 멱등과 환불 회수는 멀쩡하다
+
+`round6-loop.md`가 돈 항목에서 콕 집은 둘을 확인했다. **둘 다 문제없다. 고칠 것 없다.**
+
+- **'장부의 멱등 키가 모든 지급 길에 붙어 있는지'** — 붙어 있다. `applyLedger`를 부르는
+  자리 열셋이 모두 키를 넘긴다: `ad_{transactionId}`, `caption_{requestId}`(와 `_refund`),
+  `coin_purchase_{eventId}`, `coin_refund_{eventId}`, `tts_{requestId}`(와 `_refund`),
+  `video_{generationId}`(와 `_refund`), `example_credits_{requestId}`,
+  `assist_credits_{requestId}`, `levelRewardKey(...)`, `practice_reward_{requestId}`,
+  `sub_grant_{tier}_{periodEnd}`, `sub_expire_{periodEnd}`, `exchange_{requestId}`
+- 커뮤니티 질문 셋은 `applyLedger` 대신 트랜잭션 안의 `writeWallet`을 쓰는데 **거기도
+  키가 있고 `ledgerExists`로 한 번 더 막는다**
+  - 채택 보상: `accept_{postId}` + `ledgerExists` 검사
+  - 만료 환불: `question_expired_{postId}` + `ledgerExists` 검사
+  - 질문 등록(차감): `question_{postId}`. 게다가 `postId`를 **앱이 정해서 보내고**
+    서버가 `existing.exists`면 `already-exists`로 막는다. 다시 눌러도 두 번 안 깎인다
+- **'환불 회수가 잔액보다 많을 때'** — 음수로 안 간다.
+  `coinGrant.ts`의 `revokeRefundedParrots`가
+  `take = Math.min(refund.coins, Math.max(0, own))`로 자르고, 모자라면
+  `[CoinRefund] partial revoke ...`를 남긴다. 약관 제7조 3항 '회수 가능한 범위에서
+  차감합니다'와 맞는다. 구독 몫(`subParrots`)은 건드리지 않는다(`subFirst: false`)
+
 - **웹훅 실패 알림이 없다.** 돈이 샜는지 알 길이 여전히 좁다. 위 셋 중 첫째는 사용자가
   말해 주고, 셋째는 이제 RevenueCat이 다시 보내니 혼자 메워진다. 남은 것은 둘째다 —
   **서버가 한 번 적은 뒤에 놓치면 사용자가 말해 줘야 안다**
@@ -679,7 +701,20 @@ iOS 27 SDK 예고 하나뿐이고 2027년 4월부터라 지금 심사와 무관�
   - 약관 제7조 3항 '패롯 충전분이 환불되면 회수한다'는 `revokeRefundedParrots`와 맞는다
   - 약관 제8조 5항 '탈퇴하면 패롯·크래커가 소멸한다'는 `deleteAccount`와 맞는다
 
-## 반복 11 (예정)
+## 반복 11 (2026-11-26) — 끝
+
+`round6-loop.md`가 돈 항목에서 콕 집어 놓은 둘을 아직 안 봤길래 쟀다.
+**둘 다 멀쩡하다. 코드는 안 고쳤다.** 자세한 것은 5번 항목에 적었다.
+
+- 장부 멱등 키: `applyLedger` 열셋 전부 붙어 있다. 커뮤니티 질문 셋은 `writeWallet`을
+  쓰는데 거기도 키와 `ledgerExists` 검사가 둘 다 있다
+- 환불 회수: 잔액보다 많아도 음수로 안 간다. 자르고 로그를 남긴다
+- 질문 등록은 `postId`를 앱이 정해 보내고 서버가 중복을 막아서, 다시 눌러도 두 번 안 깎인다
+
+6차에서 '적혀 있던 걱정이 사실이 아니었다'가 이걸로 여섯 번째다. 다만 이번 것은
+틀린 기록이 아니라 **아직 안 본 것**이었다.
+
+## 반복 12 (예정)
 
 - '막고 있는 것'에 코드로 혼자 풀 수 있는 조각이 없다. 사용자가 안건을 정해 주면 그걸 한다
-- 그때까지는 값만 다시 잰다(빌드 상태, 시크릿 버전, 심사 상태) 
+- 그때까지는 값만 다시 잰다(빌드 상태, 시크릿 버전, 심사 상태)
