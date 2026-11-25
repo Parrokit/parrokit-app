@@ -133,12 +133,10 @@
 
 ## 배포 필요 (사용자가 직접)
 
-- **`onSubscriptionEvent`** — 반복 2에서 지급 실패 재시도 길을 냈다. 구독을 켜기 전에
-  나가야 한다(지금은 웹훅이 올 일이 없어 급하지 않다)
-- 확인은 돌렸다: `npm run build`·`npm run lint`(새 오류 없음)·`test:subscription` 26개·
-  `test:subgrant` 14개·`test:subwallet` 7개 전부 통과
-- 나가는 명령:
-  `npx -y firebase-tools@latest deploy --only functions:onSubscriptionEvent --project parrokit-45126`
+- **없다.** `onSubscriptionEvent`는 11-25 14:16 UTC에 나갔다(반복 2, 사용자가 지금
+  배포하라고 했다). 아래 '바뀐 것'에 확인한 값을 적었다
+- 다음에 `functions/`를 고치면 여기에 적는다. 배포 전 확인:
+  `cd functions && npm run build && npm run lint`
 
 ---
 
@@ -146,8 +144,8 @@
 
 - **반복 1**: 5번 '서버와 저장소가 어긋나 있다'가 틀린 기록임을 재서 지웠다.
   코드는 안 고쳤고 배포할 것도 없다
-- **반복 2**: 구독 지급이 실패해도 다시 시도되게 했다(`functions/src/subscriptionEvent.ts`).
-  배포 필요
+- **반복 2**: 구독 지급이 실패해도 다시 시도되게 했다(`functions/src/subscriptionEvent.ts`,
+  `159557b9`). **배포 완료** — 11-25 14:16 UTC
 
 ### 6차 직전(11-25)에 한 것 — 5차 파일에는 안 적혔다
 
@@ -221,6 +219,22 @@
 - 확인 못 한 것: 진짜 웹훅으로 재전송까지 돌려 보지는 않았다. 구독 상품이 없어
   실제 이벤트를 만들 수 없다. 멱등 키로 두 번 들어가지 않는 것은 `test:subwallet`의
   '같은 기간에 이벤트가 또 와도 한 번만 준다'가 받친다
+
+## 반복 2 덧붙임 — onSubscriptionEvent를 배포했다
+
+사용자가 "지금 배포한다"고 해서 하나만 내보냈다.
+`deploy --only functions:onSubscriptionEvent`.
+
+- CLI가 중간에 `HTTP Error: 409, unable to queue the operation`과
+  `failed to update function`을 띄우고는 바로 `Successful update operation`과
+  `Deploy complete!`를 적었다. **말이 엇갈려서 값으로 다시 쟀다**
+- `functions:list --json`: 소스 올린 때 `11-25 14:16:31 UTC`(그 전은 11-24 14:04),
+  해시 `22d91db1` → `033bfa5b`, `state: ACTIVE`, 메모리 512, 시크릿
+  `REVENUECAT_WEBHOOK_SECRET@v1` 붙어 있다
+- 함수 로그: `DEPLOYMENT_ROLLOUT`이 14:16:20과 14:17:34에 둘(409 뒤 다시 한 번),
+  둘 다 `STARTUP TCP probe succeeded`
+- `GET`으로 두드리면 `405`. 코드가 `req.method !== "POST"`에 405를 주는 그대로다
+- 결론: 409는 겹친 조작 때문에 한 번 튄 것이고 새 판이 돌고 있다
 
 ## 반복 3 (예정)
 
