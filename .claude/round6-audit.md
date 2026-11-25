@@ -32,25 +32,37 @@
 
 ### 2. 유료를 켜기 전에 끝내야 하는 것 — 사용자가 할 일
 
-- **ASC 구독 상품이 안 열린다.** 앱 자체는 이미 나가 있으니 심사와는 상관없고, **구독을
-  팔 수 없을 뿐이다.** 지금 앱은 RevenueCat 페이월 대신 자체 미리보기 시트("아직 구독
+- **ASC 구독 상품은 심사용 스크린샷 하나가 비어서 멈춰 있다.** 11-25에 App Store
+  Connect를 직접 열어 봤다. 앱 자체는 이미 나가 있으니 심사와는 상관없고, **구독을 팔
+  수 없을 뿐이다.** 지금 앱은 RevenueCat 페이월 대신 자체 미리보기 시트("아직 구독
   상품을 준비하는 중이에요")를 띄운다
-  - **"8개 전부 Missing Metadata"는 확인된 값이 아니다.** 5차 기록(11-17)에는 구독 그룹
-    `Parrokit Subscription`(22588445)에 **월 구독 둘만** 있다:
-    `sub_light_monthly`(₩2,900, Apple ID 6835832285),
-    `sub_pro_monthly`(₩7,900, 6835832640). 한국어 표시 이름·설명과 가격은 넣었고
-    상태는 `Prepare for Submission`이었다
-  - 코드는 단계 넷을 안다(`parrokit_sub_{light,plus,pro,max}`). **plus·max와 연 구독은
-    만들어진 기록이 없다** — Missing Metadata가 아니라 아예 없는 쪽으로 보인다
-  - 5차가 적어 둔 막힌 자리는 하나다: **심사용 스크린샷.** 상품마다 필요하고, 안 넣으면
-    ASC가 Missing Metadata로 둔다. "남은 거리: 구독 상품 둘에 심사용 스크린샷을 올려야
-    한다"(5차 465)
-  - 넣어도 **첫 구독은 새 앱 버전과 함께 제출**해야 한다(Apple 안내, 5차 기록)
-  - 돈을 실제로 받는 문턱은 따로다: **Paid Applications Agreement**(계약·세금·입출금)가
-    활성이어야 한다. 아래 '사업자 정보'와 같은 뿌리다
-  - **내가 못 보는 자리다.** ASC API 키(`.p8`)가 저장소에 없고, 브라우저로 열었더니
-    로그인이 안 돼 있다(`authResult=FAILED`). 파일 올리기도 못 한다. 사용자가 ASC에
-    로그인해 주면 상품마다 어느 칸이 비었는지 읽어서 적을 수 있다
+  - **"8개가 없다 / 전부 Missing Metadata"는 틀린 기록이었다.** 구독 그룹
+    `Parrokit Subscription`(22588445)에 **8개가 다 있고**, 상태는 전부
+    `Prepare for Submission`이다. Missing Metadata인 것은 하나도 없다
+    - 월: `sub_{light,pro,plus,max}_monthly`, 연: `sub_{light,plus,pro,max}_yearly`
+  - 들어 있는 것: 가격, 판매 국가(전 지역), 한국어 표시 이름·설명(예: '라이트' /
+    '광고 없이, 매달 패롯 100개와 서버 백업 10GB', '맥스 연간' / '프로에 더해 매달
+    패롯 700개와 서버 백업 80GB'), 세금 분류(앱과 동일), 그룹 표시 이름 '패로킷 구독'
+  - **비어 있는 것: Review Information의 Screenshot.** 상품 둘(`sub_light_monthly`,
+    `sub_max_yearly`)을 열어 눈으로 봤고 둘 다 빈 `Choose File` 칸이다. 나머지 여섯은
+    열어 보지 않았지만 같은 모양일 것으로 본다
+  - 상품마다 띄워 두는 안내: "Your first auto-renewable subscription must be
+    submitted with a new app version." **첫 구독은 새 앱 버전과 함께 제출한다**
+  - 각 상품 화면에 `Add for Review` 단추가 있다. 누르면 상태가 바뀌므로 누르지 않았다
+  - 파일 올리기는 브라우저로 내가 못 한다. 스크린샷 넣기는 사용자가 한다
+
+- **돈 받는 쪽은 한국 세금 양식에서 막혀 있다.** 같은 날 ASC의 Business(계약·세금·입출금)를
+  봤다. **여기가 진짜 문턱이다**
+  - `Paid Apps Agreement` **Active**(2026-11-17 시작). `Free Apps Agreement`도 Active.
+    은행 계좌도 Active. 이 셋은 뚫려 있다
+  - `Republic of Korea Tax Form`이 **Missing Tax Info**다. 페이지 머리에 Apple 경고가
+    떠 있다: BRN/NTS 등록번호나 그 증명서가 유효하지 않으니 한국 세금 양식을 고치라는
+    것, 안 하면 **지급이 지연될 수 있다**는 것
+  - BRN은 사업자등록번호다. 아래 '사업자 정보'와 같은 뿌리이고, **파는 것은 되지만
+    받는 것이 막힌다**는 점에서 성격이 다르다
+  - 참고: ASC의 Compliance 표에서 `Korea e-Commerce Act`는 `Active`다. 다만 이것은
+    Apple 쪽 신고 기록이고, 아래 '약관·방침에 사업자 정보가 없다'는 앱 안의 표시
+    의무라 **같은 것이 아니다**
 - **약관·방침에 사업자 정보가 없다.** 운영자 표기가 "Parrokit 운영자" + Gmail뿐이다.
   상호·대표자·사업자등록번호·주소·통신판매업 신고번호가 없고 개인정보 보호책임자도 실명이
   아니다. 무료로 내고 있는 지금은 넘어가도, **인앱결제로 돈을 받는 순간 전자상거래법 표시
