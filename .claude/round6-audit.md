@@ -126,8 +126,16 @@
 
 ### 7. 고쳤지만 아직 안 끝난 것
 
-- **오류 로그 35곳이 Crashlytics에 안 간다.** `debugPrint`는 안 올라간다.
-  11개 파일 35곳이 남았고 챗봇이 19곳으로 가장 많다. 출시하면 무엇이 깨지는지 못 본다
+- **오류 로그 26곳이 Crashlytics에 안 간다.** `debugPrint`는 안 올라간다.
+  깨져도 무엇이 깨졌는지 못 본다
+  - 다시 쟀다(11-25): **8개 파일 26곳**이다. '11개 파일 35곳, 챗봇 19곳'으로 적혀
+    있던 것은 그 뒤 줄어든 것을 안 고친 값이다
+  - 챗봇 셋이 17곳으로 여전히 대부분이다: `chat_bot_sheet.dart` 7,
+    `chat_bot_provider.dart` 7, `ai_chat_repository_impl.dart` 3
+  - 나머지 9곳: `phrase_recognizer.dart` 5, `community_image_service.dart`·
+    `apple_sso_service.dart`·`practice_log.dart`·`cloud_sentence_assist.dart` 각 1
+  - `AppLogger`(`lib/core/shared/utils/app_logger.dart`)가 이미 Crashlytics로 보낸다.
+    옮기는 일 자체는 단순하다
 
 ---
 
