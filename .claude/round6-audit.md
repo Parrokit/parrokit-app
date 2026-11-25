@@ -210,9 +210,27 @@ env PATH=/usr/bin:/bin:/usr/sbin:/sbin xcodebuild -exportArchive \
 - 버전 2.0.0, 빌드 130
 - 박힌 프로파일이 위 ①의 새 프로파일이다(UUID로 맞춰 봤다)
 
-**남은 것: 올리기.** Transporter에 `parrokit.ipa`를 끌어다 놓으면 된다. 자격 증명이
-필요해서 내가 못 한다. Organizer를 다시 쓸 거면 PATH에서 MacPorts를 빼야 같은 자리에서
-또 죽지 않는다.
+**올렸다 (11-26 00:18).** `Uploaded with warnings`. 경고는 하나이고 지금은 넘어간다:
+
+> SDK version issue. This app was built with the iOS 26.4 SDK. Starting April 2027,
+> iOS and iPadOS apps must be built with the iOS 27 SDK or later, included in
+> Xcode 27 or later, in order to be uploaded to App Store Connect or submitted
+> for distribution.
+
+- **지금 심사에는 영향이 없다.** 2027년 4월부터 iOS 27 SDK가 필요하다는 예고다.
+  그때까지 Xcode 27로 올리면 된다. 지금 Xcode는 26.4다
+- 00:20에 ASC TestFlight 목록을 봤을 때는 아직 안 떴다. 애플 처리에 10~30분 걸린다
+
+#### 이 맥에서 Organizer가 죽는 까닭 (다음에 또 겪지 않게)
+
+- `/opt/local/bin`(MacPorts)이 셸 PATH에 남아 있고 그 안에 rsync 3.4.1이 있다
+- 시스템 PATH(`/etc/paths`, `/etc/paths.d/`, `launchctl`)에는 `/opt/local/bin`이
+  **없다.** 그래서 Dock이나 Finder로 띄운 Xcode는 멀쩡하고, **터미널에서 띄운
+  Xcode만** 그 PATH를 물려받아 죽는다
+- MacPorts 자체는 이미 깨져 있다. `port`를 부르면 `OS platform mismatch`다.
+  안 쓰는데 경로만 남은 상태다. 셸 설정에서 `/opt/local/bin`을 빼면 깔끔하다.
+  급하지는 않다
+- `/opt/anaconda3/bin`(conda)과는 **다른 것이다.** conda에는 rsync가 없다
 
 
 ### 4. 업데이트 심사에서 걸릴 수 있는 것
@@ -547,6 +565,15 @@ PATH를 씻고 IPA를 뽑아 냈다. 자세한 것은 3번 항목에 적었다.
 - 코드는 안 고쳤다. 저장소에 남긴 것도 없다(ExportOptions.plist는 스크래치패드에 뒀다)
 - `build/ios/ipa/parrokit.ipa` 122MB, 2.0.0+130, 새 Store 프로파일로 서명됨
 - 올리는 것은 자격 증명이 필요해서 사용자가 한다
+
+## 반복 8 덧붙임 — 2.0.0 (130)을 올렸다 (11-26 00:18)
+
+Transporter 대신 Xcode Organizer로 올라갔다(`Uploaded with warnings`). 경고는
+iOS 27 SDK 예고 하나뿐이고 2027년 4월부터라 지금 심사와 무관하다.
+
+- 00:20 기준 ASC TestFlight 목록에는 아직 안 떴다. 처리 대기 중이다
+- 3번 'ASC에 올라간 빌드가 7월 것뿐이다'는 **이것으로 풀렸다.** 뜨는 것을 보고
+  확인하면 닫는다
 
 ## 반복 9 (예정)
 
