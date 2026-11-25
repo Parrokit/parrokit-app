@@ -60,9 +60,20 @@
 - 반복 4에서 본 것 중 **멀쩡한 것**: `sentence_cloud_store.dart`는 문서 하나씩
   `set`·`update`·`delete`라 목록을 통째로 덮어쓰지 않는다. `notification_prefs.dart`의
   merge는 자기 칸만 쓴다
-- 아직 안 본 것: `clip_migration_repository_impl.dart`,
-  `library_entity_remote_sync_datasource.dart`,
-  `community_notification_repository_impl.dart`의 merge 쓰기 셋
+- 반복 5에서 merge 쓰기 셋을 마저 봤다. **셋 다 멀쩡하다**
+  - `clip_migration_repository_impl.dart:225` — `segments`·`tags`를 통째로 쓰지만
+    값이 **로컬 Drift DB**에서 온다(`detailQueryDatasource`). 로컬 클립을 서버로
+    올리는 길이라 로컬이 원본이 맞다. 네트워크가 끊겨 빈 값이 오는 꼴이 아니다
+  - `library_entity_remote_sync_datasource.dart:49` — 부르는 쪽이 준 칸만 merge로
+    쓴다. 문서 하나씩이고 목록을 덮지 않는다
+  - `community_notification_repository_impl.dart:91,98,136` — `isRead`·`readAt`·
+    `unreadNotificationCount`만 쓴다. 자기 칸만 건드린다
+- 그래서 **`initUserDocument` 같은 모양은 더 안 나왔다.** 재는 기준은 '네트워크가
+  잠깐 끊긴 것을 빈 값으로 보고 그 빈 값을 다시 써 넣는가'였다
+- 아직 안 본 것: 로컬(SharedPreferences·Drift) 쪽의 읽기 실패 → 빈 목록 → 그대로
+  저장하는 길. `my_sentence_store.dart`의 게스트 저장에 그 꼴이 있다(JSON이 깨지면
+  `[]`로 읽고 새 문장 하나만 남는다). 다만 **깨진 뒤라 이미 못 읽는 값**이고
+  로그인 사용자는 문서 하나씩 쓰는 클라우드 쪽이라 해당 없다. 급하지 않다
 
 ### 2. 유료를 켜기 전에 끝내야 하는 것 — 사용자가 할 일
 
@@ -254,7 +265,7 @@
 - **유료로 낼지, 무료로 먼저 낼지.** 사업자등록과 묶인 문제다. 무료면 구독·충전을 숨기고
   내면 되고, 유료면 사업자 정보가 먼저다
 - **1.0.5가 막혀 있는 동안 어떻게 할지**(반복 4). 셋 중 하나다
-  1. 그냥 둔다. 2.0.0이 나가면 풀린다. **지금 고른 것**
+  1. 그냥 둔다. 2.0.0이 나가면 풀린다. **사용자가 정했다(11-25). 다시 꺼내지 않는다**
   2. 규칙을 잠깐 푼다. 앱이 자기 패롯을 올리는 구멍이 다시 열린다
   3. 1.0.5 사용자에게 업데이트하라고 알린다(FCM이 있으나 옛 판이 받는지 확인 안 했다)
 - **지급을 서버로 옮길지**(5차 505에서 넘어옴): 크래커 잔액을 앱이 자기 문서에 쓸 수 있다.
@@ -379,8 +390,18 @@
   merge 쓰기 셋은 아직 안 봤다
 - `flutter analyze`는 돌렸다. Dart는 안 고쳤다
 
-## 반복 5 (예정)
+## 반복 5 (2026-11-25 밤) — 끝
 
-- 할 일: 1번의 '아직 더 볼 것' — merge 쓰기 셋
-  (`clip_migration_repository_impl.dart`, `library_entity_remote_sync_datasource.dart`,
-  `community_notification_repository_impl.dart`)
+merge 쓰기 셋을 마저 봤다. **셋 다 멀쩡하다.** 코드는 안 고쳤다. 자세한 것은
+1번 항목에 적었다.
+
+- 재는 기준: '네트워크가 잠깐 끊긴 것을 빈 값으로 보고, 그 빈 값을 다시 써 넣는가'
+- 셋 다 아니다. 하나는 값이 로컬 DB에서 오고(서버로 올리는 길), 둘은 자기 칸만 쓴다
+- 1번의 데이터 유실 훑기는 여기서 닫는다. 남은 것은 로컬 저장소의 깨진 JSON 하나인데
+  이미 못 읽는 값이라 급하지 않다
+
+## 반복 6 (예정)
+
+- 1번에서 더 고칠 것이 없다. 다음은 7번 '오류 로그 26곳이 Crashlytics에 안 간다'.
+  `AppLogger`가 이미 Crashlytics로 보내므로 `debugPrint`를 바꿔 끼우면 된다.
+  챗봇 셋이 17곳으로 대부분이다
