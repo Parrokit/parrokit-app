@@ -263,18 +263,27 @@
   - 콘솔에서 iOS(App Attest/DeviceCheck)·Android(Play Integrity) 등록은 사용자가 해야 한다
 - **R2 API 토큰을 아직 안 바꿨다.** 원래 값이 채팅에 한 번 노출됐다
 
-### 8. 고쳤지만 아직 안 끝난 것
+### 8. (거의 해결) 오류 로그가 Crashlytics에 안 간다 — **대부분 틀린 걱정이었다**
 
-- **오류 로그 26곳이 Crashlytics에 안 간다.** `debugPrint`는 안 올라간다.
-  깨져도 무엇이 깨졌는지 못 본다
-  - 다시 쟀다(11-25): **8개 파일 26곳**이다. '11개 파일 35곳, 챗봇 19곳'으로 적혀
-    있던 것은 그 뒤 줄어든 것을 안 고친 값이다
-  - 챗봇 셋이 17곳으로 여전히 대부분이다: `chat_bot_sheet.dart` 7,
-    `chat_bot_provider.dart` 7, `ai_chat_repository_impl.dart` 3
-  - 나머지 9곳: `phrase_recognizer.dart` 5, `community_image_service.dart`·
-    `apple_sso_service.dart`·`practice_log.dart`·`cloud_sentence_assist.dart` 각 1
-  - `AppLogger`(`lib/core/shared/utils/app_logger.dart`)가 이미 Crashlytics로 보낸다.
-    옮기는 일 자체는 단순하다
+반복 7에서 26곳을 하나씩 봤다. **오류 길은 이미 거의 다 올라간다.**
+
+- `AppLogger.e`가 출시 빌드에서 `FirebaseCrashlytics.recordError`를 부른다.
+  지금 **`.e`를 부르는 자리가 118곳**이다. 오류 보고가 없는 상태가 아니다
+- 남은 `debugPrint` 26곳은 **오류가 아니라 흔적**이다. Crashlytics에 보내면 안 되는
+  것들이다
+  - `chat_bot_provider.dart` — 흔적 7곳. **catch는 이미 `AppLogger.e`다**
+  - `ai_chat_repository_impl.dart:39` — catch에서 찍지만 바로 `rethrow`하고,
+    받는 쪽(provider)이 `AppLogger.e`로 올린다. **같은 오류가 이미 올라간다**
+  - `chat_bot_sheet.dart` 7곳, `phrase_recognizer.dart` 5곳 — 화면·STT 흔적.
+    `phrase_recognizer`의 오류 둘은 이미 `AppLogger.w`다
+  - 나머지(`cloud_sentence_assist`·`practice_log`·`community_image_service`·
+    `apple_sso_service`) — 성공 흔적이거나, 이미 바꾼 자리에 남은 주석이다
+- 그래서 **`debugPrint`를 `AppLogger`로 바꿔 끼울 일이 없다.** 바꾸면 Crashlytics에
+  흔적만 쌓인다
+- **진짜 남은 물음은 따로다**: `AppLogger.w`는 Crashlytics로 안 간다. `.w` 75곳 중
+  42곳이 '실패·오류·못'을 말한다. 그중 무엇을 `.e`로 올릴지는 **판단이고 취향이다**.
+  STT 오류처럼 사용자 탓이 흔한 것까지 올리면 잡음이 된다. 출시를 막지 않으므로
+  안건으로 넘긴다
 
 ---
 
@@ -320,6 +329,9 @@
   1. 그냥 둔다. 2.0.0이 나가면 풀린다. **사용자가 정했다(11-25). 다시 꺼내지 않는다**
   2. 규칙을 잠깐 푼다. 앱이 자기 패롯을 올리는 구멍이 다시 열린다
   3. 1.0.5 사용자에게 업데이트하라고 알린다(FCM이 있으나 옛 판이 받는지 확인 안 했다)
+- **`AppLogger.w` 가운데 무엇을 `.e`로 올릴지**(반복 7). `.w`는 Crashlytics에 안 간다.
+  `.w` 75곳 중 42곳이 실패를 말한다. 전부 올리면 사용자 탓이 흔한 것(STT 오류 등)까지
+  쌓여 잡음이 된다. 출시를 막지는 않는다
 - **지급을 서버로 옮길지**(5차 505에서 넘어옴): 크래커 잔액을 앱이 자기 문서에 쓸 수 있다.
   앱을 지우면 상한이 풀린다. `grantPracticeReward`를 함수로 옮기고 장부를 사용자 문서
   아래에 둬야 제대로 막힌다
@@ -473,8 +485,22 @@ Store 프로파일이 옛것(US, 2027-03-13 만료)을 물고 있고 키체인�
 - 코드는 안 고쳤다. 서명 설정도 안 건드렸다
 - 디스크에 844.6MB짜리 아카이브가 생겼다. 올린 뒤에는 지워도 된다
 
-## 반복 7 (예정)
+## 반복 7 (2026-11-26) — 끝
 
-- 할 일: 8번 '오류 로그 26곳이 Crashlytics에 안 간다'. `AppLogger`가 이미
-  Crashlytics로 보내므로 `debugPrint`를 바꿔 끼우면 된다. 챗봇 셋이 17곳으로
-  대부분이다. 출시를 막지는 않지만 내고 나서 무엇이 깨지는지 보려면 필요하다
+8번을 보러 갔다가 **틀린 걱정이라는 것을 알았다.** 코드는 안 고쳤다.
+
+- `debugPrint` 26곳을 하나씩 읽었다. 오류는 거의 없고 대부분 흔적이다
+- 오류 길은 이미 `AppLogger.e`(118곳)로 Crashlytics에 간다. 챗봇도 catch는 이미
+  `.e`이고, 저장소 쪽 `debugPrint`는 `rethrow` 앞이라 같은 오류가 위에서 올라간다
+- 바꿔 끼웠으면 Crashlytics에 흔적만 쌓였을 것이다. **안 하는 것이 맞다**
+- 남은 물음(`.w`를 `.e`로 올릴지)은 판단이라 안건으로 넘겼다
+
+**6차에서 틀린 기록을 바로잡은 것이 이걸로 다섯 번째다**(배포 어긋남, 구독 상품,
+Crashlytics 35곳, 규칙의 '옛 앱 없다', 그리고 이 항목). 기록을 믿지 말고 재는 것이
+6차에서 가장 값이 컸다.
+
+## 반복 8 (예정)
+
+- '막고 있는 것'에서 코드로 풀 것이 더 없다. 남은 것은 전부 사용자 손이거나 판단이다
+- 할 일 후보: 7번의 App Check을 켤 수 있는지 보기(2.0.0이 퍼진 뒤라야 한다),
+  R2 토큰 교체 확인(`functions:list --json`의 시크릿 버전이 2가 되면 바뀐 것)
