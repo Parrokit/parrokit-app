@@ -10,6 +10,7 @@ const require = createRequire(import.meta.url);
 const {
   subscriptionFromEvent,
   shouldSkipEvent,
+  skipReasonFor,
   authorized,
   SUBSCRIPTION_TYPES,
   LIGHT_ENTITLEMENT,
@@ -106,6 +107,37 @@ test("늦게 도착한 옛 이벤트는 새 상태를 덮지 않는다", () => {
 
   const older = {lastEventId: "evt-0", lastEventAtMs: next.eventAtMs - 1000};
   assert.equal(shouldSkipEvent(older, next), false);
+});
+
+// 건너뛰는 까닭을 가른다. 같은 이벤트가 다시 온 것은 지난번 지급이 실패해서
+// RevenueCat이 다시 보낸 것일 수 있어, 상태는 안 덮고 지급만 다시 돌려야 한다.
+// 늦게 온 옛 이벤트는 둘 다 하지 않는다(6차 반복 2).
+test("같은 이벤트가 다시 온 것과 늦게 온 옛 이벤트를 가른다", () => {
+  const next = subscriptionFromEvent(event({id: "evt-2"}));
+
+  assert.equal(skipReasonFor(undefined, next), "none");
+  assert.equal(skipReasonFor({lastEventId: "evt-2"}, next), "same-event");
+  assert.equal(
+    skipReasonFor(
+      {lastEventId: "evt-3", lastEventAtMs: next.eventAtMs + 1000},
+      next
+    ),
+    "stale"
+  );
+  assert.equal(
+    skipReasonFor(
+      {lastEventId: "evt-0", lastEventAtMs: next.eventAtMs - 1000},
+      next
+    ),
+    "none"
+  );
+});
+
+test("같은 이벤트가 다시 와도 늦은 것으로 보지 않는다", () => {
+  // lastEventAtMs가 같은 시각이라 'stale' 쪽으로 새지 않아야 한다.
+  const next = subscriptionFromEvent(event());
+  const saved = {lastEventId: "evt-1", lastEventAtMs: next.eventAtMs};
+  assert.equal(skipReasonFor(saved, next), "same-event");
 });
 
 test("기간 끝 시각을 모르면 null로 둔다", () => {

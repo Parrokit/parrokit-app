@@ -7,6 +7,9 @@
 //
 // 멱등: 같은 이벤트가 다시 와도 한 번만 반영한다. 늦게 도착한 옛 이벤트가
 // 새 상태를 덮지 않게 이벤트 시각을 함께 본다.
+//
+// 지급이 실패하면 500을 돌려 RevenueCat이 다시 보내게 한다. 재전송은
+// 상태를 덮지 않고 지급만 다시 돌린다(장부 키가 멱등이다).
 
 import * as admin from "firebase-admin";
 import {timingSafeEqual} from "crypto";
@@ -178,6 +181,36 @@ export function subscriptionFromEvent(body: unknown): SubscriptionState | null {
 }
 
 /**
+ * 상태를 저장하지 않고 넘어가는 까닭.
+ *
+ * - `none`: 저장한다
+ * - `same-event`: 같은 이벤트가 다시 왔다. 상태는 이미 그 이벤트 것이라
+ *   저장할 것이 없지만, **지급은 다시 돌려야 한다.** 지난번에 지급이
+ *   실패해서 RevenueCat이 다시 보낸 것일 수 있다. 장부 키가
+ *   `sub_grant_{tier}_{periodEnd}`로 이벤트 id와 무관하게 멱등이라
+ *   두 번 들어가지 않는다
+ * - `stale`: 늦게 도착한 옛 이벤트다. 새 상태를 덮지 않게 아무것도 하지 않는다
+ */
+export type SkipReason = "none" | "same-event" | "stale";
+
+/**
+ * 저장을 건너뛸지, 건너뛴다면 왜인지.
+ * @param {FirebaseFirestore.DocumentData | undefined} saved 저장된 값
+ * @param {SubscriptionState} next 새 상태
+ * @return {SkipReason} 건너뛰는 까닭
+ */
+export function skipReasonFor(
+  saved: FirebaseFirestore.DocumentData | undefined,
+  next: SubscriptionState
+): SkipReason {
+  if (!saved) return "none";
+  if (saved.lastEventId === next.eventId) return "same-event";
+  const savedAt = toInt(saved.lastEventAtMs);
+  if (savedAt !== null && savedAt > next.eventAtMs) return "stale";
+  return "none";
+}
+
+/**
  * 늦게 온 옛 이벤트인지. 같은 이벤트가 다시 와도 true.
  * @param {FirebaseFirestore.DocumentData | undefined} saved 저장된 값
  * @param {SubscriptionState} next 새 상태
@@ -187,10 +220,7 @@ export function shouldSkipEvent(
   saved: FirebaseFirestore.DocumentData | undefined,
   next: SubscriptionState
 ): boolean {
-  if (!saved) return false;
-  if (saved.lastEventId === next.eventId) return true;
-  const savedAt = toInt(saved.lastEventAtMs);
-  return savedAt !== null && savedAt > next.eventAtMs;
+  return skipReasonFor(saved, next) !== "none";
 }
 
 // index.ts가 코드 전체(genkit, TTS 등)를 함께 불러와서 기본 256MiB로는 모자란다.
@@ -261,45 +291,63 @@ export const onSubscriptionEvent = onRequest(
     }
 
     const ref = admin.firestore().collection("users").doc(next.uid);
-    let saveApplied = true;
-    // 기간 중에 단계를 올렸는지 보려면 저장하기 전의 지급 기록이 필요하다
-    // (5차 530). 트랜잭션이 덮어쓰기 전에 꺼내 둔다.
-    let granted: GrantedRecord | null = null;
-    await admin.firestore().runTransaction(async (tx) => {
-      const snapshot = await tx.get(ref);
-      const saved = snapshot.data()?.subscription as
-        | FirebaseFirestore.DocumentData
-        | undefined;
-      granted = grantedFrom(saved);
-      if (shouldSkipEvent(saved, next)) {
-        saveApplied = false;
-        return;
-      }
-      tx.set(
-        ref,
-        {
-          subscription: {
-            tier: next.tier,
-            status: next.status,
-            periodEnd: next.periodEnd,
-            store: next.store,
-            lastEventId: next.eventId,
-            lastEventAtMs: next.eventAtMs,
-            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-          },
-        },
-        {merge: true}
+    // 트랜잭션 안에서 바깥 변수에 적으면 타입이 좁혀져서 뒤에서 비교가
+    // 막힌다. 결과를 돌려받는다.
+    //
+    // granted: 기간 중에 단계를 올렸는지 보려면 저장하기 전의 지급 기록이
+    // 필요하다(5차 530). 트랜잭션이 덮어쓰기 전에 꺼내 둔다.
+    const {skip, granted} = await admin
+      .firestore()
+      .runTransaction<{skip: SkipReason; granted: GrantedRecord | null}>(
+        async (tx) => {
+          const snapshot = await tx.get(ref);
+          const saved = snapshot.data()?.subscription as
+            | FirebaseFirestore.DocumentData
+            | undefined;
+          const before = grantedFrom(saved);
+          const reason = skipReasonFor(saved, next);
+          if (reason !== "none") return {skip: reason, granted: before};
+          tx.set(
+            ref,
+            {
+              subscription: {
+                tier: next.tier,
+                status: next.status,
+                periodEnd: next.periodEnd,
+                store: next.store,
+                lastEventId: next.eventId,
+                lastEventAtMs: next.eventAtMs,
+                updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+              },
+            },
+            {merge: true}
+          );
+          return {skip: reason, granted: before};
+        }
       );
-    });
 
-    if (saveApplied) {
+    // 늦게 온 옛 이벤트는 지급도 하지 않는다. 그 밖에는 **같은 이벤트가
+    // 다시 온 경우에도** 지급을 돌린다(6차 반복 2).
+    //
+    // 전에는 `saveApplied`일 때만 돌렸다. 그래서 지급이 한 번 실패하면
+    // 되돌릴 길이 없었다: 상태는 이미 저장됐으니 재전송이 와도
+    // `lastEventId`에 걸려 건너뛰고, 지급은 건너뛴 쪽에서 돌지 않았다.
+    // 게다가 예외를 삼키고 200을 돌려줘 RevenueCat이 다시 보내지도 않았다.
+    // 그 기간 몫은 조용히 사라졌고, 다음 이벤트는 한 달 뒤 RENEWAL이라
+    // periodEnd가 달라 장부 키도 달랐다. 사용자도 모른다.
+    //
+    // 두 번 들어갈 걱정은 없다. 지급은 `sub_grant_{tier}_{periodEnd}`,
+    // 소멸은 `sub_expire_{periodEnd}`로 장부가 멱등이다.
+    if (skip !== "stale") {
       // 이번 기간 몫을 넣고(같은 기간이면 한 번만), 끝났으면 남은 것을 지운다.
       try {
         await grantSubscriptionParrots(next, granted);
         await expireSubscriptionParrots(next);
       } catch (error) {
-        // 지급이 실패해도 상태는 저장됐다. 다음 이벤트에서 같은 키로 다시 시도된다.
+        // 다시 보내 달라고 한다. 위 멱등 키 덕에 두 번 들어가지 않는다.
         console.error("[Subscription] grant failed", error);
+        res.status(500).send("grant failed");
+        return;
       }
     }
 

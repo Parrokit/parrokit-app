@@ -67,19 +67,23 @@
   있으면 서버가 이긴다. `EXPIRATION`으로 `expired`가 적힌 뒤 재구독 웹훅을 놓치면
   RevenueCat으로 떨어지지 않고 **무료로 보인다.** 다음 웹훅은 한 달 뒤다.
   대면 CS로도 Firestore를 손으로 고쳐야 풀린다
-- **(조용히 샌다) 지급이 실패하면 그 기간 몫이 영구히 사라진다.**
+- **(고쳤다, 배포 필요) 지급이 실패하면 그 기간 몫이 영구히 사라졌다.**
   `subscriptionEvent.ts`가 `grantSubscriptionParrots`의 예외를 `console.error`로 삼키고
-  `200 ok`를 돌려준다. RevenueCat이 다시 보내지 않는다. 설령 다시 보내도
+  `200 ok`를 돌려줬다. RevenueCat이 다시 보내지 않고, 설령 다시 보내도
   `shouldSkipEvent`가 `lastEventId`로 걸러 `saveApplied = false`가 되고, 지급은
-  `saveApplied`일 때만 돌아서 **재시도 길이 막혀 있다.** 주석은 "다음 이벤트에서 같은
-  키로 다시 시도된다"고 적혀 있는데, 그 다음 이벤트는 한 달 뒤 `RENEWAL`이고 그때는
-  `periodEnd`가 달라 장부 키도 다르다. 아무도 모른다
-  - 고치는 값은 싸다: 지급 장부 키가 `sub_grant_{tier}_{periodEnd}`로 이벤트 id와
-    무관하게 이미 멱등이다(`subscriptionGrant.ts`). 같은 이벤트가 다시 온 경우에는
-    지급을 다시 돌리고, 실패하면 `500`을 돌려 RevenueCat이 다시 보내게 하면 된다.
-    덤으로 RevenueCat 대시보드에 실패가 보여 '웹훅 실패 알림이 없다'도 반쯤 풀린다
-- **웹훅 실패 알림이 없다.** 돈이 샜는지 알 길이 없다. 위 셋 중 첫째는 사용자가
-  말해 주지만, 셋째는 **사용자도 모른다.** 대면 CS가 못 덮는 자리다
+  `saveApplied`일 때만 돌아서 **재시도 길이 막혀 있었다.** 주석은 "다음 이벤트에서
+  같은 키로 다시 시도된다"고 적혀 있었는데, 그 다음 이벤트는 한 달 뒤 `RENEWAL`이고
+  그때는 `periodEnd`가 달라 장부 키도 달랐다. 아무도 모른다
+  - 반복 2에서 고쳤다. `skipReasonFor`가 `same-event`와 `stale`을 가른다. 같은
+    이벤트가 다시 온 것은 상태를 안 덮고 **지급만 다시 돌리고**, 늦게 온 옛 이벤트는
+    둘 다 하지 않는다. 지급이 실패하면 `500`을 돌려 RevenueCat이 다시 보내게 한다
+  - 두 번 들어갈 걱정은 없다: 장부 키가 `sub_grant_{tier}_{periodEnd}`와
+    `sub_expire_{periodEnd}`로 이벤트 id와 무관하게 멱등이다(`subscriptionGrant.ts`)
+  - 덤으로 실패가 RevenueCat 대시보드의 재전송 기록에 남아, 아래 '웹훅 실패 알림'도
+    반쯤 풀린다
+- **웹훅 실패 알림이 없다.** 돈이 샜는지 알 길이 여전히 좁다. 위 셋 중 첫째는 사용자가
+  말해 주고, 셋째는 이제 RevenueCat이 다시 보내니 혼자 메워진다. 남은 것은 둘째다 —
+  **서버가 한 번 적은 뒤에 놓치면 사용자가 말해 줘야 안다**
 
 ### 5. (해결) 서버와 저장소가 어긋나 있다 — **어긋나 있지 않았다**
 
@@ -129,10 +133,12 @@
 
 ## 배포 필요 (사용자가 직접)
 
-- **없다.** 반복 1에서 쟀다(위 5번). 저장소의 `functions/`와 돌고 있는 것이 같다.
-  `firestore.rules`도 11-25에 나갔다
-- 다음에 `functions/`를 고치면 여기에 적는다. 배포 전 확인:
-  `cd functions && npm run build && npm run lint`
+- **`onSubscriptionEvent`** — 반복 2에서 지급 실패 재시도 길을 냈다. 구독을 켜기 전에
+  나가야 한다(지금은 웹훅이 올 일이 없어 급하지 않다)
+- 확인은 돌렸다: `npm run build`·`npm run lint`(새 오류 없음)·`test:subscription` 26개·
+  `test:subgrant` 14개·`test:subwallet` 7개 전부 통과
+- 나가는 명령:
+  `npx -y firebase-tools@latest deploy --only functions:onSubscriptionEvent --project parrokit-45126`
 
 ---
 
@@ -140,6 +146,8 @@
 
 - **반복 1**: 5번 '서버와 저장소가 어긋나 있다'가 틀린 기록임을 재서 지웠다.
   코드는 안 고쳤고 배포할 것도 없다
+- **반복 2**: 구독 지급이 실패해도 다시 시도되게 했다(`functions/src/subscriptionEvent.ts`).
+  배포 필요
 
 ### 6차 직전(11-25)에 한 것 — 5차 파일에는 안 적혔다
 
@@ -193,11 +201,29 @@
 덮는지 코드로 쟀다. 결과는 4번에 적었다. 요점은 **셋 중 하나는 사용자도 모른다**는
 것이다(지급 실패를 삼키고 200을 돌려주는 길).
 
-## 반복 2 (예정)
+## 반복 2 (2026-11-25 밤) — 끝
 
-- 할 일 1: 위 4번의 **지급 실패 재시도 길**. 같은 이벤트가 다시 온 경우 지급을 다시
-  돌리고, 실패하면 `500`을 돌려 RevenueCat이 다시 보내게 한다. 늦게 온 옛 이벤트는
-  지금처럼 건너뛴다. `functions/test`에 둘을 가르는 시험을 둔다
-- 할 일 2: 위 1번 '이미 나간 앱에서 사용자를 다치게 하는 것'. 11-25에 나온 데이터 유실
+4번의 **지급 실패 재시도 길**을 냈다. 고친 파일은 `functions/src/subscriptionEvent.ts`
+하나다.
+
+- `shouldSkipEvent`가 `true`/`false` 하나로 세 경우를 뭉쳐 있었다. `skipReasonFor`를
+  새로 두고 `none`·`same-event`·`stale`로 가른다. `shouldSkipEvent`는 그 위에
+  남겨 뒀다(다른 곳에서 쓴다)
+- 지급은 `stale`이 아닐 때 돌린다. 같은 이벤트가 다시 와도 돌아간다
+- 지급이 터지면 `console.error` 뒤에 `500`을 돌린다. RevenueCat이 다시 보낸다
+- 트랜잭션이 바깥 변수에 적는 꼴이었는데, 그러면 타입이 `"none"`으로 좁혀져
+  뒤의 비교가 `TS2367`로 막혔다. 결과를 돌려받는 꼴로 바꿨다
+- 시험: `skipReasonFor`가 세 경우를 가르는 것과, 같은 이벤트의 `lastEventAtMs`가
+  같은 시각일 때 `stale`로 새지 않는 것 둘을 뒀다
+- 돌린 것: `npm run build` 통과, `npx eslint src/subscriptionEvent.ts` 아무 말 없음,
+  `test:subscription` 26개·`test:subgrant` 14개·`test:subwallet` 7개(에뮬레이터) 전부 통과
+- 돌리지 않은 것: `flutter analyze`·`flutter test`. Dart를 고치지 않았다
+- 확인 못 한 것: 진짜 웹훅으로 재전송까지 돌려 보지는 않았다. 구독 상품이 없어
+  실제 이벤트를 만들 수 없다. 멱등 키로 두 번 들어가지 않는 것은 `test:subwallet`의
+  '같은 기간에 이벤트가 또 와도 한 번만 준다'가 받친다
+
+## 반복 3 (예정)
+
+- 할 일: 위 1번 '이미 나간 앱에서 사용자를 다치게 하는 것'. 11-25에 나온 데이터 유실
   결함 둘과 같은 모양을 찾는다 — `catch (_)`로 쓰기 실패를 삼키는 곳, merge로 기본값을
   덮어쓰는 곳, 순서가 뒤집히면 반쪽이 남는 여러 단계 작업
