@@ -1251,7 +1251,42 @@ AI 기능). 다만 **쓰는 사람이 아주 적다**(App Store에 평점·리�
 더 나쁘다. **2.0.0이 나가면 저절로 풀린다.** 사용자가 11-25에 '그냥 둔다'로 정했다.
 다만 **막힌 자리가 생각보다 넓다는 것**은 적어 둔다.
 
-## 반복 34 (예정)
+## 반복 34 (2026-11-26) — 끝
+
+1.0.5에서 **깨진 범위의 끝을 그었다.** 서버 쪽 기능은 멀쩡하다. 코드는 안 고쳤다.
+
+### 부르는 함수는 다 살아 있다
+
+1.0.5가 부르는 콜러블 아홉(`createNaverCustomToken`, `generateChatbotResponse`,
+`generateTts`, `generateVideo`, `getChatbotUsage`, `getVideoOperationStatus`,
+`listElevenLabsVoices`, `listTtsVoices`, `listVideoGenerations`)이 **전부 그대로
+배포돼 있다.** 없어진 것이 하나도 없다.
+
+### 자동 자막도 안 깨진다 — 서버가 두 곳을 다 본다
+
+여기가 제일 걱정이었다. 앱의 간판 기능인데, 11-18에 저장소를 R2로 옮겼으니
+**Firebase Storage에 올리는 1.0.5가 끊겼을 수 있다**고 봤다. 아니었다.
+
+- 1.0.5는 `_storage.ref('caption-inputs/{uid}/{requestId}/source.ext')`로
+  **Firebase Storage**에 올리고 그 경로를 `generateCaptions`에 넘긴다
+- 서버는 **둘 다 본다**: `captioningAi.ts:95`가 `getStorage().bucket().file(...)`,
+  `:96`이 `r2Head(...)`다. 옛 앱이 올린 자리도 찾아 읽는다
+- `mirrorLegacyUpload`는 `users/`로 시작하는 키만 옮기므로 `caption-inputs/`는
+  안 옮겨진다. **그래도 위의 두 곳 읽기가 메운다**
+
+### 그래서 1.0.5의 상태
+
+| 되는 것 | 안 되는 것 |
+|---|---|
+| 자동 자막, 챗봇, TTS, 영상, 음성 목록 | 환전 |
+| 가입(새 계정 `create`) | 질문 올리기 |
+| 글·댓글 읽기와 쓰기(재화가 안 걸린 것) | 채택 보상 |
+| 광고 보상(서버 콜백이라 규칙과 무관) | 옛 `coins` 이전 |
+
+**끊긴 것은 앱이 Firestore에 재화를 직접 쓰던 길뿐이다.** 서버를 거치는 길은 다 산다.
+간판 기능이 사는 것이 다행이다.
+
+## 반복 35 (예정)
 
 - 기기를 안 쓰는 일만 한다. 눌러 볼 일이 생기면 **먼저 묻는다**
-- 남은 코드리뷰 후보: `storageUsage.ts`, `communityNotifications.ts`
+- 남은 코드리뷰 후보: `storageUsage.ts`, `communityNotifications.ts`. 값은 떨어진다
