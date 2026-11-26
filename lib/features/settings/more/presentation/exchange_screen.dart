@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:parrokit/core/shared/utils/action_failed_text.dart';
 import 'package:flutter/material.dart';
 import 'package:parrokit/core/shared/widgets/currency_icon.dart';
@@ -47,6 +49,27 @@ class ExchangeScreen extends StatefulWidget {
 }
 
 class _ExchangeScreenState extends State<ExchangeScreen> {
+  /// 두 번 눌러도 한 번만 바꾸게 하는 요청 id. 서버가 장부 키로 쓴다(6차 반복 44).
+  ///
+  /// 호출이 시간 초과로 끊겨도 서버에서는 이미 바뀌었을 수 있다. 그때 다시
+  /// 누르면 **같은 id로 가서** 서버가 두 번째를 건너뛴다. 금액이나 방향을
+  /// 바꾸면 다른 환전이므로 id도 새로 만든다. 성공하면 비운다.
+  String? _pendingRequestId;
+  int? _pendingAmount;
+  bool? _pendingDirection;
+
+  String _requestIdFor(int amount, bool parrotsToCrackers) {
+    if (_pendingRequestId == null ||
+        _pendingAmount != amount ||
+        _pendingDirection != parrotsToCrackers) {
+      _pendingRequestId = 'ex${DateTime.now().millisecondsSinceEpoch}'
+          '${Random().nextInt(1 << 20)}';
+      _pendingAmount = amount;
+      _pendingDirection = parrotsToCrackers;
+    }
+    return _pendingRequestId!;
+  }
+
   bool _isParrotsToCrackers = true; // true: 패롯 -> 크래커, false: 크래커 -> 패롯
   final TextEditingController _amountController = TextEditingController();
   bool _isExchanging = false;
@@ -95,8 +118,10 @@ class _ExchangeScreenState extends State<ExchangeScreen> {
         amountToDeduct: deduct,
         amountToAdd: add,
         isParrotsToCrackers: _isParrotsToCrackers,
+        requestId: _requestIdFor(deduct, _isParrotsToCrackers),
       );
 
+      _pendingRequestId = null;
       if (!mounted) return;
       _amountController.clear();
       showToast('환전했어요.');

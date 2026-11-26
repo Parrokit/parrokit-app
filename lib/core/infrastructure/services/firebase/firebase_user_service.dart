@@ -5,7 +5,6 @@ import 'package:parrokit/core/shared/utils/action_failed_text.dart';
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
-import 'package:uuid/uuid.dart';
 import 'package:parrokit/data/models/user.dart';
 import 'package:parrokit/core/infrastructure/services/firebase/migrations/coins_to_parrots_migration.dart';
 
@@ -113,16 +112,22 @@ class FirebaseUserService {
   /// 패롯과 크래커를 바꾼다. 환율과 잔액 확인은 서버(exchangeCurrency 함수)가
   /// 한다. 전에는 앱이 빼는 양과 넣는 양을 정해 직접 썼다.
   /// [amount]는 빼는 쪽의 수량이다.
+  ///
+  /// [requestId]는 **부르는 쪽이 만들어 넘긴다**(6차 반복 44). 여기서
+  /// 만들면 다시 누를 때마다 값이 달라져 서버 장부 키(`exchange_{requestId}`)가
+  /// 매번 새것이 되고, 멱등 장치가 아무 일도 안 한다. 호출이 시간 초과로
+  /// 끊겼는데 서버에서는 이미 바뀐 경우, 다시 누르면 두 번 환전된다.
   Future<({int parrots, int crackers})> exchangeCurrency({
     required int amount,
     required bool isParrotsToCrackers,
+    required String requestId,
   }) async {
     try {
       final result = await _callables.httpsCallable('exchangeCurrency').call({
         'direction':
             isParrotsToCrackers ? 'parrotsToCrackers' : 'crackersToParrots',
         'amount': amount,
-        'requestId': const Uuid().v4(),
+        'requestId': requestId,
       }).timeout(shortCallTimeout);
       final data = Map<String, dynamic>.from(result.data as Map);
       return (

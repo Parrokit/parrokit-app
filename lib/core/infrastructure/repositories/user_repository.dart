@@ -487,6 +487,7 @@ class UserRepository {
     required int amountToDeduct,
     required int amountToAdd,
     required bool isParrotsToCrackers,
+    required String requestId,
   }) async {
     final uid = _authService.currentUser?.uid;
     if (uid == null) throw Exception('로그인이 필요합니다.');
@@ -495,6 +496,7 @@ class UserRepository {
     final balance = await _firebaseUserService.exchangeCurrency(
       amount: amountToDeduct,
       isParrotsToCrackers: isParrotsToCrackers,
+      requestId: requestId,
     );
     final current = _userPrefs.loadUser();
     if (current != null) {

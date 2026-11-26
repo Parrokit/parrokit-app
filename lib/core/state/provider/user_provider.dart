@@ -312,6 +312,7 @@ class UserProvider extends ChangeNotifier {
     required int amountToDeduct,
     required int amountToAdd,
     required bool isParrotsToCrackers,
+    required String requestId,
   }) async {
     if (_currentUser == null) return;
 
@@ -339,6 +340,7 @@ class UserProvider extends ChangeNotifier {
         amountToDeduct: amountToDeduct,
         amountToAdd: amountToAdd,
         isParrotsToCrackers: isParrotsToCrackers,
+        requestId: requestId,
       );
     } catch (e) {
       // 롤백 (실패 시 데이터베이스에서 유저 정보를 다시 가져와 복구)
