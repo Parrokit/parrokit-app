@@ -28,17 +28,15 @@
 순서대로 하면 된다. 브라우저 일은 내가 못 한다(파일 올리기 포함).
 
 1. ~~버전 추가~~ **끝났다**
-2. **배포 방식을 `Manually release this version`으로** 둔다
-   → 약관 시행일이 12-01이다. 자동 배포로 두면 시행 전 약관을 달고 나간다(2번 항목)
-3. **App Previews and Screenshots** → `store-assets/screenshots/captioned/` **10장**
-   (`raw/`는 꾸밈 없는 원본. 둘 중 하나만)
-   - **올리다 `File dimensions are invalid`가 뜨면** `README.md`의
-     '업로드가 … 걸릴 때'를 본다. 파일 탓이 아니다. 슬롯이 이미 차 있는지부터 본다
-     (6.9인치는 최대 10장이고, 2.0.0을 만들 때 1.0.5의 스크린샷을 물려받는다)
-   - 그래도 걸리면 `alt-1290/`의 열 장(1290×2796)으로 통째로 바꿔 올린다
+2. ⚠️ **배포 방식을 `Manually release this version`으로 바꾼다 — 지금 자동으로 돼
+   있다**(11-26 13:1x에 ASC에서 확인. `Automatically release this version`이 켜져 있다)
+   → 약관 시행일이 12-01인데 오늘이 11-26이다. 심사가 1~3일이면 **11-27~29에 자동으로
+   나가고, 시행 전 약관을 달고 나간다**(2번 항목). **라디오 하나만 바꾸면 된다**
+3. ~~App Previews and Screenshots~~ **끝났다.** `10 of 10 App Screenshots`
+   (11-26 확인). 1206×2622로 다시 만든 열 장이 다 들어갔다
 4. **구독 상품 8개**마다 `Review Information` → `Screenshot` →
    **실기기에서 찍은 Paywall 사진**(3번과 다른 사진이다) → 각각 `Add for Review`
-5. Build 칸에서 `2.0.0 (130)` 고르고 **제출**
+5. ~~Build 칸에서 `2.0.0 (130)` 고르기~~ **끝났다**(빌드가 붙어 있다). **제출**만 남았다
 6. 12-01 지나면 **직접 배포 누르기**
 
 막히면 로그나 오류 글귀를 그대로 주면 된다.
@@ -1316,7 +1314,40 @@ AI 기능). 다만 **쓰는 사람이 아주 적다**(App Store에 평점·리�
 
 서버가 조용하다는 것 자체가 값이다. 11-25 배포 뒤로 터지는 함수가 없다.
 
-## 반복 36 (예정)
+## 반복 36 (2026-11-26 13:1x) — 끝
+
+ASC의 2.0.0 쪽을 읽었다(`/distribution/ios/version/inflight`). 기기는 안 썼다.
+**둘은 끝났고, 하나가 잘못 돼 있다.**
+
+### 끝난 것
+
+- **스크린샷 `10 of 10 App Screenshots`.** 1206×2622로 다시 만든 열 장이 다 들어갔다
+- **빌드 `2.0.0 (130)`이 붙어 있다**
+
+### ⚠️ 잘못 돼 있는 것
+
+**배포 방식이 `Automatically release this version`으로 켜져 있다.**
+라디오 상태를 직접 읽었다:
+
+```
+Manually release this version                     checked: false
+Automatically release this version                checked: true   ←
+Automatically release this version after ...      checked: false
+```
+
+약관 시행일이 **12-01**인데 오늘이 **11-26**이다. 심사가 1~3일이면 **11-27~29에 자동
+배포**되고, **시행 전 약관을 달고 나간다.** 2번 항목이 말하는 바로 그 일이다.
+
+`Manually release this version`으로 바꾸고 `Save`만 누르면 된다. 심사는 지금 넣어도
+되고, 통과해도 누르기 전에는 안 나간다. **내가 바꾸지 않았다 — 사용자 계정 설정이다.**
+
+### 남은 것
+
+1. 배포 방식을 수동으로 (위)
+2. 구독 상품 8개에 `paywall.png` 올리고 각각 `Add for Review`
+3. 제출
+
+## 반복 37 (예정)
 
 - 기기를 안 쓰는 일만 한다. 눌러 볼 일이 생기면 **먼저 묻는다**
-- 새로 뒤질 값이 많이 떨어졌다. 사용자가 안건을 정해 주면 그걸 한다
+- 사용자가 제출하면 심사 상태를 지켜본다
