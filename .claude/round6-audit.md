@@ -615,7 +615,9 @@ env PATH=/usr/bin:/bin:/usr/sbin:/sbin xcodebuild -exportArchive \
   - `user_provider.dart` → `user_repository.dart` → `firebase_user_service.dart`로
     `requestId`를 꿰었다. 서비스 안의 `Uuid().v4()`는 지웠다
   - `example_credits.dart`가 하던 것과 **같은 꼴**이다
-  - `flutter analyze` 깨끗, `flutter test` **2,034개 통과**
+  - 규칙을 `ExchangeRequestId`(`more/domain/exchange_request_id.dart`)로 빼고
+    **시험 다섯을 붙였다**(반복 45). 화면 안에 두면 시험이 안 걸려서 되돌아가기 쉽다
+  - `flutter analyze` 깨끗, `flutter test` **2,039개 통과**
 - **2.0.0(130)에는 안 들어간다.** 이미 올라갔다. 다음 판에 나간다
 - 실제로 환전을 눌러 확인하지는 않았다. 누르면 사용자의 크래커가 진짜 바뀐다.
   **시간 초과 뒤 다시 누르는 상황**은 더더욱 못 만든다
@@ -1606,7 +1608,27 @@ Automatically release this version after ...      checked: false
 확인 못 한 것: 실제 환전을 눌러 보지 않았다. 누르면 진짜 크래커가 바뀌고,
 '시간 초과 뒤 다시 누르기'는 더더욱 만들 수 없다. **코드와 시험으로만 받쳤다.**
 
-## 반복 45 (예정)
+## 반복 45 (2026-11-26 17:4x) — 끝
+
+**반복 44에서 고친 환전 규칙에 시험을 붙였다.** 돈 길이라 되돌아가면 안 되는데,
+로직이 화면(`StatefulWidget`의 State) 안에 있어서 **시험이 안 걸리는 자리**였다.
+
+- `ExchangeRequestId`로 뺐다(`lib/features/settings/more/domain/exchange_request_id.dart`).
+  화면은 `_requestId.of(amount:, parrotsToCrackers:)`와 `.clear()`만 쓴다
+- 시험 다섯(`test/features/settings/exchange_request_id_test.dart`)
+  - 같은 환전을 다시 누르면 **같은 id**
+  - 금액이 다르면 새 id
+  - 방향이 다르면 새 id
+  - 한 번 끝나면(`clear`) 새 id
+  - **서버가 받는 모양인지**: `requestIdOf`의 `[A-Za-z0-9_-]{8,64}`에 맞는지 정규식으로
+- `flutter analyze` 깨끗, `flutter test` **2,039개 통과**(다섯 늘었다)
+- 사용자의 커밋 안 된 앵무새 작업은 **안 건드렸다**
+
+마지막 시험이 쓸모 있다. 서버 `requestIdOf`는 모양이 틀리면 **조용히 새 id를 만들어**
+재시도 보호를 꺼 버린다. 앱이 보내는 id가 그 모양에서 벗어나면 고쳐 놓은 것이
+도로 풀리는데, 이제 시험이 잡는다.
+
+## 반복 46 (예정)
 
 - 기기를 안 쓰는 일만 한다. 눌러 볼 일이 생기면 **먼저 묻는다**
-- 코드로 혼자 할 수 있는 조각은 이걸로 다 했다. 사용자가 제출하면 심사를 지켜본다
+- 코드로 혼자 할 수 있는 조각은 다 했다. 사용자가 제출하면 심사를 지켜본다
