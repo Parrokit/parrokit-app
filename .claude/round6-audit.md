@@ -497,6 +497,21 @@ env PATH=/usr/bin:/bin:/usr/sbin:/sbin xcodebuild -exportArchive \
   - 반복 9(11-26): **아직 켤 때가 아니다.** 2.0.0이 `Ready to Submit`일 뿐 심사도 안
     들어갔다. 지금 켜면 돌고 있는 1.0.5가 전부 막힌다. 2.0.0이 스토어에 올라가
     퍼진 뒤에 본다
+  - **켜도 되는지 재는 법을 찾았다(반복 35).** 함수 로그에 그대로 찍힌다.
+    `suggestSentenceInfo` 로그에서 본 것:
+    ```
+    W  Failed to validate AppCheck token. FirebaseAppCheckError: Decoding App Check
+       token failed...
+    W  {"verifications":{"auth":"VALID","app":"INVALID"}, ...}
+    W  Allowing request with invalid AppCheck token because enforcement is disabled
+    ```
+    - **지금은 아무도 안 막힌다.** 마지막 줄이 그 증거다. 경고만 남고 요청은 지나간다
+    - 이 경고는 **시뮬레이터 디버그 빌드**에서 나온 것이다. App Attest가 없으니
+      당연하다. 실기기에서는 다르다
+    - **켜기 전에 이 줄로 확인한다**: 실기기 트래픽에도 `app:"INVALID"`가 계속 찍히면
+      켜면 안 된다. `app:"VALID"`가 자리 잡은 뒤에 켠다
+    - 시뮬레이터를 켠 채로 보고 싶으면 Firebase 콘솔에 **디버그 토큰**을 등록해야
+      한다. 안 하면 시뮬레이터 경고를 실기기 문제로 잘못 읽는다
 - **로그인한 누구나 남의 `users` 문서를 통째로 읽는다**(반복 13에서 쟀다).
   **6차 보안 항목 가운데 가장 크다**
   - 규칙이 `match /users/{userId} { allow read: if request.auth != null; }`다.
@@ -1286,7 +1301,22 @@ AI 기능). 다만 **쓰는 사람이 아주 적다**(App Store에 평점·리�
 **끊긴 것은 앱이 Firestore에 재화를 직접 쓰던 길뿐이다.** 서버를 거치는 길은 다 산다.
 간판 기능이 사는 것이 다행이다.
 
-## 반복 35 (예정)
+## 반복 35 (2026-11-26) — 끝
+
+**돌고 있는 서버 로그를 훑었다.** 기기는 안 썼다. 코드도 안 고쳤다.
+
+- 최근 200줄에서 오류를 걸러 보니 **나온 것이 하나뿐**이다:
+  `suggestSentenceInfo`의 App Check 경고. 그 밖에는 조용하다
+- 그 경고는 **막고 있지 않다.** 바로 다음 줄이
+  `Allowing request with invalid AppCheck token because enforcement is disabled`다.
+  요청은 지나간다
+- 시뮬레이터 디버그 빌드라서 나온 것이다(App Attest 없음)
+- **얻은 것**: App Check을 언제 켜도 되는지 **로그로 재는 법**. 7번 항목에 적었다.
+  `verifications`의 `app`이 실기기에서도 `INVALID`면 켜면 안 된다
+
+서버가 조용하다는 것 자체가 값이다. 11-25 배포 뒤로 터지는 함수가 없다.
+
+## 반복 36 (예정)
 
 - 기기를 안 쓰는 일만 한다. 눌러 볼 일이 생기면 **먼저 묻는다**
-- 남은 코드리뷰 후보: `storageUsage.ts`, `communityNotifications.ts`. 값은 떨어진다
+- 새로 뒤질 값이 많이 떨어졌다. 사용자가 안건을 정해 주면 그걸 한다
