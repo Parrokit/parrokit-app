@@ -1133,8 +1133,36 @@ CLAUDE.md의 최소 규칙("비동기 뒤 mounted 검사와 자원 해제")을 �
 - 로그도 조심스럽다. 서명이 틀린 요청을 적을 때 **파라미터 이름만 남기고 값은 빼고**,
   `user_id`는 가린다
 
-## 반복 30 (예정)
+## 반복 30 (2026-11-26) — 끝
 
-- 코드리뷰를 이어 간다. 다음 후보: `r2.ts`의 올리기·지우기 길(남의 파일을 건드릴 수
-  있는지), `questions.ts`의 크래커 오가는 길
+`r2.ts`를 봤다. **남의 파일을 건드릴 길이 없다. 고칠 것 없다.**
+
+- 콜러블 넷(`r2SignUpload`·`r2FinishUpload`·`r2SignDownload`·`r2DeleteObject`)이
+  **모두** `requireUid` → `readKey`/`isOwnedKey`를 지난다
+- `isOwnedKey`는 `users/{uid}/...`와 `caption-inputs/{uid}/...`만 받는다.
+  `..`·`//`·앞 슬래시·제어문자도 거른다
+- **지우기는 두 갈래 다 막혀 있다.** 옛 Firebase Storage 주소로 들어와도
+  (`legacyFirebaseKeyFromUrl`) 지우기 전에 `isOwnedKey`를 본다
+
+### 의심했다가 아니었던 것
+
+옛 키가 `clips/...` 꼴이면 `isOwnedKey`가 거절해서 **1.0.5 사용자가 옛 파일을 영영
+못 지우는** 모양이 된다고 보고 재 봤다. **아니었다.**
+
+- 1.0.5가 Firebase Storage에 올릴 때 쓴 경로는
+  `users/${uid}/clips/{remoteDocId}/video.mp4`다
+  (`clip_migration_repository_impl.dart:117,128` of `a220d4cc`). `isOwnedKey`를 지난다
+- 앞에 `users/`가 없는 `clips/{remoteDocId}/...`는 **Google Drive 쪽 경로**였다
+  (같은 파일 399줄, 바로 위가 "Google Drive 연결을 확인하고 있어요"). Storage 키가 아니다
+
+### 곁다리로 받친 것
+
+`cleanupCaptionInputs`의 주석이 **"공개 버킷에 사용자 음성이 남아 있으면 안 되니"**라고
+적고 있다. 7번의 '클립 파일이 영구 공개 주소로 나간다'가 맞다는 뜻이다 —
+버킷이 공개인 것을 코드 주석도 알고 있다.
+
+## 반복 31 (예정)
+
+- 코드리뷰를 이어 간다. 다음 후보: `questions.ts`의 크래커 오가는 길(이미 키는 봤고,
+  마감·채택이 겹칠 때를 본다), `storageUsage.ts`
 - 앱도 더 눌러 본다. 돈 쓰는 길은 열어 보기만 한다
