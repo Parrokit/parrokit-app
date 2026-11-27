@@ -5,11 +5,11 @@
 // 올리므로, 중간에 끊겨 패롯만 사라지는 일은 없다.
 
 import 'dart:async';
-import 'dart:math';
 
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:parrokit/core/content/assist_usage_text.dart';
 import 'package:parrokit/core/shared/utils/app_logger.dart';
+import 'package:parrokit/core/shared/utils/request_id.dart';
 
 /// 사는 데 기다릴 시간(5차 534).
 ///
@@ -125,11 +125,8 @@ class ExampleCreditsService {
   final FirebaseFunctions? _given;
   FirebaseFunctions get _functions => _given ?? FirebaseFunctions.instance;
 
-  static final _rand = Random();
-
   /// 두 번 눌러도 한 번만 사게 하는 요청 id. 서버가 장부 키로 쓴다.
-  static String newRequestId() =>
-      'ec${DateTime.now().millisecondsSinceEpoch}${_rand.nextInt(1 << 20)}';
+  static String newRequestId() => newLedgerRequestId('ec');
 
   /// [assist]가 true면 뜻·발음 몫을, 아니면 예문 몫을 산다(5차 535).
   Future<ExampleCreditsResult> buy({

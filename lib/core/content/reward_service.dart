@@ -9,23 +9,19 @@
 // 이만큼이다'라고만 말한다. 레벨은 아직 기기 안 XP로 세지만, 보따리는
 // 표로 고정돼 있어 표 바깥으로는 못 간다.
 
-import 'dart:math';
-
 import 'package:cloud_functions/cloud_functions.dart';
 
 import 'package:parrokit/core/shared/utils/app_logger.dart';
 import 'package:parrokit/core/shared/utils/remote_call_timeout.dart';
+import 'package:parrokit/core/shared/utils/request_id.dart';
 
 import 'practice_reward.dart';
 
 /// 보상 요청이 너무 오래 걸리면 끊는다. 연습 흐름을 붙잡지 않는다.
 const Duration rewardCallTimeout = shortCallTimeout;
 
-final Random _rand = Random();
-
 /// 두 번 눌러도 한 번만 받게 하는 요청 id. 서버가 장부 키로 쓴다.
-String newRewardRequestId() =>
-    'rw${DateTime.now().millisecondsSinceEpoch}${_rand.nextInt(1 << 20)}';
+String newRewardRequestId() => newLedgerRequestId('rw');
 
 /// 서버가 돌려준 상한 이름을 앱의 것으로 옮긴다. 모르면 null.
 RewardCap? rewardCapFrom(Object? value) => switch (value) {

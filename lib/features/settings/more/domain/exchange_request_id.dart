@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import 'package:parrokit/core/shared/utils/request_id.dart';
+
 /// 환전 요청 id를 들고 있는 작은 그릇. 서버가 장부 키(`exchange_{id}`)로 쓴다.
 ///
 /// 왜 필요한가(6차 반복 44): 전에는 부를 때마다 새 id를 만들었다. 그래서
@@ -23,8 +25,7 @@ class ExchangeRequestId {
     if (_id == null ||
         _amount != amount ||
         _parrotsToCrackers != parrotsToCrackers) {
-      _id = 'ex${DateTime.now().microsecondsSinceEpoch}'
-          '${_random.nextInt(1 << 20)}';
+      _id = newLedgerRequestId('ex', random: _random);
       _amount = amount;
       _parrotsToCrackers = parrotsToCrackers;
     }

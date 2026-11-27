@@ -120,3 +120,21 @@
 - 하지 않은 것: `debugPrint`가 다시 생기지 않게 막는 시험은 붙이지 않았다
   (개발하다 잠깐 찍어 보는 것까지 시험이 막으면 방해가 된다)
 
+### 3. 요청 id 만들기를 한곳으로 모았다
+
+- 새 파일: `lib/core/shared/utils/request_id.dart`의 `newLedgerRequestId(prefix, {random})`.
+  꼴은 `{앞머리}{지금 시각(µs)}{난수 0~2^20-1}`
+- 그쪽을 부르게 바꾼 곳: `reward_service.dart`의 `newRewardRequestId()`(`rw`),
+  `example_credits.dart`의 `ExampleCreditsService.newRequestId()`(`ec`),
+  `exchange_request_id.dart`(`ex`). **바깥 이름과 부르는 쪽은 그대로다**
+- 시험: `test/core/shared/utils/request_id_test.dart` 6개. 세 곳 모두 서버가 받는 꼴
+  (`[A-Za-z0-9_-]{8,64}`)인지 본다. 전에는 환전만 이 시험이 있었다
+- **바뀌는 것 하나**: `rw`·`ec` id의 시각 자리가 ms(13자리)에서 µs(16자리)로 길어진다. 환전(`ex`)은 원래 µs였다.
+  길이는 19~25자로 서버 한도(8~64) 안이다
+  - 서버는 이 id를 뜯어 보지 않는다. `requestIdOf`로 꼴만 보고 장부 키 뒤에 붙인다
+    (`practice_reward_`, `example_credits_`, `assist_credits_`, `exchange_`). 앱에도 id를 뜯어 보는 곳이 없다
+- **언제 새로 만들고 언제 다시 쓰는지는 안 바꿨다**: 연습 보상은 부를 때마다 새 id(6차 반복 46에서 그게 맞다고 봤다),
+  몫 사기(`assist_usage_section.dart`의 `_pendingBuyIds`)와 환전은 끝날 때까지 같은 id
+- 손대지 않은 것: TTS(`tts_remote_data_source.dart`)와 자막(`remote_caption_draft_service.dart`)은 `Uuid().v4()`를 쓴다.
+  그 꼴(36자, 16진수와 `-`)도 서버가 받는다. 자막 쪽 id는 저장 경로에도 들어가서 그대로 뒀다
+
