@@ -8,7 +8,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
-import {readFileSync} from "node:fs";
+import {existsSync, readFileSync} from "node:fs";
 
 const require = createRequire(import.meta.url);
 const {
@@ -80,21 +80,23 @@ test("본문이 엉뚱해도 던지지 않는다", () => {
 });
 
 // 값을 한쪽만 고치면 낸 돈과 받는 패롯이 어긋난다.
-test("앱의 상품 표와 값이 같다", () => {
-  const dart = readFileSync(
-    "../lib/features/settings/more/data/coin_package.dart",
-    "utf8"
-  );
-  const found = {};
-  const re =
-    /productId:\s*'([^']+)',\s*price:\s*\d+,\s*coins:\s*(\d+),\s*bonusCoins:\s*(\d+)/g;
-  let m;
-  while ((m = re.exec(dart)) !== null) {
-    found[m[1]] = Number(m[2]) + Number(m[3]);
-  }
+//
+// 전에는 앱에도 상품 표가 있어서(lib/features/settings/more/data/coin_package.dart)
+// 둘을 맞대어 봤다. 그 표는 옛 결제 화면 것이고, 지금은 RevenueCat Paywall로
+// 사므로 아무도 쓰지 않아 2026-11-27에 지웠다(6차 반복 55 묶음).
+//
+// 그래서 **앱에는 표가 없다.** 맞댈 상대는 이제 RevenueCat 대시보드인데 시험이
+// 읽을 수 없다. 대신 앱에 표가 다시 생기지 않았는지만 본다. 대시보드와 여기
+// COIN_PACKAGES가 같은지는 **손으로 확인해야 한다**(6차 안건에 적었다).
+test("상품 표는 서버에만 있다", () => {
+  assert.ok(Object.keys(COIN_PACKAGES).length > 0, "서버 표가 비었다");
 
-  assert.ok(Object.keys(found).length > 0, "앱 표를 읽지 못했다");
-  assert.deepEqual(found, COIN_PACKAGES);
+  const appTable = "../lib/features/settings/more/data/coin_package.dart";
+  assert.equal(
+    existsSync(appTable),
+    false,
+    `${appTable}이 다시 생겼다. 표가 두 벌이 되면 한쪽만 고쳐 어긋난다`
+  );
 });
 
 // RevenueCat은 1회성 구매를 물러 줄 때도 REFUND를 보낸다. 그 타입은 구독

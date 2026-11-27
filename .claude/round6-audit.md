@@ -521,6 +521,18 @@ env PATH=/usr/bin:/bin:/usr/sbin:/sbin xcodebuild -exportArchive \
     스토어 계정으로 청구됩니다." Paywall 아래에 약관 링크가 있으니 **그 글이 닿는
     자리에 있다.** 반려 위험이 생각보다 낮다는 뜻이다
 
+- **(반복 62에서 고쳤다, 배포 필요) 차단해도 그 사람의 댓글 알림은 그대로 왔다**
+  - 차단하면 앱 화면에서는 글과 댓글이 가려진다(`_blockedUserIds`로 거른다. 글 목록,
+    댓글 목록, 투표 화면 모두 거르는 것을 반복 62에서 확인했다)
+  - **그런데 알림은 그것을 몰랐다.** `onCommunityCommentCreated`가 차단 목록을 보지 않아,
+    차단한 사람이 내 글에 댓글을 달면 **알림 문서가 쌓이고 FCM 푸시까지 갔다**
+  - 가려 놓고 계속 울리면 차단이 반쪽이다. 애플 1.2가 요구하는 "괴롭히는 사람을 막는 수단"에
+    걸릴 수 있고, 무엇보다 사용자가 괴롭힘을 못 끊는다
+  - 고친 것: 알림을 저장·발송하기 **직전에** 받는 사람 문서의 `blockedUserIds`를 읽어
+    글쓴이가 들어 있으면 **건너뛴다**. 판단은 순수 함수 `blocksActor`로 갈라 두어
+    Firebase 없이 시험한다(`communityBlock.ts`, 시험 5개)
+  - 못 읽으면 **알리는 쪽**으로 둔다. 알림을 잃는 쪽이 더 나쁘고 그 읽기는 거의 실패하지 않는다
+  - **배포가 필요하다.** 위 '배포 필요'에 적었다
 - **UGC 콘텐츠 필터가 없다.** 신고(`community_report_actions.dart`)와
   차단(`block_user_usecase.dart`)은 있는데, 애플 1.2는 **거르는 수단**을 따로 요구한다.
   `functions/src/`에 금칙어를 거르는 코드가 없고 글이 그대로 올라간다.
@@ -815,10 +827,14 @@ env PATH=/usr/bin:/bin:/usr/sbin:/sbin xcodebuild -exportArchive \
 
 ## 배포 필요 (사용자가 직접)
 
-- **없다.** `onSubscriptionEvent`는 11-25 14:16 UTC에 나갔다(반복 2, 사용자가 지금
-  배포하라고 했다). 아래 '바뀐 것'에 확인한 값을 적었다
-- 다음에 `functions/`를 고치면 여기에 적는다. 배포 전 확인:
-  `cd functions && npm run build && npm run lint`
+- **하나 있다(반복 62): 차단한 사람의 댓글 알림을 막는 것.**
+  `functions/src/communityNotifications.ts`와 새 `functions/src/communityBlock.ts`
+  - 배포 명령: `npx -y firebase-tools@latest deploy --only functions:onCommunityCommentCreated --project parrokit-45126`
+  - 배포 전 확인은 이미 돌렸다: `npm run build` 통과, `npm run lint` 오류 0(경고 7은 전부터 있던 `any`),
+    `node --test` 12개 파일 전부 통과
+  - **급하지 않다.** 지금 커뮤니티에 활동이 없다(로그에 댓글 알림 0건). 다음에 서버를
+    고칠 일이 있으면 같이 내도 된다
+- `onSubscriptionEvent`는 11-25 14:16 UTC에 나갔다(반복 2, 사용자가 지금 배포하라고 했다)
 
 ---
 
@@ -2585,3 +2601,49 @@ ASC는 세션이 끊겨 못 본다(로그인하지 않는다). 로그는 반복 
 - ASC가 열려 있으면 잰다. 서버 로그를 다시 훑는다
 - 탈퇴와 짝이 되는 것 하나가 더 남았다: **차단·신고한 사람이 탈퇴하면** 그 기록
   (`blockedUserIds`, `reports`의 `targetAuthorId`)이 어떻게 되는지. 코드로 잴 수 있다
+
+## 반복 62 (2026-11-27 21:0x) — 끝
+
+차단 쪽을 보다 **알림이 차단을 모른다**는 것을 찾아 고쳤다. 그리고 **내가 오늘 낸 흠
+하나를 발견해 고쳤다** — 서버 시험 둘이 내가 지운 앱 파일을 읽고 있었다.
+
+### 1. (고쳤다, 배포 필요) 차단해도 그 사람의 댓글 알림은 그대로 왔다
+
+자세한 것은 4번 항목에 적었다. 요점:
+
+- 앱은 차단한 사람의 글·댓글을 **화면에서 거른다**(목록·댓글·투표 화면 모두 확인했다)
+- `onCommunityCommentCreated`는 차단 목록을 보지 않아 **알림 문서와 FCM 푸시가 그대로 갔다**
+- 알림을 저장·발송하기 직전에 받는 사람의 `blockedUserIds`를 보고 건너뛰게 했다.
+  판단은 `communityBlock.ts`의 순수 함수로 갈라 Firebase 없이 시험한다(시험 5개)
+- **배포가 필요하다.** '배포 필요'에 명령까지 적어 두었다. 급하지는 않다(커뮤니티 활동 0)
+
+### 2. (내가 낸 흠을 고쳤다) 서버 시험 둘이 내가 지운 앱 파일을 읽고 있었다
+
+**오늘 죽은 코드를 지우면서 서버 시험을 깨뜨렸다.** 이번에 `npm --test`를 돌려서야 알았다.
+
+- `coinGrant.test.mjs`의 "앱의 상품 표와 값이 같다"가
+  `lib/features/settings/more/data/coin_package.dart`를 읽었다 → 내가 지웠다(옛 결제 화면 묶음)
+- `levelReward.test.mjs`의 "앱의 보따리 표와 값이 같다"가
+  `lib/core/content/parrot_level.dart`를 읽었다 → 내가 지웠다(서버로 옮긴 옛 보상 계산)
+- 둘 다 **"앱과 서버의 표가 어긋나지 않는지"**를 지키던 시험이다. 앱 표가 없어졌으니
+  맞댈 상대가 사라졌다. 그래서 **뜻을 지키는 쪽으로 바꿨다**:
+  이제 **"앱에 표가 다시 생기지 않았는지"**를 본다(`existsSync`가 false여야 한다).
+  두 벌이 되면 한쪽만 고쳐 조용히 어긋난다 — 원래 막던 것이 그것이다
+- **남는 한계**: 충전 상품 표의 맞댈 상대는 이제 **RevenueCat 대시보드**다. 시험이 읽을 수
+  없으니 **손으로 확인해야 한다.** 값이 어긋나면 낸 돈과 받는 패롯이 달라진다
+- **교훈**: `flutter test`만 돌리면 이런 것을 못 잡는다. **앱 파일을 지우면
+  `functions/test`도 돌려야 한다**(`grep -r '\.dart"' functions/test`로 찾을 수 있다).
+  지금 서버 시험이 읽는 앱 파일은 `practice_reward.dart` 하나뿐이고 **그것은 살아 있다**
+
+### 3. 확인
+
+- `functions`: `npm run build` 통과, `npm run lint` **오류 0**(경고 7은 전부터 있던 `any`),
+  시험 **12개 파일 전부 통과**(fail 0)
+- `flutter analyze` 깨끗. Dart 코드는 이번 반복에 한 줄도 안 고쳤으므로 `flutter test`는
+  반복 60의 2,069개 통과가 그대로다
+
+### 반복 63에서 할 것
+
+- ASC가 열려 있으면 잰다. 서버 로그를 다시 훑는다
+- 차단이 **알림 말고 또 어디서 새는지** 본다: 투표 종료 알림(`onVoteEndNotification`),
+  답변 채택, 그리고 커뮤니티 밖(둘러보기 공유 문장의 글쓴이)

@@ -7,7 +7,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
-import {readFileSync} from "node:fs";
+import {existsSync, readFileSync} from "node:fs";
 
 const require = createRequire(import.meta.url);
 const {
@@ -42,15 +42,21 @@ test("레벨을 1~99로 끊는다", () => {
   assert.equal(levelOf(7.9), 7);
 });
 
-test("앱의 보따리 표와 값이 같다", () => {
-  const dart = readFileSync("../lib/core/content/parrot_level.dart", "utf8");
-  const found = {};
-  for (const m of dart.matchAll(/^\s*(\d+):\s*(\d+),/gm)) {
-    found[Number(m[1])] = Number(m[2]);
-  }
-  const server = {};
-  for (const [k, v] of Object.entries(LEVEL_REWARDS)) server[Number(k)] = v;
-  assert.deepEqual(found, server);
+// 전에는 앱에도 같은 보따리 표가 있어서 둘을 맞대어 봤다. 그 표
+// (lib/core/content/parrot_level.dart)는 서버로 옮긴 뒤 아무도 쓰지 않아
+// 2026-11-27에 지웠다(6차 반복 55 묶음). 이제 표는 **여기 하나뿐**이다.
+//
+// 그래서 맞댈 상대가 없어졌고, 대신 **앱에 표가 다시 생기지 않았는지**를 본다.
+// 두 벌이 되면 한쪽만 고쳐 조용히 어긋난다 — 그게 원래 이 시험이 막던 것이다.
+test("보따리 표는 서버에만 있다", () => {
+  assert.ok(Object.keys(LEVEL_REWARDS).length > 0, "서버 표가 비었다");
+
+  const appTable = "../lib/core/content/parrot_level.dart";
+  assert.equal(
+    existsSync(appTable),
+    false,
+    `${appTable}이 다시 생겼다. 표가 두 벌이 되면 한쪽만 고쳐 어긋난다`
+  );
 });
 
 // 장부 키가 구간으로 고정돼 있다(5차).

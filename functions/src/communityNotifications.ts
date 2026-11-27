@@ -4,6 +4,7 @@ import * as admin from "firebase-admin";
 import * as functions from "firebase-functions/v1";
 import {onSchedule} from "firebase-functions/v2/scheduler";
 import {shouldSendPush} from "./notificationPrefs";
+import {blocksActor} from "./communityBlock";
 import {
   buildCommentTitle,
   buildReplyTitle,
@@ -32,6 +33,34 @@ type NotificationPayload = {
   body: string;
   routePath: string;
 };
+
+/**
+ * 받는 사람이 댓글 쓴 사람을 차단했는지 문서를 읽어 본다(6차 반복 62).
+ *
+ * 판단은 `communityBlock.ts`의 [blocksActor]가 한다(Firebase 없이 시험하려고
+ * 갈라 두었다). 못 읽으면 **알린다**(false) — 알림을 잃는 쪽이 더 나쁘고 이
+ * 읽기는 거의 실패하지 않는다.
+ *
+ * @param {string} recipientId 알림을 받을 사람.
+ * @param {string} actorId 댓글을 쓴 사람.
+ * @return {Promise<boolean>} 차단해 두었으면 true.
+ */
+async function recipientBlockedActor(
+  recipientId: string,
+  actorId: string
+): Promise<boolean> {
+  try {
+    const snap = await db.collection("users").doc(recipientId).get();
+    return blocksActor(snap.get("blockedUserIds"), actorId);
+  } catch (error) {
+    console.warn(
+      "[CommunityNotification] 차단 목록을 읽지 못해 그대로 알린다",
+      recipientId,
+      error
+    );
+    return false;
+  }
+}
 
 export const onCommunityCommentCreated = functions
   .region("asia-northeast3")
@@ -109,6 +138,10 @@ export const onCommunityCommentCreated = functions
 
     await Promise.all(
       Array.from(recipientMap.values()).map(async (payload) => {
+        // 차단한 사람의 댓글은 화면에서 가려진다. 알림만 오면 차단이 반쪽이다.
+        if (await recipientBlockedActor(payload.recipientUserId, authorId)) {
+          return;
+        }
         await saveNotification(payload);
         await safeSendPushNotification(payload);
       }),
