@@ -3,6 +3,7 @@ import 'package:parrokit/data/models/post.dart';
 import 'package:parrokit/features/community/shell/data/repositories/community_repository.dart';
 import 'package:parrokit/features/community/shell/data/services/community_image_service.dart';
 import 'package:parrokit/features/community/shell/domain/validators/post_validator.dart';
+import 'package:parrokit/features/community/question/domain/question_post_id.dart';
 
 class AddQuestionUseCase {
   final CommunityRepository _repository;
@@ -22,6 +23,13 @@ class AddQuestionUseCase {
     List<String> tags = const [],
     List<File> imageFiles = const [],
     void Function(int current, int total, double progress)? onImageProgress,
+
+    /// 글 id. 서버가 장부 키(`question_{id}`)로 쓴다(6차 반복 55).
+    ///
+    /// **부르는 쪽이 만들어 넘긴다.** 여기서 만들면 다시 누를 때마다 값이
+    /// 달라져, 시간 초과로 끊겼는데 서버에서는 이미 올라간 경우 크래커가
+    /// 두 번 깎이고 질문이 둘 올라간다. 규칙은 [QuestionPostId]에 있다.
+    String? postId,
   }) async {
     PostValidator.validateForCreate(
       title: title,
@@ -30,7 +38,7 @@ class AddQuestionUseCase {
       tags: tags,
     );
 
-    final String postId = _repository.generatePostId();
+    final String newPostId = postId ?? _repository.generatePostId();
 
     List<String> uploadedUrls = [];
     for (int i = 0; i < imageFiles.length; i++) {
@@ -38,7 +46,7 @@ class AddQuestionUseCase {
       final url = await _imageService.uploadImageToStorage(
         file,
         userId: authorId,
-        postId: postId,
+        postId: newPostId,
         onProgress: (progress) {
           if (onImageProgress != null) {
             onImageProgress(i + 1, imageFiles.length, progress);
@@ -51,7 +59,7 @@ class AddQuestionUseCase {
     }
 
     final newPost = Post(
-      id: postId,
+      id: newPostId,
       postType: 'question',
       category: category,
       title: title,

@@ -13,6 +13,10 @@ extension CommunityProviderQuestion on CommunityProvider {
     List<String> tags = const [],
     List<File> imageFiles = const [],
     void Function(int current, int total, double progress)? onImageProgress,
+
+    /// 글 id. 다시 눌러도 크래커가 두 번 깎이지 않게 **화면이 만들어 넘긴다**
+    /// (6차 반복 55, `QuestionPostId`).
+    String? postId,
   }) async {
     _isLoading = true;
     _errorMessage = null;
@@ -31,6 +35,7 @@ extension CommunityProviderQuestion on CommunityProvider {
         tags: tags,
         imageFiles: imageFiles,
         onImageProgress: onImageProgress,
+        postId: postId,
       );
 
       _isLoading = false;

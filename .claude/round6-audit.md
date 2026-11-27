@@ -575,8 +575,12 @@ env PATH=/usr/bin:/bin:/usr/sbin:/sbin xcodebuild -exportArchive \
   키가 있고 `ledgerExists`로 한 번 더 막는다**
   - 채택 보상: `accept_{postId}` + `ledgerExists` 검사
   - 만료 환불: `question_expired_{postId}` + `ledgerExists` 검사
-  - 질문 등록(차감): `question_{postId}`. 게다가 `postId`를 **앱이 정해서 보내고**
-    서버가 `existing.exists`면 `already-exists`로 막는다. 다시 눌러도 두 번 안 깎인다
+  - 질문 등록(차감): `question_{postId}`. `postId`를 **앱이 정해서 보내고**
+    서버가 `existing.exists`면 `already-exists`로 막는다
+    - **정정(반복 55): "다시 눌러도 두 번 안 깎인다"는 틀렸다.** 앱이 등록을 누를 때마다
+      **새 postId를 만들었다**(`AddQuestionUseCase`가 `generatePostId()`를 불렀다).
+      그러면 키가 매번 달라져 서버의 멱등 장치가 아무 일도 안 한다 — **환전과 똑같은 꼴**이다.
+      반복 55에서 고쳤다
 - **'환불 회수가 잔액보다 많을 때'** — 음수로 안 간다.
   `coinGrant.ts`의 `revokeRefundedParrots`가
   `take = Math.min(refund.coins, Math.max(0, own))`로 자르고, 모자라면
@@ -1699,6 +1703,11 @@ Automatically release this version after ...      checked: false
 ## 반복 46 (2026-11-26 18:1x) — 끝
 
 환전과 **같은 꼴이 더 있는지** 다른 길을 다 훑었다. **없다. 고칠 것 없다.**
+
+> **정정(반복 55)**: 하나 있었다. **질문 등록**이다. 이 표는 서버 `requestIdOf`를 쓰는
+> 네 길(환전·몫·보상·자막)만 봤는데, 질문 등록은 `requestId`가 아니라 **`postId`를 장부
+> 키로 쓴다**. 그래서 이 훑기에서 빠졌다. 반복 55에서 고쳤다.
+
 다만 헷갈리기 쉬운 자리라 **왜 다른지**를 적어 둔다 — 안 그러면 나중에 똑같이
 "고치다" 망가뜨린다.
 
@@ -2146,3 +2155,53 @@ ASC는 여전히 세션이 끊겨 못 본다(로그인하지 않는다).
 - 이제 Crashlytics에 '돈 낸 사람이 잠겼다'가 올라올 수 있다. **그 기록이 실제로 보이는지는
   사용자가 콘솔을 열어야 안다** — 돌아오시면 함께 본다
 - 서버 로그를 다시 훑는다
+
+## 반복 55 (2026-11-27 17:3x) — 끝
+
+**환전과 똑같은 결함을 하나 더 찾아 고쳤다.** 반복 46이 "같은 꼴은 없다"고 적었는데,
+그 훑기가 `requestId`를 쓰는 네 길만 봤다. **질문 등록은 `postId`를 장부 키로 써서
+빠져 있었다.**
+
+### 1. (고쳤다) 질문 등록을 다시 누르면 크래커가 두 번 깎였다
+
+- 서버 `createQuestion`은 앱이 보낸 글 id로 멱등을 잡는다:
+  `const postId = document.id` → `existing.exists`면 `already-exists` →
+  장부 키 `question_${postId}`(`functions/src/questions.ts`)
+- **그런데 앱이 누를 때마다 새 id를 만들었다.** `AddQuestionUseCase.execute`가
+  안에서 `_repository.generatePostId()`를 불렀다(Firestore 무작위 20자)
+- 터지는 모양: 등록을 눌렀는데 `shortCallTimeout`(15초)에 걸린다 → **서버에서는 이미 글이
+  올라가고 크래커가 깎였다** → 화면은 실패로 보이고 `_isSubmitting`이 풀려 **다시 누를 수
+  있다** → 새 id로 가서 **크래커가 또 깎이고 질문이 둘 올라간다**
+- 크기: 환전보다 **나쁘다.** 환전은 자기 크래커를 자기 패롯으로 바꾸는 것이었지만,
+  이것은 **크래커가 실제로 줄고**(걸린 크래커는 채택이나 만료까지 묶인다) 질문이 둘 올라간다.
+  기본값이 100크래커다
+- 고친 것: `QuestionPostId`(`features/community/question/domain/question_post_id.dart`)를
+  두고 **화면이 들고 있다가** 넘긴다. 제목·본문·걸 크래커가 같으면 같은 id를 다시 쓰고,
+  올라가면 비운다. `ExchangeRequestId`와 **같은 꼴**이다(반복 44·45)
+  - 꿰맨 길: `question_write_screen.dart` → `community_provider_question.dart` →
+    `add_question_usecase.dart`. 유즈케이스는 `postId ?? _repository.generatePostId()`라
+    **다른 부르는 쪽(일반 글)은 하나도 안 바뀐다**
+- 시험 8개(`test/features/community/question_post_id_test.dart`): 규칙 5개와 자리 지킴 3개.
+  Firestore 문서 id로 쓸 수 있는 모양인지, 가짜 글 앞머리(`debug-fake-`)와 겹치지 않는지도 본다
+- `flutter analyze` 깨끗, `flutter test` **2,061개 통과**
+- **기기에서 내 보지는 않았다.** 15초 시간 초과를 일부러 만들 길이 없다
+
+### 2. 고친 뒤에 남는 것 (적어 두기만 한다)
+
+다시 눌렀을 때 서버가 `already-exists`를 던진다. 그래서 화면은 **"이미 등록된 질문입니다"**
+라는 실패 메시지를 보여 주고 화면을 닫지 않는다. **크래커는 두 번 깎이지 않는다**(고친 목적).
+다만 사용자는 '올라갔다'는 말을 못 듣는다 — 닫고 목록을 보면 자기 질문이 있다.
+`already-exists`를 성공으로 보고 화면을 닫는 것이 더 낫지만, 그건 글귀·흐름이라
+6차에서는 하지 않는다. 다음 판 거리로 적어 둔다.
+
+### 3. 답변 채택은 같은 결함이 없다
+
+`acceptAnswer`는 **이미 있는 `postId`와 `commentId`를 보낸다.** 다시 눌러도 같은 값이고,
+서버 장부 키가 `accept_{postId}`라 `ledgerExists`가 막는다. 고칠 것 없다.
+
+### 반복 56에서 할 것
+
+- ASC가 열려 있으면 잰다
+- **`requestId`도 `postId`도 아닌 다른 멱등 키가 더 있는지** 본다. 반복 46과 55가
+  각각 한 쪽만 봤으므로, `applyLedger`·`writeWallet`을 부르는 **열다섯 자리의 키를
+  하나씩** 짚어 '그 값을 앱이 다시 눌렀을 때 같게 보내는가'를 따진다

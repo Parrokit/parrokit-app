@@ -23,6 +23,7 @@ import 'package:parrokit/core/shared/theme/app_tokens.dart';
 import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
 import 'package:parrokit/core/shared/theme/app_radius.dart';
 import 'package:parrokit/features/community/shared/presentation/community_error_text.dart';
+import 'package:parrokit/features/community/question/domain/question_post_id.dart';
 
 class QuestionWriteScreen extends StatefulWidget {
   const QuestionWriteScreen({super.key});
@@ -37,6 +38,10 @@ class _QuestionWriteScreenState extends State<QuestionWriteScreen> {
   // ─────────────────────────────────────────────────────────────────
   final TextEditingController _titleController = TextEditingController();
   final TextEditingController _contentController = TextEditingController();
+
+  /// 다시 눌러도 크래커가 두 번 깎이지 않게 같은 글 id를 다시 쓴다
+  /// (6차 반복 55). 규칙은 [QuestionPostId]에 있고 시험도 거기 붙어 있다.
+  final _postId = QuestionPostId();
 
   int _rewardCrackers = 100;
   int _deadlineDays = 3;
@@ -82,9 +87,16 @@ class _QuestionWriteScreenState extends State<QuestionWriteScreen> {
     setState(() => _isSubmitting = true);
 
     final commProvider = context.read<CommunityProvider>();
+    final title = _titleController.text.trim();
+    final content = _contentController.text.trim();
     final success = await commProvider.addQuestion(
-      title: _titleController.text.trim(),
-      content: _contentController.text.trim(),
+      title: title,
+      content: content,
+      postId: _postId.of(
+        title: title,
+        content: content,
+        rewardCrackers: _rewardCrackers,
+      ),
       category: 'Q&A', // 기본 카테고리
       authorId: user.id,
       authorNickname: user.displayName ?? '익명',
@@ -97,6 +109,8 @@ class _QuestionWriteScreenState extends State<QuestionWriteScreen> {
     setState(() => _isSubmitting = false);
 
     if (success) {
+      // 올라갔으니 다음 질문은 새 id로 간다.
+      _postId.clear();
       // 잔액은 **서버가 이미 깎았다**(functions/src/questions.ts). 여기서
       // 또 쓰면 서버 호출 전에 읽은 옛 값으로 사용자 문서를 통째로
       // 덮어써, 그 사이 들어온 연습 보상·광고 보상이 날아간다(5차 568).
