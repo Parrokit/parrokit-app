@@ -284,3 +284,17 @@
 4. `idle_bird_preview.dart` + `rive` + `idle_bird.riv` — 의존성이 빠지므로 **기기에서 빌드를 확인**해야 한다
 5. 크래커 직접 쓰기 사슬(라) — 돈이 걸린 자리의 죽은 쓰기라 없애 두는 편이 낫다
 6. 나·다의 낱개 이름들은 급하지 않다
+
+## 끝난 상태 (2026-11-27)
+
+- 브랜치 `refactor/careful-cleanup`에 커밋 여섯(노트 셋, 코드 셋). `dev`는 그대로다. 푸시하지 않았다
+- 버전은 `2.0.0+130` 그대로. `functions/`, `firestore.rules`, `pubspec.yaml`, `pubspec.lock`은 안 건드렸다
+- 검증: 코드 커밋마다 `flutter analyze` 깨끗, `flutter test` 통과. 마지막 코드 커밋(`97bf52da`)에서 **2,050개 통과**
+  (시작할 때 2,039개 + 새 시험 11개). 그 뒤 커밋은 이 노트뿐이다
+- **기기에서는 돌려 보지 않았다.** 시뮬레이터를 쓰지 않기로 했기 때문이다. 바뀐 세 가지는 모두 시험으로 묶었지만,
+  챗봇·따라 말하기·환전·몫 사기를 눌러 본 것은 아니다
+- 사용자의 커밋 안 된 작업(둥지 앵무새 GIF 등)은 고치지도 올리지도 않았다
+- 합치려면: `git checkout dev` 뒤 `git merge refactor/careful-cleanup`. `dev`가 그 사이 안 움직였으면 그대로 앞으로 감긴다
+- 버리려면: `git branch -D refactor/careful-cleanup`
+- 남은 결정: 죽은 코드 후보(위 4번)를 지울지. 승인 전에는 지우지 않는다
+
