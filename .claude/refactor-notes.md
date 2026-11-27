@@ -138,3 +138,149 @@
 - 손대지 않은 것: TTS(`tts_remote_data_source.dart`)와 자막(`remote_caption_draft_service.dart`)은 `Uuid().v4()`를 쓴다.
   그 꼴(36자, 16진수와 `-`)도 서버가 받는다. 자막 쪽 id는 저장 경로에도 들어가서 그대로 뒀다
 
+### 4. 죽은 코드 후보 (**하나도 지우지 않았다**)
+
+저장소의 `dead-code-cleanup` 스킬대로 했다. 스킬 규칙: 사용자 승인 없이 지우지 않는다.
+
+**찾은 방법**
+
+1. 스킬의 방법: `unreachable_from_main` 린트 → **0건**. 억제해 둔 곳은 하나
+   (`firebase_messaging_service.dart`, 스킬에 적힌 알려진 오탐)
+   - 이 린트는 `main`이 있는 파일 안의 선언만 본다. 그래서 0건이 '죽은 코드가 없다'는 뜻은 아니다
+2. 보탠 방법 가: `lib/main.dart`에서 `import`·`export`·`part`를 따라가 **닿지 않는 파일**을 찾았다
+   (조건부 import의 뒤쪽 경로도 따라갔다). 각 파일을 파일 이름과 선언 이름으로 `lib`·`test` 전체에서 다시 찾아 봤다
+3. 보탠 방법 나: 닿는 파일 안에서, **이름이 `lib`·`test` 전체에 딱 한 번(선언)만 나오는** 선언을 찾았다
+   (주석과 문자열 안의 이름도 쓰임으로 쳤다. 그래서 놓칠 수는 있어도 잘못 짚을 일은 적다)
+4. 보탠 방법 다: `lib`에는 선언뿐이고 `test`에서만 쓰이는 이름
+
+**한계**: 나·다는 최상위 선언과 클래스 바로 아래 멤버만 본다. 죽은 코드끼리 서로 부르는 사슬은 못 잡는다
+(아래 '손으로 찾은 사슬'이 그런 것). `_`로 시작하는 이름은 analyzer가 이미 보므로 뺐다.
+
+#### 가. `main`에서 닿지 않는 파일 25개, 1,886줄
+
+- **옛 결제 화면 묶음 — 지금 사는 화면은 `store_paywall.dart`다**
+  - `lib/features/settings/more/presentation/sections/payment_section.dart` (180줄)
+  - `lib/features/settings/more/presentation/sections/coin_store_section.dart` (104줄)
+  - `lib/features/settings/more/presentation/sections/coin_purchase_text.dart` (27줄) — `test`에서만 끌어 쓴다
+  - `lib/features/settings/more/presentation/widgets/coin_package_card.dart` (128줄)
+  - `lib/features/settings/more/data/coin_package.dart` (64줄)
+  - `lib/features/settings/more/presentation/widgets/section_title.dart` (16줄)
+  - `lib/features/settings/more/presentation/widgets/premium_dialog.dart` (167줄)
+- **옛 OpenAI 직접 호출 묶음 — 자막은 지금 서버 함수가 만든다**
+  - `lib/features/content-studio/captioning/data/adapters/openai_asr_base.dart` (219줄)
+  - `lib/features/content-studio/captioning/data/constants/openai_constants.dart` (27줄)
+  - `lib/features/content-studio/captioning/data/ports/asr_port.dart` (43줄)
+  - `lib/features/content-studio/captioning/data/ports/llm_port.dart` (20줄)
+- **옛 대시보드 조각**
+  - `lib/features/home/dashboard/presentation/sections/header_section.dart` (164줄)
+  - `lib/features/home/dashboard/presentation/widgets/gradient_icon.dart` (38줄)
+  - `lib/features/home/dashboard/presentation/widgets/character_info_sheet.dart` (168줄)
+  - `lib/features/home/dashboard/presentation/widgets/idle_bird_preview.dart` (73줄)
+  - `lib/features/home/dashboard/presentation/widgets/quick_action_button.dart` (78줄)
+- **서버로 옮긴 뒤 남은 보상 계산 — 시험만 붙들고 있다**
+  - `lib/core/content/parrot_level.dart` (88줄) — `test`에서만 끌어 쓴다
+  - `lib/core/content/practice_reward_store.dart` (93줄) — `test`에서만 끌어 쓴다
+- **아무도 안 쓰는 작은 위젯·자료**
+  - `lib/features/content-studio/captioning/presentation/widgets/card_container.dart` (22줄)
+  - `lib/features/content-studio/captioning/presentation/widgets/hairline_divider.dart` (11줄)
+  - `lib/features/content-studio/captioning/presentation/widgets/section_title.dart` (14줄)
+  - `lib/features/settings/more/presentation/widgets/hairline_divider.dart` (11줄)
+  - `lib/features/settings/more/presentation/widgets/dropdown_tile.dart` (53줄)
+  - `lib/features/settings/more/presentation/widgets/switch_tile.dart` (53줄)
+  - `lib/features/settings/more/data/avatar_presets.dart` (25줄)
+
+교차검증에서 본 것
+
+- 스물다섯 모두 닿는 파일에서 `import`하는 곳이 없다. 선언 이름을 바깥에서 쓰는 곳도
+  서로(닿지 않는 파일끼리)뿐이거나 같은 이름의 다른 클래스다
+  - `CardContainer`는 같은 이름이 둘이다. `settings/more/.../widgets/card_container.dart`는 **쓰인다**
+    (`storage_cache_management_screen.dart`). 후보는 `captioning` 쪽 것뿐이다
+  - `HairlineDivider`·`SectionTitle`은 두 벌 다 후보다
+  - `practice_reward.dart`가 `PracticeRewardStore`를 말하는 곳은 주석 한 줄이다
+- 파일 내용을 글자로 읽는 시험이 붙어 있어서, 지우면 **시험도 같이 고쳐야** 한다
+  - `test/features/settings/coin_purchase_text_test.dart` → `payment_section.dart`, `coin_store_section.dart`, `coin_purchase_text.dart`
+  - `test/features/settings/app_settings_rows_test.dart` → `switch_tile.dart`
+  - `test/core/content/parrot_level_test.dart` → `parrot_level.dart`
+  - `test/core/content/practice_reward_test.dart`, `practice_reward_wiring_test.dart` → `practice_reward_store.dart`
+- `payment_section.dart`는 11-25, `coin_store_section.dart`는 11-23에도 고쳐졌다. **안 쓰는 화면을 계속 손보고 있었다**
+- 딸려 있는 것(이번에 손대지 않는다. 의존성과 `pubspec.yaml`이라서)
+  - **`rive` 패키지**를 쓰는 곳이 `idle_bird_preview.dart` 하나뿐이다. 그 파일을 지우면 `rive`와
+    `assets/characters/idle_bird/idle_bird.riv`(118KB)도 뺄 수 있다. `rive`는 네이티브 런타임을 달고 와서 앱 크기가 준다.
+    줄어드는 크기는 **재지 않았다**
+  - `http_parser`를 쓰는 곳이 `openai_asr_base.dart` 하나뿐이다
+- `openai_*` 파일에 박힌 키는 없다. 키는 생성자로 받게 돼 있고, 만드는 곳이 없다
+
+#### 나. 닿는 파일 안, 이름이 한 번만 나오는 선언 65개
+
+- `lib/core/app/router/app_routes.dart`: `recomResult`(30줄), `paymentSuccess`(47줄), `paymentFail`(48줄), `paymentPath`(104줄), `paymentSuccessPath`(105줄), `paymentFailPath`(106줄)
+- `lib/core/content/example_credits.dart`: `assistCreditBoughtMessage`(71줄), `exampleCreditBoughtMessage`(86줄)
+- `lib/core/content/practice_goal_text.dart`: `wordReviewCountUnit`(48줄)
+- `lib/core/content/progress_transfer.dart`: `progressKeyPrefixes`(55줄)
+- `lib/core/domain/collection_clip/data/utils/clip_path_utils.dart`: `extensionOf`(108줄)
+- `lib/core/infrastructure/repositories/user_repository.dart`: `getUserById`(85줄)
+- `lib/core/infrastructure/services/backup_service.dart`: `pad2`(814줄)
+- `lib/core/infrastructure/services/firebase/firebase_user_service.dart`: `getUserMeta`(61줄), `syncUnreadNotificationCount`(244줄), `loadUserDocumentByNickname`(340줄)
+- `lib/core/shared/theme/app_colors.dart`: `accountCardGradient`(156줄), `accountCardGradientDark`(166줄)
+- `lib/core/shared/theme/app_spacing.dart`: `pagePadding`(39줄), `itemGap`(48줄), `inlineGap`(51줄), `lineGap`(54줄)
+- `lib/core/shared/theme/app_tokens.dart`: `shadowCard`(223줄), `shadowPopup`(226줄), `shadowDialog`(229줄), `shadowBottomSheet`(232줄), `homeTokens`(619줄)
+- `lib/core/shared/utils/optional_field_label.dart`: `makeSentenceLabel`(14줄)
+- `lib/core/state/provider/clip_activity_provider.dart`: `markHeaderIntroShown`(61줄), `invalidateThumb`(107줄)
+- `lib/core/state/provider/clip_provider.dart`: `refreshServerStorageUsage`(246줄), `googleDriveLinkMessage`(294줄), `googleDriveLinkError`(295줄), `shouldShowGoogleDriveLinkBanner`(296줄), `hasSelectedClips`(299줄), `isClipSelected`(301줄), `toggleCollectionMenu`(600줄)
+- `lib/data/local/dao/collections_dao.dart`: `watchAll`(20줄)
+- `lib/data/local/prefs/intro_prefs.dart`: `markAsSeen`(26줄)
+- `lib/features/collection/clip/export/data/subtitle_burn_service.dart`: `clearWorkDir`(126줄), `enableLogs`(137줄)
+- `lib/features/collection/clip/export/presentation/subtitle_export_sheet.dart`: `subtitleExportBody`(18줄)
+- `lib/features/collection/clip/player/domain/player_state.dart`: `defaultRate`(26줄), `minRate`(27줄), `maxRate`(28줄)
+- `lib/features/collection/clip/player/presentation/view_model/audio_mode_mixin.dart`: `toggleAudioOnlyMode`(45줄)
+- `lib/features/collection/clip/shorts/presentation/providers/shorts_provider.dart`: `toggleAutoNext`(62줄)
+- `lib/features/collection/library/presentation/providers/tag_filter_provider.dart`: `imageProviderFor`(58줄), `toggleTag`(68줄)
+- `lib/features/content-studio/captioning/data/constants/edit_strings.dart`: `addTagButtonLabel`(30줄), `clearAllTagsButtonLabel`(36줄), `segmentsSectionTitle`(39줄), `addSegmentButtonLabel`(63줄), `removeSegmentButtonLabel`(64줄), `segmentCardTitle`(67줄), `pronLabel`(68줄), `pronHint`(69줄), `originalLabel`(70줄), `originalHint`(71줄), `koLabel`(72줄), `koHint`(73줄)
+- `lib/features/content-studio/captioning/presentation/providers/captioning_provider.dart`: `saveState`(106줄), `sttProgressText`(122줄)
+- `lib/features/content-studio/tts/domain/models/tts_language.dart`: `getLanguageByMlKitCode`(64줄)
+- `lib/features/home/dashboard/presentation/widgets/study_trend_chart.dart`: `studyTrendHint`(94줄)
+
+눈에 띄는 것
+
+- `app_routes.dart`의 `paymentSuccess`·`paymentFail`·`paymentPath`·`paymentSuccessPath`·`paymentFailPath`: 옛 결제 화면의 길
+- `edit_strings.dart`의 글귀 12개, `app_spacing.dart`·`app_tokens.dart`·`app_colors.dart`의 값 11개: 안 쓰는 상수
+- `clip_provider.dart`의 `googleDriveLink*` 셋과 `hasSelectedClips`·`isClipSelected`·`toggleCollectionMenu`: 화면에서 안 읽는다
+- `firebase_user_service.dart`의 `getUserMeta`·`syncUnreadNotificationCount`·`loadUserDocumentByNickname`,
+  `user_repository.dart`의 `getUserById`
+
+#### 다. `lib`에는 선언뿐이고 `test`에서만 쓰이는 이름 27개
+
+시험이 붙들고 있으니 '죽었다'고 단정하지 않는다. 앱이 안 쓰는 것만 확실하다.
+
+- `lib/core/content/my_word_store.dart`: `updateExample`(577줄), `findSameOrBaseForm`(649줄), `synonymInputText`(738줄)
+- `lib/core/content/practice_reminder.dart`: `orderReminderLines`(372줄), `pickReminderLines`(440줄)
+- `lib/core/content/practice_reward.dart`: `rewardDailyCapFor`(51줄), `rewardRollExpected`(74줄) ← `tool/reward_forecast.dart`가 쓴다, `parrotsPerMonth`(319줄) ← `tool/reward_forecast.dart`가 쓴다, `rewardForecast`(323줄) ← `tool/reward_forecast.dart`가 쓴다, `practiceRewardShortInvite`(358줄), `practiceRewardInvite`(361줄), `practiceRewardCapSummary`(374줄)
+- `lib/core/content/sentence_activity_store.dart`: `incrementParrotSpeak`(284줄)
+- `lib/core/content/sentence_mastery.dart`: `needsReview`(101줄)
+- `lib/core/content/speaking_xp.dart`: `xpProgressText`(39줄), `addSpeakingXp`(46줄)
+- `lib/core/domain/collection_clip/data/services/storage_quota_service.dart`: `isUnknown`(35줄)
+- `lib/core/infrastructure/services/firebase/firebase_user_service.dart`: `deleteUserDocument`(300줄), `releaseNickname`(323줄)
+- `lib/core/shared/utils/action_failed_text.dart`: `retryLaterSuffix`(32줄), `cannotUndoMessage`(67줄)
+- `lib/core/shared/utils/optional_field_label.dart`: `pronunciationOptionalLabel`(7줄)
+- `lib/features/collection/shell/presentation/widgets/word_collection_preview.dart`: `wordAssistUsageLabel`(2394줄)
+- `lib/features/content-studio/captioning/data/services/file_staging_service.dart`: `sweepOld`(143줄)
+- `lib/features/content-studio/captioning/domain/utils/timecode_service.dart`: `mmssmmm`(14줄)
+- `lib/features/content-studio/chat-bot/presentation/chat_bot_provider.dart`: `remainingChatsToday`(45줄)
+- `lib/features/settings/shared/store_badges.dart`: `storeBadges`(88줄)
+
+#### 라. 손으로 찾은 사슬 (나·다로는 안 잡힌다)
+
+- **크래커를 앱이 직접 쓰는 길**: `UserProvider.addCrackers`(`user_provider.dart` 101줄) →
+  `UserRepository.addCrackers`(`user_repository.dart` 427줄) → `FirebaseUserService.addCrackers`(`firebase_user_service.dart` 97줄).
+  맨 위를 부르는 곳이 없다. 연습 보상이 서버(`grantPracticeReward`)로 옮겨 간 뒤 남은 것이고, 규칙이 막는 쓰기다
+- `AppUser.addParrots`·`addCrackers`·`addCoins`(`lib/data/models/user.dart` 55~64줄): 부르는 곳이 없다
+- 쓰이는 것(후보 아님): `UserProvider.addCoins` → `UserRepository.addCoins` → `FirebaseUserService.addParrots`.
+  `ad_reward_button.dart` 180줄이 부른다(debug 빌드의 광고 보상 길)
+
+#### 지운다면 권하는 순서
+
+1. 시험이 안 붙은 작은 위젯·옛 대시보드 조각(가의 3·5번 묶음에서 `switch_tile.dart`만 빼고) — 지우고 `flutter analyze`만 보면 된다
+2. 옛 결제 화면 묶음 + `app_routes.dart`의 payment 길 + `coin_purchase_text_test.dart` 손보기
+3. 옛 OpenAI 묶음 + `http_parser`
+4. `idle_bird_preview.dart` + `rive` + `idle_bird.riv` — 의존성이 빠지므로 **기기에서 빌드를 확인**해야 한다
+5. 크래커 직접 쓰기 사슬(라) — 돈이 걸린 자리의 죽은 쓰기라 없애 두는 편이 낫다
+6. 나·다의 낱개 이름들은 급하지 않다
