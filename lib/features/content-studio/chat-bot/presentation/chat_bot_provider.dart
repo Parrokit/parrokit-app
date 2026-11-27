@@ -206,7 +206,7 @@ class ChatBotProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      debugPrint(
+      AppLogger.d(
           '[Chatbot][Provider] Calling sendMessageUseCase text=$text chatbotMode=$_chatbotMode');
       // AI 응답 호출 (대화 히스토리, 모델 정보, 챗봇 모드 포함)
       final aiResponse = await _sendMessageUseCase.call(
@@ -227,17 +227,17 @@ class ChatBotProvider extends ChangeNotifier {
         final targetMode = aiResponse.actionData!['targetMode'] as String?;
         if (targetMode != null) {
           _chatbotMode = targetMode;
-          debugPrint(
+          AppLogger.d(
               '[Chatbot][Provider] Mode changed dynamically targetMode=$_chatbotMode');
         }
       }
 
-      debugPrint(
+      AppLogger.d(
           '[Chatbot][Provider] AI Response actionType=${aiResponse.actionType} actionData=${aiResponse.actionData}');
 
       if (aiResponse.actionType == 'ask_routing') {
         _hasPendingRouting = true;
-        debugPrint(
+        AppLogger.d(
             '[Chatbot][Provider] Routing action pending flag set to true');
       } else if (aiResponse.actionType == 'script_recommendation' &&
           aiResponse.actionData != null) {
@@ -251,17 +251,17 @@ class ChatBotProvider extends ChangeNotifier {
             aiResponse.actionData!['text'].toString()
           ];
         }
-        debugPrint(
+        AppLogger.d(
             '[Chatbot][Provider] Script recommendation pending: $_pendingScriptRecommendations');
       } else if (aiResponse.actionType == 'video_prompt_recommendation' &&
           aiResponse.actionData != null) {
         _pendingVideoRecommendations =
             _extractVideoRecommendations(aiResponse.actionData!);
-        debugPrint(
+        AppLogger.d(
             '[Chatbot][Provider] Video recommendations pending: $_pendingVideoRecommendations');
       }
 
-      debugPrint(
+      AppLogger.d(
           '[Chatbot][Provider] Send message success replyLength=${aiResponse.text.length} actionType=${aiResponse.actionType}');
       _messages.insert(0, aiResponse.copyWith(chatbotMode: _chatbotMode));
     } catch (e) {

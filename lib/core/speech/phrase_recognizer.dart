@@ -46,7 +46,7 @@ class SpeechToTextRecognizer implements PhraseRecognizer {
     if (!_ready) {
       _ready = await _speech.initialize(
         onStatus: (status) {
-          debugPrint('[stt] status: $status');
+          AppLogger.d('[stt] status: $status');
           if (status == 'done' || status == 'notListening') _onDone?.call(null);
         },
         onError: (error) {
@@ -56,12 +56,12 @@ class SpeechToTextRecognizer implements PhraseRecognizer {
         },
       );
     }
-    debugPrint('[stt] initialize: $_ready, locale: $localeId');
+    AppLogger.d('[stt] initialize: $_ready, locale: $localeId');
     if (!_ready) return false;
     await _prepareAudioSession();
     await _speech.listen(
       onResult: (result) {
-        debugPrint(
+        AppLogger.d(
             '[stt] heard${result.finalResult ? ' (final)' : ''}: "${result.recognizedWords}"');
         onResult(result.recognizedWords);
       },
@@ -91,7 +91,7 @@ class SpeechToTextRecognizer implements PhraseRecognizer {
                 AVAudioSessionCategoryOptions.allowBluetooth,
         avAudioSessionMode: AVAudioSessionMode.defaultMode,
       ));
-      debugPrint('[stt] audio session: playAndRecord');
+      AppLogger.d('[stt] audio session: playAndRecord');
     } catch (e) {
       AppLogger.w('[stt] 오디오 세션 설정 실패: $e');
     }
@@ -105,7 +105,7 @@ class SpeechToTextRecognizer implements PhraseRecognizer {
       return;
     }
     _lastLevelLog = now;
-    debugPrint('[stt] level: ${level.toStringAsFixed(1)}');
+    AppLogger.d('[stt] level: ${level.toStringAsFixed(1)}');
   }
 
   @override

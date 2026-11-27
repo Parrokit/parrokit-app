@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:parrokit/core/shared/utils/app_logger.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// 따라 말하기 한 번의 시도 기록.
@@ -100,7 +101,7 @@ class PracticeLogStore {
       _key(accountId),
       jsonEncode([for (final a in trimmed) a.toJson()]),
     );
-    debugPrint('[practice] ${attempt.sentenceId} '
+    AppLogger.d('[practice] ${attempt.sentenceId} '
         'score=${attempt.score?.toStringAsFixed(2) ?? '-'} '
         'success=${attempt.success} manual=${attempt.manual} '
         'duration=${attempt.durationMs}ms heard="${attempt.heard}"');

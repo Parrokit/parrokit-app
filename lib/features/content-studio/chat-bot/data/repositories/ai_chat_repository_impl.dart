@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart';
+import 'package:parrokit/core/shared/utils/app_logger.dart';
 import '../../domain/entities/ai_chat_message.dart';
 import '../../domain/repositories/ai_chat_repository.dart';
 import '../data_sources/ai_chat_remote_data_source.dart';
@@ -12,7 +12,7 @@ class AiChatRepositoryImpl implements AiChatRepository {
   Future<AiChatMessage> sendMessage(String text, List<AiChatMessage> history,
       String model, String chatbotMode) async {
     try {
-      debugPrint(
+      AppLogger.d(
           '[Chatbot][Repository] Sending message chatbotMode=$chatbotMode model=$model');
       final response =
           await remoteDataSource.sendMessage(text, history, model, chatbotMode);
@@ -32,11 +32,11 @@ class AiChatRepositoryImpl implements AiChatRepository {
         dailyLimit: (response['dailyLimit'] as num?)?.toInt(),
       );
 
-      debugPrint(
+      AppLogger.d(
           '[Chatbot][Repository] Message sent success actionType=${message.actionType}');
       return message;
     } catch (e) {
-      debugPrint('[Chatbot][Repository] Failed to send message error=$e');
+      AppLogger.w('[Chatbot][Repository] Failed to send message error=$e');
       rethrow;
     }
   }

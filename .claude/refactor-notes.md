@@ -42,8 +42,9 @@
      `phrase_recognizer.dart:64`가 인식된 말을 기기 로그에 남긴다
    - CLAUDE.md 최소 규칙: 민감한 사용자 데이터를 로그에 남기지 않는다
    - `AppLogger.d`로 바꾼다. **먼저 logger 패키지의 기본 필터가 출시에서 조용한지 확인한다**
-   - 대상 8개 파일 26곳: chat_bot_sheet 7, chat_bot_provider 7, ai_chat_repository_impl 3,
-     phrase_recognizer 5, cloud_sentence_assist 1, practice_log 1 (+주석 둘은 그대로)
+   - 대상 6개 파일 24곳: chat_bot_sheet 7, chat_bot_provider 7, ai_chat_repository_impl 3,
+     phrase_recognizer 5, cloud_sentence_assist 1, practice_log 1
+     (`grep`에 26줄이 걸리지만 둘은 다른 파일의 주석이다. 그대로 둔다)
 3. **요청 id 만들기 한곳으로**
    - 같은 꼴이 셋: `reward_service.dart`의 `newRewardRequestId`(`rw`),
      `example_credits.dart`의 `ExampleCredits.newRequestId`(`ec`),
@@ -95,3 +96,27 @@
   - `FirebaseUserService.addParrots`·`addCrackers`는 지금도 문서를 직접 쓴다. 규칙 주석대로
     debug 빌드의 광고 보상 길에만 남아 있고 규칙이 막는다. `addCrackers`의 주석("지금은 앱이 자기 문서의
     크래커를 쓸 수 있어서")은 옛말이다
+
+### 2. `debugPrint` 24곳을 `AppLogger`로 바꿨다
+
+- 고친 곳(6개 파일): `chat_bot_sheet.dart` 7, `chat_bot_provider.dart` 7,
+  `ai_chat_repository_impl.dart` 3, `phrase_recognizer.dart` 5,
+  `cloud_sentence_assist.dart` 1, `practice_log.dart` 1
+- 23곳은 `AppLogger.d`, 챗봇 전송 실패 한 곳(`ai_chat_repository_impl.dart`의 catch)은 `AppLogger.w`.
+  글귀는 한 글자도 안 바꿨다
+- **바뀌는 동작**: 출시 빌드에서 이 줄들이 기기 로그에 더는 안 찍힌다. 개발 빌드에서는 앞에
+  `[DEBUG]`(실패 줄은 `[WARNING]`)가 붙어 그대로 찍힌다
+- 재 본 것
+  - `debugPrint`는 출시 빌드에서도 찍힌다: `lib`·`test`에 `debugPrint =`로 덮어쓰는 곳이 없다
+  - `AppLogger`는 출시에서 조용하다: logger 2.7.0의 기본 필터 `DevelopmentFilter`는 `assert` 안에서만
+    참이 된다(pub cache의 `development_filter.dart`). 앱에 `Logger.level`·`Logger.defaultFilter`를 바꾸는 곳이 없다.
+    Crashlytics로 가는 것은 `AppLogger.e`뿐이고 이번에 `.e`로 올린 것은 없다
+  - 사용자 글이 찍히던 줄: `chat_bot_provider.dart`의 `text=$text`(챗봇에 친 글),
+    `phrase_recognizer.dart`의 `heard: "..."`와 `practice_log.dart`의 `heard="..."`(인식된 말),
+    `chat_bot_provider.dart`의 `actionData=`·추천 대본(AI가 만든 글)
+  - `lib`에 `print(`·`stdout`·`stderr`·`dart:developer`는 없다
+- 포맷: 다섯 파일은 원래 `dart format`이 깨끗했고 바꾼 뒤에도 깨끗하다. `chat_bot_sheet.dart`는 원래부터
+  포맷과 달라서 돌리지 않고, 80자를 넘게 된 한 줄만 손으로 접었다
+- 하지 않은 것: `debugPrint`가 다시 생기지 않게 막는 시험은 붙이지 않았다
+  (개발하다 잠깐 찍어 보는 것까지 시험이 막으면 방해가 된다)
+

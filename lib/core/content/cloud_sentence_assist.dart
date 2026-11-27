@@ -183,7 +183,7 @@ class CloudSentenceAssist extends ChangeNotifier implements SentenceAssist {
       if (credits is num) _exampleCredits = credits.toInt();
       final assistCredits = map['assistCredits'];
       if (assistCredits is num) _assistCredits = assistCredits.toInt();
-      debugPrint('[assist] ${data['mode']} ok, remaining=$_remainingToday');
+      AppLogger.d('[assist] ${data['mode']} ok, remaining=$_remainingToday');
       // 어느 부름이든 응답에 지금 숫자가 들어 있다. 받을 때마다 갱신하고
       // 알리면, 한 화면에서 쓴 뒤 다른 화면이 옛 숫자를 들고 있지 않다.
       _mark();

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:parrokit/features/content-studio/shared/studio_colors.dart';
 import 'package:provider/provider.dart';
 import 'package:parrokit/core/shared/theme/app_tokens.dart';
+import 'package:parrokit/core/shared/utils/app_logger.dart';
 import '../chat_bot_provider.dart';
 import '../chat_bot_text.dart';
 import 'gradient_helper.dart';
@@ -128,14 +129,14 @@ class _ChatBotSheetState extends State<_ChatBotSheet> {
     final provider = context.watch<ChatBotProvider>();
 
     if (provider.hasPendingRouting) {
-      debugPrint('[Chatbot][UI] Detected hasPendingRouting=true in build');
+      AppLogger.d('[Chatbot][UI] Detected hasPendingRouting=true in build');
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && provider.hasPendingRouting) {
-          debugPrint('[Chatbot][UI] Triggering showRoutingBottomSheet...');
+          AppLogger.d('[Chatbot][UI] Triggering showRoutingBottomSheet...');
           provider.consumePendingRouting();
           showRoutingBottomSheet(context, provider);
         } else {
-          debugPrint(
+          AppLogger.d(
               '[Chatbot][UI] Routing pop skipped. mounted=$mounted, hasPendingRouting=${provider.hasPendingRouting}');
         }
       });
@@ -143,11 +144,11 @@ class _ChatBotSheetState extends State<_ChatBotSheet> {
 
     if (provider.pendingScriptRecommendations != null) {
       final scripts = provider.pendingScriptRecommendations!;
-      debugPrint(
+      AppLogger.d(
           '[Chatbot][UI] Detected pendingScriptRecommendations in build');
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && provider.pendingScriptRecommendations != null) {
-          debugPrint(
+          AppLogger.d(
               '[Chatbot][UI] Triggering showScriptRecommendationSheet...');
           provider.consumeScriptRecommendation();
           showScriptRecommendationSheet(
@@ -158,10 +159,11 @@ class _ChatBotSheetState extends State<_ChatBotSheet> {
 
     if (provider.pendingVideoRecommendations != null) {
       final recommendations = provider.pendingVideoRecommendations!;
-      debugPrint('[Chatbot][UI] Detected pendingVideoRecommendations in build');
+      AppLogger.d(
+          '[Chatbot][UI] Detected pendingVideoRecommendations in build');
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && provider.pendingVideoRecommendations != null) {
-          debugPrint(
+          AppLogger.d(
               '[Chatbot][UI] Triggering showVideoPromptRecommendationSheet...');
           provider.consumeVideoRecommendations();
           showVideoPromptRecommendationSheet(
