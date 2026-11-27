@@ -2278,3 +2278,50 @@ ASC는 여전히 세션이 끊겨 못 본다(로그인하지 않는다).
 - 다음 코드 거리: `applyLedger`를 **안 거치는** 돈 길이 남아 있는지
   (예: 앱이 직접 쓰는 debug 광고 보상). 규칙이 막고 있어 출시 빌드에는 없을 것으로 보이지만
   그것도 재서 적는다
+
+## 반복 57 (2026-11-27 18:3x) — 끝
+
+**장부를 안 거치는 돈 길이 있는지 서버와 앱 양쪽을 다 훑었다.**
+**출시 빌드에는 없다. 고칠 것 없다.** 반복 56이 '키가 맞는지'를 봤으니, 이번은
+'키를 아예 안 쓰는 길이 있는지'다. 이 둘로 돈 길 점검은 닫힌다.
+
+### 1. 서버: 재화를 바꾸는 모든 자리가 장부를 거친다
+
+- 재화 칸(`parrots`·`crackers`·`subParrots`·`exampleCredits`·`assistCredits`)이 바뀌는
+  자리를 `functions/src` 전체에서 찾아, 전부 `applyLedger` 또는 트랜잭션 안
+  `writeWallet`의 **인자**로 들어가는 것임을 확인했다. 그 바깥에서 재화를 쓰는 곳은 없다
+- `FieldValue.increment`를 쓰는 곳은 `communityNotifications.ts` 하나인데
+  **`unreadNotificationCount`**다. 재화가 아니다
+- `exampleQuota.ts`의 `parrots: 3`은 **값표**다. 쓰기가 아니다
+
+### 2. 앱: 재화를 직접 쓰는 자리가 셋, 출시 빌드에서는 하나도 안 돈다
+
+| 어디 | 무엇 | 지금 |
+|---|---|---|
+| `firebase_user_service.dart:52` | `initUserDocument`가 `'parrots': 0` | **문서가 없을 때만**(`if (snapshot.exists) return;`). 규칙이 `create`는 허용한다. 맞다 |
+| `:85` | `addParrots`가 `transaction.update`로 `parrots` | **debug 광고 보상 길뿐**이다. 규칙이 막는다 |
+| `:107` | `addCrackers`가 `transaction.update`로 `crackers` | **부르는 곳이 없다**(죽은 코드) |
+
+- 광고 보상이 서버로 가는지는 `AdService.serverCreditsReward = kReleaseMode`가 정한다.
+  **출시 빌드는 늘 참**이라 `admobRewardCallback`(장부 키 `ad_{transactionId}`)으로 간다.
+  앱이 직접 쓰는 갈래(`ad_reward_button.dart`의 `else`)는 **debug에서만** 돈다
+- `AppUser.toJson`이 재화 칸을 담고 있지만 **Firestore에 쓰는 곳이 없다**(`.toJson()`을
+  문서 쓰기에 넘기는 자리가 없음을 확인했다). 1.0.5가 그렇게 썼던 자리다
+- 죽은 `addCrackers` 사슬(`UserProvider` → `UserRepository` → `FirebaseUserService`)은
+  **지우지 않았다.** 아무도 안 부르니 지금 위험은 없고, 지우는 것은 사용자가 정할 일이라
+  `.claude/refactor-notes.md`의 죽은 코드 후보(라)에 그대로 둔다
+
+### 3. 서버 로그
+
+`functions:log`가 한 번 `Failed to list log`로 실패했고 다시 부르니 됐다.
+150줄에 예약 둘(`onvoteendnotification` 112, `onexpiredquestionrefund` 38)뿐이고
+**돈이 오가는 함수는 여전히 0건**이다. ASC는 세션이 끊겨 못 본다(로그인하지 않는다).
+
+### 반복 58에서 할 것
+
+**돈 길 점검은 닫혔다**(반복 56 키, 반복 57 장부 밖). 남은 코드 거리는 얇다.
+
+- ASC가 열려 있으면 잰다. 서버 로그를 다시 훑는다
+- 아직 코드로 안 본 것: **보관 용량을 세는 길**(`storageUsage.ts`의 `recordObjectSize`와
+  `users/{uid}.storage`). 돈은 아니지만 구독 혜택의 한도라 같은 결이고,
+  저장 한도 구멍(5번)과 이어진다. 안건 쪽 결정은 건드리지 않고 **지금 값이 맞는지만** 본다
