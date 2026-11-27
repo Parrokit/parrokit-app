@@ -2069,7 +2069,7 @@ class _WordReviewSheetState extends State<WordReviewSheet> {
       revealed = false;
     });
     // 한 번 답할 때마다 크래커를 뽑아 준다. '다시'도 복습이라 센다.
-    // 상한은 PracticeRewardStore가 지킨다(5차 505).
+    // 상한은 서버가 지킨다(5차 568).
     final grant = await grantPracticeReward(context, widget.accountId);
     if (!mounted) return;
     setState(() {

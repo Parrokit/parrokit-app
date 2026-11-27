@@ -1,15 +1,15 @@
 // 연습 보상의 뽑기 표·상한·기댓값(5차 505, 사용자와 정함).
+//
+// 기기 장부로 상한을 지키던 PracticeRewardStore는 아무도 쓰지 않아 지웠고,
+// 그것만 보던 테스트도 같이 지웠다. 뽑기와 상한은 서버가 한다
+// (functions/src/practiceReward.ts).
 
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parrokit/core/content/practice_reward.dart';
-import 'package:parrokit/core/content/practice_reward_store.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
-
   group('뽑기 표', () {
     test('액수가 클수록 확률이 낮다', () {
       for (var i = 1; i < rewardTiers.length; i++) {
@@ -54,91 +54,6 @@ void main() {
     test('상한은 하루 < 한 주 < 한 달이다', () {
       expect(rewardDailyCap, lessThan(rewardWeeklyCap));
       expect(rewardWeeklyCap, lessThan(rewardMonthlyCap));
-    });
-
-    test('하루 상한을 넘겨 주지 않는다', () async {
-      final random = Random(7);
-      final now = DateTime(2026, 11, 18, 9);
-      var total = 0;
-      for (var i = 0; i < 80; i++) {
-        final grant =
-            await PracticeRewardStore.grant('guest', random: random, now: now);
-        total += grant.crackers;
-      }
-      expect(total, rewardDailyCap);
-      final ledger = await PracticeRewardStore.load('guest', now: now);
-      expect(ledger.day, rewardDailyCap);
-    });
-
-    test('상한을 채우면 0을 주고 어느 상한인지 말한다', () async {
-      final now = DateTime(2026, 11, 18, 9);
-      final random = Random(7);
-      for (var i = 0; i < 80; i++) {
-        await PracticeRewardStore.grant('guest', random: random, now: now);
-      }
-      final blocked =
-          await PracticeRewardStore.grant('guest', random: random, now: now);
-      expect(blocked.isEmpty, isTrue);
-      expect(blocked.capped, isTrue);
-      expect(blocked.cap, RewardCap.day);
-      expect(practiceRewardCappedMessage(blocked.cap!), contains('오늘'));
-    });
-
-    test('날이 바뀌면 하루 칸만 0으로 돌아간다', () async {
-      final day1 = DateTime(2026, 11, 18, 9);
-      final random = Random(3);
-      for (var i = 0; i < 80; i++) {
-        await PracticeRewardStore.grant('guest', random: random, now: day1);
-      }
-      final next = await PracticeRewardStore.load('guest',
-          now: DateTime(2026, 11, 19, 9));
-      expect(next.day, 0);
-      expect(next.week, rewardDailyCap, reason: '같은 주라 주 칸은 남는다');
-      expect(next.month, rewardDailyCap);
-    });
-
-    test('주가 바뀌면 주 칸도 0으로 돌아간다', () async {
-      // 2026-11-18은 수요일. 다음 월요일은 11-23이다.
-      final random = Random(3);
-      for (var i = 0; i < 80; i++) {
-        await PracticeRewardStore.grant('guest',
-            random: random, now: DateTime(2026, 11, 18, 9));
-      }
-      final next = await PracticeRewardStore.load('guest',
-          now: DateTime(2026, 11, 23, 9));
-      expect(next.week, 0);
-      expect(next.month, rewardDailyCap, reason: '같은 달이라 달 칸은 남는다');
-    });
-
-    test('주 상한에 걸리면 하루 상한이 남아도 깎는다', () async {
-      final random = Random(11);
-      // 월~금 닷새로 주 상한(1,500)을 채운다.
-      for (final day in [16, 17, 18, 19, 20]) {
-        for (var i = 0; i < 80; i++) {
-          await PracticeRewardStore.grant('guest',
-              random: random, now: DateTime(2026, 11, day, 9));
-        }
-      }
-      final saturday = DateTime(2026, 11, 21, 9);
-      final ledger = await PracticeRewardStore.load('guest', now: saturday);
-      expect(ledger.week, rewardWeeklyCap);
-      expect(ledger.day, 0, reason: '토요일은 아직 안 받았다');
-      expect(ledger.allowance, 0, reason: '하루는 비었어도 주가 막는다');
-      final grant =
-          await PracticeRewardStore.grant('guest', random: random, now: saturday);
-      expect(grant.isEmpty, isTrue);
-      expect(grant.cap, RewardCap.week);
-    });
-
-    test('계정마다 따로 센다', () async {
-      final random = Random(5);
-      final now = DateTime(2026, 11, 18, 9);
-      for (var i = 0; i < 80; i++) {
-        await PracticeRewardStore.grant('guest', random: random, now: now);
-      }
-      final other = await PracticeRewardStore.load('other', now: now);
-      expect(other.day, 0);
-      expect(other.allowance, rewardDailyCap);
     });
   });
 
@@ -191,6 +106,11 @@ void main() {
       }
       expect(practiceRewardInvite, contains('1,000'));
       expect(practiceRewardInvite, contains('많게는'));
+    });
+
+    // 전에는 기기 장부 테스트 안에서 같이 봤다. 화면이 쓰는 글귀라 남긴다.
+    test('상한에 걸리면 어느 기간인지 말한다', () {
+      expect(practiceRewardCappedMessage(RewardCap.day), contains('오늘'));
     });
 
     test('받은 뒤에는 수를 적는다', () {

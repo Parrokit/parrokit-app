@@ -75,7 +75,8 @@ double get rewardRollExpected =>
     rewardTiers.fold<double>(0, (sum, t) => sum + t.crackers * t.weight) /
     rewardTotalWeight;
 
-/// 한 번 뽑는다. 상한은 보지 않는다([PracticeRewardStore.grant]가 깎는다).
+/// 한 번 뽑는다. 상한은 보지 않는다. 실제로 줄 때의 뽑기와 상한은 서버가
+/// 한다(functions/src/practiceReward.ts).
 int rollRewardCrackers([Random? random]) {
   final r = (random ?? Random()).nextInt(rewardTotalWeight);
   var passed = 0;
