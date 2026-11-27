@@ -375,6 +375,35 @@ class ClipMigrationRepositoryImpl implements ClipMigrationRepository {
     }
   }
 
+  /// Drive로 옮기다 엎어졌을 때 이번에 만든 폴더를 지운다.
+  ///
+  /// 폴더를 통째로 지우면 그 안의 video·thumbnail·metadata.json이 한 번에
+  /// 사라진다. 파일을 하나씩 지우면 중간에 실패한 호출 탓에 metadata.json만
+  /// 남은 폴더가 생기고, pull sync가 그것을 딴 클립으로 주워 온다
+  /// (`clip_source_ref_datasource.dart`의 같은 주석).
+  ///
+  /// 지우다 또 실패해도 원래 오류를 덮지 않게 조용히 넘어간다.
+  Future<void> _discardUploadedDriveFolder(
+    String? folderId, {
+    required int clipId,
+  }) async {
+    if (folderId == null || folderId.isEmpty) return;
+    try {
+      await googleDriveStorageService.deleteFile(folderId);
+      AppLogger.i(
+        '[Clip][Storage] gdrive-upload rollback clipId=$clipId '
+        'folderId=$folderId deleted=true',
+      );
+    } catch (e, st) {
+      AppLogger.w(
+        '[Clip][Storage] gdrive-upload rollback failed clipId=$clipId '
+        'folderId=$folderId',
+        error: e,
+        stackTrace: st,
+      );
+    }
+  }
+
   @override
   Future<void> moveClipToGoogleDrive(
     int clipId, {
@@ -435,136 +464,166 @@ class ClipMigrationRepositoryImpl implements ClipMigrationRepository {
     final thumbnailFileSize = hasThumbnail ? await thumbnailFile.length() : 0;
     final combinedUploadTotal = fileSize + thumbnailFileSize;
 
-    final result = await googleDriveStorageService.uploadClipFile(
-      file: file,
-      fileName: fileName,
-      clipId: target.id.toString(),
-      storagePath: cloudStoragePath,
-      title: target.title,
-      storageBytes: fileSize,
-      durationMs: target.durationMs,
-      remoteDocId: remoteDocId,
-      ownerScope: ClipStorageConstants.ownerScopeCloudAccount,
-      onProgress: (current, total, message) {
-        if (total <= 1) return;
-        onProgress?.call(current, combinedUploadTotal, message);
-      },
-    );
-    GoogleDriveUploadResult? thumbnailResult;
-    if (hasThumbnail) {
-      thumbnailResult = await googleDriveStorageService.uploadClipFile(
-        file: thumbnailFile,
-        fileName: 'thumbnail.jpg',
+    // 이번 호출에서 만든 Drive 폴더. 뒤 단계가 엎어지면 이것만 지운다.
+    //
+    // 서버(R2) 쪽에는 같은 되돌리기가 이미 있다(5차 510). Drive 쪽에는 없어서,
+    // 영상은 올라갔는데 metadata나 DB 쓰기에서 실패하면 아무도 가리키지 않는
+    // 폴더가 Drive에 남았다. 그 폴더에는 metadata.json이 들어 있어
+    // **다음 클라우드 pull이 그것을 딴 클립으로 주워 온다**(중복). 다시 눌러 볼
+    // 때마다 새 remoteDocId로 또 하나씩 쌓인다.
+    String? uploadedFolderId;
+    try {
+      final result = await googleDriveStorageService.uploadClipFile(
+        file: file,
+        fileName: fileName,
         clipId: target.id.toString(),
-        storagePath: thumbnailStoragePath,
+        storagePath: cloudStoragePath,
         title: target.title,
-        storageBytes: thumbnailFileSize,
+        storageBytes: fileSize,
         durationMs: target.durationMs,
         remoteDocId: remoteDocId,
         ownerScope: ClipStorageConstants.ownerScopeCloudAccount,
         onProgress: (current, total, message) {
           if (total <= 1) return;
-          onProgress?.call(fileSize + current, combinedUploadTotal, message);
+          onProgress?.call(current, combinedUploadTotal, message);
         },
       );
+      uploadedFolderId = result.folderId;
+      GoogleDriveUploadResult? thumbnailResult;
+      if (hasThumbnail) {
+        thumbnailResult = await googleDriveStorageService.uploadClipFile(
+          file: thumbnailFile,
+          fileName: 'thumbnail.jpg',
+          clipId: target.id.toString(),
+          storagePath: thumbnailStoragePath,
+          title: target.title,
+          storageBytes: thumbnailFileSize,
+          durationMs: target.durationMs,
+          remoteDocId: remoteDocId,
+          ownerScope: ClipStorageConstants.ownerScopeCloudAccount,
+          onProgress: (current, total, message) {
+            if (total <= 1) return;
+            onProgress?.call(fileSize + current, combinedUploadTotal, message);
+          },
+        );
+      }
+
+      onProgress?.call(
+        combinedUploadTotal,
+        combinedUploadTotal,
+        '저장 정보를 정리하고 있어요',
+      );
+      final metadata = await cloudMetadataDatasource.buildCloudClipMetadata(
+        clip: target,
+        remoteDocId: remoteDocId,
+        ownerKey: result.accountKey,
+        storagePath: cloudStoragePath,
+        thumbnailStoragePath:
+            thumbnailResult == null ? null : thumbnailStoragePath,
+        storageBytes: fileSize,
+      );
+      await googleDriveStorageService.upsertJsonFile(
+        storagePath: metadataPath,
+        content: metadata,
+        appProperties: {
+          'clipId': target.id.toString(),
+          'remoteDocId': remoteDocId,
+          'storageMode': ClipStorageConstants.providerGoogleDrive,
+          'provider': ClipStorageConstants.providerGoogleDrive,
+          'ownerScope': ClipStorageConstants.ownerScopeCloudAccount,
+          'ownerKey': result.accountKey,
+          'metadataPath': metadataPath,
+        },
+      );
+
+      final now = DateTime.now();
+      await sourceRefDatasource.upsertClipSourceRef(
+        clipId: clipId,
+        provider: ClipStorageConstants.providerGoogleDrive,
+        ownerScope: ClipStorageConstants.ownerScopeCloudAccount,
+        ownerKey: result.accountKey,
+        remoteDocId: remoteDocId,
+        storagePath: cloudStoragePath,
+        downloadUrl: result.webContentLink ?? result.webViewLink,
+        remoteFileId: result.fileId,
+        thumbnailStoragePath:
+            thumbnailResult == null ? null : thumbnailStoragePath,
+        thumbnailDownloadUrl:
+            thumbnailResult?.webContentLink ?? thumbnailResult?.webViewLink,
+        thumbnailRemoteFileId: thumbnailResult?.fileId,
+        cloudFolderId: result.folderId,
+        metadataPath: metadataPath,
+        lastSyncedAt: now,
+      );
+      await sourceRefDatasource.upsertClipCacheEntry(
+        clipId: clipId,
+        provider: ClipStorageConstants.providerGoogleDrive,
+        ownerScope: ClipStorageConstants.ownerScopeCloudAccount,
+        ownerKey: result.accountKey,
+        filePath: sourcePath,
+        storageBytes: fileSize,
+      );
+      final oldCollectionId = target.collectionId;
+      final newCollectionId =
+          await collectionGroupMirrorDatasource.mirrorCollectionForClip(
+        currentCollectionId: oldCollectionId,
+        destinationStorageMode: ClipStorageConstants.storageModeGoogleDrive,
+      );
+
+      await (db.update(db.clips)..where((c) => c.id.equals(clipId))).write(
+        ClipsCompanion(
+          collectionId: Value(newCollectionId),
+          filePath: const Value(''),
+          sourceFilePath: const Value.absent(),
+          ownerScope: const Value(ClipStorageConstants.ownerScopeCloudAccount),
+          ownerKey: Value(result.accountKey),
+          storageMode: const Value(ClipStorageConstants.providerGoogleDrive),
+          storageBytes: Value(fileSize),
+          thumbnailFilePath: Value(thumbnailPath),
+        ),
+      );
+      if (oldCollectionId != null && oldCollectionId != newCollectionId) {
+        await _pruneCollectionIfEmpty(oldCollectionId);
+      }
+
+      await _cleanupPreviousRemoteSource(
+        clipId: clipId,
+        previousStorageMode: previousStorageMode,
+        previousSourceRef: previousSourceRef,
+        currentProvider: ClipStorageConstants.providerGoogleDrive,
+        currentOwnerScope: ClipStorageConstants.ownerScopeCloudAccount,
+        currentOwnerKey: result.accountKey,
+      );
+      await sourceRefDatasource.retainOnlyCurrentRemoteRows(
+        clipId: clipId,
+        provider: ClipStorageConstants.providerGoogleDrive,
+        ownerScope: ClipStorageConstants.ownerScopeCloudAccount,
+        ownerKey: result.accountKey,
+      );
+
+      AppLogger.i(
+        '[Clip][Storage] move-to-gdrive success clipId=$clipId remoteId=${result.fileId}',
+      );
+    } on fb.FirebaseException catch (e, st) {
+      AppLogger.e(
+        '[Clip][Storage] gdrive-upload firebase-error clipId=$clipId code=${e.code} message=${e.message}',
+        error: e,
+        stackTrace: st,
+      );
+      await _discardUploadedDriveFolder(uploadedFolderId, clipId: clipId);
+      rethrow;
+    } catch (e, st) {
+      // Exception만 잡으면 안 된다(5차 563). Dart의 Error는 Exception이 아니라서
+      // StateError·TypeError가 나면 되돌리기를 건너뛴다. 이 블록 안에는
+      // StateError를 던지는 자리와 Firestore·Drive 값을 캐스팅하는 자리가 있다.
+      AppLogger.e(
+        '[Clip][Storage] gdrive-upload error clipId=$clipId',
+        error: e,
+        stackTrace: st,
+      );
+      await _discardUploadedDriveFolder(uploadedFolderId, clipId: clipId);
+      rethrow;
     }
-
-    onProgress?.call(
-      combinedUploadTotal,
-      combinedUploadTotal,
-      '저장 정보를 정리하고 있어요',
-    );
-    final metadata = await cloudMetadataDatasource.buildCloudClipMetadata(
-      clip: target,
-      remoteDocId: remoteDocId,
-      ownerKey: result.accountKey,
-      storagePath: cloudStoragePath,
-      thumbnailStoragePath:
-          thumbnailResult == null ? null : thumbnailStoragePath,
-      storageBytes: fileSize,
-    );
-    await googleDriveStorageService.upsertJsonFile(
-      storagePath: metadataPath,
-      content: metadata,
-      appProperties: {
-        'clipId': target.id.toString(),
-        'remoteDocId': remoteDocId,
-        'storageMode': ClipStorageConstants.providerGoogleDrive,
-        'provider': ClipStorageConstants.providerGoogleDrive,
-        'ownerScope': ClipStorageConstants.ownerScopeCloudAccount,
-        'ownerKey': result.accountKey,
-        'metadataPath': metadataPath,
-      },
-    );
-
-    final now = DateTime.now();
-    await sourceRefDatasource.upsertClipSourceRef(
-      clipId: clipId,
-      provider: ClipStorageConstants.providerGoogleDrive,
-      ownerScope: ClipStorageConstants.ownerScopeCloudAccount,
-      ownerKey: result.accountKey,
-      remoteDocId: remoteDocId,
-      storagePath: cloudStoragePath,
-      downloadUrl: result.webContentLink ?? result.webViewLink,
-      remoteFileId: result.fileId,
-      thumbnailStoragePath:
-          thumbnailResult == null ? null : thumbnailStoragePath,
-      thumbnailDownloadUrl:
-          thumbnailResult?.webContentLink ?? thumbnailResult?.webViewLink,
-      thumbnailRemoteFileId: thumbnailResult?.fileId,
-      cloudFolderId: result.folderId,
-      metadataPath: metadataPath,
-      lastSyncedAt: now,
-    );
-    await sourceRefDatasource.upsertClipCacheEntry(
-      clipId: clipId,
-      provider: ClipStorageConstants.providerGoogleDrive,
-      ownerScope: ClipStorageConstants.ownerScopeCloudAccount,
-      ownerKey: result.accountKey,
-      filePath: sourcePath,
-      storageBytes: fileSize,
-    );
-    final oldCollectionId = target.collectionId;
-    final newCollectionId =
-        await collectionGroupMirrorDatasource.mirrorCollectionForClip(
-      currentCollectionId: oldCollectionId,
-      destinationStorageMode: ClipStorageConstants.storageModeGoogleDrive,
-    );
-
-    await (db.update(db.clips)..where((c) => c.id.equals(clipId))).write(
-      ClipsCompanion(
-        collectionId: Value(newCollectionId),
-        filePath: const Value(''),
-        sourceFilePath: const Value.absent(),
-        ownerScope: const Value(ClipStorageConstants.ownerScopeCloudAccount),
-        ownerKey: Value(result.accountKey),
-        storageMode: const Value(ClipStorageConstants.providerGoogleDrive),
-        storageBytes: Value(fileSize),
-        thumbnailFilePath: Value(thumbnailPath),
-      ),
-    );
-    if (oldCollectionId != null && oldCollectionId != newCollectionId) {
-      await _pruneCollectionIfEmpty(oldCollectionId);
-    }
-
-    await _cleanupPreviousRemoteSource(
-      clipId: clipId,
-      previousStorageMode: previousStorageMode,
-      previousSourceRef: previousSourceRef,
-      currentProvider: ClipStorageConstants.providerGoogleDrive,
-      currentOwnerScope: ClipStorageConstants.ownerScopeCloudAccount,
-      currentOwnerKey: result.accountKey,
-    );
-    await sourceRefDatasource.retainOnlyCurrentRemoteRows(
-      clipId: clipId,
-      provider: ClipStorageConstants.providerGoogleDrive,
-      ownerScope: ClipStorageConstants.ownerScopeCloudAccount,
-      ownerKey: result.accountKey,
-    );
-
-    AppLogger.i(
-      '[Clip][Storage] move-to-gdrive success clipId=$clipId remoteId=${result.fileId}',
-    );
   }
 
   @override
