@@ -84,12 +84,41 @@ class SubscriptionProvider extends ChangeNotifier {
     _notify();
   }
 
+  /// 지난번에 '돈 낸 사람이 잠겼다'를 적었는지. 같은 것을 되풀이해 적지 않는다.
+  bool _loggedLockedOut = false;
+
   void _notify() {
     // 보관함의 서버 잠금도 티어를 따라간다(5차 457). 전에는 티어를 보지
     // 않아서 구독해도 서버에 둔 클립이 보이지 않았다.
     ClipStorageConstants.isSubscriber = isSubscribed;
+    _recordLockedOut();
     if (_disposed) return;
     notifyListeners();
+  }
+
+  /// 서버는 '구독 아님'인데 스토어는 구독 중일 때 기록을 남긴다(6차 반복 54).
+  ///
+  /// 전에는 이 꼴을 알 길이 **사용자가 말해 주는 것뿐**이었다(6차 5번).
+  /// `AppLogger.e`라 출시 빌드에서 Crashlytics까지 올라간다. 상태만 적는다 —
+  /// 누구인지는 적지 않는다.
+  ///
+  /// 화면 동작은 바꾸지 않는다. 서버를 먼저 보는 것은 5차의 결정이다.
+  void _recordLockedOut() {
+    final lockedOut = subscriptionLockedOut(
+      server: _serverLoaded ? _server : null,
+      revenueCat: _revenueCat,
+    );
+    if (!lockedOut) {
+      _loggedLockedOut = false;
+      return;
+    }
+    if (_loggedLockedOut) return;
+    _loggedLockedOut = true;
+    AppLogger.e(
+      '[Subscription] 돈 낸 사람이 잠겼다: 서버는 '
+      '${_server.tier.name}/${_server.status.name}인데 '
+      '스토어는 ${_revenueCat?.tier.name}이라고 한다. 웹훅을 놓친 것으로 보인다',
+    );
   }
 
   @override

@@ -133,6 +133,22 @@ SubscriptionState? subscriptionFromFakeTier(String fakeTier) {
 ///
 /// 서버가 '무료'라고 적어 둔 것도 서버의 판단이므로 그대로 따른다. 서버에
 /// 아직 아무 값이 없을 때만 RevenueCat을 본다.
+/// 서버는 '구독 아님'이라 적었는데 **스토어는 구독 중**이라고 할 때(6차 반복 54).
+///
+/// 돈을 낸 사람이 잠긴 꼴이다. 이렇게 된다: `EXPIRATION` 웹훅으로 서버가
+/// `expired`를 적은 뒤, 다시 구독한 웹훅을 서버가 놓친다. 그러면 [resolveSubscription]이
+/// 서버를 먼저 보므로(그게 5차의 결정이다) RevenueCat이 '구독 중'이라고 들고 있어도
+/// 앱은 무료로 본다. **구매 복원을 눌러도 안 풀린다** — 복원은 RevenueCat 쪽만 고치고,
+/// 앱은 서버를 보기 때문이다.
+///
+/// 그 결정을 뒤집지는 않는다. 다만 **이 꼴이 생긴 것을 운영자가 알아야 한다**
+/// (6차 5번 '웹훅 실패 알림이 없다'). 부르는 쪽이 이 값이 참이 될 때 기록을 남긴다.
+bool subscriptionLockedOut({
+  SubscriptionState? server,
+  SubscriptionState? revenueCat,
+}) =>
+    server != null && !server.isActive && (revenueCat?.isActive ?? false);
+
 SubscriptionState resolveSubscription({
   SubscriptionState? server,
   SubscriptionState? revenueCat,

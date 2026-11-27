@@ -1,5 +1,7 @@
 // 구독 Provider가 서버 문서를 지켜보는지.
 
+import 'dart:io';
+
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parrokit/features/settings/subscription/domain/subscription_tier.dart';
@@ -10,7 +12,8 @@ void main() {
 
   setUp(() => db = FakeFirebaseFirestore());
 
-  Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 20));
+  Future<void> settle() =>
+      Future<void>.delayed(const Duration(milliseconds: 20));
 
   test('서버에 적힌 단계를 그대로 쓴다', () async {
     await db.collection('users').doc('uid-1').set({
@@ -87,5 +90,33 @@ void main() {
     await settle();
 
     expect(provider.tier, SubscriptionTier.light);
+  });
+
+  // 돈 낸 사람이 잠긴 꼴을 기록으로 남기는 자리가 사라지지 않게 지킨다
+  // (6차 반복 54). 로그는 테스트에서 들여다볼 수 없어 소스 글자를 본다.
+  group('잠긴 꼴 기록', () {
+    final source = File(
+      'lib/features/settings/subscription/presentation/providers/'
+      'subscription_provider.dart',
+    ).readAsStringSync();
+
+    test('상태가 바뀔 때마다 재 본다', () {
+      expect(source.contains('_recordLockedOut();'), isTrue);
+      expect(source.contains('subscriptionLockedOut('), isTrue);
+    });
+
+    // AppLogger.e만 출시 빌드에서 Crashlytics로 올라간다. .w로 바꾸면
+    // 운영자가 다시 알 수 없게 된다.
+    test('Crashlytics까지 올라가는 수준으로 적는다', () {
+      final body = source.substring(
+        source.indexOf('void _recordLockedOut()'),
+      );
+      expect(body.contains('AppLogger.e('), isTrue);
+    });
+
+    // 스냅샷마다 적으면 Crashlytics가 같은 것으로 덮인다.
+    test('같은 것을 되풀이해 적지 않는다', () {
+      expect(source.contains('_loggedLockedOut'), isTrue);
+    });
   });
 }
