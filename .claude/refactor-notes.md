@@ -64,3 +64,34 @@
 ## 한 일
 
 (아래에 커밋마다 적는다)
+
+### 1. 앱 쪽 coins→parrots 쓰기를 걷어냈다
+
+- 고친 곳: `firebase_user_service.dart`(세 군데 호출 삭제),
+  `coins_to_parrots_migration.dart`(`migrateLegacyCoinsField` 삭제, 읽기만 남김),
+  `migrations/README.md`(경로와 동작을 지금대로)
+- 시험: `test/core/infrastructure/services/firebase/firebase_user_service_legacy_coins_test.dart` 5개.
+  **옛 코드로 돌리면 4개가 실패하는 것을 확인했다**(읽으면서 문서를 고치기 때문)
+- **바뀌는 동작은 하나**: 옛 `coins` 칸이 남은 문서를 읽을 때 더는 쓰기를 시도하지 않는다.
+  그래서 그런 문서도 읽힌다. 보이는 잔액(`parrots + coins`)은 전과 같다
+- 재 본 것
+  - 규칙: `firestore.rules` 88~98줄이 `parrots`·`coins`가 닿는 update를 막는다.
+    남의 문서는 그 전 규칙에서도 못 썼다(저장소에 남은 가장 옛 규칙부터 주인만 쓸 수 있었다)
+  - 누가 걸리나: `coins`→`parrots` 이름 바꾸기가 2026-05-27(`22ce8c93`), 옮기는 코드가 06-02(`b6e726be`),
+    App Store 첫 출시가 07-13(규칙 주석). **그래서 옛 칸이 남을 수 있는 것은 출시 전 계정뿐이다**
+  - 실제로 그런 문서가 몇 개인지는 **재지 않았다**(운영 DB를 읽어야 한다)
+- 이 쓰기 때문에 실패하던 자리(코드로 따라가 봤다. 기기에서 다시 내 보지는 않았다)
+  - `user_repository.dart`의 이메일 로그인(163줄쯤)과 이메일 인증 뒤 새로 읽기(373줄쯤):
+    `loadUserDocument`를 try 없이 부른다. 옛 칸이 남은 계정은 **이메일 로그인이 예외로 끝났다**
+  - `block_repository_impl.dart`: 차단 목록(`Future.wait`)에 그런 사람이 하나 있으면 목록 전체가 실패,
+    그런 사람을 닉네임/uid로 찾아 차단하는 것도 실패
+  - `community_provider.dart`의 작성자 정보: 실패를 캐시에 안 넣으므로 그릴 때마다 다시 읽고 다시 거절당했다
+  - 구글·카카오·네이버·애플 로그인과 앱 시작은 try로 삼켜서 막히지 않았다(잔액만 캐시 값)
+- 빌드 130(제출 대기)에는 이 쓰기가 그대로 들어 있다. 위 까닭으로 걸리는 사람은 출시 전 계정뿐이라
+  **빌드를 다시 올릴 일은 아니다**
+- 손대지 않고 적어만 두는 것
+  - 서버 `readWallet`은 `parrots ?? coins`다. 두 칸이 **같이** 있으면 `coins`를 버리고 첫 장부 쓰기에서 지운다.
+    앱은 둘을 더해 보여 준다. 두 칸이 같이 있는 문서는 생길 까닭이 거의 없지만(앱이 옮길 때 한 번에 썼다) 재지 않았다
+  - `FirebaseUserService.addParrots`·`addCrackers`는 지금도 문서를 직접 쓴다. 규칙 주석대로
+    debug 빌드의 광고 보상 길에만 남아 있고 규칙이 막는다. `addCrackers`의 주석("지금은 앱이 자기 문서의
+    크래커를 쓸 수 있어서")은 옛말이다

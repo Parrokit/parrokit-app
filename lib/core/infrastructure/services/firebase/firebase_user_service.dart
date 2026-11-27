@@ -294,10 +294,6 @@ class FirebaseUserService {
     }
 
     final data = snap.data()!;
-    await _coinsToParrotsMigration.migrateLegacyCoinsField(
-      userRef: snap.reference,
-      data: data,
-    );
     return _coinsToParrotsMigration.buildAppUser(uid: uid, data: data);
   }
 
@@ -374,10 +370,6 @@ class FirebaseUserService {
 
     final doc = snapshot.docs.first;
     final data = doc.data();
-    await _coinsToParrotsMigration.migrateLegacyCoinsField(
-      userRef: doc.reference,
-      data: data,
-    );
     return _coinsToParrotsMigration.buildAppUser(uid: doc.id, data: data);
   }
 
@@ -396,10 +388,6 @@ class FirebaseUserService {
       }
 
       final data = snap.data()!;
-      await _coinsToParrotsMigration.migrateLegacyCoinsField(
-        userRef: snap.reference,
-        data: data,
-      );
       return _coinsToParrotsMigration.buildAppUser(uid: uid, data: data);
     });
   }
