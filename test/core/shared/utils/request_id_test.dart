@@ -32,7 +32,7 @@ final _serverAccepts = RegExp(r'^[A-Za-z0-9_-]{8,64}$');
 void main() {
   group('newLedgerRequestId', () {
     test('난수가 가장 작을 때도 가장 클 때도 서버가 받는 꼴이다', () {
-      for (final prefix in ['rw', 'ec', 'ex']) {
+      for (final prefix in ['rw', 'ec', 'ex', 'tts', 'cap']) {
         final shortest = newLedgerRequestId(prefix, random: _FixedRandom(0));
         final longest =
             newLedgerRequestId(prefix, random: _FixedRandom((1 << 20) - 1));
