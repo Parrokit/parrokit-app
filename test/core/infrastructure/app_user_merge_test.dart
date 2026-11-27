@@ -20,7 +20,10 @@ void main() {
       authPhotoUrl: null,
       server: const AppUser(id: 'u1', displayName: '서버이름', email: 's@x.com'),
       local: const AppUser(
-          id: 'u1', displayName: '기기이름', email: 'l@x.com', photoUrl: 'local.png'),
+          id: 'u1',
+          displayName: '기기이름',
+          email: 'l@x.com',
+          photoUrl: 'local.png'),
       now: _now,
     );
 
@@ -97,5 +100,86 @@ void main() {
     expect('mergeAppUser('.allMatches(code).length, 7);
     // 예전처럼 직접 조립하는 자리가 남아 있으면 또 빠뜨리게 된다.
     expect(code.contains('unreadNotificationCount: unreadCount'), isFalse);
+  });
+
+  // 캐시는 계정별로 나뉘어 있지 않다(UserPrefs가 user.* 한 벌만 쓴다).
+  // 로그아웃이 지우기 전에 앱이 죽으면 전 사람 캐시가 남고, 그 뒤 다른 계정으로
+  // 들어왔는데 서버 문서를 못 읽으면 전 사람의 패롯·크래커·차단 목록이
+  // 이 사람 화면에 떴다. 곧 이어지는 saveUser가 그 값을 이 사람 것으로 적는다.
+  group('다른 계정 캐시', () {
+    const otherCache = AppUser(
+      id: 'u-other',
+      displayName: '남의이름',
+      email: 'other@x.com',
+      photoUrl: 'other.png',
+      parrots: 9999,
+      subParrots: 50,
+      crackers: 4000,
+      unreadNotificationCount: 7,
+      blockedUserIds: ['someone'],
+    );
+
+    test('서버를 못 읽어도 남의 숫자와 차단 목록을 쓰지 않는다', () {
+      final user = mergeAppUser(
+        uid: 'u1',
+        server: null,
+        local: otherCache,
+        now: _now,
+      );
+
+      expect(user.id, 'u1');
+      expect(user.parrots, 0);
+      expect(user.subParrots, 0);
+      expect(user.crackers, 0);
+      expect(user.unreadNotificationCount, 0);
+      expect(user.blockedUserIds, isEmpty);
+      expect(user.displayName, isNull);
+      expect(user.email, isNull);
+      expect(user.photoUrl, isNull);
+      expect(user.lastNicknameChangedAt, isNull);
+    });
+
+    test('남의 캐시가 있어도 인증·서버 값은 그대로 쓴다', () {
+      final user = mergeAppUser(
+        uid: 'u1',
+        authDisplayName: '내이름',
+        authEmail: 'me@x.com',
+        server: const AppUser(
+          id: 'u1',
+          displayName: '서버이름',
+          email: 's@x.com',
+          parrots: 12,
+          crackers: 30,
+        ),
+        local: otherCache,
+        now: _now,
+      );
+
+      expect(user.displayName, '내이름');
+      expect(user.email, 'me@x.com');
+      expect(user.parrots, 12);
+      expect(user.crackers, 30);
+    });
+
+    test('내 캐시는 그대로 쓴다', () {
+      final user = mergeAppUser(
+        uid: 'u1',
+        server: null,
+        local: const AppUser(
+          id: 'u1',
+          displayName: '내이름',
+          email: 'me@x.com',
+          parrots: 11,
+          crackers: 22,
+          blockedUserIds: ['blocked'],
+        ),
+        now: _now,
+      );
+
+      expect(user.parrots, 11);
+      expect(user.crackers, 22);
+      expect(user.blockedUserIds, ['blocked']);
+      expect(user.displayName, '내이름');
+    });
   });
 }

@@ -11,6 +11,8 @@ import 'package:parrokit/data/models/user.dart';
 /// 인증·서버·기기 정보를 하나로 합친다.
 ///
 /// 고르는 차례는 늘 같다: 인증 → 서버 → 기기. 숫자는 없으면 0.
+///
+/// 기기 캐시는 [uid]의 것일 때만 쓴다. 다른 계정 것이면 없는 것으로 본다.
 AppUser mergeAppUser({
   required String uid,
   String? authDisplayName,
@@ -27,24 +29,38 @@ AppUser mergeAppUser({
   DateTime? now,
 }) {
   final at = now ?? DateTime.now();
-  final email = authEmail ?? server?.email ?? local?.email;
+  // 기기 캐시가 **다른 계정 것이면 쓰지 않는다**(6차 반복 49).
+  //
+  // 캐시는 계정별로 나뉘어 있지 않다(`UserPrefs`가 `user.*` 한 벌만 쓴다).
+  // 로그아웃이 그 칸들을 지우지만, 지우기 전에 앱이 죽으면 남는다. 그 뒤 다른
+  // 계정으로 들어왔는데 서버 문서를 못 읽으면(시간 초과·오프라인, `user_repository`가
+  // `catch`로 삼키고 `server = null`로 둔다) 아래 `??`가 전 사람의 캐시로 떨어졌다.
+  // 그러면 **전 사람의 패롯·크래커·차단 목록이 이 사람 화면에 뜨고**, 곧 이어지는
+  // `saveUser`가 그 값을 이 사람 것으로 적어 버린다.
+  //
+  // 이름·메일·사진은 인증 정보가 먼저라 가려졌지만, 숫자와 차단 목록은 서버와
+  // 기기뿐이라 그대로 새어 나왔다.
+  final cached =
+      local == null || (local.id.isNotEmpty && local.id != uid) ? null : local;
+  final email = authEmail ?? server?.email ?? cached?.email;
   return AppUser(
     id: uid,
-    displayName: authDisplayName ?? server?.displayName ?? local?.displayName,
+    displayName: authDisplayName ?? server?.displayName ?? cached?.displayName,
     email: email ?? (emailDefaultsToEmpty ? '' : null),
-    photoUrl: authPhotoUrl ?? server?.photoUrl ?? local?.photoUrl,
-    parrots: server?.parrots ?? local?.parrots ?? 0,
-    subParrots: server?.subParrots ?? local?.subParrots ?? 0,
-    crackers: server?.crackers ?? local?.crackers ?? 0,
+    photoUrl: authPhotoUrl ?? server?.photoUrl ?? cached?.photoUrl,
+    parrots: server?.parrots ?? cached?.parrots ?? 0,
+    subParrots: server?.subParrots ?? cached?.subParrots ?? 0,
+    crackers: server?.crackers ?? cached?.crackers ?? 0,
     unreadNotificationCount:
-        server?.unreadNotificationCount ?? local?.unreadNotificationCount ?? 0,
-    blockedUserIds: server?.blockedUserIds ?? local?.blockedUserIds ?? const [],
+        server?.unreadNotificationCount ?? cached?.unreadNotificationCount ?? 0,
+    blockedUserIds:
+        server?.blockedUserIds ?? cached?.blockedUserIds ?? const [],
     createdAt: server?.createdAt ??
-        local?.createdAt ??
+        cached?.createdAt ??
         (createdAtDefaultsToNow ? at : null),
     updatedAt: at,
     // 닉네임을 바꾼 날짜는 30일 제한의 근거다. 어느 길로 로그인해도 지킨다.
     lastNicknameChangedAt:
-        server?.lastNicknameChangedAt ?? local?.lastNicknameChangedAt,
+        server?.lastNicknameChangedAt ?? cached?.lastNicknameChangedAt,
   );
 }
