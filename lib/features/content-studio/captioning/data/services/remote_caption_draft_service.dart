@@ -21,7 +21,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:parrokit/core/infrastructure/services/cloud/user_file_storage.dart';
 import 'package:parrokit/core/shared/utils/app_logger.dart';
-import 'package:uuid/uuid.dart';
+import 'package:parrokit/core/shared/utils/request_id.dart';
 
 import '../../domain/models/clip_form_data.dart';
 import '../adapters/asr_engine.dart';
@@ -55,7 +55,15 @@ class RemoteCaptionDraftService implements CaptionDraftGenerator {
   final FirebaseAuth _auth;
   final UserFileStorage _storage;
   final FirebaseFunctions _functions;
-  final Uuid _uuid = const Uuid();
+
+  /// 아직 끝나지 않은 자막 청에 붙은 요청 id. 서버가 장부 키(`caption_{id}`)로 쓴다.
+  ///
+  /// TTS와 같은 까닭으로 들고 있다(6차 반복 56). 서버는 **만들기 전에** 값 전체를
+  /// 깎고 같은 키가 또 오면 다시 깎지 않는데, 전에는 부를 때마다 새 uuid를 만들어
+  /// 그 장치를 꺼 버렸다. 같은 파일을 다시 누르면 패롯이 또 깎인다.
+  ///
+  /// 시간 초과가 9분이라 TTS보다 드물지만, 같은 꼴이라 같이 고친다.
+  final Map<String, String> _pendingRequestIds = {};
 
   @override
   Future<DraftResult> generate({
@@ -82,7 +90,10 @@ class RemoteCaptionDraftService implements CaptionDraftGenerator {
       throw ArgumentError('자동 자막 파일을 찾을 수 없습니다.');
     }
 
-    final requestId = _uuid.v4();
+    // 같은 파일을 다시 누르면 같은 id를 보낸다. 끝나면 지운다.
+    final pendingKey = '$normalizedPath|$durationMs';
+    final requestId =
+        _pendingRequestIds[pendingKey] ??= newLedgerRequestId('cap');
     final extension = p.extension(uploadPath).toLowerCase();
     final storagePath =
         'caption-inputs/${user.uid}/$requestId/source${extension.isEmpty ? '.bin' : extension}';
@@ -111,6 +122,8 @@ class RemoteCaptionDraftService implements CaptionDraftGenerator {
 
       final segments = _parseSegments(result.data['segments']);
       final coinCost = (result.data['chargedParrots'] as num?)?.toInt() ?? 0;
+      // 서버가 받아들였고 자막도 받았다. 같은 id를 다시 쓸 일은 없다.
+      _pendingRequestIds.remove(pendingKey);
       return DraftResult(segments: segments, coinCost: coinCost);
     } on FirebaseFunctionsException catch (e) {
       throw RemoteCaptionDraftException(_messageForFunctionsError(e));

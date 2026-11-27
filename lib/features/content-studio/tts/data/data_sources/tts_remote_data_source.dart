@@ -1,6 +1,6 @@
 import 'package:parrokit/core/shared/utils/remote_call_timeout.dart';
 import 'dart:convert';
-import 'package:uuid/uuid.dart';
+import 'package:parrokit/core/shared/utils/request_id.dart';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
@@ -11,6 +11,21 @@ import 'package:parrokit/core/shared/utils/app_logger.dart';
 import '../../domain/repositories/tts_generation_repository.dart';
 
 class TtsRemoteDataSource {
+  /// 아직 끝나지 않은 TTS 청에 붙은 요청 id. 서버가 장부 키(`tts_{id}`)로 쓴다.
+  ///
+  /// 왜 들고 있나(6차 반복 56): 서버는 **만들기 전에** 패롯을 깎고, 같은 키가 또
+  /// 오면 다시 깎지 않는다(`applyLedger`). 그런데 전에는 부를 때마다 새 uuid를
+  /// 만들어, 그 멱등 장치가 아무 일도 하지 않았다.
+  ///
+  /// 터지는 모양: 호출이 60초(`generateCallTimeout`)에 걸린다 → **서버에서는 이미
+  /// 깎였다**(음성까지 만들었을 수도 있다) → 앱에는 실패로 보이고 파일이 없으니
+  /// 캐시도 안 맞는다 → 사용자가 다시 누르면 **패롯이 또 깎인다.**
+  /// 환전(반복 44)·질문 등록(반복 55)과 같은 꼴이다.
+  ///
+  /// 그래서 **같은 청**(캐시키가 같다 = 글·언어·목소리·설정이 같다)이면 같은 id를
+  /// 다시 보내고, 끝나면 지운다. 몫 사기(`assist_usage_section`)와 같은 꼴이다.
+  final Map<String, String> _pendingRequestIds = {};
+
   Future<String> generateTts({
     required String text,
     required String language,
@@ -44,6 +59,11 @@ class TtsRemoteDataSource {
     }
 
     // 3. 캐시 미스: Firebase Functions 호출
+    //
+    // 서버가 깎기 전에 쓰는 장부 키다. 같은 청을 다시 누르면 같은 값을 보낸다.
+    final requestId = serverCharge
+        ? (_pendingRequestIds[cacheKey] ??= newLedgerRequestId('tts'))
+        : null;
     AppLogger.i(
         '[TTS][Repository] Calling generateTts text_length=${text.length} provider=${provider.name} voiceId=$voiceId modelId=$modelId');
     final callable = FirebaseFunctions.instance.httpsCallable('generateTts');
@@ -60,7 +80,7 @@ class TtsRemoteDataSource {
         if (elevenLabsSettings != null)
           'elevenLabsSettings': elevenLabsSettings.toJson(),
         if (serverCharge) 'serverCharge': true,
-        if (serverCharge) 'requestId': const Uuid().v4(),
+        if (serverCharge) 'requestId': requestId,
       }).timeout(generateCallTimeout);
       onCharged?.call((response.data['chargedParrots'] as num?)?.toInt() ?? 0);
       AppLogger.i('[TTS][Repository] generateTts success');
@@ -74,6 +94,8 @@ class TtsRemoteDataSource {
       AppLogger.i(
           '[TTS][Repository] File saved to ${file.path} (size: $size bytes)');
 
+      // 서버가 받아들였고 파일도 받았다. 같은 id를 다시 쓸 일은 없다.
+      _pendingRequestIds.remove(cacheKey);
       return file.path;
     } catch (e) {
       AppLogger.e(
