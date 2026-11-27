@@ -315,17 +315,55 @@
   의존성을 빼면 기기에서 빌드를 확인해야 해서다. **지금 빌드에는 `rive`가 그대로 딸려 들어간다**
 - 4번의 나·다·라(낱개 선언 65개, 시험에서만 쓰이는 이름 27개, 크래커 직접 쓰기 사슬)는 그대로다
 
+### 6. 남긴 9개도 지웠다 (사용자 승인: "지운다")
+
+5번을 보고 사용자가 물었다: "자꾸 시험이 붙었다는게 뭔말이야", "안쓰는거 지우는 거 맞지?".
+(**'시험'이라는 말이 안 통했다. 테스트 코드를 뜻한 것이다. 아래부터는 '테스트'라고 쓴다.**)
+앱이 안 쓰는 파일이고 쓰는 것은 테스트뿐이라고 답했고, "지운다"는 답을 받았다.
+
+- `36fc18cd` 옛 보상 계산 2개: `parrot_level.dart`, `practice_reward_store.dart`
+  - `practice_reward_store.dart` 머리에 "쓸 데가 없다고 확인되면 테스트와 함께 지운다"고 적혀 있었다
+  - `parrot_level_test.dart`: 지운 파일만 보던 6개 삭제, 하루 상한 4개는 그대로
+  - `practice_reward_test.dart`: `PracticeRewardStore`로 돌던 6개 삭제. 그 안에서 같이 보던
+    '상한 안내 글귀'는 화면(`word_collection_preview.dart`)이 쓰는 것이라 1개로 따로 남겼다
+  - 지운 클래스를 가리키던 주석 두 줄을 사실대로 고쳤다(`practice_reward.dart`, `word_collection_preview.dart`)
+  - **기기에 저장된 값은 건드리지 않는다.** 두 파일이 쓰던 저장 키는 `progress_transfer.dart`의 백업 목록에 그대로 있다
+- `25a15302` `switch_tile.dart`: `SwitchTile(`을 마지막으로 쓰던 곳은 11-17에 사라졌다(`2d63121d`).
+  `app_settings_rows_test.dart`의 검사 목록에서 한 줄만 뺐다
+- `ca7bcacf` 옛 결제 화면 6개: `payment_section`, `coin_store_section`, `coin_purchase_text`,
+  `coin_package_card`, `coin_package`, settings 쪽 `section_title`. `coin_purchase_text_test.dart`(4개)도 같이 지웠다
+  - **옮긴 검사**: '결제 화면이 스스로 패롯을 넣지 않는다'가 지운 두 화면만 지키고 있었고, 지금 결제를 여는
+    파일에는 없었다. 새 `test/features/settings/purchase_no_direct_grant_test.dart`가 결제를 여는 호출
+    (`RevenueCatUI.present`, `Purchases.purchase`)이 있는 파일을 **찾아서** 본다. 지금은 `store_paywall`,
+    `paywall_presenter`, `subscription_actions` 셋. 파일 이름을 손으로 적지 않아서 또 낡지 않는다
+  - `store_paywall.dart`에 `addCoins(` 한 줄을 넣으면 이 테스트가 실패하는 것을 확인하고 되돌렸다
+- 테스트 수: 2,050 → 2,039(-12, +1) → 2,039 → **2,037**(-4, +2). 커밋마다 `flutter analyze` 깨끗, 전체 통과
+- **다시 잰 결과: `lib` 597개가 모두 `main`에서 닿는다. 닿지 않는 파일은 0개다**
+  (시작할 때 622개 가운데 25개가 닿지 않았다. 25개, 1,886줄을 지웠다)
+
+이번 삭제로 새로 드러난 '안 쓰는 이름'(지우지 않았다)
+
+- `practice_reward.dart`의 `RewardLedger.allowance`·`rolledOver`·`tightestOf`: 선언뿐이 됐다. `rollRewardCrackers`는 테스트에서만 쓴다.
+  기기 장부를 지웠으니 `RewardLedger` 자체도 테스트만 쓰는 셈이다
+- `background_playback_provider.dart`의 `prepare`: `lib`에서 부르는 곳이 없다(전에는 같은 이름이 하나 더 있어 가려졌다). 테스트는 쓴다
+
+그대로 둔 것
+
+- `app_routes.dart`의 payment 길 상수 5개(옛 결제 화면의 길. 4번 '나'에 있다)
+- `pubspec.yaml`의 `rive`·`http_parser`와 `idle_bird.riv`
+- 4번의 나·다·라
+
 ## 끝난 상태 (2026-11-27)
 
-- 브랜치 `refactor/careful-cleanup`에 커밋 열(노트 넷, 고친 것 셋, 지운 것 셋). `dev`는 그대로다. 푸시하지 않았다
+- 브랜치 `refactor/careful-cleanup`에 커밋 열넷(노트 다섯, 고친 것 셋, 지운 것 여섯). `dev`는 그대로다. 푸시하지 않았다
 - 버전은 `2.0.0+130` 그대로. `functions/`, `firestore.rules`, `pubspec.yaml`, `pubspec.lock`은 안 건드렸다
-- 검증: 코드 커밋마다 `flutter analyze` 깨끗, `flutter test` 통과. 마지막 코드 커밋(`c23412ec`)에서 **2,050개 통과**
-  (시작할 때 2,039개 + 새 시험 11개). 그 뒤 커밋은 이 노트뿐이다
+- 검증: 코드 커밋마다 `flutter analyze` 깨끗, `flutter test` 통과. 마지막 코드 커밋(`ca7bcacf`)에서 **2,037개 통과**
+  (시작할 때 2,039개. 새로 붙인 것 +14, 지운 파일만 보던 것 -16). 그 뒤 커밋은 이 노트뿐이다
 - **기기에서는 돌려 보지 않았다.** 시뮬레이터를 쓰지 않기로 했기 때문이다. 바뀐 세 가지는 모두 시험으로 묶었지만,
   챗봇·따라 말하기·환전·몫 사기를 눌러 본 것은 아니다
 - 사용자의 커밋 안 된 작업(둥지 앵무새 GIF 등)은 고치지도 올리지도 않았다
 - 합치려면: `git checkout dev` 뒤 `git merge refactor/careful-cleanup`. `dev`가 그 사이 안 움직였으면 그대로 앞으로 감긴다
 - 버리려면: `git branch -D refactor/careful-cleanup`
-- 남은 결정: 남긴 9개(시험과 같이 손봐야 한다), `rive`·`http_parser` 의존성, 4번의 나·다·라를 지울지.
+- 남은 결정: `rive`·`http_parser` 의존성을 뺄지, 4번의 나·다·라(낱개 이름, 크래커 직접 쓰기 사슬)를 지울지.
   승인 전에는 지우지 않는다
 
