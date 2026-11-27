@@ -285,16 +285,47 @@
 5. 크래커 직접 쓰기 사슬(라) — 돈이 걸린 자리의 죽은 쓰기라 없애 두는 편이 낫다
 6. 나·다의 낱개 이름들은 급하지 않다
 
+### 5. 닿지 않는 파일 16개를 지웠다 (사용자 승인: "지운다")
+
+물은 것: "닿지 않는 파일 가운데 시험이 안 붙은 것부터 지울까요?" 답: "지운다".
+
+- 지우기 전에 다시 본 것: 열여섯 파일 각각을 `import`·`export`·`part`로 끌어오는 곳이 **지울 파일끼리뿐**인지,
+  `test`·`tool`이 경로나 파일 이름을 글자로 들고 있지 않은지. 사용자가 고치는 중인 `nest_preview.dart`·
+  `stage_preview_screen.dart`는 **커밋된 판과 지금 판을 둘 다** 봤다. 걸리는 것이 없었다
+- 묶음마다 커밋 하나, 커밋마다 `flutter analyze` 깨끗 + `flutter test` 2,050개 통과
+  1. `1a693f12` 작은 위젯·자료 7개(303줄): captioning의 `card_container`·`hairline_divider`·`section_title`,
+     settings의 `hairline_divider`·`dropdown_tile`·`premium_dialog`, `avatar_presets`
+  2. `4c68bcc0` 옛 대시보드 조각 5개(521줄): `header_section`, `gradient_icon`, `character_info_sheet`,
+     `idle_bird_preview`, `quick_action_button`
+  3. `c23412ec` 옛 OpenAI 묶음 4개(309줄): `openai_asr_base`, `openai_constants`, `asr_port`, `llm_port`
+- 합쳐 16개, 1,133줄. **앱에 들어가던 코드가 아니라 동작은 바뀌지 않는다**(`main`에서 닿는 파일 수는 597개 그대로)
+- 되살리려면 그 커밋을 `git revert` 하면 된다. 묶음별로 나눠 둔 까닭이다
+
+**남긴 9개(753줄)와 까닭** — 다시 재도 닿지 않는 파일은 이 아홉뿐이다
+
+- 시험이 붙어 있어서(지우려면 시험도 고쳐야 한다): `parrot_level.dart`, `practice_reward_store.dart`,
+  `coin_purchase_text.dart`, `coin_store_section.dart`, `payment_section.dart`, `switch_tile.dart`
+- 위의 옛 결제 화면이 끌어 써서(같이 지워야 한다): `coin_package.dart`, `coin_package_card.dart`,
+  settings 쪽 `section_title.dart`
+
+**이번에 생긴 것, 손대지 않은 것**
+
+- `lib`에서 `rive`와 `http_parser`를 쓰는 곳이 없어졌다. `pubspec.yaml`의 두 줄과
+  `assets/characters/idle_bird/idle_bird.riv`는 그대로다. `pubspec.yaml`이 사용자의 커밋 안 된 파일이고,
+  의존성을 빼면 기기에서 빌드를 확인해야 해서다. **지금 빌드에는 `rive`가 그대로 딸려 들어간다**
+- 4번의 나·다·라(낱개 선언 65개, 시험에서만 쓰이는 이름 27개, 크래커 직접 쓰기 사슬)는 그대로다
+
 ## 끝난 상태 (2026-11-27)
 
-- 브랜치 `refactor/careful-cleanup`에 커밋 여섯(노트 셋, 코드 셋). `dev`는 그대로다. 푸시하지 않았다
+- 브랜치 `refactor/careful-cleanup`에 커밋 열(노트 넷, 고친 것 셋, 지운 것 셋). `dev`는 그대로다. 푸시하지 않았다
 - 버전은 `2.0.0+130` 그대로. `functions/`, `firestore.rules`, `pubspec.yaml`, `pubspec.lock`은 안 건드렸다
-- 검증: 코드 커밋마다 `flutter analyze` 깨끗, `flutter test` 통과. 마지막 코드 커밋(`97bf52da`)에서 **2,050개 통과**
+- 검증: 코드 커밋마다 `flutter analyze` 깨끗, `flutter test` 통과. 마지막 코드 커밋(`c23412ec`)에서 **2,050개 통과**
   (시작할 때 2,039개 + 새 시험 11개). 그 뒤 커밋은 이 노트뿐이다
 - **기기에서는 돌려 보지 않았다.** 시뮬레이터를 쓰지 않기로 했기 때문이다. 바뀐 세 가지는 모두 시험으로 묶었지만,
   챗봇·따라 말하기·환전·몫 사기를 눌러 본 것은 아니다
 - 사용자의 커밋 안 된 작업(둥지 앵무새 GIF 등)은 고치지도 올리지도 않았다
 - 합치려면: `git checkout dev` 뒤 `git merge refactor/careful-cleanup`. `dev`가 그 사이 안 움직였으면 그대로 앞으로 감긴다
 - 버리려면: `git branch -D refactor/careful-cleanup`
-- 남은 결정: 죽은 코드 후보(위 4번)를 지울지. 승인 전에는 지우지 않는다
+- 남은 결정: 남긴 9개(시험과 같이 손봐야 한다), `rive`·`http_parser` 의존성, 4번의 나·다·라를 지울지.
+  승인 전에는 지우지 않는다
 
