@@ -176,9 +176,34 @@ class FirestoreSharedSentenceRepository implements SharedSentenceRepository {
     return items.take(limit).toList(growable: false);
   }
 
+  /// 내가 차단한 사람의 uid. 둘러보기에서 그 사람 문장을 빼는 데 쓴다(6차 반복 63).
+  ///
+  /// 커뮤니티는 차단한 사람의 글과 댓글을 거르는데(`_blockedUserIds`) **둘러보기는
+  /// 거르지 않아서, 차단해도 그 사람이 공유한 문장이 그대로 보였다.** 차단이 한
+  /// 화면에서만 들으면 반쪽이다.
+  ///
+  /// 못 읽으면 빈 값을 돌려준다. 그러면 전처럼 다 보인다 — 목록을 통째로 비우는
+  /// 쪽보다 낫다.
+  Future<Set<String>> _blockedAuthorIds(String viewerId) async {
+    if (viewerId.isEmpty) return const {};
+    try {
+      final snap = await _firestore.collection('users').doc(viewerId).get();
+      final raw = snap.data()?['blockedUserIds'];
+      if (raw is! List) return const {};
+      return {
+        for (final id in raw)
+          if (id is String && id.isNotEmpty) id,
+      };
+    } catch (_) {
+      return const {};
+    }
+  }
+
   /// 공개 여부와 언어를 같음 조건으로만 걸어 별도 복합 인덱스 없이 읽고, 정렬은 앱에서 한다.
   /// 공유 문장이 [_fetchLimit]보다 많아지면 createdAt·likeCount 인덱스를 만들어 서버에서
   /// 정렬하는 쪽으로 바꾼다.
+  ///
+  /// 차단한 사람의 문장은 빼고 돌려준다(6차 반복 63).
   Future<List<SharedSentence>> _fetch(String language, String viewerId) async {
     final snapshot = await _shared
         .where('visibility', isEqualTo: SentenceCloudStore.public)
@@ -186,9 +211,11 @@ class FirestoreSharedSentenceRepository implements SharedSentenceRepository {
         .limit(_fetchLimit)
         .get();
     final likedIds = await _likedIds(viewerId);
+    final blockedIds = await _blockedAuthorIds(viewerId);
     return [
       for (final doc in snapshot.docs)
-        _fromDoc(doc.id, doc.data(), liked: likedIds.contains(doc.id)),
+        if (!blockedIds.contains(doc.data()['authorId']))
+          _fromDoc(doc.id, doc.data(), liked: likedIds.contains(doc.id)),
     ];
   }
 

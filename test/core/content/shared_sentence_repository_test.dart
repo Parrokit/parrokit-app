@@ -119,4 +119,71 @@ void main() {
     final top = await repo.popular(language: '영어', viewerId: 'v', limit: 3);
     expect(top.map((e) => e.id), ['b', 'c', 'd']);
   });
+
+  // 커뮤니티는 차단한 사람의 글과 댓글을 거르는데 둘러보기는 거르지 않아서,
+  // 차단해도 그 사람이 공유한 문장이 그대로 보였다(6차 반복 63).
+  // 차단이 한 화면에서만 들으면 반쪽이다.
+  group('차단한 사람의 문장', () {
+    Future<void> blockFor(String viewerId, List<String> ids) =>
+        firestore.collection('users').doc(viewerId).set({
+          'blockedUserIds': ids,
+        });
+
+    test('차단한 사람의 공유 문장은 목록에서 빠진다', () async {
+      await seedSentence(firestore, 'mine',
+          ownerId: 'u1', visibility: 'public');
+      await seedSentence(firestore, 'theirs',
+          ownerId: 'bad', text: 'Blocked one', visibility: 'public');
+      await blockFor('v', ['bad']);
+
+      final list = await repo.list(language: '영어', viewerId: 'v');
+
+      expect(list.map((s) => s.id), ['mine']);
+    });
+
+    test('인기 목록에서도 빠진다', () async {
+      await seedSentence(firestore, 'theirs',
+          ownerId: 'bad', visibility: 'public', likeCount: 99);
+      await seedSentence(firestore, 'mine',
+          ownerId: 'u1', visibility: 'public', likeCount: 1);
+      await blockFor('v', ['bad']);
+
+      final list = await repo.popular(language: '영어', viewerId: 'v');
+
+      expect(list.map((s) => s.id), ['mine']);
+    });
+
+    test('차단하지 않았으면 그대로 보인다', () async {
+      await seedSentence(firestore, 'theirs',
+          ownerId: 'bad', visibility: 'public');
+      await blockFor('v', ['someone-else']);
+
+      final list = await repo.list(language: '영어', viewerId: 'v');
+
+      expect(list.map((s) => s.id), ['theirs']);
+    });
+
+    // 로그인하지 않은 사람에게는 차단 목록이 없다. 목록이 비면 안 된다.
+    test('게스트는 그대로 다 본다', () async {
+      await seedSentence(firestore, 'theirs',
+          ownerId: 'bad', visibility: 'public');
+
+      final list = await repo.list(language: '영어', viewerId: '');
+
+      expect(list.map((s) => s.id), ['theirs']);
+    });
+
+    // 차단 목록이 이상한 값이어도 목록을 비우지 않는다.
+    test('차단 목록이 이상하면 그대로 다 본다', () async {
+      await seedSentence(firestore, 'theirs',
+          ownerId: 'bad', visibility: 'public');
+      await firestore.collection('users').doc('v').set({
+        'blockedUserIds': '글',
+      });
+
+      final list = await repo.list(language: '영어', viewerId: 'v');
+
+      expect(list.map((s) => s.id), ['theirs']);
+    });
+  });
 }
