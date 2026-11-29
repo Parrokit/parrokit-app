@@ -492,7 +492,8 @@ class _VoteWriteScreenState extends State<VoteWriteScreen> {
                                         .copyWith(color: colorScheme.onSurface),
                                   ),
                                 ),
-                                if (_optionControllers.length > 2)
+                                // 꼭 있어야 하는 수 아래로는 뺄 수 없다.
+                                if (_optionControllers.length > minVoteOptions)
                                   IconButton(
                                     tooltip: '항목 빼기',
                                     icon: Icon(
@@ -510,7 +511,10 @@ class _VoteWriteScreenState extends State<VoteWriteScreen> {
                       }),
 
                       // Add Option Button
-                      if (_optionControllers.length < 5)
+                      // 더 넣을 수 있는지도 같은 상수로 본다(6차 반복 86).
+                      // 손으로 5를 적어 두면, 한도를 내릴 때 단추는 그대로
+                      // 보여 눌렀을 때야 '너무 많아요'가 뜬다.
+                      if (_optionControllers.length < maxVoteOptions)
                         Padding(
                           padding: const EdgeInsets.only(top: 8.0),
                           child: InkWell(

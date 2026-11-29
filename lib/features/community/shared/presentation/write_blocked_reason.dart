@@ -15,12 +15,21 @@ const String writeNeedsTopicMessage = '주제를 골라 주세요.';
 /// (5차 434).
 const int maxVoteOptions = 5;
 
+/// 투표에 꼭 있어야 하는 항목 수(6차 반복 86).
+///
+/// 이 숫자도 세 자리에 손으로 적혀 있었다 - 막는 검사(`optionCount < 2`),
+/// 아래 글귀, 그리고 화면의 '항목 빼기' 단추(`length > 2`). 한쪽만 고치면
+/// **'2개 이상'이라 적어 두고 하나만 남을 때까지 뺄 수 있거나**, 반대로
+/// 빼기 단추가 먼저 사라져 적힌 수까지 줄일 수 없다.
+const int minVoteOptions = 2;
+
 /// 투표 항목 수. 조건은 2개 미만이면 막는 것이라 '2개 이상'이 맞다.
 /// 전에는 '2개 넘게'라 적어 3개부터인 것처럼 읽혔다(5차 433).
 ///
 /// 이름은 화면을 따라 '항목'이라 부른다('투표 대상 항목', '항목 추가하기').
 /// 전에는 여기서만 '보기'라고 했다(5차 434).
-const String writeNeedsTwoOptionsMessage = '항목을 2개 이상 적어 주세요.';
+const String writeNeedsTwoOptionsMessage =
+    '항목을 $minVoteOptions개 이상 적어 주세요.';
 const String writeNeedsFilledOptionsMessage = '빈 항목 칸을 채워 주세요.';
 
 /// 항목을 더 넣을 수 없을 때.
@@ -47,7 +56,7 @@ String? writeBlockedReason({
   if (!hasTitle) return writeNeedsTitleMessage;
   if (!hasContent) return writeNeedsContentMessage;
   if (optionCount != null) {
-    if (optionCount < 2) return writeNeedsTwoOptionsMessage;
+    if (optionCount < minVoteOptions) return writeNeedsTwoOptionsMessage;
     if ((filledOptionCount ?? optionCount) < optionCount) {
       return writeNeedsFilledOptionsMessage;
     }
