@@ -19,6 +19,7 @@
 import * as admin from "firebase-admin";
 import {HttpsError, onCall} from "firebase-functions/v2/https";
 import {ENFORCE_APP_CHECK} from "./appCheck";
+import {r2DeletePrefix, r2Secrets} from "./r2Client";
 
 /** 한 번에 지우는 하위 문서 수. recursiveDelete의 기본값을 그대로 쓴다. */
 const DELETE_CONCURRENCY = 50;
@@ -50,8 +51,37 @@ async function releaseNickname(
   await ref.delete();
 }
 
+/**
+ * 탈퇴한 사람의 R2 파일 접두사(6차).
+ *
+ * R2 공개 주소는 영구적이라(pub-….r2.dev) 문서를 지워도 주소를 아는 사람은
+ * 영상·음성을 계속 받을 수 있었다. 탈퇴 창은 "모든 데이터가 지워진다"고
+ * 말하고, 애플 5.1.1(v)도 계정 삭제가 데이터를 실제로 지울 것을 요구한다.
+ *
+ * 공개 글 사진(users/{uid}/posts/)과 프로필 사진(users/{uid}/profile_*)은
+ * **여기 없다.** 남아 있는 글이 그 주소를 그대로 박아 두고 있어
+ * (post.authorAvatarUrl, 글 본문 사진) 지우면 남의 화면에서 사진이 깨진다.
+ * 그건 따로 결정할 일로 남겼다(6차 안건).
+ *
+ * @param {string} uid 탈퇴하는 사람
+ * @return {string[]} 접두사 목록
+ */
+export function userObjectPrefixes(uid: string): string[] {
+  return [
+    `users/${uid}/clips/`,
+    `users/${uid}/content-studio/`,
+    `caption-inputs/${uid}/`,
+  ];
+}
+
 export const deleteAccount = onCall(
-  {memory: "512MiB", enforceAppCheck: ENFORCE_APP_CHECK},
+  {
+    memory: "512MiB",
+    enforceAppCheck: ENFORCE_APP_CHECK,
+    // 파일이 많으면 나열과 삭제에 기본 60초로는 모자란다.
+    timeoutSeconds: 300,
+    secrets: r2Secrets,
+  },
   async (request) => {
     const uid = request.auth?.uid;
     if (!uid) {
@@ -79,7 +109,35 @@ export const deleteAccount = onCall(
       db.bulkWriter({throttling: {maxOpsPerSecond: DELETE_CONCURRENCY}})
     );
 
-    // 3. 계정. 반드시 맨 마지막이다.
+    // 3. R2 파일. 문서가 아니라 접두사로 찾으므로 2번과 순서는 상관없다.
+    //    여기서 막혀도 탈퇴 자체는 끝낸다. 던지면 R2 설정이 어긋난 동안
+    //    아무도 탈퇴할 수 없게 되는데, 그건 지금보다 나쁘다. 대신 못 지운
+    //    것을 r2_orphans에 적어 둔다 - Auth 계정이 사라지면 그게 유일한
+    //    흔적이다.
+    const leftover: string[] = [];
+    for (const prefix of userObjectPrefixes(uid)) {
+      try {
+        const {deleted, failed} = await r2DeletePrefix(prefix);
+        console.log(`[account-delete] ${prefix} ${deleted} removed`);
+        leftover.push(...failed);
+      } catch (error) {
+        console.error(`[account-delete] ${prefix} 삭제 실패`, error);
+        leftover.push(prefix);
+      }
+    }
+    if (leftover.length > 0) {
+      try {
+        await db.collection("r2_orphans").doc(uid).set({
+          keys: leftover.slice(0, 100),
+          count: leftover.length,
+          at: admin.firestore.FieldValue.serverTimestamp(),
+        });
+      } catch (error) {
+        console.error("[account-delete] r2_orphans 기록 실패", error);
+      }
+    }
+
+    // 4. 계정. 반드시 맨 마지막이다.
     //    이미 지워져 있으면(앞 단계가 끊겨 다시 부른 경우) 끝난 것으로 본다.
     try {
       await admin.auth().deleteUser(uid);

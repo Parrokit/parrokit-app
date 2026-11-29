@@ -799,7 +799,14 @@ env PATH=/usr/bin:/bin:/usr/sbin:/sbin xcodebuild -exportArchive \
     (`match /namespaces/{ns}/clips/{clipId}`는 `request.auth.uid == userId`)
   - 남는 위험은 **주소가 한 번 새면 영원히 공개**라는 것이다. 만료가 없다
   - 고르는 길은 안건에 적었다
-- **(반복 61에서 찾았다) 탈퇴해도 서버에 둔 클립이 남는다. 그 주소는 영구 공개다**
+- **(반복 61에서 찾았다 / 반복 67에서 고쳤다, 배포 필요) 탈퇴해도 서버에 둔 클립이 남았다. 그 주소는 영구 공개다**
+  - **2026-11-29에 고쳤다.** `deleteAccount`가 Auth 계정을 지우기 **전에** R2의
+    `users/{uid}/clips/`, `users/{uid}/content-studio/`, `caption-inputs/{uid}/`를
+    나열해 지운다. 아래는 고치기 전에 적은 기록이다
+  - **아직 안 지우는 것**: 공개 글 사진(`users/{uid}/posts/`)과 프로필 사진
+    (`users/{uid}/profile_*`). 남아 있는 글이 그 주소를 박아 두고 있어
+    (`post.authorAvatarUrl`) 지우면 남의 화면에서 사진이 깨진다. 최상위
+    `sentences`·`words`도 그대로다. 둘 다 안건에 남겼다
   - `deleteAccount`(`functions/src/accountDelete.ts`)가 지우는 것은 셋이다:
     닉네임 선점, `users/{uid}` 문서와 **그 아래 전부**(`recursiveDelete`), Auth 계정
   - **R2는 손대지 않는다.** 클립 영상·썸네일·`metadata.json`이
@@ -817,8 +824,7 @@ env PATH=/usr/bin:/bin:/usr/sbin:/sbin xcodebuild -exportArchive \
   - **왜 급한가**: 방침이 "회원가입 정보: 회원 탈퇴 시 즉시 삭제", 제7조가 "불필요하게
     되었을 때 지체 없이 파기"라고 적고 있다. 애플 5.1.1(v)도 앱에서 계정을 지울 수 있고
     **그 데이터가 실제로 지워질 것**을 요구한다. 심사에서 물으면 "지워진다"가 사실이어야 한다
-  - **고치지 않았다.** 서버 코드라 배포가 필요하고, **사용자 데이터를 지우는 코드**다.
-    잘못 쓰면 남의 파일을 지운다. 사용자가 정할 일이라 안건에 적었다
+  - (여기까지가 고치기 전 기록이다)
 - **R2 API 토큰을 아직 안 바꿨다.** 원래 값이 채팅에 한 번 노출됐다
   - 반복 9에서 다시 쟀다(11-26). `functions:list --json`의 시크릿 버전이
     `R2_ACCESS_KEY_ID @v1`, `R2_SECRET_ACCESS_KEY @v1`로 그대로다. **아직 안 바뀌었다.**
@@ -861,7 +867,19 @@ env PATH=/usr/bin:/bin:/usr/sbin:/sbin xcodebuild -exportArchive \
 
 ## 배포 필요 (사용자가 직접)
 
-- **하나 있다(반복 62): 차단한 사람의 댓글 알림을 막는 것.**
+- **둘 있다(반복 62·67).** 한 번에 같이 내도 된다:
+  `npx -y firebase-tools@latest deploy --only functions:onCommunityCommentCreated,functions:deleteAccount --project parrokit-45126`
+- **(반복 67) 탈퇴하면 R2 파일도 지우는 것.** `functions/src/accountDelete.ts`,
+  `functions/src/r2Client.ts`
+  - 배포 명령: `npx -y firebase-tools@latest deploy --only functions:deleteAccount --project parrokit-45126`
+  - **이 함수는 이제 R2 시크릿을 쓴다**(`secrets: r2Secrets`). 배포할 때
+    `R2_ACCESS_KEY_ID`·`R2_SECRET_ACCESS_KEY` 접근이 함수에 붙는다. 시크릿이
+    없거나 틀려도 **탈퇴 자체는 끝난다**(못 지운 키는 `r2_orphans/{uid}`에 남는다)
+  - 배포 전 확인: `npm run build` 통과, `npm run lint` 오류 0(경고 7은 전부터 있던 `any`),
+    `npm run test:all` 203개 전부 통과(새 테스트 7개 포함)
+  - **배포 전까지는 지금 쓰는 사람이 탈퇴해도 파일이 남는다.** 로그에 `deleteAccount`
+    호출은 아직 0건이다
+- **(반복 62) 차단한 사람의 댓글 알림을 막는 것.**
   `functions/src/communityNotifications.ts`와 새 `functions/src/communityBlock.ts`
   - 배포 명령: `npx -y firebase-tools@latest deploy --only functions:onCommunityCommentCreated --project parrokit-45126`
   - 배포 전 확인은 이미 돌렸다: `npm run build` 통과, `npm run lint` 오류 0(경고 7은 전부터 있던 `any`),
@@ -932,15 +950,18 @@ env PATH=/usr/bin:/bin:/usr/sbin:/sbin xcodebuild -exportArchive \
      올리기가 막힌다. **1.0.5도 같이 막힌다.** 실제 업로드로 확인한 뒤에 내야 한다
   2. **예약 대사**: 하루 한 번 R2를 훑어 `usedBytes`를 맞춘다. 안 깨지지만 샌 뒤에 메운다
   - 2번이 안전하고, 1번이 근본이다. 둘 다 해도 된다
-- **탈퇴할 때 서버 파일을 어떻게 지울지**(반복 61). 지금은 R2 클립이 남고 그 주소는
-  영구 공개다. 최상위 `sentences`·`words`도 남는다
-  1. **`deleteAccount`에서 같이 지운다**: R2의 `users/{uid}/`를 나열해 지우고,
-     `sentences`·`words`를 `ownerId`로 찾아 지운다. **제대로 된 길이지만 배포가 필요하고,
-     지우는 코드라 한 번 잘못 쓰면 남의 파일이 날아간다**
-  2. **예약 함수로 고아를 치운다**: 주인 문서가 없는 `users/{uid}/`를 하루 한 번 쓸어낸다.
-     1번보다 늦게 지워지지만, 탈퇴가 중간에 끊긴 경우까지 메운다
-  3. 공개로 공유한 문장을 어떻게 할지는 따로 정해야 한다(지울지, 글쓴이 이름만 지울지)
-  - 1번과 2번을 **같이 하는 것**이 가장 튼튼하다. 방침·애플 5.1.1(v)과 맞추려면 필요하다
+- **(절반 끝남) 탈퇴할 때 남는 나머지를 어떻게 할지**(반복 61·67).
+  **클립·생성 영상·자막 원본은 2026-11-29에 지우게 했다**(반복 67, 배포 필요).
+  남은 것 셋을 정해야 한다
+  1. **공개 글 사진(`users/{uid}/posts/`)과 프로필 사진(`users/{uid}/profile_*`)**.
+     지우면 방침·애플 5.1.1(v)과 맞지만, 남아 있는 글이 그 주소를 박아 두고 있어
+     (`post.authorAvatarUrl`) **남의 화면에서 사진이 깨진다.** 글까지 지우거나
+     글쓴이를 익명으로 바꾸는 것과 같이 정해야 한다
+  2. **최상위 `sentences`·`words`의 내 문서**. `ownerId`가 탈퇴한 uid로 남고,
+     공개로 공유한 문장은 둘러보기에 **글쓴이 이름까지 그대로** 보인다
+  3. **고아 파일을 치우는 예약 함수**. 반복 67의 삭제가 중간에 터지면 못 지운 키를
+     `r2_orphans/{uid}`에 적어 두는데, 그걸 읽어 다시 지우는 것은 아직 없다.
+     1.0.5(이 콜러블이 없는 판)로 탈퇴한 사람의 파일도 이걸로만 치울 수 있다
 - **백업 zip에 다른 계정 진도가 섞이는 것을 어떻게 할지**(반복 50). `exportProgress`가
   기기에 있는 모든 계정의 진도 키를 담는다. 한 기기를 둘이 나눠 쓰면 남의 연습 기록이
   백업에 실린다
@@ -2878,3 +2899,69 @@ ASC는 세션이 끊겨 못 본다(로그인하지 않는다).
 - **터진 함수가 생기면** — 지금은 App Check 경고뿐이다
 - **탈퇴가 처음 불리면** — 7번의 'R2 파일이 남는다'가 그때부터 실제로 쌓인다
 - 사용자가 ASC에 로그인해 두면 네 걸음과 제출 상태를 잰다
+
+---
+
+## 반복 67 (2026-11-29 오후) — 끝
+
+**사용자가 시켰다: "탈퇴하면 실제로 r2 클립도 지워지게 해야지".**
+7번 항목과 안건에 61부터 적혀 있던 것이다. 배포가 필요하고 사용자 데이터를 지우는
+코드라 그동안 사용자 결정으로 남겨 뒀다.
+
+### 고친 것
+
+`functions/src/accountDelete.ts` — `deleteAccount`가 Auth 계정을 지우기 **전에**
+R2 파일을 지운다. 접두사 셋을 나열해 지운다:
+
+- `users/{uid}/clips/` — 클립 영상·썸네일·`metadata.json`
+- `users/{uid}/content-studio/` — 서버가 만든 생성 영상
+- `caption-inputs/{uid}/` — 자동 자막 원본(음성이 들어 있다)
+
+`functions/src/r2Client.ts` — `r2DeletePrefix(prefix)`를 더했다. 접두사 아래를
+나열해 **한 번에 스무 개씩** 지우고 `{deleted, failed}`를 돌려준다. 묶음 크기는
+`cleanupCaptionInputs`와 같게 맞췄다. S3는 없는 키를 지워도 성공으로 답하므로
+다시 불러도 안전하다.
+
+### 정한 것 셋 (이유가 있다)
+
+1. **Auth 계정보다 먼저 지운다.** 계정을 지우면 앱이 다시 부를 수 없다. 파일을
+   뒤에 두면 중간에 끊겼을 때 치울 주인이 사라진다. 원래 파일 맨 위에 적혀 있던
+   "Auth를 맨 마지막에"와 같은 이유다
+2. **파일 삭제가 터져도 탈퇴는 끝낸다.** 던지면 R2 설정이 어긋난 동안 **아무도
+   탈퇴할 수 없다** — 지금보다 나쁘다. 지금 `deleteAccount`는 R2 없이도 도는데,
+   시크릿을 걸면서 그 길이 새로 생긴다. 대신 못 지운 키를 `r2_orphans/{uid}`에
+   적어 둔다. Auth 계정이 사라지면 그게 유일한 흔적이다
+   - `r2_orphans`는 `firestore.rules`에 규칙이 없다. 포괄 규칙(`{document=**}`)도
+     없으니 **앱에서는 읽지도 쓰지도 못한다**(직접 확인했다). Admin SDK만 쓴다
+3. **공개 글 사진과 프로필 사진은 안 지운다.** `users/{uid}/` 를 통째로 지우면
+   `posts/`와 `profile_*`까지 사라진다. 남아 있는 글이 그 주소를 박아 두고 있어
+   (`post.authorAvatarUrl`, 글 본문 사진) **남의 화면에서 사진이 깨진다.** 글까지
+   지우거나 글쓴이를 익명으로 바꾸는 것과 같이 정할 일이라 안건에 남겼다
+
+### 옵션도 바꿨다
+
+- `secrets: r2Secrets` — 없으면 R2 자격이 없어 런타임에서 삭제가 전부 실패한다
+- `timeoutSeconds: 300` — 기본 60초로는 파일이 많을 때 나열과 삭제가 중간에 끊긴다
+
+### 잰 것
+
+- `npm run build` 통과, `npm run lint` 오류 0(경고 7은 전부터 있던 `contentStudioAi.ts`의 `any`)
+- `npm run test:all` **203개 전부 통과**(전에는 196개). 새 테스트 7개:
+  `functions/test/accountDeleteR2.test.mjs`
+- **일부러 망가뜨려 테스트가 잡는지 확인했다.** 넷 다 잡았다:
+  - 접두사를 `users/{uid}/` 통째로 바꿈 → 잡힘
+  - `secrets: r2Secrets` 뺌 → 잡힘
+  - R2 실패 때 던지게 함 → 잡힘
+  - R2 삭제를 Auth 삭제 뒤로 옮김 → 잡힘
+
+### 확인하지 못한 것
+
+- **실제로 R2에서 지워지는지는 못 봤다.** 배포하지 않았고, 테스트는 실제 버킷을
+  부르지 않는다(시크릿이 필요하다). 접두사·순서·실패 처리만 쟀다
+- 기기에서 탈퇴를 눌러 보지 않았다
+- 1.0.5로 탈퇴한 사람의 파일은 이걸로 안 지워진다. 그 판에는 이 콜러블이 없다.
+  고아 치우는 예약 함수가 필요하다(안건 3번)
+
+### 남은 것
+
+**배포해야 돈다.** '배포 필요'에 적었다. 반복 62의 댓글 알림과 한 번에 내도 된다.

@@ -347,3 +347,36 @@ export async function r2PresignGet(key: string): Promise<string> {
   );
 }
 
+
+/** 한 번에 지우는 객체 수. cleanupCaptionInputs와 같은 값이다. */
+const DELETE_BATCH = 20;
+
+/**
+ * 접두사 아래 객체를 전부 지운다. 하나씩 기다리면 수백 개에서 시간이
+ * 모자라므로 한 번에 스무 개씩 보낸다. 하나가 실패해도 나머지는 지운다.
+ *
+ * S3는 없는 키를 지워도 성공으로 답하므로 다시 불러도 안전하다.
+ *
+ * @param {string} prefix 접두사
+ * @return {Promise<Object>} {deleted, failed} - failed는 못 지운 키
+ */
+export async function r2DeletePrefix(
+  prefix: string
+): Promise<{deleted: number; failed: string[]}> {
+  const keys = (await r2List(prefix)).map((object) => object.key);
+  let deleted = 0;
+  const failed: string[] = [];
+  for (let i = 0; i < keys.length; i += DELETE_BATCH) {
+    const batch = keys.slice(i, i + DELETE_BATCH);
+    const results = await Promise.allSettled(batch.map((k) => r2Delete(k)));
+    results.forEach((result, index) => {
+      if (result.status === "fulfilled") {
+        deleted++;
+        return;
+      }
+      failed.push(batch[index]);
+      console.warn("[R2] delete failed", batch[index], result.reason);
+    });
+  }
+  return {deleted, failed};
+}
