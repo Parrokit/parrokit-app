@@ -102,6 +102,51 @@ void main() {
     }
   });
 
+  // 입력칸의 한도도 같은 상수에서 꺼내야 한다(6차 반복 84).
+  //
+  // 손으로 적어 두면 상수를 **좁힐** 때 칸은 그대로여서, 사용자가 200자를
+  // 적고 저장하면 clipToLength가 말없이 잘라 낸다. **넓힐** 때는 칸이 먼저
+  // 막아 왜 안 써지는지 알 수 없다. 둘 다 조용하다.
+  test('입력칸 한도를 상수에서 꺼낸다', () {
+    for (final path in [
+      'lib/features/collection/shell/presentation/widgets/word_collection_preview.dart',
+      'lib/features/collection/shell/presentation/widgets/word_edit_sheet.dart',
+    ]) {
+      final source = File(path).readAsStringSync();
+      // 손으로 적은 숫자가 하나라도 남으면 안 된다.
+      final bare = RegExp(r'maxLength: \d+').allMatches(source);
+      expect(bare, isEmpty,
+          reason: '$path에 손으로 적은 maxLength가 ${bare.length}개 남았다');
+    }
+
+    final add = File(
+            'lib/features/collection/shell/presentation/widgets/word_collection_preview.dart')
+        .readAsStringSync()
+        .replaceAll(RegExp(r'\s+'), ' ');
+    final edit = File(
+            'lib/features/collection/shell/presentation/widgets/word_edit_sheet.dart')
+        .readAsStringSync()
+        .replaceAll(RegExp(r'\s+'), ' ');
+
+    /// `key` 칸이 쓰는 한도 이름을 집는다.
+    String limitOf(String source, String key) {
+      final at = source.indexOf("ValueKey('$key')");
+      expect(at, greaterThan(0), reason: '$key 칸이 없다');
+      final m = RegExp(r'maxLength: (\w+)').firstMatch(source.substring(at));
+      expect(m, isNotNull, reason: '$key 칸에 한도가 없다');
+      return m!.group(1)!;
+    }
+
+    // 추가 시트
+    expect(limitOf(add, 'word-input'), 'wordMaxLength');
+    expect(limitOf(add, 'word-meaning'), 'meaningMaxLength');
+    expect(limitOf(add, 'word-pronunciation'), 'meaningMaxLength');
+    // 고치기 시트
+    expect(limitOf(edit, 'edit-word-word-input'), 'wordMaxLength');
+    expect(limitOf(edit, 'edit-word-meaning-input'), 'meaningMaxLength');
+    expect(limitOf(edit, 'edit-word-pronunciation-input'), 'meaningMaxLength');
+  });
+
   // 규칙이 거절하면 사용자는 저장된 줄 알고 넘어간다. 그 길이 자체가
   // 어긋나지 않는지를 위에서 보고, 여기서는 **삼키는 길이 그대로 있는지**만
   // 확인한다. 조용한 쪽이 왜 위험한지 적어 두는 자리다.

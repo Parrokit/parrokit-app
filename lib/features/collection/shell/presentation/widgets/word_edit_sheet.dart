@@ -552,7 +552,7 @@ class _WordEditSheetState extends State<WordEditSheet> {
           TextField(
             key: ValueKey('edit-word-example-$index'),
             controller: _exampleTexts[index],
-            maxLength: 300,
+            maxLength: exampleMaxLength,
             minLines: 1,
             maxLines: 3,
             buildCounter: nearLimitCounter,
@@ -563,7 +563,7 @@ class _WordEditSheetState extends State<WordEditSheet> {
           TextField(
             key: ValueKey('edit-word-example-meaning-$index'),
             controller: _exampleMeanings[index],
-            maxLength: 300,
+            maxLength: exampleMaxLength,
             minLines: 1,
             maxLines: 3,
             buildCounter: nearLimitCounter,

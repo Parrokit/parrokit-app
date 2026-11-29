@@ -1594,7 +1594,7 @@ class _AddWordSheetState extends State<AddWordSheet> {
           TextField(
             key: ValueKey('word-example-$index'),
             controller: _examples[index],
-            maxLength: 300,
+            maxLength: exampleMaxLength,
             minLines: 1,
             maxLines: 3,
             buildCounter: nearLimitCounter,
@@ -1605,7 +1605,7 @@ class _AddWordSheetState extends State<AddWordSheet> {
           TextField(
             key: ValueKey('word-example-meaning-$index'),
             controller: _exampleMeanings[index],
-            maxLength: 300,
+            maxLength: exampleMaxLength,
             minLines: 1,
             maxLines: 3,
             buildCounter: nearLimitCounter,
@@ -1735,7 +1735,10 @@ class _AddWordSheetState extends State<AddWordSheet> {
             key: const ValueKey('word-input'),
             controller: _word,
             autofocus: widget.initialWord.isEmpty,
-            maxLength: 80,
+            // 입력칸 한도도 규칙과 같은 상수에서 꺼낸다(6차 반복 84).
+            // 손으로 적어 두면 상수를 좁힐 때 칸은 그대로여서, 사용자가
+            // 적은 글이 clipToLength에 **말없이 잘린다.**
+            maxLength: wordMaxLength,
             textInputAction: TextInputAction.next,
             decoration: filledInputDecoration(context, label: wordFieldLabel),
           ),
@@ -1743,7 +1746,7 @@ class _AddWordSheetState extends State<AddWordSheet> {
           TextField(
             key: const ValueKey('word-meaning'),
             controller: _meaning,
-            maxLength: 200,
+            maxLength: meaningMaxLength,
             decoration:
                 filledInputDecoration(context, label: wordMeaningLabel),
           ),
@@ -1752,7 +1755,7 @@ class _AddWordSheetState extends State<AddWordSheet> {
           TextField(
             key: const ValueKey('word-pronunciation'),
             controller: _pronunciation,
-            maxLength: 200,
+            maxLength: meaningMaxLength,
             decoration: filledInputDecoration(
               context,
               label: wordPronunciationLabel,
