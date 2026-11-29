@@ -508,21 +508,43 @@ class UserRepository {
   }
 
   /// 닉네임(DisplayName)을 업데이트합니다.
+  ///
+  /// **순서가 핵심이다**(6차 반복 79). 탈퇴와 같은 까닭이다.
+  ///
+  /// 전에는 ①Auth → ②옛 닉네임 읽기 → ③Firestore 순서였다. 두 가지가 틀어졌다.
+  ///
+  /// 하나. 옛 닉네임을 **Auth를 바꾼 뒤에** 읽었다. `mergeAppUser`는
+  /// `authDisplayName`을 먼저 보므로(`authDisplayName ?? server ?? cached`)
+  /// 그때 읽은 이름은 이미 **새 이름**이다. 그러면
+  /// `updateUserDisplayName`의 `oldNickname`이 새 이름과 같아져
+  /// **옛 선점이 해제되지 않는다.** `isNicknameAvailable`은 문서가 있는지만
+  /// 보므로, 한번 버린 닉네임은 **아무도 다시 쓸 수 없다**(탈퇴 쪽에서
+  /// 같은 결함을 고쳤다).
+  ///
+  /// 둘. Firestore가 막히면(남이 그 사이에 선점, users 문서가 없음, 권한·네트워크)
+  /// Auth만 바뀐 채 남는다. 앱이 보는 이름은 Auth가 이기므로 **나만 새 이름으로
+  /// 보이고**, 커뮤니티가 쓰는 `users.displayName`은 옛 이름이라 **남들은 옛
+  /// 이름으로 본다.** 게다가 그 새 이름은 선점되지 않았다.
+  ///
+  /// 그래서 **읽기를 맨 앞에, Auth를 맨 뒤에** 둔다. 앞 단계가 막히면 아무것도
+  /// 바뀌지 않아 다시 누르면 된다.
   Future<void> updateDisplayName(String? displayName) async {
-    // 1. Firebase Auth 업데이트
-    await _authService.updateDisplayName(displayName);
-
+    // 1. 옛 닉네임을 아무것도 바꾸기 전에 읽는다.
     final current = await getCurrentUser() ?? _userPrefs.loadUser();
+    final previousNickname = current?.displayName;
 
-    // 2. Firestore 업데이트 (닉네임 중복 레지스트리 반영)
+    // 2. Firestore(닉네임 중복 레지스트리). 선점·해제가 한 트랜잭션이다.
     final user = _authService.currentUser;
     if (user != null) {
       await _firebaseUserService.updateUserDisplayName(
         uid: user.uid,
         newNickname: displayName,
-        oldNickname: current?.displayName,
+        oldNickname: previousNickname,
       );
     }
+
+    // 3. Firebase Auth. 맨 마지막이다.
+    await _authService.updateDisplayName(displayName);
 
     // 3. 로컬 캐시 업데이트
     if (current != null) {
