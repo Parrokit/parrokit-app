@@ -13,6 +13,7 @@ class BoardOptionsHandler {
     required String blockedUserId,
     required String? blockedUserDisplayName,
     required Future<bool> Function() onDelete,
+    required Future<void> Function() onEdit,
     required String postId,
     required String commentId,
   }) async {
@@ -20,6 +21,12 @@ class BoardOptionsHandler {
       context: context,
       title: '댓글 옵션',
       actions: [
+        // 글 옵션과 같은 차례로 둔다 - 수정, 지우기(6차 반복 75).
+        if (isMyComment)
+          CommunityOptionAction(
+            label: '수정',
+            onTap: onEdit,
+          ),
         if (isMyComment)
           CommunityOptionAction(
             label: '지우기',

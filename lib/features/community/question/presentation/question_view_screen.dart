@@ -20,6 +20,7 @@ import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme
 import 'package:parrokit/core/shared/theme/app_radius.dart';
 import 'package:parrokit/features/community/shell/presentation/missing_post_view.dart';
 import 'package:parrokit/features/community/shared/presentation/community_delete_confirm.dart';
+import 'package:parrokit/features/community/shared/presentation/comment_edit_dialog.dart';
 import 'package:parrokit/features/community/shared/presentation/comment_input_text.dart';
 import 'package:parrokit/features/community/shared/presentation/community_error_text.dart';
 import 'package:parrokit/features/community/shared/presentation/community_delete_text.dart';
@@ -244,6 +245,25 @@ class _QuestionViewScreenState extends State<QuestionViewScreen> {
       context: context,
       title: '댓글 옵션',
       actions: [
+        // 게시판과 같은 차례로 둔다 - 수정, 지우기(6차 반복 75).
+        if (isMyComment)
+          CommunityOptionAction(
+            label: '수정',
+            onTap: () async {
+              final provider = context.read<CommunityProvider>();
+              final next = await showCommentEditDialog(
+                context,
+                content: answer.content,
+                reply: answer.parentId != null,
+              );
+              if (next == null || !mounted) return;
+              final edited = await provider.updateComment(
+                  question.id, answer.id, next);
+              if (!mounted) return;
+              showToast(
+                  edited ? commentEditedMessage : commentEditFailedMessage);
+            },
+          ),
         if (isMyComment)
           CommunityOptionAction(
             label: '지우기',

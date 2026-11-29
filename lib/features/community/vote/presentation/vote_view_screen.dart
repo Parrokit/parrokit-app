@@ -25,6 +25,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'vote_screen.dart';
 import 'package:parrokit/core/shared/theme/app_tokens.dart';
 import 'package:parrokit/features/community/shared/presentation/community_delete_confirm.dart';
+import 'package:parrokit/features/community/shared/presentation/comment_edit_dialog.dart';
 import 'package:parrokit/features/community/shared/presentation/comment_input_text.dart';
 import 'package:parrokit/features/community/shared/presentation/widgets/comment_reply_button.dart';
 import 'package:parrokit/features/community/shared/presentation/widgets/community_block_actions.dart';
@@ -498,6 +499,25 @@ class _VoteViewScreenState extends State<VoteViewScreen> {
       context: context,
       title: '댓글 옵션',
       actions: [
+        // 게시판과 같은 차례로 둔다 - 수정, 지우기(6차 반복 75).
+        if (isMyComment)
+          CommunityOptionAction(
+            label: '수정',
+            onTap: () async {
+              final provider = context.read<CommunityProvider>();
+              final next = await showCommentEditDialog(
+                context,
+                content: comment.content,
+                reply: comment.parentId != null,
+              );
+              if (next == null || !mounted) return;
+              final edited = await provider.updateComment(
+                  widget.voteId, comment.id, next);
+              if (!mounted) return;
+              showToast(
+                  edited ? commentEditedMessage : commentEditFailedMessage);
+            },
+          ),
         if (isMyComment)
           CommunityOptionAction(
             label: '지우기',

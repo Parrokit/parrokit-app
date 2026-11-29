@@ -93,6 +93,47 @@ extension CommunityProviderComment on CommunityProvider {
     }
   }
 
+  /// 내 댓글의 글을 고친다(6차 반복 75, 사용자 요청).
+  ///
+  /// 지운 댓글은 고칠 수 없다. 고치면 '삭제된 댓글입니다' 자리에 글이
+  /// 되살아나는데, 규칙은 status를 되돌리는 것을 막지 않으므로 화면에서
+  /// 막는다.
+  Future<bool> updateComment(
+    String postId,
+    String commentId,
+    String content,
+  ) async {
+    if (isFakePost(postId)) return false; // 가짜 글은 서버에 쓰지 않는다
+    final trimmed = content.trim();
+    if (trimmed.isEmpty) return false;
+
+    // 지운 댓글은 고치지 않는다. 화면 셋이 옵션 시트를 열기 전에 막고 있지만,
+    // 한 곳만 잊어도 '삭제된 댓글입니다' 자리에 글이 되살아난다. 규칙은
+    // status를 되돌리는 것을 막지 않는다.
+    final found = _currentPostComments.indexWhere((c) => c.id == commentId);
+    if (found != -1 && _currentPostComments[found].status == 'deleted') {
+      return false;
+    }
+
+    _errorMessage = null;
+    try {
+      await updateCommentUseCase.execute(postId, commentId, trimmed);
+
+      final index = _currentPostComments.indexWhere((c) => c.id == commentId);
+      if (index != -1) {
+        _currentPostComments = List.from(_currentPostComments)
+          ..[index] = _currentPostComments[index].copyWith(content: trimmed);
+      }
+
+      _notifyListenersSafe();
+      return true;
+    } catch (e) {
+      _errorMessage = communityErrorText(CommunityJob.edit, e);
+      _notifyListenersSafe();
+      return false;
+    }
+  }
+
   Future<bool> deleteComment(String postId, String commentId) async {
     if (isFakePost(postId)) return false; // 가짜 글은 서버에 쓰지 않는다
 

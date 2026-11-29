@@ -71,6 +71,37 @@ mixin CommunityRepositoryComment {
     }
   }
 
+  /// 내 댓글의 글만 고친다(6차 반복 75, 사용자 요청).
+  ///
+  /// 전에는 고칠 길이 없어서, 오타를 바로잡으려면 지우고 다시 써야 했다.
+  /// 그런데 지우기는 **흔적을 남긴다**(아래 deleteComment가 status만 바꾼다).
+  /// 그래서 오타 하나에 '삭제된 댓글입니다'가 영구히 남고 좋아요 수도 잃었다.
+  ///
+  /// 규칙(firestore.rules의 comments)은 글쓴이에게
+  /// `['status', 'content', 'updatedAt']`만 열어 준다. **글에 있는
+  /// `editHistory`는 댓글에 쓸 수 없다** - 그래서 '(수정됨)' 표시는 못 붙인다.
+  /// `updatedAt`으로 짐작하면 안 된다. 답변 채택도 그 칸을 건드리므로
+  /// 채택된 답변이 고쳐진 것처럼 보인다.
+  Future<void> updateComment(
+    String postId,
+    String commentId,
+    String content,
+  ) async {
+    try {
+      await _firestore
+          .collection('posts')
+          .doc(postId)
+          .collection('comments')
+          .doc(commentId)
+          .update({
+        'content': content,
+        'updatedAt': DateTime.now().toIso8601String(),
+      });
+    } catch (e) {
+      throw Exception('댓글 수정에 실패했습니다: $e');
+    }
+  }
+
   Future<void> deleteComment(String postId, String commentId) async {
     try {
       await _firestore

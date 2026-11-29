@@ -18,6 +18,7 @@ import 'package:parrokit/features/community/shell/domain/usecases/post/edit_post
 import 'package:parrokit/features/community/shell/domain/usecases/post/delete_post_usecase.dart';
 import 'package:parrokit/features/community/shell/domain/usecases/comment/add_comment_usecase.dart';
 import 'package:parrokit/features/community/shell/domain/usecases/comment/delete_comment_usecase.dart';
+import 'package:parrokit/features/community/shell/domain/usecases/comment/update_comment_usecase.dart';
 import 'package:parrokit/features/community/shell/domain/usecases/question/add_question_usecase.dart';
 import 'package:parrokit/features/community/shell/domain/usecases/question/accept_answer_usecase.dart';
 import 'package:parrokit/features/community/shell/domain/usecases/vote/vote_post_usecase.dart';
@@ -60,6 +61,8 @@ class CommunityProvider with ChangeNotifier {
       AddCommentUseCase(_repository);
   late final DeleteCommentUseCase deleteCommentUseCase =
       DeleteCommentUseCase(_repository);
+  late final UpdateCommentUseCase updateCommentUseCase =
+      UpdateCommentUseCase(_repository);
   late final AddQuestionUseCase addQuestionUseCase =
       AddQuestionUseCase(_repository, _imageService);
   late final AcceptAnswerUseCase acceptAnswerUseCase =

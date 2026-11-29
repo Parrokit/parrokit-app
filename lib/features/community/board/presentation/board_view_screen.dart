@@ -23,6 +23,8 @@ import 'package:parrokit/core/shared/theme/app_spacing.dart';
 import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
 import 'package:parrokit/features/community/shared/presentation/community_error_text.dart';
 import 'package:parrokit/features/community/shared/presentation/community_delete_confirm.dart';
+import 'package:parrokit/features/community/shared/presentation/comment_edit_dialog.dart';
+import 'package:parrokit/features/community/shared/presentation/community_delete_text.dart';
 import 'package:parrokit/features/community/shared/presentation/comment_input_text.dart';
 
 class BoardViewScreen extends StatefulWidget {
@@ -145,6 +147,21 @@ class _BoardViewScreenState extends State<BoardViewScreen> {
         final provider = context.read<CommunityProvider>();
         if (!await confirmDeleteComment(context) || !mounted) return false;
         return provider.deleteComment(widget.postId, comment.id);
+      },
+      // 오타를 고치려고 지우면 '삭제된 댓글입니다'가 남고 좋아요도 잃는다
+      // (6차 반복 75).
+      onEdit: () async {
+        final provider = context.read<CommunityProvider>();
+        final next = await showCommentEditDialog(
+          context,
+          content: comment.content,
+          reply: comment.parentId != null,
+        );
+        if (next == null || !mounted) return;
+        final edited =
+            await provider.updateComment(widget.postId, comment.id, next);
+        if (!mounted) return;
+        showToast(edited ? commentEditedMessage : commentEditFailedMessage);
       },
     );
   }
