@@ -799,8 +799,8 @@ env PATH=/usr/bin:/bin:/usr/sbin:/sbin xcodebuild -exportArchive \
     (`match /namespaces/{ns}/clips/{clipId}`는 `request.auth.uid == userId`)
   - 남는 위험은 **주소가 한 번 새면 영원히 공개**라는 것이다. 만료가 없다
   - 고르는 길은 안건에 적었다
-- **(반복 61에서 찾았다 / 반복 67에서 고쳤다, 배포 필요) 탈퇴해도 서버에 둔 클립이 남았다. 그 주소는 영구 공개다**
-  - **2026-11-29에 고쳤다.** `deleteAccount`가 Auth 계정을 지우기 **전에** R2의
+- **(반복 61에서 찾았다 / 반복 67에서 고쳤고 배포했다) 탈퇴해도 서버에 둔 클립이 남았다. 그 주소는 영구 공개다**
+  - **2026-11-29에 고쳐서 14:36 KST에 배포했다.** `deleteAccount`가 Auth 계정을 지우기 **전에** R2의
     `users/{uid}/clips/`, `users/{uid}/content-studio/`, `caption-inputs/{uid}/`를
     나열해 지운다. 아래는 고치기 전에 적은 기록이다
   - **아직 안 지우는 것**: 공개 글 사진(`users/{uid}/posts/`)과 프로필 사진
@@ -867,25 +867,25 @@ env PATH=/usr/bin:/bin:/usr/sbin:/sbin xcodebuild -exportArchive \
 
 ## 배포 필요 (사용자가 직접)
 
-- **둘 있다(반복 62·67).** 한 번에 같이 내도 된다:
-  `npx -y firebase-tools@latest deploy --only functions:onCommunityCommentCreated,functions:deleteAccount --project parrokit-45126`
-- **(반복 67) 탈퇴하면 R2 파일도 지우는 것.** `functions/src/accountDelete.ts`,
-  `functions/src/r2Client.ts`
-  - 배포 명령: `npx -y firebase-tools@latest deploy --only functions:deleteAccount --project parrokit-45126`
-  - **이 함수는 이제 R2 시크릿을 쓴다**(`secrets: r2Secrets`). 배포할 때
-    `R2_ACCESS_KEY_ID`·`R2_SECRET_ACCESS_KEY` 접근이 함수에 붙는다. 시크릿이
-    없거나 틀려도 **탈퇴 자체는 끝난다**(못 지운 키는 `r2_orphans/{uid}`에 남는다)
+**지금은 없다.** 둘 다 2026-11-29 14:36 KST(05:36 UTC)에 나갔다. 사용자가 시켰다.
+
+- **(반복 62·67, 배포 완료)** `deleteAccount`와 `onCommunityCommentCreated`를 한 번에 냈다.
+  `Deploy complete!`, 둘 다 `Successful update operation.`
+  - `deleteAccount`: `deleteaccount-00002-wap`, `state: ACTIVE`,
+    `updateTime 2026-11-29T05:36:37Z`, `timeoutSeconds: 300`, `availableMemory: 512Mi`,
+    `secretEnvironmentVariables`에 `R2_ACCESS_KEY_ID`·`R2_SECRET_ACCESS_KEY` 둘 다
+    붙었다(둘 다 `version: 1`). 새 인스턴스가 떠서 시작 검사를 통과했다
+    (`Default STARTUP TCP probe succeeded`) — 모듈 불러오기에서 안 터졌다는 뜻이다
+  - `onCommunityCommentCreated`: v1, asia-northeast3, `updateTime 2026-11-29T05:36:35Z`
   - 배포 전 확인: `npm run build` 통과, `npm run lint` 오류 0(경고 7은 전부터 있던 `any`),
-    `npm run test:all` 203개 전부 통과(새 테스트 7개 포함)
-  - **배포 전까지는 지금 쓰는 사람이 탈퇴해도 파일이 남는다.** 로그에 `deleteAccount`
-    호출은 아직 0건이다
-- **(반복 62) 차단한 사람의 댓글 알림을 막는 것.**
-  `functions/src/communityNotifications.ts`와 새 `functions/src/communityBlock.ts`
-  - 배포 명령: `npx -y firebase-tools@latest deploy --only functions:onCommunityCommentCreated --project parrokit-45126`
-  - 배포 전 확인은 이미 돌렸다: `npm run build` 통과, `npm run lint` 오류 0(경고 7은 전부터 있던 `any`),
-    `node --test` 12개 파일 전부 통과
-  - **급하지 않다.** 지금 커뮤니티에 활동이 없다(로그에 댓글 알림 0건). 다음에 서버를
-    고칠 일이 있으면 같이 내도 된다
+    `npm run test:all` 203개 전부 통과, 컴파일 결과(`functions/lib/accountDelete.js`)에
+    `r2DeletePrefix`·`r2_orphans`·`clips/`가 실제로 들어 있는지 `grep`으로 봤다
+  - **아직 확인 못 한 것: 실제로 탈퇴를 눌러 R2에서 지워지는 것은 못 봤다.**
+    로그에 `deleteAccount` 호출은 여전히 0건이다. 돈다는 것만 확인했고 지운다는 것은
+    확인하지 못했다
+  - **곁딸린 것**: 이제 `deleteAccount`도 R2 키를 들고 있다. 토큰을 바꿀 때(7번 항목,
+    아직 `@v1`이다) **이 함수까지 다시 배포해야** 새 버전을 쓴다. 시크릿이 `version: 1`로
+    박혀 있다
 - `onSubscriptionEvent`는 11-25 14:16 UTC에 나갔다(반복 2, 사용자가 지금 배포하라고 했다)
 
 ---
@@ -951,7 +951,7 @@ env PATH=/usr/bin:/bin:/usr/sbin:/sbin xcodebuild -exportArchive \
   2. **예약 대사**: 하루 한 번 R2를 훑어 `usedBytes`를 맞춘다. 안 깨지지만 샌 뒤에 메운다
   - 2번이 안전하고, 1번이 근본이다. 둘 다 해도 된다
 - **(절반 끝남) 탈퇴할 때 남는 나머지를 어떻게 할지**(반복 61·67).
-  **클립·생성 영상·자막 원본은 2026-11-29에 지우게 했다**(반복 67, 배포 필요).
+  **클립·생성 영상·자막 원본은 2026-11-29에 지우게 해서 배포했다**(반복 67).
   남은 것 셋을 정해야 한다
   1. **공개 글 사진(`users/{uid}/posts/`)과 프로필 사진(`users/{uid}/profile_*`)**.
      지우면 방침·애플 5.1.1(v)과 맞지만, 남아 있는 글이 그 주소를 박아 두고 있어
@@ -2965,3 +2965,50 @@ R2 파일을 지운다. 접두사 셋을 나열해 지운다:
 ### 남은 것
 
 **배포해야 돈다.** '배포 필요'에 적었다. 반복 62의 댓글 알림과 한 번에 내도 된다.
+
+---
+
+## 반복 67 덧붙임 — 배포했다 (2026-11-29 14:36 KST)
+
+사용자가 "배포하자"고 했다. 반복 62의 댓글 알림과 한 번에 냈다.
+
+```
+npx -y firebase-tools@latest deploy --only functions:onCommunityCommentCreated,functions:deleteAccount --project parrokit-45126
+```
+
+`Deploy complete!`, 둘 다 `Successful update operation.`
+
+| 잰 것 | 값 |
+|---|---|
+| `deleteAccount` 리비전 | `deleteaccount-00002-wap`, `state: ACTIVE` |
+| `updateTime` | `2026-11-29T05:36:37Z` (14:36 KST) |
+| 메모리·시간 | `512Mi`, `timeoutSeconds: 300` |
+| 시크릿 | `R2_ACCESS_KEY_ID`·`R2_SECRET_ACCESS_KEY`, 둘 다 `version: 1` |
+| 시작 검사 | `Default STARTUP TCP probe succeeded after 1 attempt` |
+| `onCommunityCommentCreated` | v1, asia-northeast3, `updateTime 2026-11-29T05:36:35Z` |
+| 터진 것 | 없다 |
+
+시작 검사를 통과한 것이 중요하다. `accountDelete.ts`가 새로 `r2Client`를 불러오므로
+모듈 불러오기에서 터질 수 있었다. 안 터졌다.
+
+### 배포 전에 본 것 (firebase-deploy-check 지침대로)
+
+- `npm run build` 통과, `npm run lint` 오류 0(경고 7은 전부터 있던 `contentStudioAi.ts`의 `any`)
+- `npm run test:all` 203개 전부 통과
+- **컴파일 결과를 직접 봤다**: `functions/lib/accountDelete.js`에 `r2DeletePrefix`,
+  `r2_orphans`, `users/${uid}/clips/`가 실제로 들어 있다. 주석만 있는 것이 아니다
+- `engines.node`는 `22`다(지원 중)
+- `.env.parrokit-45126`에 `R2_ACCOUNT_ID`·`R2_BUCKET`·`R2_PUBLIC_BASE_URL`이 다 있다.
+  배포가 값을 물어보며 멈추지 않았다
+
+### 확인하지 못한 것
+
+- **실제로 탈퇴를 눌러 R2에서 지워지는 것은 못 봤다.** 로그에 `deleteAccount` 호출은
+  여전히 **0건**이다. 함수가 돈다는 것만 확인했고, 지운다는 것은 확인하지 못했다
+- 확인하려면 버린 계정으로 클립 하나를 올린 뒤 탈퇴하고, 그 공개 주소가 404가 되는지
+  보면 된다. 기기가 필요해 사용자 몫이다
+
+### 곁딸린 것
+
+이제 `deleteAccount`도 R2 키를 들고 있다. 시크릿이 `version: 1`로 박혀 있어서,
+7번 항목의 **R2 토큰을 바꿀 때 이 함수까지 다시 배포해야** 새 버전을 쓴다.
