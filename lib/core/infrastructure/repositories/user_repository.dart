@@ -553,7 +553,7 @@ class UserRepository {
     // 3. Firebase Auth. 맨 마지막이다.
     await _authService.updateDisplayName(displayName);
 
-    // 3. 로컬 캐시 업데이트
+    // 4. 로컬 캐시 업데이트
     if (current != null) {
       final updated = current.copyWith(
         displayName: displayName,
