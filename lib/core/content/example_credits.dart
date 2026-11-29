@@ -64,16 +64,30 @@ String assistCreditBuySemantics(int packs) =>
 String? assistCreditBlocked({required int? parrots, int packs = 1}) {
   if (parrots == null) return null;
   if (parrots >= assistCreditCost(packs)) return null;
-  return exampleCreditShortMessage(parrots, packs);
+  return assistCreditShortMessage(parrots, packs);
 }
 
 /// 뜻·발음 몫을 산 뒤 알리는 말.
 String assistCreditBoughtMessage(int credits) =>
     '$fillBasicsSubject $credits번을 받았어요.';
 
-/// 패롯이 모자랄 때.
+/// 패롯이 모자랄 때. 문장은 한 곳에만 적고 **값만 갈라 받는다**(6차 반복 78).
+///
+/// 전에는 뜻·발음 쪽도 이 함수를 그대로 썼다. 막는 기준은
+/// [assistCreditCost]인데 글은 [exampleCreditCost]로 세고 있었다. 지금은 두
+/// 묶음이 같은 3패롯이라 안 틀리지만, **값이 갈라지는 날 틀린 숫자를 적는다**
+/// (두 상수는 서버의 다른 값과 맞춰야 해서 갈라질 수 있다 -
+/// EXAMPLE_CREDIT_PACK과 ASSIST_CREDIT_PACK).
+String _creditShortMessage(int need, int have) =>
+    '패롯이 ${need - have}개 모자라요. 지금 $have개 있어요.';
+
+/// 예문 몫을 사기에 패롯이 모자랄 때.
 String exampleCreditShortMessage(int have, int packs) =>
-    '패롯이 ${exampleCreditCost(packs) - have}개 모자라요. 지금 $have개 있어요.';
+    _creditShortMessage(exampleCreditCost(packs), have);
+
+/// 뜻·발음 몫을 사기에 패롯이 모자랄 때.
+String assistCreditShortMessage(int have, int packs) =>
+    _creditShortMessage(assistCreditCost(packs), have);
 
 /// 응답이 늦을 때. 두 번 깎이지 않는다는 것까지 적는다.
 const String exampleCreditSlowMessage =
