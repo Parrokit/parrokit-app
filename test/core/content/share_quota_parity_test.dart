@@ -35,6 +35,29 @@ void main() {
     expect(rules, contains('getAfter(shareQuotaPath(uid)).data.count <= 10'));
   });
 
+  // 같은 수가 규칙에 **두 군데** 있다(6차 반복 82에서 알았다).
+  // ① sentences의 공개 쓰기가 보는 `shareQuotaUsed`
+  // ② share_quota/{day} 문서 자체의 쓰기 규칙
+  // ②만 작으면 횟수 문서를 올리는 쓰기가 거절되고, 그 거절은
+  // ShareLimitReachedException이 아니라 generic catch로 떨어져
+  // '다시 시도해 주세요'가 된다. 다시 해도 안 된다.
+  test('규칙 두 군데가 같은 수를 본다', () {
+    final limit = SharedSentenceRepository.dailyShareLimit;
+    final at = rules.indexOf('match /share_quota/{day}');
+    expect(at, greaterThan(0), reason: 'share_quota 규칙을 찾지 못했다');
+    final block = rules.substring(at, rules.indexOf('match /', at + 10));
+    expect(block, contains('request.resource.data.count <= $limit'),
+        reason: '횟수 문서 쓰기 규칙이 다른 수를 본다');
+
+    // 규칙 전체에서 `count <= …`가 나오는 자리는 이 둘뿐이어야 한다.
+    // 셋째가 생기면 여기서 걸린다.
+    final counts = RegExp(r'count <= (\d+)').allMatches(rules);
+    expect(counts.length, 2, reason: 'count 한도가 두 군데가 아니다');
+    for (final m in counts) {
+      expect(int.parse(m.group(1)!), limit);
+    }
+  });
+
   // 날짜 문서 id가 어긋나면 앱은 어제 칸을 올리고 규칙은 오늘 칸을 보므로,
   // 한도를 하나도 안 썼는데 거절된다. 둘 다 한국 시간(UTC+9)이고 0을 채우지
   // 않는 'y-m-d'다.
