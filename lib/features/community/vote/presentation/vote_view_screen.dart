@@ -328,6 +328,24 @@ class _VoteViewScreenState extends State<VoteViewScreen> {
     final isLiked = provider.likedCommentIds.contains(comment.id);
     final isBlocked = provider.isAuthorBlocked(comment.authorId);
 
+    // 지금 이름과 사진을 보여 준다(6차 반복 80). 게시판·질문은 처음부터
+    // 이렇게 했고 **투표만 댓글에 박힌 값(authorAvatarUrl·authorNickname)을
+    // 그대로 썼다.** 그래서 이름이나 사진을 바꿔도 투표 댓글에는 옛 것이
+    // 남았다. 게다가 프사를 바꾸면 옛 파일을 지우므로, 박힌 주소는 404가 되고
+    // 그 자리는 **빈 원**이 된다(아래 아이콘은 주소가 비었을 때만 뜬다).
+    //
+    // 박힌 값은 폴백으로 둔다 - 아직 못 읽었거나 떠난 사람의 몫이다.
+    final cached = provider.getCachedUser(comment.authorId);
+    final isMine = currentUser != null && comment.authorId == currentUser.id;
+    final authorPhotoUrl = isBlocked
+        ? null
+        : (isMine ? currentUser.photoUrl : cached?.photoUrl) ??
+            comment.authorAvatarUrl;
+    final authorNickname = isBlocked
+        ? blockedAuthorName
+        : (isMine ? currentUser.displayName : cached?.displayName) ??
+            comment.authorNickname;
+
     return GestureDetector(
       onLongPress: () => _showCommentOptionsSheet(comment),
       behavior: HitTestBehavior.opaque,
@@ -339,14 +357,14 @@ class _VoteViewScreenState extends State<VoteViewScreen> {
             CircleAvatar(
               radius: 18,
               backgroundColor: context.tokens.surfaceContainerHigh,
-              backgroundImage: (comment.authorAvatarUrl != null &&
-                      comment.authorAvatarUrl!.isNotEmpty &&
+              backgroundImage: (authorPhotoUrl != null &&
+                      authorPhotoUrl.isNotEmpty &&
                       !isDeleted &&
                       !isBlocked)
-                  ? CachedNetworkImageProvider(comment.authorAvatarUrl!)
+                  ? CachedNetworkImageProvider(authorPhotoUrl)
                   : null,
-              child: (comment.authorAvatarUrl == null ||
-                      comment.authorAvatarUrl!.isEmpty ||
+              child: (authorPhotoUrl == null ||
+                      authorPhotoUrl.isEmpty ||
                       isDeleted ||
                       isBlocked)
                   ? Icon(isBlocked ? Icons.block_rounded : Icons.person,
@@ -364,9 +382,7 @@ class _VoteViewScreenState extends State<VoteViewScreen> {
                       // 지운 댓글에는 이름을 적지 않는다(5차 403).
                       if (!isDeleted)
                         Text(
-                          isBlocked
-                              ? blockedAuthorName
-                              : comment.authorNickname,
+                          authorNickname,
                           style: context.texts.bodyMedium
                               .copyWith(color: colorScheme.onSurface),
                         ),

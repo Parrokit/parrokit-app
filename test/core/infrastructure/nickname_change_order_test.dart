@@ -94,6 +94,27 @@ void main() {
     });
   });
 
+  // 프사도 같은 순서여야 한다(6차 반복 80). 닉네임만 고치고 사진을 두면
+  // 'Auth 먼저'가 한 자리에 남는다 - 이 리포가 자주 겪는 '셋 중 하나만' 꼴이다.
+  test('프사도 Auth를 맨 마지막에 바꾼다', () {
+    final source =
+        File('lib/core/infrastructure/repositories/user_repository.dart')
+            .readAsStringSync()
+            .replaceAll(RegExp(r'\s+'), ' ');
+    final at = source.indexOf('Future<void> updatePhotoUrl(');
+    expect(at, greaterThan(0));
+    final end = source.indexOf('Future<void> exchangeCurrency(', at);
+    expect(end, greaterThan(at));
+    final body = source.substring(at, end);
+
+    final firestore = body.indexOf('_firebaseUserService.updateUserPhoto(');
+    final auth = body.indexOf('_authService.updatePhotoUrl(');
+    expect(firestore, greaterThan(0));
+    expect(auth, greaterThan(0));
+    expect(firestore, lessThan(auth),
+        reason: 'Auth가 먼저면, Firestore가 막힐 때 나만 새 사진으로 보인다');
+  });
+
   // 해제가 실제로 일어나는지는 서비스 쪽 트랜잭션이 맡는다. 가드만 확인한다.
   test('옛 선점을 지우는 자리가 그대로 있다', () {
     final service = File(

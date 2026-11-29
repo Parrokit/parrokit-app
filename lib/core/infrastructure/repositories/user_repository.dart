@@ -455,11 +455,15 @@ class UserRepository {
   /// - Firebase Auth 업데이트 (updatePhotoURL)
   /// - Firestore 업데이트 (photoUrl 필드)
   /// - 로컬 캐시 업데이트
+  /// **Auth를 맨 마지막에 바꾼다**(6차 반복 80). 닉네임과 같은 까닭이다.
+  ///
+  /// 전에는 Auth를 먼저 바꿨다. Firestore가 막히면(권한·네트워크, users
+  /// 문서 없음) Auth만 바뀐 채 남는데, `mergeAppUser`는 Auth를 먼저 보므로
+  /// (`authPhotoUrl ?? server ?? cached`) **나만 새 사진으로 보이고** 남들이
+  /// 보는 `users.photoUrl`은 옛 사진이다. 순서를 바꾸면 앞이 막힐 때 아무것도
+  /// 바뀌지 않아 다시 누르면 된다.
   Future<void> updatePhotoUrl(String? photoUrl) async {
-    // 1. Firebase Auth 업데이트
-    await _authService.updatePhotoUrl(photoUrl);
-
-    // 2. Firestore 업데이트
+    // 1. Firestore 업데이트
     final user = _authService.currentUser;
     if (user != null) {
       await _firebaseUserService.updateUserPhoto(
@@ -467,6 +471,9 @@ class UserRepository {
         photoUrl: photoUrl,
       );
     }
+
+    // 2. Firebase Auth. 맨 마지막이다.
+    await _authService.updatePhotoUrl(photoUrl);
 
     // 3. 로컬 캐시 업데이트
     // getCurrentUser()는 Firebase 인증 유저만 반환하므로,
