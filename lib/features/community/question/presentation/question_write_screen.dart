@@ -11,6 +11,7 @@
 // ============================================================================
 
 import 'package:flutter/material.dart';
+import 'package:parrokit/features/community/question/presentation/question_limits.dart';
 import 'package:parrokit/features/community/shared/presentation/write_blocked_reason.dart';
 import 'package:parrokit/core/shared/widgets/draft_pop_scope.dart';
 import 'package:parrokit/core/shared/widgets/currency_icon.dart';
@@ -43,7 +44,7 @@ class _QuestionWriteScreenState extends State<QuestionWriteScreen> {
   /// (6차 반복 55). 규칙은 [QuestionPostId]에 있고 시험도 거기 붙어 있다.
   final _postId = QuestionPostId();
 
-  int _rewardCrackers = 100;
+  int _rewardCrackers = questionMinReward;
   int _deadlineDays = 3;
   bool _isSubmitting = false;
 
@@ -283,9 +284,9 @@ class _QuestionWriteScreenState extends State<QuestionWriteScreen> {
                             ),
                             Slider(
                               value: _rewardCrackers.toDouble(),
-                              min: 100,
-                              max: 5000,
-                              divisions: 49,
+                              min: questionMinReward.toDouble(),
+                              max: questionMaxReward.toDouble(),
+                              divisions: questionRewardDivisions,
                               activeColor: accentBlue,
                               inactiveColor: accentBlue.withValues(alpha: 0.2),
                               onChanged: (val) =>
@@ -324,9 +325,9 @@ class _QuestionWriteScreenState extends State<QuestionWriteScreen> {
                             ),
                             Slider(
                               value: _deadlineDays.toDouble(),
-                              min: 1,
-                              max: 14,
-                              divisions: 13,
+                              min: questionMinDeadlineDays.toDouble(),
+                              max: questionMaxDeadlineDays.toDouble(),
+                              divisions: questionDeadlineDivisions,
                               activeColor: accentBlue,
                               inactiveColor: accentBlue.withValues(alpha: 0.2),
                               onChanged: (val) =>
