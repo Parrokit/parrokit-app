@@ -363,7 +363,18 @@ const DELETE_BATCH = 20;
 export async function r2DeletePrefix(
   prefix: string
 ): Promise<{deleted: number; failed: string[]}> {
-  const keys = (await r2List(prefix)).map((object) => object.key);
+  return r2DeleteKeys((await r2List(prefix)).map((object) => object.key));
+}
+
+/**
+ * 키 목록을 지운다. 하나가 실패해도 나머지는 지운다.
+ *
+ * @param {string[]} keys 지울 키
+ * @return {Promise<Object>} {deleted, failed} - failed는 못 지운 키
+ */
+export async function r2DeleteKeys(
+  keys: string[]
+): Promise<{deleted: number; failed: string[]}> {
   let deleted = 0;
   const failed: string[] = [];
   for (let i = 0; i < keys.length; i += DELETE_BATCH) {

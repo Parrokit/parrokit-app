@@ -867,7 +867,16 @@ env PATH=/usr/bin:/bin:/usr/sbin:/sbin xcodebuild -exportArchive \
 
 ## 배포 필요 (사용자가 직접)
 
-**지금은 없다.** 둘 다 2026-11-29 14:36 KST(05:36 UTC)에 나갔다. 사용자가 시켰다.
+- **하나 있다(반복 68): 주인이 사라진 R2 파일을 치우는 예약 함수.**
+  새 `functions/src/r2Orphans.ts`, 새 `functions/src/userObjects.ts`,
+  `functions/src/accountDelete.ts`(접두사를 옮겼다), `functions/src/r2Client.ts`
+  - 배포 명령: `npx -y firebase-tools@latest deploy --only functions:cleanupOrphanUserObjects --project parrokit-45126`
+  - **새로 만드는 함수다.** 예약(Cloud Scheduler) 작업이 하나 생기고 R2 시크릿이 붙는다
+  - 배포 전 확인: `npm run build` 통과, `npm run lint` 오류 0(경고 7은 전부터 있던 `any`),
+    `npm run test:all` **218개 전부 통과**(전에는 203개)
+  - 배포 전까지는 1.0.5로 탈퇴한 사람의 파일이 그대로 남는다
+
+**그 전에 낸 것** — 둘 다 2026-11-29 14:36 KST(05:36 UTC)에 나갔다. 사용자가 시켰다.
 
 - **(반복 62·67, 배포 완료)** `deleteAccount`와 `onCommunityCommentCreated`를 한 번에 냈다.
   `Deploy complete!`, 둘 다 `Successful update operation.`
@@ -959,9 +968,9 @@ env PATH=/usr/bin:/bin:/usr/sbin:/sbin xcodebuild -exportArchive \
      글쓴이를 익명으로 바꾸는 것과 같이 정해야 한다
   2. **최상위 `sentences`·`words`의 내 문서**. `ownerId`가 탈퇴한 uid로 남고,
      공개로 공유한 문장은 둘러보기에 **글쓴이 이름까지 그대로** 보인다
-  3. **고아 파일을 치우는 예약 함수**. 반복 67의 삭제가 중간에 터지면 못 지운 키를
-     `r2_orphans/{uid}`에 적어 두는데, 그걸 읽어 다시 지우는 것은 아직 없다.
-     1.0.5(이 콜러블이 없는 판)로 탈퇴한 사람의 파일도 이걸로만 치울 수 있다
+  3. ~~고아 파일을 치우는 예약 함수~~ — **반복 68에서 만들었다.**
+     `cleanupOrphanUserObjects`(`functions/src/r2Orphans.ts`)가 매일 04:30 KST에
+     돈다. 1.0.5로 탈퇴한 사람의 파일과 반복 67의 삭제가 터져 남은 것을 같이 치운다
 - **백업 zip에 다른 계정 진도가 섞이는 것을 어떻게 할지**(반복 50). `exportProgress`가
   기기에 있는 모든 계정의 진도 키를 담는다. 한 기기를 둘이 나눠 쓰면 남의 연습 기록이
   백업에 실린다
@@ -1006,11 +1015,17 @@ env PATH=/usr/bin:/bin:/usr/sbin:/sbin xcodebuild -exportArchive \
 - **`AppLogger.w` 가운데 무엇을 `.e`로 올릴지**(반복 7). `.w`는 Crashlytics에 안 간다.
   `.w` 75곳 중 42곳이 실패를 말한다. 전부 올리면 사용자 탓이 흔한 것(STT 오류 등)까지
   쌓여 잡음이 된다. 출시를 막지는 않는다
-- **지급을 서버로 옮길지**(5차 505에서 넘어옴): 크래커 잔액을 앱이 자기 문서에 쓸 수 있다.
-  앱을 지우면 상한이 풀린다. `grantPracticeReward`를 함수로 옮기고 장부를 사용자 문서
-  아래에 둬야 제대로 막힌다
-  - 참고: `parrots`·`crackers`는 11-25 규칙 배포로 앱 쓰기가 막혔다. 이 안건이 아직
-    유효한지 **다시 확인해야 한다**
+- ~~**지급을 서버로 옮길지**(5차 505에서 넘어옴)~~ — **이미 끝나 있었다(반복 68에서 쟀다).**
+  이 안건에 "아직 유효한지 다시 확인해야 한다"고 적혀 있었다. 쟀고, 유효하지 않다
+  - `grantPracticeReward`는 **서버 콜러블**이다(`functions/src/practiceReward.ts:164`).
+    앱은 `lib/core/content/reward_service.dart:52`에서 그것을 부른다
+  - 앱에 남은 직접 쓰기(`FirebaseUserService.addCrackers`,
+    `lib/core/infrastructure/services/firebase/firebase_user_service.dart:97`)는
+    **부르는 곳이 한 군데도 없다.** 죽은 코드다
+    (`UserProvider.addCrackers` → `UserRepository.addCrackers` → 여기까지 사슬은
+    있는데, `UserProvider.addCrackers`를 부르는 자리가 없다)
+  - `firestore.rules`도 `crackers`·`parrots` 업데이트를 막고 있다(11-25 배포)
+  - **치울 수 있는 죽은 코드이지만 앱 빌드가 필요하다.** 다음 판 거리다
 
 ---
 
@@ -3012,3 +3027,81 @@ npx -y firebase-tools@latest deploy --only functions:onCommunityCommentCreated,f
 
 이제 `deleteAccount`도 R2 키를 들고 있다. 시크릿이 `version: 1`로 박혀 있어서,
 7번 항목의 **R2 토큰을 바꿀 때 이 함수까지 다시 배포해야** 새 버전을 쓴다.
+
+---
+
+## 반복 68 (2026-11-29 오후) — 끝
+
+**사용자가 시켰다.** "확인해야 할 것 중에 코드로 고칠 게 없나"를 물어서, 서버만
+고치면 **지금 심사에 올라가 있는 빌드 130에도 먹히는 것**을 가려 드렸다. 그중
+첫째(고아 R2 파일 치우기)를 만들라고 했다.
+
+### 왜 필요한가
+
+반복 67이 `deleteAccount`에서 R2 파일을 지우게 했다. 그래도 두 구멍이 남았다.
+
+1. **1.0.5로 탈퇴한 사람.** 그 판에는 `deleteAccount` 콜러블이 없다. 앱이 문서를
+   지우고 Auth 계정을 지웠으니 **파일만 남아 있다**
+2. **탈퇴 중에 R2 삭제가 터진 경우.** 반복 67은 탈퇴 자체를 막지 않고 못 지운 키를
+   `r2_orphans/{uid}`에 적어 두는데, 그걸 읽어 다시 지우는 것이 없었다
+
+### 만든 것
+
+- **`functions/src/userObjects.ts`** (새 파일, 순수 함수뿐). 한 사람 몫의 R2 객체가
+  어디에 있는지를 **한 군데에만** 적어 둔다. `userObjectPrefixes`를 반복 67의
+  `accountDelete.ts`에서 여기로 옮겼다. 지우는 쪽이 둘(탈퇴·고아 청소)이 됐으니
+  목록이 두 벌이 되면 한쪽만 고쳐 조용히 어긋난다. `accountDelete.ts`는 이 이름을
+  다시 내보내서(`export {userObjectPrefixes}`) 반복 67의 테스트가 그대로 돈다
+  - `uidOfKey(key)`: 키에서 사람을 읽는다. 우리 모양이 아니면 null
+  - `sweepTargets(keys)`: 치울 수 있는 것만 사람별로 묶는다
+- **`functions/src/r2Orphans.ts`** (새 파일). `cleanupOrphanUserObjects`가
+  **매일 04:30 KST**에 돈다(자막 원본 청소가 04:00에 끝난 뒤다)
+- **`functions/src/r2Client.ts`**: `r2DeleteKeys(keys)`를 뽑았다.
+  `r2DeletePrefix`가 이제 그것을 쓴다. 묶음 크기(스무 개)는 한 군데서 온다
+
+### 되돌릴 수 없는 삭제라, 모르는 쪽은 전부 '건드리지 않는다'로 뒀다
+
+**무엇을 '주인 없음'으로 보나 — 둘 다 없을 때만이다.** `users/{uid}` 문서가 없고
+**그리고** Auth 계정도 없을 때. 문서만 보고 지우면 가입은 했는데 문서가 아직 안
+만들어진 사람, 읽기가 한 번 실패한 사람의 파일이 날아간다.
+
+- Auth 오류 중 **`auth/user-not-found`만** '없다'로 센다. 권한·네트워크 오류를
+  '없다'로 보면 **살아 있는 사람의 파일이 날아간다**
+- 문서 읽기나 Auth 읽기가 터지면 `accountGone`이 던지고, 부르는 쪽은 그 사람을
+  **건너뛴다**(`skipped`로 센다). 지우지 않는다
+- 지우는 범위는 `userObjects.ts`의 접두사뿐이다. **공개 글 사진과 프로필 사진은
+  애초에 담기지 않으므로 이 함수가 지울 수 없다**
+- **한 번에 200명까지만** 본다(`MAX_UIDS_PER_RUN`). 시간 때문이기도 하지만,
+  버그가 생겼을 때 번지는 범위를 끊으려는 쪽이 더 크다. 넘으면 다음 차례로 간다
+- `r2_orphans/{uid}` 기록은 **그 사람 것을 하나도 실패 없이 다 지운 뒤에만** 치운다
+
+### 잰 것
+
+- `npm run build` 통과, `npm run lint` 오류 0(경고 7은 전부터 있던 `contentStudioAi.ts`의 `any`)
+- `npm run test:all` **218개 전부 통과**(전에는 203개). 새 테스트 15개:
+  `functions/test/r2Orphans.test.mjs`
+  - `accountGone`은 **가짜 Firestore·Auth를 끼워 실제로 돌려** 봤다(소스 읽기가 아니다):
+    문서 살아 있음 / Auth 살아 있음 / 둘 다 없음 / 다른 Auth 오류 / 문서 읽기 실패
+- **일부러 망가뜨려 테스트가 잡는지 확인했다. 일곱 가지 중 처음엔 하나를 못 잡았다**
+  - 잡은 것: 아무 Auth 오류나 '떠났다'로 봄 / Auth 검사 건너뜀 / 사람 수 상한 제거 /
+    접두사 걸러내기 제거 / '떠났나' 검사 자체를 뺌
+  - **못 잡은 것**: 주인을 확인 못 한 catch에서 `continue` 대신 `gone = true`로 바꾼 것.
+    내 시험이 블록 전체에서 `continue`만 찾았는데, 그 블록에는 `if (!gone) continue;`가
+    같이 들어 있어서 그냥 통과했다. **catch 블록만 떼어 보고 `gone =`이 없는지**
+    보도록 고쳤다. 고친 뒤 다시 망가뜨려 보니 잡혔다
+
+### 확인하지 못한 것
+
+- **실제 버킷에 대고 돌려 보지 않았다.** 배포 전이고, 테스트는 R2를 부르지 않는다
+- 버킷을 **읽기만** 해서 접두사가 실제 키와 맞는지 보려 했는데, R2 키를 읽는 명령이
+  거부됐다. 사용자가 `cd functions && node scripts/recount_clip_storage.mjs`를
+  돌리면 같은 것을 볼 수 있다(고치지 않고 보기만 한다)
+- 1.0.5로 탈퇴한 사람이 실제로 몇 명인지 모른다. 로그의 `deleteAccount` 호출은 0건이고,
+  1.0.5는 그 함수를 안 부르므로 **로그로는 알 수 없다**
+
+### 곁들여 안건 하나를 닫았다
+
+"**지급을 서버로 옮길지** — 아직 유효한지 다시 확인해야 한다"가 안건에 있었다.
+쟀고, **이미 끝나 있었다.** `grantPracticeReward`는 서버 콜러블이고 앱이 그것을
+부른다. 앱에 남은 직접 쓰기(`addCrackers`)는 **부르는 곳이 한 군데도 없는 죽은
+코드**다. 규칙도 `crackers`·`parrots` 업데이트를 막고 있다. 자세한 것은 안건에 적었다.

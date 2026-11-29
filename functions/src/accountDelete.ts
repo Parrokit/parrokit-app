@@ -20,6 +20,11 @@ import * as admin from "firebase-admin";
 import {HttpsError, onCall} from "firebase-functions/v2/https";
 import {ENFORCE_APP_CHECK} from "./appCheck";
 import {r2DeletePrefix, r2Secrets} from "./r2Client";
+import {userObjectPrefixes} from "./userObjects";
+
+// 지우는 접두사는 userObjects.ts 한 군데에만 적어 둔다. 뒤늦게 고아를
+// 치우는 r2Orphans.ts가 같은 목록을 본다. 두 벌이 되면 어긋난다.
+export {userObjectPrefixes};
 
 /** 한 번에 지우는 하위 문서 수. recursiveDelete의 기본값을 그대로 쓴다. */
 const DELETE_CONCURRENCY = 50;
@@ -49,29 +54,6 @@ async function releaseNickname(
   const ownerUid = snap.get("uid");
   if (typeof ownerUid === "string" && ownerUid !== uid) return;
   await ref.delete();
-}
-
-/**
- * 탈퇴한 사람의 R2 파일 접두사(6차).
- *
- * R2 공개 주소는 영구적이라(pub-….r2.dev) 문서를 지워도 주소를 아는 사람은
- * 영상·음성을 계속 받을 수 있었다. 탈퇴 창은 "모든 데이터가 지워진다"고
- * 말하고, 애플 5.1.1(v)도 계정 삭제가 데이터를 실제로 지울 것을 요구한다.
- *
- * 공개 글 사진(users/{uid}/posts/)과 프로필 사진(users/{uid}/profile_*)은
- * **여기 없다.** 남아 있는 글이 그 주소를 그대로 박아 두고 있어
- * (post.authorAvatarUrl, 글 본문 사진) 지우면 남의 화면에서 사진이 깨진다.
- * 그건 따로 결정할 일로 남겼다(6차 안건).
- *
- * @param {string} uid 탈퇴하는 사람
- * @return {string[]} 접두사 목록
- */
-export function userObjectPrefixes(uid: string): string[] {
-  return [
-    `users/${uid}/clips/`,
-    `users/${uid}/content-studio/`,
-    `caption-inputs/${uid}/`,
-  ];
 }
 
 export const deleteAccount = onCall(

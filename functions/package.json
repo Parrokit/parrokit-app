@@ -28,7 +28,8 @@
     "test:coins": "npm run build && node --test test/coinGrant.test.mjs",
     "test:reward": "npm run build && node --test test/practiceReward.test.mjs",
     "test:level": "npm run build && node --test test/levelReward.test.mjs",
-    "test:accountdelete": "npm run build && node --test test/accountDeleteR2.test.mjs"
+    "test:accountdelete": "npm run build && node --test test/accountDeleteR2.test.mjs",
+    "test:orphans": "npm run build && node --test test/r2Orphans.test.mjs"
   },
   "engines": {
     "node": "22"
