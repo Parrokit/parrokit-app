@@ -119,13 +119,26 @@ class _WordEditSheetState extends State<WordEditSheet> {
   /// 이미 아는 값이 있으면 기다리지 않는다(5차 565).
   late bool _usageLoading = _assist.dailyLimit == null;
 
+  /// 오늘 뜻·발음 채우기를 몇 번 썼나. **추가 시트의 _assistUsed와 같은
+  /// 식이어야 한다**(6차 반복 72). 식이 갈라지면 두 창이 같은 수를 다르게
+  /// 말한다 - 5차 546에서 겪은 것이고, 아직 한 번 남은 줄 알고 누르면 돈
+  /// 주고 산 몫이 깎인다.
+  int? get _assistUsed => assistUsedToday(
+        limit: _assist.dailyLimit,
+        remaining: _assist.remainingToday,
+        credits: _assist.assistCredits ?? 0,
+      );
+
+  /// 오늘 예문을 몇 개 만들었나. 뜻·발음과 다른 한도다.
+  int? get _examplesUsed => assistUsedToday(
+        limit: _assist.exampleDailyLimit,
+        remaining: _assist.examplesRemainingToday,
+        credits: _assist.exampleCredits ?? 0,
+      );
+
   bool get _exhausted => _usageChecked &&
       assistExhausted(
-        used: assistUsedToday(
-          limit: _assist.dailyLimit,
-          remaining: _assist.remainingToday,
-          credits: _assist.assistCredits ?? 0,
-        ),
+        used: _assistUsed,
         limit: _assist.dailyLimit,
         credits: _assist.assistCredits ?? 0,
       );
@@ -210,6 +223,18 @@ class _WordEditSheetState extends State<WordEditSheet> {
       [for (final c in _exampleMeanings) c.text],
     );
     return at == null ? null : wordExampleNeedsTextMessage(at);
+  }
+
+  /// 꼬리말 끝에 오늘 쓴 횟수를 잇는다(6차 반복 72).
+  ///
+  /// 추가 시트와 문장 고치기 창은 횟수를 머리에 띄워 주는데 **이 창만 안
+  /// 보여 줬다.** 다 쓰고 나서야 '다 썼어요'를 보니, 그 전에 몇 번 남았는지
+  /// 알 길이 없었다. 줄을 새로 더하지 않고 있는 꼬리말에 잇는다 - 시트가
+  /// 한 줄 길어지면 작은 화면에서 아래 단추가 접히는 자리로 밀려난다
+  /// (반복 71에서 겪었다).
+  String _withUsage(String hint, {required int? used, required int? limit}) {
+    final label = assistUsageLabel(used: used, limit: limit);
+    return label == null ? hint : '$hint · $label';
   }
 
   /// 적는 대로 단추와 안내가 따라 바뀐다.
@@ -658,7 +683,14 @@ class _WordEditSheetState extends State<WordEditSheet> {
                             ? wordFillBasicsDoneHint
                             : _exhausted
                                 ? assistQuotaExhaustedMessage
-                                : wordFillBasicsHint,
+                                // 다 썼거나 할 일이 없을 때는 붙이지 않는다.
+                                // 그 두 말은 이미 사정을 적고 있고, 숫자가
+                                // 필요한 때는 아직 남아 있을 때다.
+                                : _withUsage(
+                                    wordFillBasicsHint,
+                                    used: _assistUsed,
+                                    limit: _assist.dailyLimit,
+                                  ),
                       ),
                       key: const ValueKey('edit-word-autofill-hint'),
                       style: context.texts.bodySmall
@@ -743,7 +775,12 @@ class _WordEditSheetState extends State<WordEditSheet> {
                     Text(
                       assistFillHint(
                         loading: _usageLoading,
-                        whenReady: _examplesBlocked ?? wordFillExamplesHint,
+                        whenReady: _examplesBlocked ??
+                            _withUsage(
+                              wordFillExamplesHint,
+                              used: _examplesUsed,
+                              limit: _assist.exampleDailyLimit,
+                            ),
                       ),
                       key: const ValueKey('edit-word-examples-hint'),
                       style: context.texts.bodySmall

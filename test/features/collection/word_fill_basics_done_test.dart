@@ -111,7 +111,7 @@ void main() {
     final word = await _addWord(meaning: '경향');
     await _open(tester, word, _CountingAssist());
 
-    expect(_hint(tester), wordFillBasicsHint);
+    expect(_hint(tester), startsWith(wordFillBasicsHint));
     expect(
       tester
           .widget<FilledButton>(find.byKey(const ValueKey('edit-word-fill')))
@@ -124,7 +124,7 @@ void main() {
     final word = await _addWord();
     await _open(tester, word, _CountingAssist());
 
-    expect(_hint(tester), wordFillBasicsHint);
+    expect(_hint(tester), startsWith(wordFillBasicsHint));
     expect(
       tester
           .widget<FilledButton>(find.byKey(const ValueKey('edit-word-fill')))
@@ -138,7 +138,7 @@ void main() {
     final assist = _CountingAssist();
     await _open(tester, word, assist);
 
-    expect(_hint(tester), wordFillBasicsHint);
+    expect(_hint(tester), startsWith(wordFillBasicsHint));
     await tester.tap(find.byKey(const ValueKey('edit-word-fill')));
     await tester.pumpAndSettle();
 
