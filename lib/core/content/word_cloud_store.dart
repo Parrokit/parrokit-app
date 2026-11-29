@@ -26,6 +26,9 @@ class FirestoreWordCloud implements WordCloud {
           language: doc.data()['language'] as String? ?? '',
           word: doc.data()['word'] as String? ?? '',
           meaning: doc.data()['meaning'] as String? ?? '',
+          // 발음을 읽지 않아서, 로그인 계정에서는 적어 둔 발음이 다시 열면
+          // 늘 비어 보였다(6차 반복 70). 쓰는 쪽(add)에도 빠져 있었다.
+          pronunciation: doc.data()['pronunciation'] as String? ?? '',
           // 예전 문서는 예문이 하나였다(example·exampleTranslation).
           examples: parseWordExamples(
             doc.data()['examples'],
@@ -60,6 +63,9 @@ class FirestoreWordCloud implements WordCloud {
       'language': word.language,
       'word': word.word,
       'meaning': word.meaning,
+      // 이 칸이 없어서 추가할 때 적은 발음이 서버에 올라가지 않았다
+      // (6차 반복 70). 규칙(validWord)은 처음부터 이 칸을 받고 있었다.
+      'pronunciation': word.pronunciation,
       // 첫 예문은 예전 이름으로도 쓴다(예전 앱과 서버 규칙이 이 이름을 본다).
       'example': word.example,
       'exampleTranslation': word.exampleTranslation,
@@ -71,6 +77,10 @@ class FirestoreWordCloud implements WordCloud {
     });
     return true;
   }
+
+  @override
+  Future<void> setWord(String id, String word) =>
+      _words.doc(id).update({'word': word});
 
   @override
   Future<void> setMeaning(String id, String meaning) =>

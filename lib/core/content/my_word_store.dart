@@ -113,6 +113,7 @@ class MyWord {
   /// 한 가지만 바꾼 사본. 필드를 하나씩 다시 적다 보면 새 칸이 생길 때마다
   /// 빠뜨린 자리에서 값이 조용히 지워진다(5차 468에 발음을 더하며 겪었다).
   MyWord copyWith({
+    String? word,
     String? meaning,
     String? pronunciation,
     List<WordExample>? examples,
@@ -121,7 +122,7 @@ class MyWord {
       MyWord(
         id: id,
         language: language,
-        word: word,
+        word: word ?? this.word,
         meaning: meaning ?? this.meaning,
         pronunciation: pronunciation ?? this.pronunciation,
         examples: examples ?? this.examples,
@@ -208,6 +209,11 @@ abstract class WordCloud {
   /// 같은 언어에 같은 단어가 이미 있으면 false.
   Future<bool> add(String ownerId, MyWord word);
 
+  /// 낱말 자체를 고친다(6차 반복 70, 사용자 요청). 오타를 지우고 다시
+  /// 넣으면 복습 기록이 함께 사라지므로, 같은 문서를 고친다.
+  /// 규칙(firestore.rules의 validWord)은 word의 길이만 보므로 update가 된다.
+  Future<void> setWord(String id, String word);
+
   /// 뜻만 고친다. 규칙(firestore.rules의 words)에서 update를 허용한다.
   Future<void> setMeaning(String id, String meaning);
 
@@ -220,6 +226,20 @@ abstract class WordCloud {
   /// 예문 목록을 통째로 바꾼다(예문 더하기·지우기).
   Future<void> setExamples(String id, List<WordExample> examples);
   Future<void> remove(String id);
+}
+
+/// 고치기 저장 결과(6차 반복 70).
+///
+/// 낱말까지 고칠 수 있게 되면서 '이미 있는 낱말'이 결과로 생겼다. 저장
+/// 실패와 달리 다시 눌러도 되지 않으므로 둘을 갈라야 한다.
+enum WordEditResult {
+  saved,
+
+  /// 같은 언어에 그 낱말이 이미 있다.
+  duplicate,
+
+  /// 저장하지 못했다(서버가 막혔거나 그 낱말을 찾지 못했다).
+  failed,
 }
 
 enum WordAddResult {
@@ -252,6 +272,26 @@ class MyWordStore {
 
   static String idFor(String language, String word) =>
       'word-$language-${_normalize(word).hashCode.toUnsigned(32)}';
+
+  /// 아직 쓰지 않는 id를 고른다(6차 반복 70).
+  ///
+  /// id는 낱말에서 뽑는다. 낱말을 고친 뒤 **옛 낱말을 다시 넣으면** 그 id가
+  /// 이미 쓰이고 있다(고친 낱말이 그 id를 그대로 들고 있다). 그대로 쓰면
+  /// 한 id에 두 낱말이 되고, 복습 기록도 둘이 나눠 쓰게 된다.
+  /// 서로 다른 낱말의 해시가 겹칠 때도 같은 일을 막아 준다.
+  static String _freeId(
+    List<MyWord> taken,
+    String language,
+    String word,
+  ) {
+    final base = idFor(language, word);
+    if (!taken.any((w) => w.id == base)) return base;
+    for (var n = 2; n < 100; n++) {
+      final next = '$base-$n';
+      if (!taken.any((w) => w.id == next)) return next;
+    }
+    return '$base-${DateTime.now().microsecondsSinceEpoch}';
+  }
 
   static Future<List<MyWord>> _loadDevice(String accountId) async {
     final prefs = await SharedPreferences.getInstance();
@@ -337,7 +377,7 @@ class MyWordStore {
           )
         ];
     final entry = MyWord(
-      id: idFor(language, trimmed),
+      id: _freeId(existing, language, trimmed),
       language: language,
       word: clipToLength(trimmed, wordMaxLength),
       meaning: clipToLength(meaning.trim(), meaningMaxLength),
@@ -459,23 +499,54 @@ class MyWordStore {
   ///
   /// 전에는 뜻·발음·유의어·예문을 각각 다른 창에서 고치고 저장도 따로
   /// 했다. 한 화면에서 고치게 되면서 저장도 한 번에 한다.
-  static Future<bool> saveEdits(
+  /// 낱말까지 고친다(6차 반복 70, 사용자 요청).
+  ///
+  /// 전에는 낱말 자체를 고칠 길이 없었다. 오타를 고치려면 지우고 다시 넣어야
+  /// 했고, 그러면 새 id가 생겨 **복습 기록(간격·맞힌 횟수)이 날아갔다**
+  /// (WordReviewStore가 id로 묶어 둔다). 그래서 id는 그대로 두고 낱말만
+  /// 바꾼다.
+  static Future<WordEditResult> saveEdits(
     String accountId,
     String id, {
+    required String word,
     required String meaning,
     required String pronunciation,
     required List<String> synonyms,
     required List<WordExample> examples,
   }) async {
+    final nextWord = clipToLength(word.trim(), wordMaxLength);
+    // 낱말이 비면 무엇을 외우는지가 사라진다. 비울 수는 없다.
+    if (nextWord.isEmpty) return WordEditResult.failed;
     final nextMeaning = clipToLength(meaning.trim(), meaningMaxLength);
     final nextSound = clipToLength(pronunciation.trim(), meaningMaxLength);
     final nextSynonyms = clipWordSynonyms(synonyms);
     final nextExamples = clipWordExamples(examples);
 
+    // 같은 언어에 같은 낱말이 둘이 되면, 복습에 어느 쪽이 뜨는지 알 수 없고
+    // 추가할 때 막는 규칙(add)과도 어긋난다. 고치기에서도 같이 막는다.
+    final all = await load(accountId);
+    MyWord? mine;
+    for (final one in all) {
+      if (one.id == id) {
+        mine = one;
+        break;
+      }
+    }
+    if (mine != null && _normalize(mine.word) != _normalize(nextWord)) {
+      // 닫힘 안에서는 mine이 널 아님으로 좁혀지지 않는다. 한 번 받아 둔다.
+      final before = mine;
+      final clash = all.any((w) =>
+          w.id != id &&
+          w.language == before.language &&
+          _normalize(w.word) == _normalize(nextWord));
+      if (clash) return WordEditResult.duplicate;
+    }
+
     final device = await _loadDevice(accountId);
     final index = device.indexWhere((w) => w.id == id);
     if (index >= 0) {
       device[index] = device[index].copyWith(
+        word: nextWord,
         meaning: nextMeaning,
         pronunciation: nextSound,
         synonyms: nextSynonyms,
@@ -483,21 +554,24 @@ class MyWordStore {
       );
       await _saveDevice(accountId, device);
       revision.value++;
-      return true;
+      return WordEditResult.saved;
     }
     if (_useCloud(accountId)) {
       try {
+        // 다섯 번 쓰는 동안 끊기면 일부만 바뀐다. 모두 멱등이라 같은 단추를
+        // 다시 누르면 나머지가 채워진다.
+        await cloud!.setWord(id, nextWord);
         await cloud!.setMeaning(id, nextMeaning);
         await cloud!.setPronunciation(id, nextSound);
         await cloud!.setSynonyms(id, nextSynonyms);
         await cloud!.setExamples(id, nextExamples);
         revision.value++;
-        return true;
+        return WordEditResult.saved;
       } catch (_) {
-        return false;
+        return WordEditResult.failed;
       }
     }
-    return false;
+    return WordEditResult.failed;
   }
 
   static Future<bool> addExample(

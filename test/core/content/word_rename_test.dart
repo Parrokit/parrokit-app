@@ -1,0 +1,191 @@
+// 낱말 자체를 고친다(6차 반복 70, 사용자 요청).
+//
+// 전에는 고치기 창이 뜻·발음·유의어·예문만 받았고, 낱말에 쓰는 길은 앱 전체에
+// 없었다. 오타를 고치려면 지우고 다시 넣어야 했는데, 그러면 새 id가 생겨
+// WordReviewStore에 쌓인 복습 기록(간격·맞힌 횟수)이 함께 날아갔다.
+//
+// 문장 쪽은 처음부터 글을 고칠 수 있었다(MySentenceStore.update). 그쪽과 같은
+// 결로 맞춘다: id는 그대로 두고, 같은 언어에 같은 글이 이미 있으면 막는다.
+//
+// 실행: flutter test test/core/content/word_rename_test.dart
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:parrokit/core/content/my_word_store.dart';
+import 'package:parrokit/core/content/word_review_store.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+Future<WordEditResult> rename(String id, String word) => MyWordStore.saveEdits(
+      'guest',
+      id,
+      word: word,
+      meaning: '',
+      pronunciation: '',
+      synonyms: const [],
+      examples: const [],
+    );
+
+void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    MyWordStore.cloud = null;
+  });
+
+  group('낱말 고치기', () {
+    test('낱말을 고치고 id는 그대로 둔다', () async {
+      await MyWordStore.add('guest', language: '영어', word: 'aple');
+      final id = MyWordStore.idFor('영어', 'aple');
+
+      expect(await rename(id, 'apple'), WordEditResult.saved);
+      final after = (await MyWordStore.load('guest')).single;
+      expect(after.word, 'apple');
+      // id가 바뀌면 복습 기록이 끊긴다. 낱말에서 뽑은 옛 id를 그대로 쓴다.
+      expect(after.id, id);
+    });
+
+    test('낱말을 고쳐도 복습 기록이 살아남는다', () async {
+      await MyWordStore.add('guest', language: '영어', word: 'aple');
+      final id = MyWordStore.idFor('영어', 'aple');
+      await WordReviewStore.record('guest', id, rating: ReviewRating.known);
+      final before = (await WordReviewStore.loadAll('guest'))[id];
+      expect(before, isNotNull);
+
+      await rename(id, 'apple');
+
+      final after = (await WordReviewStore.loadAll('guest'))[id];
+      expect(after, isNotNull, reason: '복습 기록이 사라졌다');
+      expect(after!.step, before!.step);
+      expect(after.dueAt, before.dueAt);
+    });
+
+    test('같은 언어에 이미 있는 낱말로는 못 고친다', () async {
+      await MyWordStore.add('guest', language: '영어', word: 'apple');
+      await MyWordStore.add('guest', language: '영어', word: 'aple');
+      final id = MyWordStore.idFor('영어', 'aple');
+
+      expect(await rename(id, 'apple'), WordEditResult.duplicate);
+      // 막혔으면 아무것도 안 바뀐다.
+      final words = await MyWordStore.load('guest');
+      expect(words.map((w) => w.word), containsAll(['apple', 'aple']));
+    });
+
+    test('대소문자만 달라도 같은 낱말로 본다', () async {
+      await MyWordStore.add('guest', language: '영어', word: 'apple');
+      await MyWordStore.add('guest', language: '영어', word: 'aple');
+      final id = MyWordStore.idFor('영어', 'aple');
+
+      expect(await rename(id, 'APPLE'), WordEditResult.duplicate);
+    });
+
+    test('자기 자신의 대소문자는 고칠 수 있다', () async {
+      await MyWordStore.add('guest', language: '영어', word: 'apple');
+      final id = MyWordStore.idFor('영어', 'apple');
+
+      expect(await rename(id, 'Apple'), WordEditResult.saved);
+      expect((await MyWordStore.load('guest')).single.word, 'Apple');
+    });
+
+    test('다른 언어에 같은 낱말이 있어도 고칠 수 있다', () async {
+      await MyWordStore.add('guest', language: '일본어', word: 'apple');
+      await MyWordStore.add('guest', language: '영어', word: 'aple');
+      final id = MyWordStore.idFor('영어', 'aple');
+
+      expect(await rename(id, 'apple'), WordEditResult.saved);
+    });
+
+    test('낱말은 비울 수 없다', () async {
+      await MyWordStore.add('guest', language: '영어', word: 'apple');
+      final id = MyWordStore.idFor('영어', 'apple');
+
+      expect(await rename(id, '   '), WordEditResult.failed);
+      expect((await MyWordStore.load('guest')).single.word, 'apple');
+    });
+
+    test('규칙 길이를 넘는 낱말은 줄여서 저장한다', () async {
+      await MyWordStore.add('guest', language: '영어', word: 'apple');
+      final id = MyWordStore.idFor('영어', 'apple');
+
+      await rename(id, 'a' * (wordMaxLength + 30));
+      expect((await MyWordStore.load('guest')).single.word.length,
+          wordMaxLength);
+    });
+
+    test('낱말과 나머지를 한 번에 저장한다', () async {
+      await MyWordStore.add('guest', language: '영어', word: 'aple');
+      final id = MyWordStore.idFor('영어', 'aple');
+
+      final result = await MyWordStore.saveEdits(
+        'guest',
+        id,
+        word: ' apple ',
+        meaning: ' 사과 ',
+        pronunciation: ' 애플 ',
+        synonyms: const ['fruit'],
+        examples: const [WordExample(text: 'An apple a day', translation: '하루 사과 하나')],
+      );
+      expect(result, WordEditResult.saved);
+
+      final after = (await MyWordStore.load('guest')).single;
+      expect(after.word, 'apple');
+      expect(after.meaning, '사과');
+      expect(after.pronunciation, '애플');
+      expect(after.synonyms, ['fruit']);
+      expect(after.examples.single.text, 'An apple a day');
+    });
+
+    // 고친 낱말이 옛 id를 그대로 들고 있으므로, 옛 낱말을 다시 넣으면
+    // 같은 id가 나온다. 그대로 쓰면 한 id에 두 낱말이 되고 복습 기록을
+    // 둘이 나눠 쓴다.
+    test('고친 뒤 옛 낱말을 다시 넣어도 id가 겹치지 않는다', () async {
+      await MyWordStore.add('guest', language: '영어', word: 'aple');
+      final id = MyWordStore.idFor('영어', 'aple');
+      await rename(id, 'apple');
+
+      expect(await MyWordStore.add('guest', language: '영어', word: 'aple'),
+          WordAddResult.added);
+
+      final words = await MyWordStore.load('guest');
+      expect(words.length, 2);
+      expect(words.map((w) => w.id).toSet().length, 2, reason: 'id가 겹쳤다');
+    });
+  });
+
+  group('서버에 올라가는 칸', () {
+    // 로그인 계정은 발음이 올라가지도, 읽히지도 않았다(6차 반복 70).
+    // 추가할 때 적은 발음이 다시 열면 늘 비어 보였다. 규칙(validWord)은
+    // 처음부터 이 칸을 받고 있었다.
+    test('발음을 쓰고 읽는다', () {
+      final source = File('lib/core/content/word_cloud_store.dart')
+          .readAsStringSync()
+          .replaceAll(RegExp(r'\s+'), ' ');
+      expect(source, contains("'pronunciation': word.pronunciation"),
+          reason: '추가할 때 발음을 올리지 않는다');
+      expect(source,
+          contains("pronunciation: doc.data()['pronunciation'] as String? ?? ''"),
+          reason: '읽을 때 발음을 읽지 않는다');
+      expect(source, contains("_words.doc(id).update({'word': word})"),
+          reason: '낱말을 고치는 길이 없다');
+    });
+  });
+
+  group('고치기 창', () {
+    test('낱말 칸이 있고 결과를 가른다', () {
+      final sheet = File(
+              'lib/features/collection/shell/presentation/widgets/word_edit_sheet.dart')
+          .readAsStringSync()
+          .replaceAll(RegExp(r'\s+'), ' ');
+      expect(sheet, contains("ValueKey('edit-word-word-input')"));
+      // 저장 호출 안을 본다. 창 밖 다른 자리에 같은 글이 있어서, 파일
+      // 전체에서 찾으면 저장이 옛 낱말을 보내도 통과한다.
+      final at = sheet.indexOf('MyWordStore.saveEdits(');
+      expect(at, greaterThan(0));
+      final call = sheet.substring(at, sheet.indexOf(');', at));
+      expect(call, contains('word: _word.text'),
+          reason: '저장이 적는 중인 낱말을 보내지 않는다');
+      expect(call, isNot(contains('widget.word.word')));
+      // 이미 있는 낱말은 다시 눌러도 안 된다. 저장 실패와 같은 말을 쓰면
+      // 사용자가 계속 누른다.
+      expect(sheet, contains('WordEditResult.duplicate'));
+    });
+  });
+}

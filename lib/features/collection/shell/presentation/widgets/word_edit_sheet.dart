@@ -1,4 +1,9 @@
-// 낱말 고치기. 뜻·발음·유의어·예문을 한 화면에서 고친다(5차 469, 사용자 요청).
+// 낱말 고치기. 낱말·뜻·발음·유의어·예문을 한 화면에서 고친다(5차 469).
+//
+// 낱말 자체는 2026-11-29(6차 반복 70, 사용자 요청)에 더했다. 그전에는 오타를
+// 고치려면 지우고 다시 넣어야 했고, 그러면 새 id가 생겨 복습 기록이 날아갔다.
+// 문장 쪽은 처음부터 글을 고칠 수 있었다(MySentenceStore.update) - 그쪽과
+// 같은 결로 맞춘다: id는 그대로 두고, 같은 낱말이 이미 있으면 막는다.
 //
 // 전에는 항목마다 작은 창이 따로 떴다. 뜻 고치기, 발음 적기, 유의어 적기,
 // 예문 하나씩 고치기가 각각 다른 시기에 붙은 탓이다. 한 낱말을 손보려면
@@ -63,6 +68,7 @@ class WordEditSheet extends StatefulWidget {
 }
 
 class _WordEditSheetState extends State<WordEditSheet> {
+  late final _word = TextEditingController(text: widget.word.word);
   late final _meaning = TextEditingController(text: widget.word.meaning);
   late final _pronunciation =
       TextEditingController(text: widget.word.pronunciation);
@@ -162,6 +168,7 @@ class _WordEditSheetState extends State<WordEditSheet> {
       _watchExample(_exampleTexts[i], _exampleMeanings[i]);
     }
     // 손으로 적어 넣어도 단추가 제때 꺼지게 한다(5차 525).
+    _word.addListener(_onBasicsChanged);
     _meaning.addListener(_onBasicsChanged);
     _pronunciation.addListener(_onBasicsChanged);
     _assist.refreshUsage().then((_) {
@@ -188,6 +195,9 @@ class _WordEditSheetState extends State<WordEditSheet> {
   /// 빈 예문 칸은 그냥 버리지만, **뜻만 적어 둔 칸**은 버리면 적은 글이
   /// 말없이 사라진다.
   String? get _blocked {
+    // 낱말을 비우면 무엇을 외우는지가 사라진다. 추가 시트도 같은 칸만 꼭
+    // 받는다(별표가 붙은 칸).
+    if (_word.text.trim().isEmpty) return '낱말을 적어 주세요.';
     final at = wordExampleMissingTextAt(
       [for (final c in _exampleTexts) c.text],
       [for (final c in _exampleMeanings) c.text],
@@ -211,8 +221,10 @@ class _WordEditSheetState extends State<WordEditSheet> {
 
   @override
   void dispose() {
+    _word.removeListener(_onBasicsChanged);
     _meaning.removeListener(_onBasicsChanged);
     _pronunciation.removeListener(_onBasicsChanged);
+    _word.dispose();
     _meaning.dispose();
     _pronunciation.dispose();
     _synonymInput.dispose();
@@ -285,7 +297,9 @@ class _WordEditSheetState extends State<WordEditSheet> {
       // count 0이면 서버가 예문을 만들지 않는다.
       final suggestion = await _assist.suggestWord(
         language: widget.word.language,
-        word: widget.word.word,
+        // 적는 중인 낱말로 받는다(6차 반복 70). 오타를 고친 뒤 채우기를
+        // 누르면, 저장 전이어도 고친 낱말의 뜻이 와야 한다.
+        word: _word.text.trim(),
         count: 0,
       );
       if (!mounted) return;
@@ -371,7 +385,7 @@ class _WordEditSheetState extends State<WordEditSheet> {
     try {
       final suggestion = await _assist.suggestWord(
         language: widget.word.language,
-        word: widget.word.word,
+        word: _word.text.trim(),
         existingExamples: [
           for (final c in _exampleTexts)
             if (c.text.trim().isNotEmpty) c.text.trim(),
@@ -428,23 +442,28 @@ class _WordEditSheetState extends State<WordEditSheet> {
             sourceSentenceId: _exampleSources[index],
           ),
     ];
-    final saved = await MyWordStore.saveEdits(
+    final result = await MyWordStore.saveEdits(
       widget.accountId,
       widget.word.id,
+      word: _word.text,
       meaning: _meaning.text,
       pronunciation: _pronunciation.text,
       synonyms: _synonyms,
       examples: examples,
     );
     if (!mounted) return;
-    if (!saved) {
+    if (result != WordEditResult.saved) {
       setState(() {
         _saving = false;
-        _notice = saveFailedMessage;
+        // 이미 있는 낱말은 다시 눌러도 안 된다. 저장 실패와 다른 말을 쓴다.
+        _notice = result == WordEditResult.duplicate
+            ? '이미 저장한 단어예요.'
+            : saveFailedMessage;
       });
       return;
     }
     Navigator.of(context).pop(widget.word.copyWith(
+      word: _word.text.trim(),
       meaning: _meaning.text.trim(),
       pronunciation: _pronunciation.text.trim(),
       synonyms: _synonyms,
@@ -539,8 +558,7 @@ class _WordEditSheetState extends State<WordEditSheet> {
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
               child: Align(
                 alignment: Alignment.centerLeft,
-                child:
-                    Text(widget.word.word, style: context.texts.headlineSmall),
+                child: Text('단어 고치기', style: context.texts.titleLarge),
               ),
             ),
             Flexible(
@@ -551,6 +569,17 @@ class _WordEditSheetState extends State<WordEditSheet> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    // 낱말 칸. 추가 시트와 같은 차례로 둔다 - 단어, 뜻,
+                    // 발음(6차 반복 70). 길이도 추가 시트와 같게 80자다.
+                    TextField(
+                      key: const ValueKey('edit-word-word-input'),
+                      controller: _word,
+                      maxLength: wordMaxLength,
+                      textInputAction: TextInputAction.next,
+                      decoration:
+                          filledInputDecoration(context, label: wordFieldLabel),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
                     // 테두리를 없애고 면으로 그린다(5차 565, 사용자 요청).
                     // 안 적어도 되는 칸에는 꼬리말을 붙이지 않는다.
                     TextField(

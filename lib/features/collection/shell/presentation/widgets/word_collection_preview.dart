@@ -815,6 +815,9 @@ class _WordDetailSheet extends StatefulWidget {
 }
 
 class _WordDetailSheetState extends State<_WordDetailSheet> {
+  /// 고친 낱말을 바로 보여 주려고 여기에 둔다(6차 반복 70). 목록은
+  /// MyWordStore.revision을 듣고 다시 읽지만, 열려 있는 이 창은 아니다.
+  late String wordText = widget.word.word;
   late String meaning = widget.word.meaning;
   late String pronunciation = widget.word.pronunciation;
   /// 시트 안에 적는 알림. 스낵바는 시트 뒤에 깔려 보이지 않는다(5차 392).
@@ -871,6 +874,7 @@ class _WordDetailSheetState extends State<_WordDetailSheet> {
     final next = await showWordEditSheet(
       context,
       word: widget.word.copyWith(
+        word: wordText,
         meaning: meaning,
         pronunciation: pronunciation,
         synonyms: synonyms,
@@ -881,6 +885,7 @@ class _WordDetailSheetState extends State<_WordDetailSheet> {
     );
     if (!mounted || next == null) return;
     setState(() {
+      wordText = next.word;
       meaning = next.meaning;
       pronunciation = next.pronunciation;
       synonyms = next.synonyms;
@@ -914,12 +919,12 @@ class _WordDetailSheetState extends State<_WordDetailSheet> {
                   children: [
                     Expanded(
                       child:
-                          Text(word.word, style: context.texts.headlineSmall),
+                          Text(wordText, style: context.texts.headlineSmall),
                     ),
                     // 단어에는 소리가 아예 없었다. 문장 상세와 같은 단추를 둔다
                     // (5차 320).
                     SpeakControls(
-                      text: word.word,
+                      text: wordText,
                       language: word.language,
                       speakKey: const ValueKey('speak-word'),
                       repeatKey: const ValueKey('repeat-word'),
