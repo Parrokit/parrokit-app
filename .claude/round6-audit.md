@@ -3151,3 +3151,77 @@ npx -y firebase-tools@latest deploy --only functions:cleanupOrphanUserObjects --
 - `cleanupOrphanUserObjects` (고아 R2 파일, 04:30 KST) ← 새로 넣었다
 
 넷이다. 위 줄의 '셋'은 반복 61까지의 값이었다.
+
+---
+
+## 반복 69 (2026-11-29 오후) — 끝
+
+**사용자가 물었다**: "저번에 크래커 받을 때 하루 제한 이상으로 받았던 적 있는데,
+이거는 버그가 아니야?"
+
+### 쟀다 — 지급은 버그가 아니다
+
+`functions/src/practiceReward.ts:181`이 **한 트랜잭션 안에서** 장부를 읽고 쓴다.
+`applyCaps`가 남은 자리만큼만 깎아 주고, 장부를 올린 **뒤에만** 지급한다
+(`applyLedger`). 동시에 두 번 불러도 트랜잭션이 다시 돈다.
+**연습 보상이 상한을 넘는 길은 없다.**
+
+틀리는 방향은 **반대쪽뿐이다**: 장부는 올랐는데 `applyLedger`가 멱등으로 걸러지면
+자리만 먹고 못 받는다. 사용자가 말한 것과 반대라 이번 건과는 무관하다.
+
+### 넘어 보인 까닭 둘
+
+**① 하루 상한은 레벨에 따라 오르는데 글귀는 300으로 고정이었다.**
+서버는 `300 + 20 × (레벨 − 1)`, 최대 600으로 끊는다(5차 566). 앱에도 같은 식
+(`rewardDailyCapFor`, `lib/core/content/practice_reward.dart:51`)이 있었지만
+**부르는 곳이 한 군데도 없었다.** 화면에 보이는 단 하나의 상한 글귀
+(`word_collection_preview.dart`, 단어 복습을 마친 자리)가 늘 300을 말했다.
+**레벨 6인 사람은 400을 받고 나서 "오늘은 300개까지예요"를 본다.**
+
+**② 레벨 보따리는 그 상한 밖이다.** `claimLevelReward`는 고정 표에서 주고
+(평생 4,900) 연습 장부를 건드리지 않는다. 연습도 하고 레벨도 오른 날은 그날 받은
+합이 300을 넘는다 — 설계대로다. 질문 채택 크래커도 상한 밖이지만 그건 질문 올린
+사람에게서 **옮겨 오는 것**이라 새로 만들어지지 않는다.
+
+### 고친 것 (앱 코드다 — 빌드 131에만 들어간다)
+
+- `lib/core/content/practice_reward.dart`
+  - `RewardGrant.dailyCap` — 이번에 쓰인 하루 상한을 싣는다
+  - `RewardCap.limitFor({dailyCap})` — 하루만 그 값으로 본다. 옛 `limit`은
+    `limitFor()`로 남겨 뒀다(부르는 자리가 깨지지 않는다)
+  - `practiceRewardCappedMessage(cap, {dailyCap})`, `practiceRewardCapSummaryFor({dailyCap})`
+- `lib/core/state/practice_reward_grant.dart` — 이미 레벨을 알고 있으므로
+  `dailyCap: rewardDailyCapFor(level)`을 실어 보낸다. **서버는 우리가 보낸 그
+  레벨로 상한을 정하니 같은 식이면 같은 값이다**
+- `word_collection_preview.dart` — 그 값을 state에 들고 글귀에 넘긴다
+
+**서버는 안 고쳤다.** 배포할 것이 없다.
+
+### 잰 것
+
+- `flutter analyze` **No issues found**
+- `flutter test` **2,083개 전부 통과**(전에는 2,074개). 새 테스트 9개:
+  `test/core/content/practice_reward_cap_text_test.dart`
+  - 앱 식이 서버 상수와 맞는지도 본다(`functions/src/practiceReward.ts`를 읽어
+    `REWARD_DAILY_CAP = 300`, `REWARD_DAILY_CAP_MAX = 600`, `20 * (`를 확인).
+    **두 식이 갈라지면 글귀는 앱 값을 적고 지급은 서버 값으로 끊겨 더 틀린
+    숫자를 보여 준다**
+- **일부러 망가뜨려 다섯 가지를 확인했다. 다 잡혔다**: 글귀가 하루 상한을 다시
+  무시 / `limitFor`가 하루를 안 바꿈 / 받아 오는 쪽이 상한을 안 실음 /
+  화면이 안 넘김 / 앱 식을 서버와 다르게(20 → 30)
+
+### 확인하지 못한 것
+
+- **사용자가 그때 실제로 몇을 받았는지는 못 봤다.** `users/{uid}.practiceReward`를
+  읽어야 하고 그 값에 닿을 수 없다. 레벨이 2 이상이었다면 ①로 설명된다
+- 기기에서 재현하거나 고친 글귀를 눈으로 보지 않았다
+- **빌드 130에는 안 들어간다.** 지금 심사에 올라가 있는 판은 그대로 300을 말한다
+
+### 곁딸린 것 (고치지 않았다)
+
+- 앱 `practice_reward.dart`에 옛 지역 장부(`RewardLedger`, `tightestOf`,
+  `remaining`)가 남아 있는데 **쓰는 곳이 없다.** 서버로 옮기면서 남은 죽은
+  코드다(짝이던 `practice_reward_store.dart`는 반복 55에서 지웠다)
+- `RewardService.practiceReward`는 부를 때마다 **새 요청 id를 만든다.** 시간
+  초과 뒤 다시 연습하면 앞의 지급이 보이지 않은 채로 또 받는다. 다만 **하루
+  상한이 총량을 막고** 사용자가 손해 보는 쪽도 아니라서 급하지 않다

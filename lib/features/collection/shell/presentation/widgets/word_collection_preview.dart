@@ -2033,6 +2033,10 @@ class _WordReviewSheetState extends State<WordReviewSheet> {
   /// 상한에 걸려 깎였으면 어느 상한인지. 없으면 null.
   RewardCap? rewardCap;
 
+  /// 서버가 이번에 쓴 하루 상한. 레벨에 따라 300~600이다(6차 반복 69).
+  /// null이면 글귀가 기본값으로 적는다.
+  int? rewardDailyCap;
+
   Future<void> answer(ReviewRating rating) async {
     final word = queue[index];
     final known = rating != ReviewRating.again;
@@ -2074,7 +2078,11 @@ class _WordReviewSheetState extends State<WordReviewSheet> {
     if (!mounted) return;
     setState(() {
       earnedCrackers += grant.crackers;
-      if (grant.capped) rewardCap = grant.cap;
+      if (grant.capped) {
+        rewardCap = grant.cap;
+        // 글귀가 쓸 하루 상한. 레벨에 따라 300~600이다(6차 반복 69).
+        rewardDailyCap = grant.dailyCap;
+      }
     });
     // 이번 바퀴를 다 돌았으면 받은 크래커를 크게 보여 준다(5차 509).
     // 한 바퀴에 한 번만 띄운다. '다시' 고른 것을 또 돌면 그 바퀴 끝에 또 뜬다.
@@ -2178,7 +2186,9 @@ class _WordReviewSheetState extends State<WordReviewSheet> {
               ],
               if (rewardCap != null) ...[
                 const SizedBox(height: 6),
-                Text(practiceRewardCappedMessage(rewardCap!),
+                Text(
+                    practiceRewardCappedMessage(rewardCap!,
+                        dailyCap: rewardDailyCap),
                     key: const ValueKey('review-reward-capped'),
                     textAlign: TextAlign.center,
                     style: context.texts.bodySmall

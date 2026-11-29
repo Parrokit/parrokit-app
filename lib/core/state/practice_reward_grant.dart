@@ -38,7 +38,16 @@ Future<RewardGrant> grantPracticeReward(
   // 레벨이 오르면 하루 상한이 늘어난다(5차 566). 서버가 300~600으로 끊고,
   // 주·달 상한은 서버가 쥐고 있어 한 달 총량은 움직이지 않는다.
   final level = levelForXp(await loadParrotXp(accountId));
-  final grant = await (service ?? RewardService()).practiceReward(level: level);
+  final raw = await (service ?? RewardService()).practiceReward(level: level);
+  // 이번에 쓰인 하루 상한을 같이 실어 보낸다(6차 반복 69). 서버는 우리가
+  // 보낸 이 레벨로 상한을 정하므로 같은 식이면 같은 값이다. 글귀가 이 값을
+  // 쓰지 않으면 레벨이 높은 사람은 400을 받고 나서 "300까지"를 보게 된다.
+  final grant = RewardGrant(
+    crackers: raw.crackers,
+    rolled: raw.rolled,
+    cap: raw.cap,
+    dailyCap: rewardDailyCapFor(level),
+  );
   if (grant.isEmpty) return grant;
 
   // 잔액은 서버가 올렸다. 화면은 사용자 문서 구독(watchUserById)으로

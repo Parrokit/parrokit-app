@@ -93,6 +93,7 @@ class RewardGrant {
     required this.crackers,
     this.rolled = 0,
     this.cap,
+    this.dailyCap,
   });
 
   /// 실제로 준 크래커. 상한에 걸리면 [rolled]보다 작다.
@@ -103,6 +104,12 @@ class RewardGrant {
 
   /// 깎은 상한. 깎지 않았으면 null.
   final RewardCap? cap;
+
+  /// 이번에 쓰인 **하루** 상한(6차 반복 69).
+  ///
+  /// 레벨에 따라 300~600이다([rewardDailyCapFor]). 글귀가 이 값을 써야 한다.
+  /// 모르면 null이고, 그때 글귀는 기본값 [rewardDailyCap]으로 적는다.
+  final int? dailyCap;
 
   bool get isEmpty => crackers <= 0;
 
@@ -120,11 +127,18 @@ enum RewardCap {
   /// '오늘'처럼 글귀에 끼워 쓴다.
   final String label;
 
-  int get limit => switch (this) {
-        RewardCap.day => rewardDailyCap,
+  /// 이 상한의 액수. 하루 상한만 레벨에 따라 달라진다(6차 반복 69).
+  ///
+  /// [dailyCap]을 주지 않으면 레벨 1의 값([rewardDailyCap])으로 적는다.
+  /// 레벨이 높은 사람에게는 **실제로 받은 것보다 작은 수**가 되므로,
+  /// 화면은 서버가 쓴 상한을 넘겨야 한다.
+  int limitFor({int? dailyCap}) => switch (this) {
+        RewardCap.day => dailyCap ?? rewardDailyCap,
         RewardCap.week => rewardWeeklyCap,
         RewardCap.month => rewardMonthlyCap,
       };
+
+  int get limit => limitFor();
 }
 
 /// 지금까지 받은 크래커를 기간별로 적어 둔 것.
@@ -367,12 +381,20 @@ String practiceRewardEarned(int crackers) =>
     '크래커 +${rewardCrackerCount(crackers)}';
 
 /// 상한에 걸려 더 줄 수 없을 때. 막힌 까닭을 누르기 전에도 이 말로 적는다.
-String practiceRewardCappedMessage(RewardCap cap) =>
+///
+/// [dailyCap]을 주면 하루 상한을 그 값으로 적는다(6차 반복 69). 안 주면
+/// 레벨 1의 300으로 적히는데, **레벨 6인 사람은 400을 받고 나서 "300까지"를
+/// 보게 된다.** 지급은 맞고 글귀만 틀린 것이지만, 재화 숫자라 믿음이 깨진다.
+String practiceRewardCappedMessage(RewardCap cap, {int? dailyCap}) =>
     '${cap.label} 받을 크래커를 다 받았어요. '
-    '${cap.label}는 ${rewardCrackerCount(cap.limit)}개까지예요.';
+    '${cap.label}는 ${rewardCrackerCount(cap.limitFor(dailyCap: dailyCap))}개까지예요.';
 
 /// 설정·안내에서 상한을 한 줄로.
-String get practiceRewardCapSummary =>
-    '하루 ${rewardCrackerCount(rewardDailyCap)}개, '
+///
+/// [dailyCap]을 주면 하루 상한을 그 값으로 적는다(6차 반복 69).
+String practiceRewardCapSummaryFor({int? dailyCap}) =>
+    '하루 ${rewardCrackerCount(dailyCap ?? rewardDailyCap)}개, '
     '한 주 ${rewardCrackerCount(rewardWeeklyCap)}개, '
     '한 달 ${rewardCrackerCount(rewardMonthlyCap)}개까지 받아요.';
+
+String get practiceRewardCapSummary => practiceRewardCapSummaryFor();
