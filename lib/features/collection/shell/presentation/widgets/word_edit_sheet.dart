@@ -1,5 +1,8 @@
 // 낱말 고치기. 낱말·뜻·발음·유의어·예문을 한 화면에서 고친다(5차 469).
 //
+// 언어도 2026-11-29(6차 반복 71, 사용자 요청)에 더했다. 낱말은 보고 있던
+// 언어 탭으로 저장되므로, 영어 탭에서 일본어 낱말을 넣으면 영어로 들어갔다.
+//
 // 낱말 자체는 2026-11-29(6차 반복 70, 사용자 요청)에 더했다. 그전에는 오타를
 // 고치려면 지우고 다시 넣어야 했고, 그러면 새 id가 생겨 복습 기록이 날아갔다.
 // 문장 쪽은 처음부터 글을 고칠 수 있었다(MySentenceStore.update) - 그쪽과
@@ -29,6 +32,7 @@ import 'package:parrokit/core/shared/utils/action_failed_text.dart';
 import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
 import 'package:parrokit/core/shared/utils/optional_field_label.dart';
 import 'package:parrokit/core/shared/widgets/app_bottom_sheet.dart';
+import 'package:parrokit/core/shared/widgets/learning_language_picker.dart';
 import 'package:parrokit/core/shared/widgets/sheet_scroll_body.dart';
 import 'package:parrokit/features/collection/shell/presentation/widgets/example_count_sheet.dart';
 import 'package:parrokit/features/collection/shell/presentation/widgets/word_collection_preview.dart';
@@ -68,6 +72,9 @@ class WordEditSheet extends StatefulWidget {
 }
 
 class _WordEditSheetState extends State<WordEditSheet> {
+  /// 어느 언어에 둘지. 아는 언어가 아니면(백업에서 들어온 낱말 등) 그대로
+  /// 들고 있다가 그대로 저장한다 - 고르지 않은 언어로 옮기지 않는다.
+  late String _language = widget.word.language;
   late final _word = TextEditingController(text: widget.word.word);
   late final _meaning = TextEditingController(text: widget.word.meaning);
   late final _pronunciation =
@@ -296,7 +303,9 @@ class _WordEditSheetState extends State<WordEditSheet> {
     try {
       // count 0이면 서버가 예문을 만들지 않는다.
       final suggestion = await _assist.suggestWord(
-        language: widget.word.language,
+        // 고른 언어와 적는 중인 낱말로 받는다(6차 반복 70·71). 언어를
+        // 바로잡고 채우기를 누르면 그 언어의 뜻이 와야 한다.
+        language: _language,
         // 적는 중인 낱말로 받는다(6차 반복 70). 오타를 고친 뒤 채우기를
         // 누르면, 저장 전이어도 고친 낱말의 뜻이 와야 한다.
         word: _word.text.trim(),
@@ -384,7 +393,7 @@ class _WordEditSheetState extends State<WordEditSheet> {
     String? note;
     try {
       final suggestion = await _assist.suggestWord(
-        language: widget.word.language,
+        language: _language,
         word: _word.text.trim(),
         existingExamples: [
           for (final c in _exampleTexts)
@@ -446,6 +455,7 @@ class _WordEditSheetState extends State<WordEditSheet> {
       widget.accountId,
       widget.word.id,
       word: _word.text,
+      language: _language,
       meaning: _meaning.text,
       pronunciation: _pronunciation.text,
       synonyms: _synonyms,
@@ -463,6 +473,7 @@ class _WordEditSheetState extends State<WordEditSheet> {
       return;
     }
     Navigator.of(context).pop(widget.word.copyWith(
+      language: _language,
       word: _word.text.trim(),
       meaning: _meaning.text.trim(),
       pronunciation: _pronunciation.text.trim(),
@@ -556,9 +567,24 @@ class _WordEditSheetState extends State<WordEditSheet> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text('단어 고치기', style: context.texts.titleLarge),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text('단어 고치기', style: context.texts.titleLarge),
+                  ),
+                  // 어느 언어에 둘지. 보관함 필터 줄과 같은 고르개다
+                  // (6차 반복 71). 언어를 바꾸면 낱말이 그 탭으로 옮겨
+                  // 간다 - 복습 기록은 id에 묶여 있어 따라온다.
+                  //
+                  // 머리줄에 둔다. 본문에 한 줄을 더하면 시트가 길어져
+                  // 작은 화면에서 아래 단추가 접히는 자리로 밀려난다.
+                  LearningLanguagePicker(
+                    key: const ValueKey('edit-word-language'),
+                    value: _language,
+                    compact: true,
+                    onChanged: (next) => setState(() => _language = next),
+                  ),
+                ],
               ),
             ),
             Flexible(

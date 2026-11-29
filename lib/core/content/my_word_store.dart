@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'learning_languages.dart';
 import 'word_base_form.dart';
 
 /// 단어의 예문 하나. 같은 단어를 여러 문장에서 만나므로 여러 개를 둔다(5차).
@@ -113,6 +114,7 @@ class MyWord {
   /// 한 가지만 바꾼 사본. 필드를 하나씩 다시 적다 보면 새 칸이 생길 때마다
   /// 빠뜨린 자리에서 값이 조용히 지워진다(5차 468에 발음을 더하며 겪었다).
   MyWord copyWith({
+    String? language,
     String? word,
     String? meaning,
     String? pronunciation,
@@ -121,7 +123,7 @@ class MyWord {
   }) =>
       MyWord(
         id: id,
-        language: language,
+        language: language ?? this.language,
         word: word ?? this.word,
         meaning: meaning ?? this.meaning,
         pronunciation: pronunciation ?? this.pronunciation,
@@ -208,6 +210,10 @@ abstract class WordCloud {
 
   /// 같은 언어에 같은 단어가 이미 있으면 false.
   Future<bool> add(String ownerId, MyWord word);
+
+  /// 낱말이 어느 언어에 있는지 고친다(6차 반복 71, 사용자 요청).
+  /// 규칙(validWord)은 language의 길이(20)만 보므로 update가 된다.
+  Future<void> setLanguage(String id, String language);
 
   /// 낱말 자체를 고친다(6차 반복 70, 사용자 요청). 오타를 지우고 다시
   /// 넣으면 복습 기록이 함께 사라지므로, 같은 문서를 고친다.
@@ -509,6 +515,7 @@ class MyWordStore {
     String accountId,
     String id, {
     required String word,
+    required String language,
     required String meaning,
     required String pronunciation,
     required List<String> synonyms,
@@ -522,7 +529,7 @@ class MyWordStore {
     final nextSynonyms = clipWordSynonyms(synonyms);
     final nextExamples = clipWordExamples(examples);
 
-    // 같은 언어에 같은 낱말이 둘이 되면, 복습에 어느 쪽이 뜨는지 알 수 없고
+    // 같은 낱말이 한 언어에 둘이 되면, 복습에 어느 쪽이 뜨는지 알 수 없고
     // 추가할 때 막는 규칙(add)과도 어긋난다. 고치기에서도 같이 막는다.
     final all = await load(accountId);
     MyWord? mine;
@@ -532,20 +539,29 @@ class MyWordStore {
         break;
       }
     }
-    if (mine != null && _normalize(mine.word) != _normalize(nextWord)) {
+    // 아는 언어가 아니면 옮기지 않는다(6차 반복 71). 목록·복습·읽어 주기가
+    // 모두 이 값으로 고르므로, 아무 글이나 들어가면 낱말이 어느 탭에도
+    // 안 보인다.
+    final nextLanguage = knownLearningLanguage(language) ? language : null;
+    if (mine != null) {
       // 닫힘 안에서는 mine이 널 아님으로 좁혀지지 않는다. 한 번 받아 둔다.
       final before = mine;
-      final clash = all.any((w) =>
-          w.id != id &&
-          w.language == before.language &&
-          _normalize(w.word) == _normalize(nextWord));
-      if (clash) return WordEditResult.duplicate;
+      final target = nextLanguage ?? before.language;
+      final moved = target != before.language;
+      if (moved || _normalize(before.word) != _normalize(nextWord)) {
+        final clash = all.any((w) =>
+            w.id != id &&
+            w.language == target &&
+            _normalize(w.word) == _normalize(nextWord));
+        if (clash) return WordEditResult.duplicate;
+      }
     }
 
     final device = await _loadDevice(accountId);
     final index = device.indexWhere((w) => w.id == id);
     if (index >= 0) {
       device[index] = device[index].copyWith(
+        language: nextLanguage,
         word: nextWord,
         meaning: nextMeaning,
         pronunciation: nextSound,
@@ -560,6 +576,7 @@ class MyWordStore {
       try {
         // 다섯 번 쓰는 동안 끊기면 일부만 바뀐다. 모두 멱등이라 같은 단추를
         // 다시 누르면 나머지가 채워진다.
+        if (nextLanguage != null) await cloud!.setLanguage(id, nextLanguage);
         await cloud!.setWord(id, nextWord);
         await cloud!.setMeaning(id, nextMeaning);
         await cloud!.setPronunciation(id, nextSound);

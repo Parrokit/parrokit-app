@@ -79,6 +79,10 @@ class FirestoreWordCloud implements WordCloud {
   }
 
   @override
+  Future<void> setLanguage(String id, String language) =>
+      _words.doc(id).update({'language': language});
+
+  @override
   Future<void> setWord(String id, String word) =>
       _words.doc(id).update({'word': word});
 

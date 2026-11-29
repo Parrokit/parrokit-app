@@ -818,6 +818,10 @@ class _WordDetailSheetState extends State<_WordDetailSheet> {
   /// 고친 낱말을 바로 보여 주려고 여기에 둔다(6차 반복 70). 목록은
   /// MyWordStore.revision을 듣고 다시 읽지만, 열려 있는 이 창은 아니다.
   late String wordText = widget.word.word;
+
+  /// 읽어 주기가 쓰는 언어(6차 반복 71). 언어를 고치면 목소리도 따라
+  /// 바뀌어야 한다 - 영어 목소리로 일본어를 읽으면 엉뚱하게 들린다.
+  late String languageOf = widget.word.language;
   late String meaning = widget.word.meaning;
   late String pronunciation = widget.word.pronunciation;
   /// 시트 안에 적는 알림. 스낵바는 시트 뒤에 깔려 보이지 않는다(5차 392).
@@ -874,6 +878,7 @@ class _WordDetailSheetState extends State<_WordDetailSheet> {
     final next = await showWordEditSheet(
       context,
       word: widget.word.copyWith(
+        language: languageOf,
         word: wordText,
         meaning: meaning,
         pronunciation: pronunciation,
@@ -884,13 +889,18 @@ class _WordDetailSheetState extends State<_WordDetailSheet> {
       assist: widget.assist,
     );
     if (!mounted || next == null) return;
+    final moved = next.language != languageOf;
     setState(() {
       wordText = next.word;
+      languageOf = next.language;
       meaning = next.meaning;
       pronunciation = next.pronunciation;
       synonyms = next.synonyms;
       examples = next.examples;
     });
+    // 옮긴 낱말은 보고 있던 탭에서 사라진다. 아무 말이 없으면 지워진 줄
+    // 안다(6차 반복 71).
+    if (moved) showNotice('$languageOf로 옮겼어요.');
   }
 
   /// 발음을 적거나 고친다(5차 468, 사용자 요청).
@@ -925,7 +935,7 @@ class _WordDetailSheetState extends State<_WordDetailSheet> {
                     // (5차 320).
                     SpeakControls(
                       text: wordText,
-                      language: word.language,
+                      language: languageOf,
                       speakKey: const ValueKey('speak-word'),
                       repeatKey: const ValueKey('repeat-word'),
                     ),

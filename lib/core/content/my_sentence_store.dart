@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'default_conversation_sentences.dart';
+import 'learning_languages.dart';
 import 'sentence_activity_store.dart';
 import 'sentence_cloud_store.dart';
 import 'shared_sentence_repository.dart';
@@ -117,10 +118,18 @@ class MySentenceStore {
   ///
   /// id는 그대로 두므로 연습 기록·루틴 켜짐·친밀도가 따라온다. 같은 언어에
   /// 같은 문장이 이미 있으면 고치지 않고 false를 돌려준다.
+  /// 문장을 고친다. 고쳤으면 true.
+  ///
+  /// [language]를 주면 그 언어로 옮긴다(6차 반복 71, 사용자 요청). 보던 언어
+  /// 탭으로 저장되므로 엉뚱한 언어에 들어간 문장을 옮길 길이 없었다. 단어
+  /// 쪽과 같은 결로 맞춘다: **id는 그대로 둔다**(기록이 id에 묶여 있다),
+  /// 아는 언어가 아니면 옮기지 않고, 옮기려는 언어에 같은 문장이 있으면
+  /// 막는다.
   static Future<bool> update(
     String accountId,
     String id, {
     required String text,
+    required String language,
     String pronunciation = '',
     String translation = '',
   }) async {
@@ -131,16 +140,18 @@ class MySentenceStore {
     final index = all.indexWhere((s) => s.id == id);
     if (index < 0) return false;
     final before = all[index];
+    // 아는 언어가 아니면 옮기지 않는다. 목록·연습이 모두 이 값으로 고른다.
+    final target =
+        knownLearningLanguage(language) ? language : before.language;
     final duplicated = all.any((s) =>
-        s.id != id &&
-        s.language == before.language &&
-        s.text.trim() == trimmed);
+        s.id != id && s.language == target && s.text.trim() == trimmed);
     if (duplicated) return false;
 
     if (_useCloud(accountId)) {
       await cloud!.update(
         id,
         text: trimmed,
+        language: target,
         pronunciation: pronunciation,
         translation: translation,
       );
@@ -152,7 +163,7 @@ class MySentenceStore {
 
     all[index] = DefaultConversationSentence(
       id: before.id,
-      language: before.language,
+      language: target,
       text: trimmed,
       translation: translation.trim(),
       pronunciation: pronunciation.trim(),

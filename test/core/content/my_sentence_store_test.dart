@@ -95,7 +95,10 @@ void main() {
 
       expect(
         await MySentenceStore.update('u1', before.id,
-            text: 'Hello there', pronunciation: '헬로 데어', translation: '안녕하세요'),
+            text: 'Hello there',
+            language: '영어',
+            pronunciation: '헬로 데어',
+            translation: '안녕하세요'),
         isTrue,
       );
 
@@ -118,7 +121,10 @@ void main() {
       final two =
           (await MySentenceStore.load('u1')).firstWhere((s) => s.text == 'Two');
 
-      expect(await MySentenceStore.update('u1', two.id, text: 'One'), isFalse);
+      expect(
+          await MySentenceStore.update('u1', two.id,
+              text: 'One', language: '영어'),
+          isFalse);
       final texts = (await MySentenceStore.load('u1')).map((s) => s.text);
       expect(texts, containsAll(['One', 'Two']));
     });

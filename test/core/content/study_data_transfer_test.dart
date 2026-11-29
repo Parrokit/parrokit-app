@@ -181,6 +181,10 @@ class _FailingWordCloud implements WordCloud {
       throw Exception('permission-denied');
 
   @override
+  Future<void> setLanguage(String id, String language) async =>
+      throw Exception('permission-denied');
+
+  @override
   Future<void> setWord(String id, String word) async =>
       throw Exception('permission-denied');
 

@@ -92,6 +92,9 @@ void main() {
         'language',
         'word',
         'meaning',
+        // validWord는 처음부터 이 칸을 받았는데 올리지 않았다. 이 시험이
+        // **빠진 그대로를 적어 두고 있어서** 못 잡았다(6차 반복 70).
+        'pronunciation',
         'example',
         'exampleTranslation',
         'sourceSentenceId',

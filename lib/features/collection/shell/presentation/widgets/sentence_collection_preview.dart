@@ -47,6 +47,7 @@ import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme
 import 'package:parrokit/core/shared/theme/app_radius.dart';
 import 'package:parrokit/features/collection/shared/collection_tokens.dart';
 import 'package:parrokit/core/shared/widgets/app_bottom_sheet.dart';
+import 'package:parrokit/core/shared/widgets/learning_language_picker.dart';
 import 'package:parrokit/core/shared/widgets/speak_controls.dart';
 import 'package:parrokit/core/content/my_word_store.dart';
 import 'package:parrokit/core/content/sentence_share_text.dart';
@@ -1586,6 +1587,9 @@ class _SentenceEditDialogState extends State<SentenceEditDialog> {
   late final _pron = TextEditingController(text: widget.sentence.pronunciation);
   late final _meaning =
       TextEditingController(text: widget.sentence.translation);
+
+  /// 어느 언어에 둘지(6차 반복 71). 단어 고치기 창과 같은 고르개를 쓴다.
+  late String _language = widget.sentence.language;
   String? _hint;
 
   /// 한도 조회는 앱에 하나 있는 것을 받아 쓴다(5차 564).
@@ -1694,6 +1698,7 @@ class _SentenceEditDialogState extends State<SentenceEditDialog> {
       before: widget.sentence,
       pronunciation: _pron.text,
       translation: _meaning.text,
+      language: _language,
     );
     if (reason != null) {
       setState(() => _hint = reason);
@@ -1701,6 +1706,7 @@ class _SentenceEditDialogState extends State<SentenceEditDialog> {
     }
     Navigator.pop(context, (
       text: _text.text.trim(),
+      language: _language,
       pronunciation: _pron.text.trim(),
       translation: _meaning.text.trim(),
     ));
@@ -1733,6 +1739,25 @@ class _SentenceEditDialogState extends State<SentenceEditDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // 단어 고치기 창과 같은 자리·같은 고르개(6차 반복 71).
+              Row(
+                children: [
+                  Text('언어',
+                      style: context.texts.bodyMedium
+                          .copyWith(color: cs.onSurfaceVariant)),
+                  const SizedBox(width: AppSpacing.sm),
+                  LearningLanguagePicker(
+                    key: const ValueKey('edit-sentence-language'),
+                    value: _language,
+                    compact: true,
+                    onChanged: (next) => setState(() {
+                      _language = next;
+                      _hint = null;
+                    }),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
               TextField(
                 key: const ValueKey('edit-sentence-text'),
                 controller: _text,
@@ -1864,11 +1889,15 @@ String? sentenceEditBlockedReason({
   required DefaultConversationSentence before,
   String pronunciation = '',
   String translation = '',
+  String? language,
 }) {
   if (text.trim().isEmpty) return sentenceNeededMessage;
+  // 언어만 바꿨을 때도 저장해야 한다(6차 반복 71). 이걸 안 세면 '변한 게
+  // 없어요'가 뜨고 옮길 수 없다.
   final same = text.trim() == before.text.trim() &&
       pronunciation.trim() == before.pronunciation.trim() &&
-      translation.trim() == before.translation.trim();
+      translation.trim() == before.translation.trim() &&
+      (language == null || language == before.language);
   if (same) return noChangesMessage;
   return null;
 }
@@ -2212,7 +2241,12 @@ class _SentenceDetailSheetState extends State<_SentenceDetailSheet> {
     // 시트를 닫고 알리므로 스낵바가 보인다
     final messenger = ScaffoldMessenger.of(context);
     final next = await showDialog<
-        ({String text, String pronunciation, String translation})>(
+        ({
+          String text,
+          String language,
+          String pronunciation,
+          String translation
+        })>(
       context: context,
       builder: (_) => SentenceEditDialog(sentence: widget.sentence),
     );
@@ -2222,6 +2256,7 @@ class _SentenceDetailSheetState extends State<_SentenceDetailSheet> {
       widget.accountId,
       widget.sentence.id,
       text: next.text,
+      language: next.language,
       pronunciation: next.pronunciation,
       translation: next.translation,
     );

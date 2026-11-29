@@ -76,11 +76,15 @@ class SentenceCloudStore {
   Future<void> update(
     String id, {
     required String text,
+    required String language,
     required String pronunciation,
     required String translation,
   }) =>
       _sentences.doc(id).update({
         'text': text.trim(),
+        // 언어도 고친다(6차 반복 71). 공개한 문장이면 둘러보기에서도 그
+        // 언어로 옮겨 간다 - 잘못 들어간 것을 바로잡는 것이 맞다.
+        'language': language,
         'pronunciation': pronunciation.trim(),
         'translation': translation.trim(),
       });

@@ -11,14 +11,21 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:parrokit/core/content/learning_languages.dart';
 import 'package:parrokit/core/content/my_word_store.dart';
 import 'package:parrokit/core/content/word_review_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-Future<WordEditResult> rename(String id, String word) => MyWordStore.saveEdits(
+Future<WordEditResult> rename(
+  String id,
+  String word, {
+  String language = '영어',
+}) =>
+    MyWordStore.saveEdits(
       'guest',
       id,
       word: word,
+      language: language,
       meaning: '',
       pronunciation: '',
       synonyms: const [],
@@ -118,6 +125,7 @@ void main() {
         'guest',
         id,
         word: ' apple ',
+        language: '영어',
         meaning: ' 사과 ',
         pronunciation: ' 애플 ',
         synonyms: const ['fruit'],
@@ -150,6 +158,62 @@ void main() {
     });
   });
 
+  group('언어 고치기', () {
+    test('언어를 고치면 그 언어 목록으로 옮겨 간다', () async {
+      await MyWordStore.add('guest', language: '영어', word: 'りんご');
+      final id = MyWordStore.idFor('영어', 'りんご');
+
+      expect(await rename(id, 'りんご', language: '일본어'), WordEditResult.saved);
+      expect(await MyWordStore.loadFor('guest', '영어'), isEmpty);
+      expect((await MyWordStore.loadFor('guest', '일본어')).single.word, 'りんご');
+    });
+
+    test('언어를 옮겨도 복습 기록이 살아남는다', () async {
+      await MyWordStore.add('guest', language: '영어', word: 'りんご');
+      final id = MyWordStore.idFor('영어', 'りんご');
+      await WordReviewStore.record('guest', id, rating: ReviewRating.known);
+      final before = (await WordReviewStore.loadAll('guest'))[id];
+
+      await rename(id, 'りんご', language: '일본어');
+
+      final after = (await WordReviewStore.loadAll('guest'))[id];
+      expect(after, isNotNull, reason: '복습 기록이 사라졌다');
+      expect(after!.dueAt, before!.dueAt);
+    });
+
+    test('옮기려는 언어에 같은 낱말이 있으면 막는다', () async {
+      await MyWordStore.add('guest', language: '일본어', word: 'apple');
+      await MyWordStore.add('guest', language: '영어', word: 'apple');
+      final id = MyWordStore.idFor('영어', 'apple');
+
+      expect(await rename(id, 'apple', language: '일본어'),
+          WordEditResult.duplicate);
+      // 막혔으면 그대로 영어에 남는다.
+      expect((await MyWordStore.loadFor('guest', '영어')).single.word, 'apple');
+    });
+
+    // 아는 언어가 아니면 옮기지 않는다. learningLanguageFor는 모르는 이름을
+    // 첫 언어로 되돌리므로, 그 되돌림을 저장에 쓰면 고르지도 않은 언어로
+    // 옮겨 간다. 낱말이 어느 탭에도 안 보이는 것도 막는다.
+    test('모르는 언어로는 옮기지 않는다', () async {
+      await MyWordStore.add('guest', language: '일본어', word: 'りんご');
+      final id = MyWordStore.idFor('일본어', 'りんご');
+
+      expect(await rename(id, 'りんご', language: '클링온어'), WordEditResult.saved);
+      expect((await MyWordStore.loadFor('guest', '일본어')).single.word, 'りんご');
+      expect(await MyWordStore.loadFor('guest', '영어'), isEmpty);
+    });
+
+    test('아는 언어만 가린다', () {
+      expect(knownLearningLanguage('영어'), isTrue);
+      expect(knownLearningLanguage('일본어'), isTrue);
+      expect(knownLearningLanguage('클링온어'), isFalse);
+      expect(knownLearningLanguage(''), isFalse);
+      // 되돌리는 쪽은 모르는 이름을 첫 언어로 바꿔 준다. 둘을 섞으면 안 된다.
+      expect(learningLanguageFor('클링온어').label, '영어');
+    });
+  });
+
   group('서버에 올라가는 칸', () {
     // 로그인 계정은 발음이 올라가지도, 읽히지도 않았다(6차 반복 70).
     // 추가할 때 적은 발음이 다시 열면 늘 비어 보였다. 규칙(validWord)은
@@ -165,6 +229,8 @@ void main() {
           reason: '읽을 때 발음을 읽지 않는다');
       expect(source, contains("_words.doc(id).update({'word': word})"),
           reason: '낱말을 고치는 길이 없다');
+      expect(source, contains("_words.doc(id).update({'language': language})"),
+          reason: '언어를 고치는 길이 없다');
     });
   });
 
@@ -175,6 +241,7 @@ void main() {
           .readAsStringSync()
           .replaceAll(RegExp(r'\s+'), ' ');
       expect(sheet, contains("ValueKey('edit-word-word-input')"));
+      expect(sheet, contains("ValueKey('edit-word-language')"));
       // 저장 호출 안을 본다. 창 밖 다른 자리에 같은 글이 있어서, 파일
       // 전체에서 찾으면 저장이 옛 낱말을 보내도 통과한다.
       final at = sheet.indexOf('MyWordStore.saveEdits(');
@@ -182,10 +249,29 @@ void main() {
       final call = sheet.substring(at, sheet.indexOf(');', at));
       expect(call, contains('word: _word.text'),
           reason: '저장이 적는 중인 낱말을 보내지 않는다');
+      expect(call, contains('language: _language'),
+          reason: '저장이 고른 언어를 보내지 않는다');
       expect(call, isNot(contains('widget.word.word')));
+      expect(call, isNot(contains('widget.word.language')));
       // 이미 있는 낱말은 다시 눌러도 안 된다. 저장 실패와 같은 말을 쓰면
       // 사용자가 계속 누른다.
       expect(sheet, contains('WordEditResult.duplicate'));
+    });
+
+    // 영어 목소리로 일본어를 읽으면 엉뚱하게 들린다. 상세가 고친 언어를
+    // 읽어 주기에 넘기는지 본다.
+    test('읽어 주기가 고친 언어를 쓴다', () {
+      final preview = File(
+              'lib/features/collection/shell/presentation/widgets/word_collection_preview.dart')
+          .readAsStringSync()
+          .replaceAll(RegExp(r'\s+'), ' ');
+      final at = preview.indexOf("ValueKey('speak-word')");
+      expect(at, greaterThan(0));
+      // 그 위젯을 만드는 자리까지 거꾸로 본다.
+      final from = preview.lastIndexOf('SpeakControls(', at);
+      final block = preview.substring(from, at);
+      expect(block, contains('language: languageOf'),
+          reason: '읽어 주기가 옛 언어로 읽는다');
     });
   });
 }

@@ -28,6 +28,14 @@ class FakeWordCloud implements WordCloud {
   }
 
   @override
+  Future<void> setLanguage(String id, String language) async {
+    if (fail) throw Exception('permission-denied');
+    final index = stored.indexWhere((w) => w.id == id);
+    if (index < 0) throw Exception('not-found');
+    stored[index] = stored[index].copyWith(language: language);
+  }
+
+  @override
   Future<void> setWord(String id, String word) async {
     if (fail) throw Exception('permission-denied');
     final index = stored.indexWhere((w) => w.id == id);

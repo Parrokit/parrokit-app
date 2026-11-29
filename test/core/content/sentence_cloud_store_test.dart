@@ -84,12 +84,18 @@ void main() {
     });
 
     await store.update(id,
-        text: 'Hello', pronunciation: '헬로', translation: '안녕하세요');
+        text: 'Hello',
+        language: '영어',
+        pronunciation: '헬로',
+        translation: '안녕하세요');
 
     final raw = await docOf(id);
     expect(raw['text'], 'Hello');
     expect(raw['pronunciation'], '헬로');
     expect(raw['translation'], '안녕하세요');
+    // 언어도 같이 올린다(6차 반복 71). 규칙은 공개 여부·좋아요·주인만
+    // 묶어 두므로 language는 고칠 수 있다.
+    expect(raw['language'], '영어');
     expect(raw['visibility'], SentenceCloudStore.public, reason: '공개는 그대로');
     expect(raw['likeCount'], 7);
   });
