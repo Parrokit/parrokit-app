@@ -151,6 +151,14 @@ class _BoardWriteScreenState extends State<BoardWriteScreen> {
   }
 
   Future<void> _submitPost() async {
+    // 올리는 중에 또 누르면 같은 글이 두 개 올라간다(6차 반복 87).
+    //
+    // 질문 화면은 `if (!_isValid || _isSubmitting) return;`로, 투표 화면은
+    // `onPressed: isLoading ? null : …`로 막고 있었다. **게시판만 둘 다
+    // 없었다.** 단추가 빙글빙글 돌면서도 눌렸고, 사진이 붙은 글은 올리는
+    // 동안이 몇 초라 창이 넓다.
+    if (context.read<CommunityProvider>().isLoading) return;
+
     final userProvider = context.read<UserProvider>();
     final currentUser = userProvider.currentUser;
 
@@ -305,9 +313,13 @@ class _BoardWriteScreenState extends State<BoardWriteScreen> {
                           ),
                         ),
                         TextButton(
-                          onPressed: _canComplete
-                              ? _submitPost
-                              : () => showToast(_blockedReason ?? ''),
+                          // 올리는 중에는 아예 안 눌리게 둔다. 돌림표만
+                          // 보여 주고 눌리게 두면 두 번 올라간다(반복 87).
+                          onPressed: context.watch<CommunityProvider>().isLoading
+                              ? null
+                              : _canComplete
+                                  ? _submitPost
+                                  : () => showToast(_blockedReason ?? ''),
                           child: context.watch<CommunityProvider>().isLoading
                               ? const SizedBox(
                                   width: 20,
