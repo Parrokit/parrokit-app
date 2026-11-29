@@ -52,12 +52,12 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
         _lastChangedAt = user.lastNicknameChangedAt;
         _selectedPhotoUrl = user.photoUrl;
 
-        // 30일 쿨타임 계산
+        // 쿨타임 계산(날수는 nicknameChangeCooldownDays)
         if (_lastChangedAt != null) {
           final diff = DateTime.now().difference(_lastChangedAt!);
-          if (diff.inDays < 30) {
+          if (diff.inDays < nicknameChangeCooldownDays) {
             _canChangeNickname = false;
-            _remainingDays = 30 - diff.inDays;
+            _remainingDays = nicknameChangeCooldownDays - diff.inDays;
           }
         }
         setState(() {});
@@ -363,9 +363,9 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                     ],
                   ),
 
-                  // 3. 30일 쿨타임 안내 문구. 예전엔 기다리는 중을 빨간 오류처럼
+                  // 3. 쿨타임 안내 문구. 예전엔 기다리는 중을 빨간 오류처럼
                   // 한 줄로 보여 좁은 화면에서 넘칠 수 있었고, 바꿀 수 있을 때는
-                  // 30일 규칙을 알리지 않았다(5차).
+                  // 쿨타임 규칙을 알리지 않았다(5차).
                   const SizedBox(height: 8),
                   if (!_canChangeNickname)
                     Row(
@@ -391,7 +391,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                     )
                   else
                     Text(
-                      '닉네임은 30일에 한 번 바꿀 수 있어요.',
+                      nicknameCooldownRule,
                       style: context.texts.bodySmall
                           .copyWith(color: cs.onSurface.withValues(alpha: 0.4)),
                     ),
@@ -412,6 +412,19 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
   }
 }
 
+/// 닉네임을 다시 바꿀 수 있기까지의 날수(6차 반복 85).
+///
+/// 전에는 이 숫자가 **한 파일에 일곱 자리** 있었다 - 쿨타임을 재는 두 자리와
+/// 글귀 다섯 자리. 한쪽만 고치면 '30일에 한 번'이라 적어 두고 14일에 풀리거나,
+/// 반대로 적힌 날이 지나도 안 풀린다. **서버·규칙은 이 쿨타임을 보지 않으므로
+/// 앱의 이 숫자가 유일한 기준이다.**
+const int nicknameChangeCooldownDays = 30;
+
+/// 쿨타임 규칙을 알리는 한 줄. 세 자리가 같은 말을 손으로 적고 있었다
+/// (5차 444의 '한 곳에서 꺼낸다'와 같은 결).
+const String nicknameCooldownRule =
+    '닉네임은 $nicknameChangeCooldownDays일에 한 번 바꿀 수 있어요.';
+
 /// 닉네임을 아직 바꿀 수 없을 때 안내. [remainingDays]일 뒤에 바꿀 수 있다.
 @visibleForTesting
 
@@ -423,7 +436,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
 String nicknameReadyNote(DateTime now, DateTime lastChangedAt) =>
     '지금 바꿀 수 있어요. 마지막으로 바꾼 날은 '
     '${relativeDayLabel(now, lastChangedAt)}이고, '
-    '바꾸면 30일 동안 다시 바꿀 수 없어요.';
+    '바꾸면 $nicknameChangeCooldownDays일 동안 다시 바꿀 수 없어요.';
 
 /// 꺼진 '완료'를 눌렀을 때 들려줄 까닭. 저장할 수 있으면 부르지 않는다.
 @visibleForTesting
@@ -435,7 +448,7 @@ String profileSaveBlockedReason({
 }) {
   if (!hasChanges) return noChangesMessage;
   if (hasNicknameChanged && !canChangeNickname) {
-    return '닉네임은 30일에 한 번 바꿀 수 있어요.';
+    return nicknameCooldownRule;
   }
   if (hasNicknameChanged && !nicknameChecked) {
     return nicknameCheckNeededMessage;
@@ -444,5 +457,5 @@ String profileSaveBlockedReason({
 }
 
 String nicknameCooldownNote(int remainingDays) => remainingDays <= 1
-    ? '닉네임은 30일에 한 번 바꿀 수 있어요. 내일부터 바꿀 수 있어요.'
-    : '닉네임은 30일에 한 번 바꿀 수 있어요. $remainingDays일 뒤에 바꿀 수 있어요.';
+    ? '$nicknameCooldownRule 내일부터 바꿀 수 있어요.'
+    : '$nicknameCooldownRule $remainingDays일 뒤에 바꿀 수 있어요.';
