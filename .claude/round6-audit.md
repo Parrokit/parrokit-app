@@ -867,16 +867,20 @@ env PATH=/usr/bin:/bin:/usr/sbin:/sbin xcodebuild -exportArchive \
 
 ## 배포 필요 (사용자가 직접)
 
-- **하나 있다(반복 68): 주인이 사라진 R2 파일을 치우는 예약 함수.**
-  새 `functions/src/r2Orphans.ts`, 새 `functions/src/userObjects.ts`,
-  `functions/src/accountDelete.ts`(접두사를 옮겼다), `functions/src/r2Client.ts`
-  - 배포 명령: `npx -y firebase-tools@latest deploy --only functions:cleanupOrphanUserObjects --project parrokit-45126`
-  - **새로 만드는 함수다.** 예약(Cloud Scheduler) 작업이 하나 생기고 R2 시크릿이 붙는다
-  - 배포 전 확인: `npm run build` 통과, `npm run lint` 오류 0(경고 7은 전부터 있던 `any`),
-    `npm run test:all` **218개 전부 통과**(전에는 203개)
-  - 배포 전까지는 1.0.5로 탈퇴한 사람의 파일이 그대로 남는다
+**지금은 없다.** 셋 다 2026-11-29에 나갔다. 사용자가 시켰다.
 
-**그 전에 낸 것** — 둘 다 2026-11-29 14:36 KST(05:36 UTC)에 나갔다. 사용자가 시켰다.
+- **(반복 68, 배포 완료) 주인이 사라진 R2 파일을 치우는 예약 함수.**
+  `cleanupOrphanUserObjects`를 **새로 만들어** 냈다. `Deploy complete!`,
+  `functions[cleanupOrphanUserObjects(us-central1)] Successful create operation.`
+  - 잰 값: `gcfv2`, us-central1, `availableMemoryMb: 512`, `timeoutSeconds: 540`,
+    시크릿 `R2_ACCESS_KEY_ID`·`R2_SECRET_ACCESS_KEY` 둘 다 붙었다
+  - 배포 중에 `cloudscheduler.googleapis.com`을 켰다
+  - **확인 못 한 것: Cloud Scheduler 작업 자체는 못 읽었다.** 이 맥에 `gcloud`가 없고
+    `functions:list --json`은 `scheduleTrigger`를 아예 안 준다(기존 예약 함수도 안 보인다).
+    **04:30 KST에 돌았는지는 내일 로그로 확인해야 한다** — `cleanupCaptionInputs`를
+    04:00에 확인했던 것과 같은 방법이다
+
+**그 전에 낸 둘** — 2026-11-29 14:36 KST(05:36 UTC)에 나갔다. 사용자가 시켰다.
 
 - **(반복 62·67, 배포 완료)** `deleteAccount`와 `onCommunityCommentCreated`를 한 번에 냈다.
   `Deploy complete!`, 둘 다 `Successful update operation.`
@@ -968,7 +972,7 @@ env PATH=/usr/bin:/bin:/usr/sbin:/sbin xcodebuild -exportArchive \
      글쓴이를 익명으로 바꾸는 것과 같이 정해야 한다
   2. **최상위 `sentences`·`words`의 내 문서**. `ownerId`가 탈퇴한 uid로 남고,
      공개로 공유한 문장은 둘러보기에 **글쓴이 이름까지 그대로** 보인다
-  3. ~~고아 파일을 치우는 예약 함수~~ — **반복 68에서 만들었다.**
+  3. ~~고아 파일을 치우는 예약 함수~~ — **반복 68에서 만들어 배포했다.**
      `cleanupOrphanUserObjects`(`functions/src/r2Orphans.ts`)가 매일 04:30 KST에
      돈다. 1.0.5로 탈퇴한 사람의 파일과 반복 67의 삭제가 터져 남은 것을 같이 치운다
 - **백업 zip에 다른 계정 진도가 섞이는 것을 어떻게 할지**(반복 50). `exportProgress`가
@@ -3105,3 +3109,45 @@ npx -y firebase-tools@latest deploy --only functions:onCommunityCommentCreated,f
 쟀고, **이미 끝나 있었다.** `grantPracticeReward`는 서버 콜러블이고 앱이 그것을
 부른다. 앱에 남은 직접 쓰기(`addCrackers`)는 **부르는 곳이 한 군데도 없는 죽은
 코드**다. 규칙도 `crackers`·`parrots` 업데이트를 막고 있다. 자세한 것은 안건에 적었다.
+
+---
+
+## 반복 68 덧붙임 — 배포했다 (2026-11-29)
+
+사용자가 "배포하자"고 했다.
+
+```
+npx -y firebase-tools@latest deploy --only functions:cleanupOrphanUserObjects --project parrokit-45126
+```
+
+`Deploy complete!`,
+`functions[cleanupOrphanUserObjects(us-central1)] Successful create operation.`
+
+| 잰 것 | 값 |
+|---|---|
+| 세대·지역 | `gcfv2`, us-central1 |
+| 메모리·시간 | `512MiB`, `timeoutSeconds: 540` |
+| 시크릿 | `R2_ACCESS_KEY_ID`·`R2_SECRET_ACCESS_KEY` 둘 다 붙음 |
+| 켠 API | `cloudscheduler.googleapis.com` |
+| 터진 것 | 없다 |
+
+### 확인하지 못한 것
+
+- **Cloud Scheduler 작업 자체는 못 읽었다.** 이 맥에 `gcloud`가 없고,
+  `functions:list --json`은 `scheduleTrigger`를 안 준다(기존 예약 함수 둘도
+  그 칸이 비어 있다). 배포가 스케줄러 API를 켠 것과 `create` 성공만 봤다
+- **04:30 KST에 실제로 도는지는 내일 로그로 봐야 한다.**
+  `cleanupCaptionInputs`를 04:00에 확인했던 것과 같은 방법이다.
+  볼 것: `[R2] orphan sweep: 사람 N명 봄, 떠난 사람 N명, …`
+- **첫 실행에서 무엇이 지워질지 모른다.** 1.0.5로 탈퇴한 사람이 몇 명인지 알 길이
+  없다(그 판은 `deleteAccount`를 안 부르므로 로그에 안 남는다). 첫 로그의
+  '떠난 사람' 수가 그 답이다
+
+### 지금 서버에 도는 예약 함수는 셋이다
+
+- `onVoteEndNotification` (투표 종료)
+- `onExpiredQuestionRefund` (질문 만료 환불)
+- `cleanupCaptionInputs` (자막 원본 청소, 04:00 KST)
+- `cleanupOrphanUserObjects` (고아 R2 파일, 04:30 KST) ← 새로 넣었다
+
+넷이다. 위 줄의 '셋'은 반복 61까지의 값이었다.
