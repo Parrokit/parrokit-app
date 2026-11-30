@@ -10,6 +10,7 @@
 // Core > Collection Media > Data > Repositories
 // ============================================================================
 
+import 'package:parrokit/core/domain/collection_clip/data/utils/clip_row_deletion.dart';
 import 'package:parrokit/core/domain/collection_clip/data/utils/collection_pruning.dart';
 import 'dart:io';
 
@@ -141,19 +142,7 @@ class ClipRepositoryImpl implements ClipRepository {
           .get();
 
       // 1. DB 삭제 트랜잭션
-      await db.transaction(() async {
-        await (db.delete(db.clipCacheEntries)
-              ..where((c) => c.clipId.equals(clipId)))
-            .go();
-        await (db.delete(db.clipSourceRefs)
-              ..where((c) => c.clipId.equals(clipId)))
-            .go();
-        await (db.delete(db.segments)..where((s) => s.clipId.equals(clipId)))
-            .go();
-        await (db.delete(db.clipTags)..where((ct) => ct.clipId.equals(clipId)))
-            .go();
-        await (db.delete(db.clips)..where((c) => c.id.equals(clipId))).go();
-      });
+      await deleteClipRows(db, clipId);
 
       // 2. 고아 컬렉션 정리 (원격 동기화된 콜렉션이면 원격 문서도 함께 정리)
       if (oldCollectionId != null) {

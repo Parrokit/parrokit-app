@@ -1107,3 +1107,86 @@ bool get isDeleted => status == deletedCommentStatus;
 - `clip_file_sync_datasource.dart`·`clip_thumbnail_datasource.dart`,
   `tts_gemini_*_selection_sheet.dart` 쌍은 **import 묶음만** 같았다.
   거리가 아니다
+
+
+---
+
+# 정리 잡 반복 103 — 클립 지우기를 한 곳으로 (2026-12-01)
+
+반복 102와 같은 자로 다시 쟀다. 이번에는 **`import` 묶음을 아예 빼고**
+세었다(606개 창). 파일 쌍별로 묶어 보니 큰 것 열 쌍 중 **여덟은 화면 꾸밈**
+(`Container`·`InputBorder`·여백·색)이라 이 잡의 범위 밖이고, **둘이 로직**이었다.
+
+- `onboarding_screen` ↔ `sign_up_screen`: `_checkNickname()`이 **37줄 똑같이**
+- `clip_repository_impl` ↔ `clip_remote_library_sync_datasource`: 클립과 딸린
+  행을 지우는 트랜잭션이 **똑같이**
+
+둘째를 골랐다. 반복 102(빈 콜렉션 치우기)와 **바로 붙어 있는 자리**이고
+(둘 다 지운 뒤 `_pruneCollectionIfEmpty`를 부른다), 화면을 건드리지 않는다.
+
+## 거리
+
+| 자리 | 언제 지우나 |
+| --- | --- |
+| `clip_repository_impl.deleteClipById` | 사용자가 지울 때 |
+| `clip_remote_library_sync_datasource._deleteLocalClip` | 원격에서 사라진 클립을 치울 때 |
+
+클립 하나에 딸린 행이 네 가지 더 있다 — 캐시 기록, 원본 참조, 구간, 태그 연결.
+**지우는 표가 한 곳에만 늘면, 어느 길로 지웠는지에 따라 고아 행이 남는다.**
+
+`clip_repository_impl.dart:348`에도 `db.delete(db.clipTags)`가 있지만 **거리가
+아니다** — 그쪽은 클립 수정에서 구간·태그를 다시 쓰는 것이고 클립을 지우지
+않는다. 가드가 `clipSourceRefs`와 `clips`를 **함께** 지우는 자리만 집어 이
+자리를 걸지 않게 했다.
+
+## 고침
+
+`clip_row_deletion.dart`의 `deleteClipRows(db, clipId)`. 두 자리는 한 줄 호출이
+된다. 트랜잭션 경계도, 지우는 차례도, 부르는 자리도 그대로다 — **동작은
+바뀌지 않는다.**
+
+## 재 보고 알게 된 것: 태그 연결 지우기는 캐스케이드와 겹친다
+
+변이 테스트에서 **`db.delete(db.clipTags)` 줄을 지웠는데 테스트가 통과했다.**
+까닭을 찾아 보니 `clip_tags.dart`의 `clipId`만
+`onDelete: KeyAction.cascade`이고 `app_database.dart`가 `PRAGMA foreign_keys =
+ON`을 건다. **클립 행을 지우면 태그 연결은 알아서 사라진다** — 바깥에서는
+차이가 안 보인다.
+
+나머지 셋(캐시 기록·원본 참조·구간)은 캐스케이드가 없어 **반드시 지워야
+한다**(빼먹는 변이는 잡혔다).
+
+**그 줄을 지우지 않았다.** 동작 보장이 겹치는 것뿐이고, 지우면 FK pragma에
+기대게 된다(마이그레이션 중에는 `foreign_keys = OFF`다). 대신 **표 다섯 개
+목록과 차례를 소스로 못 박았다** — 하나가 조용히 빠지면 잡힌다.
+
+## 테스트
+
+`test/core/domain/clip_row_deletion_test.dart` 8개. 메모리 DB에 클립과 딸린
+행 네 가지를 다 만들어 쓴다.
+
+- 클립과 딸린 행 네 가지를 다 지우는지
+- **다른 클립의 행은 건드리지 않는지**
+- **태그 자체는 지우지 않는지**(다른 클립도 쓰는 것이다. 연결만 끊는다)
+- 없는 클립을 지워도 안 터지는지
+- 클립을 지우는 곳이 `lib/` 전체에 한 곳뿐인지
+- 두 길이 다 공용 함수를 부르는지
+- 지우는 표 다섯을 그 차례로 적어 두는지(클립이 맨 마지막)
+- 한 트랜잭션으로 묶는지
+
+일부러 망가뜨려 봤다(7가지): 한 길이 다시 제 몫을 적기 / 캐시 기록·태그 연결
+빼먹기 / 구간을 `clipId`로 안 걸러내기 / 태그 자체까지 지우기 / 클립을 먼저
+지우기 / 트랜잭션 없애기 — **7가지 다 잡혔다**(태그 연결 빼먹기는 표 목록
+가드를 더한 뒤에 잡혔다).
+
+## 잰 것
+
+`flutter analyze` **No issues found**. `flutter test` **2,204개 통과**
+(전에는 2,196개, +8).
+
+## 다음 거리 (안 했다)
+
+- **`_checkNickname()`이 `onboarding_screen`과 `sign_up_screen`에 37줄 똑같이
+  있다.** 빈 이름·중복·실패 세 갈래와 `mounted` 검사까지 같다. 묶으려면
+  `setState`로 쓰는 네 가지 상태를 결과 객체로 돌려받는 꼴이 된다 — 화면
+  코드지만 **로직**이라 거리는 맞다. 파일 둘 + 새 파일 하나로 들어간다

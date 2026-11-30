@@ -12,6 +12,7 @@
 // Core > Collection Media > Data > Datasources
 // ============================================================================
 
+import 'package:parrokit/core/domain/collection_clip/data/utils/clip_row_deletion.dart';
 import 'package:parrokit/core/domain/collection_clip/data/utils/collection_pruning.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -271,19 +272,7 @@ class ClipRemoteLibrarySyncDatasource {
           ..where((c) => c.clipId.equals(clipId)))
         .get();
 
-    await db.transaction(() async {
-      await (db.delete(db.clipCacheEntries)
-            ..where((c) => c.clipId.equals(clipId)))
-          .go();
-      await (db.delete(db.clipSourceRefs)
-            ..where((c) => c.clipId.equals(clipId)))
-          .go();
-      await (db.delete(db.segments)..where((s) => s.clipId.equals(clipId)))
-          .go();
-      await (db.delete(db.clipTags)..where((ct) => ct.clipId.equals(clipId)))
-          .go();
-      await (db.delete(db.clips)..where((c) => c.id.equals(clipId))).go();
-    });
+    await deleteClipRows(db, clipId);
 
     if (oldCollectionId != null) {
       await _pruneCollectionIfEmpty(oldCollectionId);
