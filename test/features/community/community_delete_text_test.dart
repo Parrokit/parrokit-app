@@ -7,7 +7,6 @@ import 'package:parrokit/features/community/shared/presentation/community_delete
 
 const screens = [
   'lib/features/community/vote/presentation/vote_view_screen.dart',
-  'lib/features/community/board/presentation/handlers/board_options_handler.dart',
   'lib/features/community/question/presentation/question_view_screen.dart',
 ];
 

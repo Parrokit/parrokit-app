@@ -126,7 +126,7 @@ class _BoardViewScreenState extends State<BoardViewScreen> {
 
   /// 댓글 옵션. 투표·질문과 **같은 시트**를 쓴다(6차 반복 93).
   ///
-  /// 전에는 `BoardOptionsHandler`에 따로 있었다. 셋이 같은 다섯 가지를
+  /// 전에는 게시판만 제 핸들러에 따로 두었다(반복 96에 지웠다). 셋이 같은 다섯 가지를
   /// 저마다 들고 있어서, 하나만 빠뜨리면 그 화면에서만 안 됐다(5차 399·400,
   /// 6차 반복 75·80).
   ///
@@ -144,7 +144,7 @@ class _BoardViewScreenState extends State<BoardViewScreen> {
 
   /// 글 옵션. 투표·질문과 **같은 시트**를 쓴다(6차 반복 95).
   ///
-  /// 전에는 `BoardOptionsHandler`에 따로 있었다. 셋이 같은 네 가지를 저마다
+  /// 전에는 게시판만 제 핸들러에 따로 두었다(반복 96에 지웠다). 셋이 같은 네 가지를 저마다
   /// 들고 있어서, 지우기 확인이 게시판에만 있던 일이 생겼다(5차 400).
   void _showPostOptionsSheet(Post post) {
     showPostOptionsSheet(context: context, post: post, kind: '글');

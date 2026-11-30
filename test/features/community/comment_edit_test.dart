@@ -174,7 +174,7 @@ void main() {
     // 저마다 적어 두어, 하나만 빠뜨리면 그 화면에서만 안 됐다.
     test('셋 다 같은 댓글 옵션 시트를 쓴다', () {
       for (final path in [
-        'lib/features/community/board/presentation/handlers/board_options_handler.dart',
+        'lib/features/community/board/presentation/board_view_screen.dart',
         'lib/features/community/vote/presentation/vote_view_screen.dart',
         'lib/features/community/question/presentation/question_view_screen.dart',
       ]) {
@@ -193,12 +193,14 @@ void main() {
             reason: path);
       }
 
-      // 게시판 핸들러는 **비었다**(반복 95에서 글 옵션까지 옮겼다).
-      // 쓰는 곳이 없지만 지우는 것은 승인이 필요해 남겨 두었다.
-      final handler = source(
-          'lib/features/community/board/presentation/handlers/board_options_handler.dart');
-      expect(handler, isNot(contains('showCommentOptionsSheet(')));
-      expect(handler, isNot(contains('showPostOptionsSheet(')));
+      // 게시판 핸들러는 **지웠다**(반복 96, 사용자 승인). 댓글·글 옵션이
+      // 공용 시트로 옮겨 가면서 빈 통만 남았고, 쓰는 곳도 없었다.
+      // 되살아나면 비대칭이 다시 자랄 자리이므로 없는지 본다.
+      expect(
+          File('lib/features/community/board/presentation/handlers/board_options_handler.dart')
+              .existsSync(),
+          isFalse,
+          reason: '빈 핸들러가 다시 생겼다');
 
       // 공용 시트가 다섯 가지를 다 갖는다.
       final sheet = source(
