@@ -285,8 +285,13 @@ class MyWordStore {
   /// 이미 쓰이고 있다(고친 낱말이 그 id를 그대로 들고 있다). 그대로 쓰면
   /// 한 id에 두 낱말이 되고, 복습 기록도 둘이 나눠 쓰게 된다.
   /// 서로 다른 낱말의 해시가 겹칠 때도 같은 일을 막아 준다.
+  ///
+  /// [taken]은 **모든 언어의 낱말**이어야 한다(6차 반복 92에서 고쳤다).
+  /// 전에는 그 언어의 낱말만 넘겼는데, 반복 71이 언어를 고칠 수 있게 만든
+  /// 뒤로 **id가 품은 언어와 실제 `language`가 어긋날 수 있다.** 어긋난
+  /// 낱말은 그 언어 목록에 없어서 가드를 그냥 지나간다.
   static String _freeId(
-    List<MyWord> taken,
+    Iterable<MyWord> taken,
     String language,
     String word,
   ) {
@@ -366,7 +371,10 @@ class MyWordStore {
   }) async {
     final trimmed = word.trim();
     if (trimmed.isEmpty) return WordAddResult.duplicate;
-    final existing = await loadFor(accountId, language);
+    // 중복은 그 언어에서만 본다. id 겹침은 **모든 언어**에서 봐야 한다
+    // (반복 92): 언어를 옮긴 낱말은 옛 언어의 id를 그대로 들고 있다.
+    final all = await load(accountId);
+    final existing = all.where((w) => w.language == language);
     if (existing.any((w) => _normalize(w.word) == _normalize(trimmed))) {
       return WordAddResult.duplicate;
     }
@@ -383,7 +391,7 @@ class MyWordStore {
           )
         ];
     final entry = MyWord(
-      id: _freeId(existing, language, trimmed),
+      id: _freeId(all, language, trimmed),
       language: language,
       word: clipToLength(trimmed, wordMaxLength),
       meaning: clipToLength(meaning.trim(), meaningMaxLength),

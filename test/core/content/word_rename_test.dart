@@ -159,6 +159,43 @@ void main() {
   });
 
   group('언어 고치기', () {
+    // 반복 71이 언어를 고칠 수 있게 만든 뒤로, **id가 품은 언어와 실제
+    // language가 어긋날 수 있다.** 반복 70의 id 겹침 가드는 '그 언어의
+    // 낱말'만 보고 있어서 어긋난 낱말을 그냥 지나갔다(반복 92에서 찾았다).
+    test('언어를 옮긴 뒤 옛 언어에 그 낱말을 다시 넣어도 id가 겹치지 않는다',
+        () async {
+      await MyWordStore.add('guest', language: '영어', word: 'aple');
+      final id = MyWordStore.idFor('영어', 'aple');
+
+      // 낱말은 그대로 두고 언어만 옮긴다. id는 word-영어-… 그대로 남는다.
+      expect(await rename(id, 'aple', language: '일본어'), WordEditResult.saved);
+      expect((await MyWordStore.loadFor('guest', '일본어')).single.id, id);
+
+      // 이제 영어 탭에서 같은 낱말을 다시 넣는다. 같은 id가 나오면 안 된다.
+      expect(await MyWordStore.add('guest', language: '영어', word: 'aple'),
+          WordAddResult.added);
+
+      final words = await MyWordStore.load('guest');
+      expect(words.length, 2);
+      expect(words.map((w) => w.id).toSet().length, 2, reason: 'id가 겹쳤다');
+    });
+
+    // 복습 기록은 id로 묶인다. id가 겹치면 둘이 나눠 쓴다.
+    test('id가 겹치지 않으므로 복습 기록도 섞이지 않는다', () async {
+      await MyWordStore.add('guest', language: '영어', word: 'aple');
+      final moved = MyWordStore.idFor('영어', 'aple');
+      await rename(moved, 'aple', language: '일본어');
+      await WordReviewStore.record('guest', moved, rating: ReviewRating.known);
+
+      await MyWordStore.add('guest', language: '영어', word: 'aple');
+      final fresh = (await MyWordStore.loadFor('guest', '영어')).single;
+      expect(fresh.id, isNot(moved));
+
+      final reviews = await WordReviewStore.loadAll('guest');
+      expect(reviews[moved], isNotNull, reason: '옮긴 낱말의 기록이 사라졌다');
+      expect(reviews[fresh.id], isNull, reason: '새 낱말이 남의 기록을 물려받았다');
+    });
+
     test('언어를 고치면 그 언어 목록으로 옮겨 간다', () async {
       await MyWordStore.add('guest', language: '영어', word: 'りんご');
       final id = MyWordStore.idFor('영어', 'りんご');

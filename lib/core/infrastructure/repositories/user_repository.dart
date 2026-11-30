@@ -452,9 +452,10 @@ class UserRepository {
   }
 
   /// 프로필 이미지를 업데이트합니다.
-  /// - Firebase Auth 업데이트 (updatePhotoURL)
   /// - Firestore 업데이트 (photoUrl 필드)
+  /// - Firebase Auth 업데이트 (updatePhotoURL)
   /// - 로컬 캐시 업데이트
+  ///
   /// **Auth를 맨 마지막에 바꾼다**(6차 반복 80). 닉네임과 같은 까닭이다.
   ///
   /// 전에는 Auth를 먼저 바꿨다. Firestore가 막히면(권한·네트워크, users
