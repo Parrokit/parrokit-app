@@ -1,3 +1,4 @@
+import 'package:parrokit/core/content/assist_error_note.dart';
 import 'package:parrokit/features/collection/shell/presentation/widgets/notice_state.dart';
 import 'package:parrokit/features/collection/shared/shared_sentence_stats.dart';
 import 'package:parrokit/core/shared/utils/optional_field_label.dart';
@@ -1674,12 +1675,10 @@ class _SentenceEditDialogState extends State<SentenceEditDialog> {
           _pron.text = filled.pronunciation!;
         }
       });
-    } on SentenceAssistQuotaExceeded {
-      if (mounted) setState(() => _fillNote = assistQuotaExhaustedMessage);
-    } on SentenceAssistUnavailable catch (e) {
-      if (mounted) setState(() => _fillNote = e.reason);
-    } catch (_) {
-      if (mounted) setState(() => _fillNote = actionFailedMessage);
+    } catch (e) {
+      // 갈래는 assist_error_note.dart 한 곳에 있다(반복 108).
+      final note = assistErrorNote(e, fallback: actionFailedMessage);
+      if (mounted) setState(() => _fillNote = note);
     } finally {
       if (mounted) setState(() => _filling = false);
     }

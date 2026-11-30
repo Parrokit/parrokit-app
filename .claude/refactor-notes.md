@@ -1512,3 +1512,94 @@ mixin이 `dispose`를 덮어쓸 수도 있지만 **일부러 안 했다.** 두 �
 
 **다음 반복에 하나씩 무엇이 다른지 센다.** 반복 106·107이 둘 다 "꾸밈"
 속에서 거리를 찾았다.
+
+
+---
+
+# 정리 잡 반복 108 — 자동 채우기 실패 말을 한 곳으로 (2026-12-01)
+
+남은 "꾸밈" 쌍 넷을 세었다. 가장 큰 쌍(낱말 미리보기 ↔ 낱말 고치기, 창 43개)
+안에 **꾸밈이 아닌 것**이 섞여 있었다 — 29줄짜리 예문 카드(꾸밈)와 **16줄짜리
+실패 갈래(로직)**.
+
+## 거리
+
+`SentenceAssistQuotaExceeded`·`SentenceAssistUnavailable`을 **말로 바꾸는
+갈래가 다섯 곳**에 손으로 적혀 있었다.
+
+| 자리 | 무엇을 채우다 |
+| --- | --- |
+| `sentence_collection_preview.dart:1677` | 문장 뜻·발음 |
+| `word_edit_sheet.dart:351` | 낱말 뜻·발음 |
+| `word_edit_sheet.dart:448` | 낱말 예문 |
+| `word_collection_preview.dart:1229` | 낱말 뜻·발음 |
+| `word_collection_preview.dart:1323` | 낱말 예문 |
+
+**왜 거리인가 — 5차 517이 바로 이 갈래의 결함이다.** 예문 한도와 뜻·발음
+한도는 **다른 축**인데 서버가 둘 다 `resource-exhausted`로 돌려준다. 어느 쪽을
+다 썼는지는 `SentenceAssistQuotaExceeded.examples`에만 있다. 다섯 곳 중
+**예문 쪽 둘만 그 칸을 보고**, 뜻·발음 쪽 둘은 늘 뜻·발음 말을 적고 있었다.
+
+## 보이는 말은 바뀌지 않는다
+
+그 칸을 안 보던 두 곳을 공용 함수로 바꾸면 이제 `examples`를 본다. 그래도
+**말은 같다**: 뜻·발음 부름은 `assistCallWantsExamples(data)`가 false라 서버가
+`SentenceAssistQuotaExceeded(examples: false)`로 던진다
+(`cloud_sentence_assist.dart:211`). 그래서 그 두 곳은 전에도 지금도
+`assistQuotaExhaustedMessage`다 — **지금 보이는 것은 그대로이고, 갈래만
+틀리지 않게 됐다.**
+
+## 고침
+
+`lib/core/content/assist_error_note.dart`
+
+```dart
+String assistErrorNote(Object error, {required String fallback})
+```
+
+[fallback]은 한도·막힘이 아닌 실패에 적을 말로, **화면마다 다르다**
+('뜻을 채우지 못했어요', '예문을 받지 못했어요', `actionFailedMessage`…).
+그래서 그 말은 부르는 쪽에 남겼다.
+
+세 `catch` 갈래가 하나로 줄었다. 문장 쪽은 갈래마다 `setState`를 부르고 있어
+`note`를 먼저 구하고 한 번만 `setState`한다(`mounted` 검사 그대로).
+
+## 일부러 안 건드린 것
+
+`add_sentence_controller.dart:209`도 같은 예외 둘을 잡지만 **말이 아니라
+상태(`AssistStatus.quotaExceeded`·`unavailable`)로** 바꾼다. 화면이 그 상태를
+보고 제 말을 고르므로 **같은 갈래가 아니다.** 가드에서 그 파일을 뺐고 까닭을
+적었다.
+
+## 테스트
+
+`test/core/content/assist_error_note_test.dart` 6개.
+
+- 뜻·발음 한도 / **예문 한도**(두 말이 서로 다른지도 본다)
+- 막힘은 서버가 준 까닭을 그대로(기본 까닭도)
+- 그 밖의 실패는 화면이 준 말로(`Exception`과 문자열 둘 다)
+- 한도 갈래를 가르는 곳이 `lib/` 전체에 한 곳뿐인지(선언·던지는 자리와
+  **상태로 바꾸는 컨트롤러**는 뺀다)
+- 다섯 자리가 공용 함수를 부르는지(**파일마다 몇 번인지까지** 센다 — 낱말 쪽은
+  두 번이라 하나만 바꿔도 잡힌다)
+
+일부러 망가뜨려 봤다(5가지): 한 화면이 다시 제 갈래 적기 / 다 쓴 쪽을 안 보기 /
+두 한도 뒤집기 / 막힌 까닭 버리기 / 다른 실패도 한도 말로 — **5가지 다
+잡혔다.**
+
+## 잰 것
+
+`flutter analyze` **No issues found**. `flutter test` **2,243개 통과**
+(전에는 2,237개, +6).
+
+## 남은 "꾸밈" 쌍 (셌다, 거리로 보기 어렵다)
+
+- **낱말 미리보기 ↔ 낱말 고치기의 예문 카드**(`_exampleCard`, 29줄) — 여백·
+  테두리·`Column`까지 같다. 다만 안에 넣는 칸(고치기는 입력 칸, 미리보기는
+  읽기용)이 달라 묶으려면 **자식을 넘기는 꼴**이 된다. 다음 거리 후보
+- 인증 화면 셋의 `InputDecoration`(창 32개) — 테두리·라벨 색. **꾸밈이다**
+- `question_write` ↔ `vote_write`(창 25개) — 테두리 없는 제목 칸과 `AppBar`.
+  **꾸밈이다**
+- `stt_confirm_dialog` ↔ `model_selector_sheet`(창 21개) — 고른 칸의 색·체크
+  표시(20줄). 둘 다 '고른 것 하나'를 그리지만 **한쪽은 창, 한쪽은 시트**이고
+  담는 내용이 다르다. 묶으면 화면을 다시 그려야 한다

@@ -1,3 +1,4 @@
+import 'package:parrokit/core/content/assist_error_note.dart';
 import 'package:parrokit/features/collection/shell/presentation/widgets/notice_state.dart';
 import 'package:parrokit/core/content/filtered_count_label.dart';
 import 'package:parrokit/core/shared/utils/action_failed_text.dart';
@@ -1226,12 +1227,8 @@ class _AddWordSheetState extends State<AddWordSheet> {
       if (made.isEmpty && meaning.isEmpty && sound.isEmpty) {
         note = '뜻을 찾지 못했어요. 직접 적어 주세요.';
       }
-    } on SentenceAssistQuotaExceeded {
-      note = assistQuotaExhaustedMessage;
-    } on SentenceAssistUnavailable catch (e) {
-      note = e.reason;
-    } catch (_) {
-      note = '뜻을 채우지 못했어요. 직접 적어 주세요.';
+    } catch (e) {
+      note = assistErrorNote(e, fallback: '뜻을 채우지 못했어요. 직접 적어 주세요.');
     } finally {
       if (mounted) {
         setState(() {
@@ -1320,14 +1317,9 @@ class _AddWordSheetState extends State<AddWordSheet> {
       if (suggestion.examples.isEmpty) {
         note = '예문을 받지 못했어요. 잠시 뒤 다시 해 주세요.';
       }
-    } on SentenceAssistQuotaExceeded catch (e) {
-      // 예문 한도와 뜻·발음 한도는 다른 축이다. 다 쓴 쪽을 적는다(5차 517).
+    } catch (e) {
       note =
-          e.examples ? exampleQuotaExhaustedText : assistQuotaExhaustedMessage;
-    } on SentenceAssistUnavailable catch (e) {
-      note = e.reason;
-    } catch (_) {
-      note = '예문을 받지 못했어요. 잠시 뒤 다시 해 주세요.';
+          assistErrorNote(e, fallback: '예문을 받지 못했어요. 잠시 뒤 다시 해 주세요.');
     } finally {
       if (mounted) {
         setState(() {

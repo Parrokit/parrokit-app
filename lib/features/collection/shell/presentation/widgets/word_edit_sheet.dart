@@ -17,6 +17,7 @@
 // 자동 채우기도 여기 둔다(5차 470, 사용자 지적). 상세에만 있었더니, 예문을
 // 손보러 이 창에 들어온 사람이 자동으로 받으려면 창을 닫고 나가야 했다.
 
+import 'package:parrokit/core/content/assist_error_note.dart';
 import 'package:flutter/material.dart';
 import 'package:parrokit/core/shared/widgets/assist_icon.dart';
 import 'package:parrokit/core/content/assist_usage_text.dart';
@@ -348,12 +349,8 @@ class _WordEditSheetState extends State<WordEditSheet> {
       if (meaning.isEmpty && sound.isEmpty) {
         note = '받지 못했어요. 잠시 뒤 다시 해 주세요.';
       }
-    } on SentenceAssistQuotaExceeded {
-      note = assistQuotaExhaustedMessage;
-    } on SentenceAssistUnavailable catch (e) {
-      note = e.reason;
-    } catch (_) {
-      note = '받지 못했어요. 잠시 뒤 다시 해 주세요.';
+    } catch (e) {
+      note = assistErrorNote(e, fallback: '받지 못했어요. 잠시 뒤 다시 해 주세요.');
     } finally {
       if (mounted) {
         setState(() {
@@ -445,14 +442,9 @@ class _WordEditSheetState extends State<WordEditSheet> {
       if (suggestion.examples.isEmpty) {
         note = '예문을 받지 못했어요. 잠시 뒤 다시 해 주세요.';
       }
-    } on SentenceAssistQuotaExceeded catch (e) {
-      // 예문 한도와 뜻·발음 한도는 다른 축이다. 다 쓴 쪽을 적는다(5차 517).
+    } catch (e) {
       note =
-          e.examples ? exampleQuotaExhaustedText : assistQuotaExhaustedMessage;
-    } on SentenceAssistUnavailable catch (e) {
-      note = e.reason;
-    } catch (_) {
-      note = '예문을 받지 못했어요. 잠시 뒤 다시 해 주세요.';
+          assistErrorNote(e, fallback: '예문을 받지 못했어요. 잠시 뒤 다시 해 주세요.');
     } finally {
       if (mounted) {
         setState(() {
