@@ -193,11 +193,12 @@ void main() {
             reason: path);
       }
 
-      // 게시판 핸들러에는 댓글 시트가 남아 있지 않다. 글 옵션만 맡는다.
+      // 게시판 핸들러는 **비었다**(반복 95에서 글 옵션까지 옮겼다).
+      // 쓰는 곳이 없지만 지우는 것은 승인이 필요해 남겨 두었다.
       final handler = source(
           'lib/features/community/board/presentation/handlers/board_options_handler.dart');
       expect(handler, isNot(contains('showCommentOptionsSheet(')));
-      expect(handler, contains('showPostOptionsSheet('));
+      expect(handler, isNot(contains('showPostOptionsSheet(')));
 
       // 공용 시트가 다섯 가지를 다 갖는다.
       final sheet = source(

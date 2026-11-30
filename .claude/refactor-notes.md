@@ -613,3 +613,55 @@
 - 댓글 옵션과 달리 이 시트는 **글쓰기 화면을 민다**(`pushAppScreen`).
   공유 위젯이 화면을 미는 것은 이 리포에 선례가 있다
   (`community_block_actions`가 `context.push`로 차단 목록을 연다)
+
+
+---
+
+# 정리 잡 반복 95 — 게시판 글 옵션도 공용으로 (2026-11-30)
+
+이제 **댓글 옵션과 글 옵션이 각각 한 군데**다.
+
+## 한 것
+
+- `board_view_screen._showPostOptionsSheet`가 공용 시트를 한 줄로 부른다
+- `BoardOptionsHandler.showPostOptionsSheet`를 지웠다. 게시판에서 **62줄**이
+  빠졌다
+- 쓰이지 않게 된 import 넷을 지웠다(analyze가 짚어 준 것만)
+
+네 반복(92~95)에서 **합쳐 346줄**이 빠졌다.
+
+## 남은 결정: `board_options_handler.dart`가 비었다
+
+그 파일에는 이제 **아무 일도 하지 않는 빈 클래스**만 있다. 쓰는 곳도 없다
+(주석에서만 이름이 나온다). 그래도 **지우지 않았다** — `dead-code-cleanup`
+규칙이 '승인 없이 지우지 않는다'이고, 파일을 없애는 것은 사용자가 정할 일이다.
+
+파일 머리에 왜 비었는지 적어 두었다. 지우려면:
+`git rm lib/features/community/board/presentation/handlers/board_options_handler.dart`
+(그 뒤 `handlers/` 폴더도 빈다)
+
+## 테스트
+
+동작은 그대로다. 옛 구조를 보던 두 테스트를 새 구조로 돌렸다.
+
+- `comment_edit_test`: 핸들러에 **댓글 시트도 글 시트도 없는지**
+  (전에는 '글 옵션만 맡는다'를 보고 있었다)
+- `community_delete_confirm_test`: **셋 다** 공용 시트에 이름을 주는지,
+  화면에 확인 창을 다시 적지 않았는지
+
+테스트 수는 **2,166개 그대로**(줄지 않았다).
+
+**일부러 망가뜨려 세 가지를 확인했다. 다 잡혔다**: 게시판이 공용 시트를 안
+씀 / 엉뚱한 이름을 넘김 / 핸들러에 글 옵션을 되살림.
+
+## 잰 것
+
+`flutter analyze` **No issues found**, `flutter test` **2,166개 전부 통과**.
+
+## 확인하지 못한 것
+
+- **기기에서 눌러 보지 않았다.** 이제 셋이 한 시트를 쓰므로, 거기서 틀리면
+  **셋 다** 틀린다. `round6-device-check.md`로 봐야 한다
+- 게시판 글 지우기 뒤 **화면이 닫히는지** 특히 봐야 한다. 전에는 핸들러가
+  `Navigator.maybePop(context)`를 했고, 지금은 공용 시트가 `Navigator`를
+  미리 받아 두고 닫는다

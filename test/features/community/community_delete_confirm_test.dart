@@ -86,9 +86,8 @@ void main() {
       await tester.pumpAndSettle();
     }
   });
-  // 6차 반복 94에서 **투표·질문을 공용 글 옵션 시트**로 옮겼다. 확인 창을
+  // 6차 반복 94·95에서 **셋 다 공용 글 옵션 시트**로 옮겼다. 확인 창을
   // 그 안에서 한 번만 부르고, 부르는 이름('글'·'투표'·'질문')만 받아 쓴다.
-  // 게시판은 아직 제 핸들러를 쓴다(다음 조각).
   test('글 지우기도 세 화면이 같은 창을 쓴다(5차 400)', () {
     final sheet = _code(
         'lib/features/community/shared/presentation/widgets/post_options_sheet.dart');
@@ -97,8 +96,9 @@ void main() {
     expect(sheet, contains("title: '\$kind 옵션'"));
     expect(sheet, contains('postDeletedMessage(kind)'));
 
-    // 부르는 쪽이 이름을 준다.
+    // 부르는 쪽이 이름을 준다. 반복 95에서 게시판까지 옮겼다.
     const callers = [
+      ('lib/features/community/board/presentation/board_view_screen.dart', '글'),
       (
         'lib/features/community/question/presentation/question_view_screen.dart',
         '질문'
@@ -111,11 +111,6 @@ void main() {
       // 화면에 확인 창을 다시 적지 않는다.
       expect(code, isNot(contains('confirmDeletePost(context')), reason: path);
     }
-
-    // 게시판은 제 핸들러에서 부른다(아직 안 옮겼다).
-    expect(
-        _code('lib/features/community/board/presentation/board_view_screen.dart'),
-        contains("confirmDeletePost(context, kind: '글')"));
 
     for (final path in [
       'lib/features/community/board/presentation/board_view_screen.dart',

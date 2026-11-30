@@ -1,58 +1,15 @@
-import 'package:parrokit/features/community/shared/presentation/widgets/community_report_actions.dart';
-import 'package:flutter/material.dart';
-import 'package:parrokit/core/shared/utils/show_toast.dart';
-import 'package:parrokit/data/models/post.dart';
-import 'package:parrokit/features/community/shared/presentation/widgets/community_block_actions.dart';
-import 'package:parrokit/features/community/shared/presentation/widgets/community_options_sheet.dart';
-import 'package:parrokit/features/community/shared/presentation/community_delete_text.dart';
+// 게시판 옵션 시트를 모아 두었던 자리.
+//
+// **지금은 비어 있다**(6차 반복 93·95). 댓글 옵션은
+// `shared/presentation/widgets/comment_options_sheet.dart`로,
+// 글 옵션은 같은 폴더의 `post_options_sheet.dart`로 옮겼다. 셋이 같은
+// 시트를 쓰므로 게시판만 따로 둘 까닭이 없어졌다.
+//
+// **쓰는 곳이 없다.** 그래도 지우지 않았다 - 저장소의 `dead-code-cleanup`
+// 규칙이 '승인 없이 지우지 않는다'이고, 파일을 없애는 것은 사용자가 정할
+// 일이다. `refactor-notes.md`의 '남은 결정'에 적어 두었다.
 
+/// 남은 것이 없는 빈 통. 위 주석을 본다.
 class BoardOptionsHandler {
-  static Future<void> showPostOptionsSheet({
-    required BuildContext context,
-    required Post post,
-    required bool isMyPost,
-    required VoidCallback onEdit,
-    required Future<bool> Function() onDelete,
-  }) async {
-    await showCommunityOptionsSheet(
-      context: context,
-      title: '글 옵션',
-      actions: [
-        if (isMyPost)
-          CommunityOptionAction(
-            label: '수정',
-            onTap: () async {
-              onEdit();
-            },
-          ),
-        if (isMyPost)
-          CommunityOptionAction(
-            label: '지우기',
-            isDestructive: true,
-            onTap: () async {
-              final deleted = await onDelete();
-              if (!context.mounted) return;
-              if (deleted) {
-                showToast(postDeletedMessage('글'));
-                Navigator.maybePop(context);
-              } else {
-                showToast(deleteFailedMessage);
-              }
-            },
-          ),
-        if (!isMyPost)
-          buildCommunityBlockAction(
-            context: context,
-            targetUid: post.authorId,
-            targetDisplayName: post.authorNickname,
-          ),
-        if (!isMyPost)
-          buildCommunityReportAction(
-            context: context,
-            postId: post.id,
-            targetAuthorId: post.authorId,
-          ),
-      ],
-    );
-  }
+  const BoardOptionsHandler._();
 }

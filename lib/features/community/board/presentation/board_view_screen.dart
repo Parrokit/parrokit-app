@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:parrokit/core/app/navigation/push_screen.dart';
 import 'package:parrokit/features/community/shell/presentation/utils/community_post_ui_utils.dart';
 import 'package:parrokit/core/shared/theme/app_tokens.dart';
 import 'package:flutter/services.dart';
@@ -9,21 +8,19 @@ import 'package:parrokit/data/models/post.dart';
 import 'package:parrokit/data/models/comment.dart';
 import 'package:parrokit/core/shared/utils/show_toast.dart';
 import 'package:parrokit/core/state/provider/user_provider.dart';
-import 'package:parrokit/features/community/board/presentation/board_write_screen.dart';
 import 'package:parrokit/features/community/board/presentation/widgets/board_action_tile.dart';
 import 'package:parrokit/features/community/board/presentation/widgets/board_comment_input_bar.dart';
 import 'package:parrokit/features/community/board/presentation/widgets/board_post_meta_row.dart';
 import 'package:parrokit/features/community/board/presentation/widgets/board_post_author_row.dart';
 import 'package:parrokit/features/community/board/presentation/widgets/board_post_content_section.dart';
 import 'package:parrokit/features/community/board/presentation/sections/board_comments_section.dart';
-import 'package:parrokit/features/community/board/presentation/handlers/board_options_handler.dart';
 import 'package:parrokit/core/shared/theme/app_colors.dart';
 import 'package:parrokit/features/community/shell/presentation/missing_post_view.dart';
 import 'package:parrokit/core/shared/theme/app_spacing.dart';
 import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
 import 'package:parrokit/features/community/shared/presentation/community_error_text.dart';
-import 'package:parrokit/features/community/shared/presentation/community_delete_confirm.dart';
 import 'package:parrokit/features/community/shared/presentation/widgets/comment_options_sheet.dart';
+import 'package:parrokit/features/community/shared/presentation/widgets/post_options_sheet.dart';
 import 'package:parrokit/features/community/shared/presentation/comment_input_text.dart';
 
 class BoardViewScreen extends StatefulWidget {
@@ -145,28 +142,12 @@ class _BoardViewScreenState extends State<BoardViewScreen> {
     );
   }
 
+  /// 글 옵션. 투표·질문과 **같은 시트**를 쓴다(6차 반복 95).
+  ///
+  /// 전에는 `BoardOptionsHandler`에 따로 있었다. 셋이 같은 네 가지를 저마다
+  /// 들고 있어서, 지우기 확인이 게시판에만 있던 일이 생겼다(5차 400).
   void _showPostOptionsSheet(Post post) {
-    final currentUser = context.read<UserProvider>().currentUser;
-    final isMyPost = currentUser != null && post.authorId == currentUser.id;
-
-    BoardOptionsHandler.showPostOptionsSheet(
-      context: context,
-      post: post,
-      isMyPost: isMyPost,
-      onEdit: () async {
-        await pushAppScreen(
-          context,
-          BoardWriteScreen(editPost: post),
-        );
-      },
-      onDelete: () async {
-        final provider = context.read<CommunityProvider>();
-        if (!await confirmDeletePost(context, kind: '글') || !mounted) {
-          return false;
-        }
-        return provider.deletePost(post.id);
-      },
-    );
+    showPostOptionsSheet(context: context, post: post, kind: '글');
   }
 
   @override
