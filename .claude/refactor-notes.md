@@ -1761,3 +1761,85 @@ String assistErrorNote(Object error, {required String fallback})
   셋에 똑같다
 - `SharedPreferences`를 열어 `jsonDecode`까지 가는 머리 네 줄이 저장소 셋에
   똑같다(제네릭으로 묶을 수 있는 꼴)
+
+
+---
+
+# 정리 잡 반복 111 — 댓글 목록 맨 아래로 내리기를 한 몫으로 (2026-12-01)
+
+반복 110이 같은 자로 찾아 둔 거리 넷 중 첫째. **셋이 글자까지 같았다**
+(diff가 비었다).
+
+## 거리
+
+`_scrollToBottom({bool animated = true})` 열다섯 줄이 게시판
+(`board_view_screen.dart:112`)·질문(`question_view_screen.dart:72`)·투표
+(`vote_view_screen.dart:92`)에 **똑같이** 있었다.
+
+**왜 거리인가**: 댓글을 쓴 뒤 그 자리로 내리는 일이다. 셋 중 하나만 고치면
+**그 화면만 안 내려간다** — 방금 쓴 댓글이 접힌 채로 남아 사람은 글이
+올라갔는지 알 수 없다. 6차 불편 찾기에서 **커뮤니티 화면 셋의 비대칭으로 결함이
+네 번** 나왔고(지우기 확인·댓글 수정·투표 댓글 신원·두 번 눌림), 이것도 같은
+자리다.
+
+## 고침
+
+`comment_list_scroll.dart`의 `mixin CommentListScroll<T>`. 반복 105의
+`NoticeState`와 같은 꼴로, **칸(`scrollController`)까지 mixin이 갖는다.**
+`scrollDuration`(240ms)도 한 곳에 뒀다 — 세 화면이 서로 다른 속도로 움직이면
+눈에 띈다.
+
+세 화면은 `with CommentListScroll<...>`를 달고 제 몫을 지웠다. `_scrollController`
+→ `scrollController`로 이름만 바뀌었고 `build`에서 쓰는 자리는 그대로다.
+**동작은 바뀌지 않는다.**
+
+**`dispose`는 또 가로채지 않았다**(반복 105와 같은 까닭). 세 화면의 `dispose`는
+버리는 차례가 저마다 있다. `disposeScroll()`을 짚어 부르게 했고, 셋이 그걸
+부르는지 테스트가 본다.
+
+## 세 번째 '겹치는 보장'
+
+변이 테스트에서 **`mounted` 검사를 떼도 통과했다.** 화면이 사라지면 `ListView`도
+사라져 `hasClients`가 이미 false다. 반복 103(태그 FK 캐스케이드)·105
+(`hideNotice`의 타이머 끄기)와 **같은 꼴로 세 번째**다.
+
+루프 파일에 적어 둔 대로 했다 — **줄을 지우지도, 테스트를 억지로 끼우지도 않고
+까닭을 적고 소스로 못 박았다.**
+
+## 가드 범위를 좁혀야 했다
+
+`lib/` 전체로 두 표식(`addPostFrameCallback` + `position.maxScrollExtent`)을
+보니 **자막 구간 목록**(`segments_section.dart`)이 걸렸다. 같은 두 표식을
+쓰지만 **하는 일이 다르다** — 고른 구간을 눈에 보이게 맞추는 것이고 끝으로
+내리는 것이 아니다. 그래서 범위를 `lib/features/community`로 좁혔다
+(파일 이름 목록이 아니라 **기능 범위**다).
+
+## 테스트
+
+`test/features/community/comment_list_scroll_test.dart` 9개.
+
+- 맨 아래까지 움직여 내리는지 / `animated: false`면 바로 뛰는지
+- **움직이는 동안에는 아직 끝이 아닌지**(이 검사가 없으면 '뛰기'와 '움직이기'가
+  같은 것으로 보인다)
+- 화면이 사라지면 아무것도 안 하는지(버린 스크롤을 건드리면 터진다)
+- 목록이 아직 없으면 아무것도 안 하는지
+- 커뮤니티 안에 내리는 곳이 한 곳뿐인지
+- 셋이 섞어 쓰고 제 스크롤을 또 만들지 않는지
+- 사라진 화면인지도 보는지(소스)
+- 움직이는 길이를 한 곳에 두는지
+
+일부러 망가뜨려 봤다(7가지): 한 화면이 다시 제 몫 적기 / 다음 프레임을 안
+기다리기 / `mounted` 떼기 / `animated`를 무시하고 늘 뛰기·늘 움직이기 / 끝이
+아니라 처음으로 내리기 / 길이를 손으로 적기 — **7가지 다 잡혔다**(`mounted`는
+소스 가드를 더한 뒤에).
+
+## 잰 것
+
+`flutter analyze` **No issues found**. `flutter test` **2,263개 통과**
+(전에는 2,254개, +9).
+
+## 남은 거리 셋 (반복 110이 센 것)
+
+- 공유 문장 저장소 늦게 만들기(위젯 셋)
+- 이메일 칸 검사(인증 셋)
+- `SharedPreferences` 읽는 머리(저장소 셋)

@@ -1,3 +1,4 @@
+import 'package:parrokit/features/community/shared/presentation/comment_list_scroll.dart';
 import 'package:flutter/material.dart';
 import 'package:parrokit/features/community/shell/presentation/utils/community_post_ui_utils.dart';
 import 'package:parrokit/core/shared/theme/app_tokens.dart';
@@ -33,10 +34,10 @@ class BoardViewScreen extends StatefulWidget {
   State<BoardViewScreen> createState() => _BoardViewScreenState();
 }
 
-class _BoardViewScreenState extends State<BoardViewScreen> {
+class _BoardViewScreenState extends State<BoardViewScreen>
+    with CommentListScroll<BoardViewScreen> {
   final TextEditingController _commentController = TextEditingController();
   final FocusNode _commentFocusNode = FocusNode();
-  final ScrollController _scrollController = ScrollController();
 
   bool get _canSubmitComment => _commentController.text.trim().isNotEmpty;
 
@@ -99,7 +100,7 @@ class _BoardViewScreenState extends State<BoardViewScreen> {
     );
 
     if (success) {
-      _scrollToBottom();
+      scrollToBottom();
     } else if (mounted) {
       // 미리 비우는 건 반응이 빨라 보이려는 것이지, 실패했을 때 사용자가
       // 다시 타이핑해야 한다는 뜻은 아니다. 쓴 글을 돌려준다.
@@ -109,21 +110,6 @@ class _BoardViewScreenState extends State<BoardViewScreen> {
     }
   }
 
-  void _scrollToBottom({bool animated = true}) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_scrollController.hasClients) return;
-      final target = _scrollController.position.maxScrollExtent;
-      if (animated) {
-        _scrollController.animateTo(
-          target,
-          duration: const Duration(milliseconds: 240),
-          curve: Curves.easeOut,
-        );
-      } else {
-        _scrollController.jumpTo(target);
-      }
-    });
-  }
 
   /// 댓글 옵션. 투표·질문과 **같은 시트**를 쓴다(6차 반복 93).
   ///
@@ -155,7 +141,7 @@ class _BoardViewScreenState extends State<BoardViewScreen> {
   void dispose() {
     _commentController.dispose();
     _commentFocusNode.dispose();
-    _scrollController.dispose();
+    disposeScroll();
     super.dispose();
   }
 
@@ -232,7 +218,7 @@ class _BoardViewScreenState extends State<BoardViewScreen> {
             ),
             Expanded(
               child: SingleChildScrollView(
-                controller: _scrollController,
+                controller: scrollController,
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
                 child: Column(

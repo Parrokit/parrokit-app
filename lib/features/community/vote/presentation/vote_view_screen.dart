@@ -9,6 +9,7 @@
 //
 // [레이어]
 // Presentation Layer > Screens
+import 'package:parrokit/features/community/shared/presentation/comment_list_scroll.dart';
 import 'package:parrokit/features/community/vote/presentation/vote_confirm_text.dart';
 import 'package:flutter/material.dart';
 import 'package:parrokit/features/community/shell/presentation/utils/community_post_ui_utils.dart';
@@ -42,13 +43,13 @@ class VoteViewScreen extends StatefulWidget {
   State<VoteViewScreen> createState() => _VoteViewScreenState();
 }
 
-class _VoteViewScreenState extends State<VoteViewScreen> {
+class _VoteViewScreenState extends State<VoteViewScreen>
+    with CommentListScroll<VoteViewScreen> {
   // ─────────────────────────────────────────────────────────────────
   // 상태 & 데이터
   // ─────────────────────────────────────────────────────────────────
   final TextEditingController _commentController = TextEditingController();
   final FocusNode _commentFocusNode = FocusNode();
-  final ScrollController _scrollController = ScrollController();
   bool _isFetchingDetails = true;
 
   bool get _canSubmitComment => _commentController.text.trim().isNotEmpty;
@@ -85,25 +86,10 @@ class _VoteViewScreenState extends State<VoteViewScreen> {
   void dispose() {
     _commentController.dispose();
     _commentFocusNode.dispose();
-    _scrollController.dispose();
+    disposeScroll();
     super.dispose();
   }
 
-  void _scrollToBottom({bool animated = true}) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_scrollController.hasClients) return;
-      final target = _scrollController.position.maxScrollExtent;
-      if (animated) {
-        _scrollController.animateTo(
-          target,
-          duration: const Duration(milliseconds: 240),
-          curve: Curves.easeOut,
-        );
-      } else {
-        _scrollController.jumpTo(target);
-      }
-    });
-  }
 
   void _focusCommentInput() {
     FocusScope.of(context).requestFocus(_commentFocusNode);
@@ -135,7 +121,7 @@ class _VoteViewScreenState extends State<VoteViewScreen> {
     );
 
     if (success) {
-      _scrollToBottom();
+      scrollToBottom();
     } else {
       if (mounted) {
         // 미리 비우는 건 반응이 빨라 보이려는 것이지, 실패했을 때 사용자가
@@ -201,7 +187,7 @@ class _VoteViewScreenState extends State<VoteViewScreen> {
         children: [
           Expanded(
             child: SingleChildScrollView(
-              controller: _scrollController,
+              controller: scrollController,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [

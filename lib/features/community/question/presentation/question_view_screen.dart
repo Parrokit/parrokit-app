@@ -1,3 +1,4 @@
+import 'package:parrokit/features/community/shared/presentation/comment_list_scroll.dart';
 import 'package:flutter/material.dart';
 import 'package:parrokit/features/community/question/presentation/question_filter.dart';
 import 'package:parrokit/core/shared/widgets/currency_icon.dart';
@@ -30,10 +31,10 @@ class QuestionViewScreen extends StatefulWidget {
   State<QuestionViewScreen> createState() => _QuestionViewScreenState();
 }
 
-class _QuestionViewScreenState extends State<QuestionViewScreen> {
+class _QuestionViewScreenState extends State<QuestionViewScreen>
+    with CommentListScroll<QuestionViewScreen> {
   final TextEditingController _replyController = TextEditingController();
   final FocusNode _replyFocusNode = FocusNode();
-  final ScrollController _scrollController = ScrollController();
 
   bool _isFetchingDetails = true;
   bool _isAccepting = false;
@@ -65,25 +66,10 @@ class _QuestionViewScreenState extends State<QuestionViewScreen> {
   void dispose() {
     _replyController.dispose();
     _replyFocusNode.dispose();
-    _scrollController.dispose();
+    disposeScroll();
     super.dispose();
   }
 
-  void _scrollToBottom({bool animated = true}) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_scrollController.hasClients) return;
-      final target = _scrollController.position.maxScrollExtent;
-      if (animated) {
-        _scrollController.animateTo(
-          target,
-          duration: const Duration(milliseconds: 240),
-          curve: Curves.easeOut,
-        );
-      } else {
-        _scrollController.jumpTo(target);
-      }
-    });
-  }
 
   void _submitReply() async {
     final text = _replyController.text.trim();
@@ -108,7 +94,7 @@ class _QuestionViewScreenState extends State<QuestionViewScreen> {
     );
 
     if (success) {
-      _scrollToBottom();
+      scrollToBottom();
     } else if (mounted) {
       // 미리 비우는 건 반응이 빨라 보이려는 것이지, 실패했을 때 사용자가
       // 다시 타이핑해야 한다는 뜻은 아니다. 쓴 글을 돌려준다.
@@ -246,7 +232,7 @@ class _QuestionViewScreenState extends State<QuestionViewScreen> {
           children: [
             Expanded(
               child: SingleChildScrollView(
-                controller: _scrollController,
+                controller: scrollController,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
