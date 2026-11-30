@@ -3404,3 +3404,66 @@ npx -y firebase-tools@latest deploy --only functions:cleanupOrphanUserObjects --
 - `MySentenceStore.update`의 `pronunciation`·`translation`이 **기본값 `''`다.**
   둘을 빼고 부르면 적어 둔 발음과 뜻이 말없이 지워진다. 지금 부르는 자리는
   셋 다 넘기므로 사고는 안 나지만, 지뢰다. `language`는 `required`로 뒀다
+
+## 6차 — 주인이 사라진 닉네임 선점을 치운다 (`cleanupOrphanNicknames`)
+
+사용자가 "할게 왜 없어"라고 했다. 맞다. 리팩터링 잡의 거리 목록이 비었을 뿐,
+**사람들이 지금도 겪는 것**이 남아 있었다.
+
+`isNicknameAvailable`은 `nicknames/{닉네임}` 문서가 **있는지만** 본다. 그래서
+문서가 남으면 그 닉네임은 **아무도 다시 쓸 수 없다. 본인이 다시 가입해도 못
+쓴다.** 구멍 둘:
+
+1. **1.0.5로 탈퇴한 사람.** 그 판에는 `deleteAccount` 콜러블이 없었다. 앱이
+   문서와 Auth 계정만 지웠으니 닉네임 선점만 남아 있다
+2. **닉네임 바꾸기가 중간에 끊긴 경우.** 새 닉네임을 선점한 뒤 계정이 사라지면
+   그 선점이 주인 없이 남는다
+
+지금 판(2.0.0)의 `deleteAccount`는 탈퇴할 때 선점을 푼다. 그러니 이 함수는
+**이미 남아 있는 것**을 치우는 몫이다.
+
+### 무엇을 '주인 없음'으로 보나
+
+`r2Orphans`의 `accountGone`을 **그대로 다시 쓴다.** `users/{uid}` 문서가 없고
+**그리고** Auth 계정도 없을 때만. 하나라도 살아 있으면 건드리지 않는다.
+`auth/user-not-found`만 '없다'로 세고, 권한·네트워크 오류는 던져서 부르는 쪽이
+'모른다'로 보고 건너뛴다. 되돌릴 수 없는 삭제라 **모르는 쪽은 전부 '건드리지
+않는다'로 둔다.**
+
+- uid가 없거나 글자가 아닌 문서도 건너뛴다
+- 한 사람을 확인 못 해도 **나머지는 본다**(전체를 접으면 영영 안 치워진다)
+- 같은 uid를 가리키는 선점이 여럿이면 판단은 한 번만 하고 다 풀어 준다
+- 한 번에 300개까지. 상한을 두는 이유는 **버그가 번지는 범위**다
+- `every day 04:45 Asia/Seoul`. R2 청소(04:30, 최대 540초)와 겹치지 않는다
+
+### 일부러 하지 않은 것
+
+**이름이 어긋난 선점(`users/{uid}.displayName`과 다른 닉네임)은 보지 않는다.**
+`mergeAppUser`가 Auth의 displayName을 먼저 믿으므로 Firestore 쪽이 한 발 늦을
+수 있고, 그걸 '버려진 것'으로 보면 **지금 쓰는 사람의 닉네임을 빼앗는다.**
+테스트가 `displayName`이라는 글자가 소스에 없는 것까지 지킨다.
+
+### 파일
+
+- `functions/src/nicknameOrphans.ts` (새로)
+- `functions/src/index.ts` — export 한 줄
+- `functions/package.json` — `test:nicknames`
+- `functions/test/nicknameOrphans.test.mjs` (새로, 15개)
+
+### 검증
+
+- `npm run build`, `npm run lint` 통과(경고 7개는 `contentStudioAi.ts`의
+  기존 것)
+- `node --test test/nicknameOrphans.test.mjs` 15개 통과
+- 이웃 테스트 24개(`lazyLoaders`·`r2Orphans`·`accountDeleteR2`) 통과
+- 일부러 망가뜨려 테스트가 잡는지 봤다(6가지): 산 사람도 고르게 / 확인 못 한
+  것을 떠난 것으로 / uid 빈 값도 고르게 / 상한 무시 / 같은 사람 매번 다시 읽기
+  / R2와 같은 시간에 돌리기 — **6가지 다 잡혔다**
+
+### 확인하지 못한 것
+
+- **배포하지 않았다.** 스케줄 함수는 배포해야 돈다. 배포는 사용자 몫이다:
+  `npx -y firebase-tools@latest deploy --only functions:cleanupOrphanNicknames --project parrokit-45126`
+- **실제 Firestore에서 돌려 보지 않았다.** 가짜 store·auth를 끼운 테스트와
+  소스 읽기로만 확인했다. 실제로 몇 개가 남아 있는지도 모른다
+- 앱에 보이는 변화는 없다. 빌드 131과 무관하게 서버 쪽만 바뀐다
