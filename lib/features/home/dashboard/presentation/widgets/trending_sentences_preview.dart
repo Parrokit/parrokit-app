@@ -54,16 +54,11 @@ class _TrendingSentencesPreviewState extends State<TrendingSentencesPreview> {
   bool failed = false;
   SharedSentenceRepository? _repository;
 
-  SharedSentenceRepository? get repository {
-    if (_repository != null) return _repository;
-    try {
-      return _repository =
-          widget.repository ?? FirestoreSharedSentenceRepository();
-    } catch (_) {
+  SharedSentenceRepository? get repository =>
+      // 만드는 일은 shared_sentence_repository.dart 한 곳에 있다(반복 112).
       // Firebase가 준비되지 않았으면 섹션을 숨긴다.
-      return null;
-    }
-  }
+      _repository ??= sharedSentenceRepositoryOrNull(widget.repository);
+
 
   bool get signedIn => accountId != null && accountId != 'guest';
 

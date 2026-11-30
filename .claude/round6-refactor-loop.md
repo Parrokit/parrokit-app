@@ -161,8 +161,12 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
   같았다**. `CommentListScroll` mixin으로 모았다(칸·길이까지). `dispose`는 또
   가로채지 않았다. **세 번째 '겹치는 보장'**을 만났다(`mounted` 검사 — 화면이
   사라지면 `hasClients`가 이미 false다). 소스로 못 박았다
-- [ ] **남은 거리 셋** — 공유 문장 저장소 늦게 만들기(위젯 셋), 이메일 칸
-  검사(인증 셋), `SharedPreferences` 읽는 머리(저장소 셋)
+- [x] ~~공유 문장 저장소 늦게 만들기(위젯 셋)~~ → 했다(반복 112). 셋이 같았고
+  (주석만 달랐다) `sharedSentenceRepositoryOrNull`로 모았다. 덤으로
+  `FirestoreSharedSentenceRepository()`를 만드는 자리가 **`lib/` 전체에 한
+  곳**이 됐다
+- [ ] **남은 거리 둘** — 이메일 칸 검사(인증 셋), `SharedPreferences` 읽는
+  머리(저장소 셋)
 - [ ] **앱이 자막 파일 크기(30MB)를 안 본다** — 서버는 막는다. 검사를 더하면
   지금 되던 것이 막히므로 **동작 변경**이다. 사용자가 정할 일
 - [ ] 인증 화면 셋의 `InputDecoration`, 질문↔투표 글쓰기, 자막 확인 창↔모델

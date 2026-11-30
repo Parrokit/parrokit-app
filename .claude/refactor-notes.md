@@ -1843,3 +1843,75 @@ String assistErrorNote(Object error, {required String fallback})
 - 공유 문장 저장소 늦게 만들기(위젯 셋)
 - 이메일 칸 검사(인증 셋)
 - `SharedPreferences` 읽는 머리(저장소 셋)
+
+
+---
+
+# 정리 잡 반복 112 — 둘러보기 저장소 만들기를 한 곳으로 (2026-12-01)
+
+반복 110이 센 거리 넷 중 둘째. **셋이 같았다**(주석 한 줄만 달랐다).
+
+## 거리
+
+`SharedSentenceRepository? get repository { ... }` 열 줄이 세 위젯에 있었다.
+
+| 자리 | 주석이 말하는 것 |
+| --- | --- |
+| `sentence_collection_preview.dart:115` | '둘러보기는 비어 있는 채로 둔다' |
+| `share_my_sentence_sheet.dart:61` | (주석 없음) |
+| `trending_sentences_preview.dart:55` | '섹션을 숨긴다' |
+
+하는 일은 셋이 같다 — 끼워 준 것이 있으면 쓰고, 없으면 Firestore 저장소를
+만들고, **만들다 터지면 null**. `FirebaseFirestore.instance`는 Firebase가 붙기
+전에 쓰면 터진다.
+
+**왜 거리인가**: 한 곳만 `try`를 빼면 **Firebase가 늦게 붙는 판에서 그 화면만
+터진다.** 둘러보기는 없어도 앱의 다른 곳은 돌아야 한다.
+
+## 고침
+
+`shared_sentence_repository.dart`(인터페이스와 Firestore 구현이 있는 그 파일)에
+`sharedSentenceRepositoryOrNull(given)`을 뒀다. 세 위젯은 한 줄이 된다.
+
+```dart
+SharedSentenceRepository? get repository =>
+    _repository ??= sharedSentenceRepositoryOrNull(widget.repository);
+```
+
+`??=`가 전의 코드와 **같은 뜻**이다 — 한 번 만든 것은 가둬 두고, 못 만들었으면
+(null) 다음에 다시 해 본다. Firebase가 늦게 붙는 판에서 그 되풀이가 둘러보기를
+되살린다. **가둬 두는 일은 부르는 쪽 몫으로 남겼다**(위젯마다 제 칸이 있다).
+
+**주석은 저마다 남겼다** — '비어 있는 채로 둔다'와 '섹션을 숨긴다'는 그 화면이
+무엇을 하는지라 서로 다른 말이 맞다.
+
+**동작은 바뀌지 않는다.**
+
+## 덤으로 생긴 가드
+
+`FirestoreSharedSentenceRepository()`를 만드는 자리가 **`lib/` 전체에서 한
+곳**이 됐다. 테스트가 그걸 본다 — 새 화면이 제 손으로 만들면 잡힌다.
+
+## 테스트
+
+`test/core/content/shared_sentence_repository_or_null_test.dart` 5개.
+
+- 끼워 준 것이 있으면 그것을 쓰는지(두 번 불러도 같은 것인지)
+- **Firebase가 준비되지 않았으면 null이고 터지지 않는지**(이 테스트는 Firebase를
+  띄우지 않으므로 실제로 그 길을 지난다)
+- 만드는 곳이 `lib/` 전체에 한 곳뿐인지
+- 세 위젯이 공용 함수를 부르고 제 몫으로 `try`를 다시 적지 않는지
+- 만들기를 `try`로 감싸는지(소스)
+
+일부러 망가뜨려 봤다(4가지): 한 위젯이 다시 제 몫 적기 / `try` 빼기 / 끼워 준
+것 무시하기 / 못 만들면 터뜨리기 — **4가지 다 잡혔다.**
+
+## 잰 것
+
+`flutter analyze` **No issues found**. `flutter test` **2,268개 통과**
+(전에는 2,263개, +5).
+
+## 남은 거리 둘
+
+- 이메일 칸 검사(인증 셋)
+- `SharedPreferences` 읽는 머리(저장소 셋)

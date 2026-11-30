@@ -61,15 +61,11 @@ class _ShareMySentenceSheetState extends State<ShareMySentenceSheet> {
   SharedSentenceRepository? _repository;
   String? working;
 
-  SharedSentenceRepository? get repository {
-    if (_repository != null) return _repository;
-    try {
-      return _repository =
-          widget.repository ?? FirestoreSharedSentenceRepository();
-    } catch (_) {
-      return null;
-    }
-  }
+  SharedSentenceRepository? get repository =>
+      // 만드는 일은 shared_sentence_repository.dart 한 곳에 있다(반복 112).
+      // Firebase가 준비되지 않았으면 그 자리를 비워 둔다.
+      _repository ??= sharedSentenceRepositoryOrNull(widget.repository);
+
 
   @override
   void initState() {

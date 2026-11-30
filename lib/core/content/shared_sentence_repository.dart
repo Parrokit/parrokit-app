@@ -65,6 +65,26 @@ class SharedSentence {
       );
 }
 
+/// 둘러보기 저장소를 만든다. **못 만들면 null**(정리 잡 반복 112).
+///
+/// [given]이 있으면 그걸 쓴다(테스트가 가짜를 끼운다). 없으면 Firestore
+/// 저장소를 만드는데, **Firebase가 준비되지 않았으면 생성이 터진다.** 그때는
+/// null을 돌려주고 부르는 쪽이 그 자리를 비워 둔다 — 둘러보기는 없어도 앱의
+/// 다른 곳은 돌아야 한다.
+///
+/// 전에는 이 열 줄이 **세 위젯에 글자까지 같게** 있었다(문장 모음 미리보기,
+/// 공개하기 시트, 홈의 인기 문장). 한 곳만 `try`를 빼면 **Firebase가 늦게
+/// 붙는 판에서 그 화면만 터진다.**
+SharedSentenceRepository? sharedSentenceRepositoryOrNull(
+  SharedSentenceRepository? given,
+) {
+  try {
+    return given ?? FirestoreSharedSentenceRepository();
+  } catch (_) {
+    return null;
+  }
+}
+
 /// 둘러보기 공개 문장의 저장소. 화면은 이 인터페이스만 본다.
 abstract class SharedSentenceRepository {
   /// 한 사람이 하루에 새로 공개할 수 있는 문장 수. 하루는 한국 시간 0시에 바뀐다.
