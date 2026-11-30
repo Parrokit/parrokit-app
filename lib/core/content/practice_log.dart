@@ -1,3 +1,4 @@
+import 'package:parrokit/core/content/json_list_prefs.dart';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -72,21 +73,10 @@ class PracticeLogStore {
 
   static String _key(String accountId) => 'parrokit.practice_log.v1.$accountId';
 
-  static Future<List<PracticeAttempt>> load(String accountId) async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_key(accountId));
-    if (raw == null) return [];
-    try {
-      final decoded = jsonDecode(raw);
-      if (decoded is! List) return [];
-      return [
-        for (final item in decoded)
-          if (PracticeAttempt.fromJson(item) case final attempt?) attempt,
-      ];
-    } catch (_) {
-      return [];
-    }
-  }
+  static Future<List<PracticeAttempt>> load(String accountId) =>
+      // 읽는 머리는 json_list_prefs.dart 한 곳에 있다(반복 114).
+      loadJsonListFromPrefs(_key(accountId), PracticeAttempt.fromJson);
+
 
   static Future<void> add(String accountId, PracticeAttempt attempt) async {
     final prefs = await SharedPreferences.getInstance();

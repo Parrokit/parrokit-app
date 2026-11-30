@@ -1992,3 +1992,83 @@ SharedSentenceRepository? get repository =>
 `SharedPreferences` 읽는 머리 네 줄이 저장소 셋(`my_sentence_store`·
 `my_word_store`·`practice_log`)에 같다. 제네릭으로 묶을 수 있는 꼴인데,
 저장소마다 `jsonDecode` 뒤 모양이 달라 **무엇까지 공용으로 둘지 재 봐야 한다.**
+
+
+---
+
+# 정리 잡 반복 114 — 기기에서 목록 읽는 머리를 한 곳으로 (2026-12-01)
+
+반복 110이 센 거리 넷 중 **마지막**. 루프 파일에 "무엇까지 공용으로 둘지 재
+봐야 한다"고 적어 뒀던 것을 쟀다.
+
+## 쟀다: 다른 것은 하나뿐이었다
+
+| 저장소 | 낱개를 무엇으로 바꾸나 |
+| --- | --- |
+| `my_sentence_store.dart` | `Map`이고 `_isValid`면 `_fromJson` |
+| `my_word_store.dart` | `MyWord.fromJson` |
+| `practice_log.dart` | `PracticeAttempt.fromJson` |
+
+머리 열한 줄(칸 읽기 → 없으면 `[]` → `jsonDecode` → 목록 아니면 `[]` → 낱개
+걸러 담기 → 터지면 `[]`)은 **셋이 같았다.**
+
+**왜 거리인가**: 이 머리는 전부 **망가진 글을 만나도 앱이 안 터지게** 하는
+일이다. 한 곳만 `try`나 `is! List`를 빠뜨리면 **그 저장소만 터지고**, 사람은
+제 문장·낱말을 통째로 못 본다. 낱개 하나가 깨졌다고 나머지를 잃지 않는 것도
+이 머리가 하는 일이다.
+
+## 고침
+
+`json_list_prefs.dart`의 `loadJsonListFromPrefs<T>(key, parse)`. 저장소 셋은
+한 줄이 된다. **읽기만 묶었다** — 쓰는 쪽은 담는 모양이 저장소마다 달라
+묶지 않았다.
+
+문장 저장소는 클라우드 갈래(`if (_useCloud(...)) return cloud!.load(...)`)를
+그대로 앞에 두고, 기기 갈래만 공용 머리를 쓴다. **동작은 바뀌지 않는다.**
+
+## 가드를 두 번 좁혀야 했다
+
+1. `is! List` + `prefs.getString(`으로 잡으니 **구글 드라이브 목록 읽기**
+   (`google_drive_storage_service.dart`)가 걸렸다 — 같은 파일 안에 두 글자가
+   따로 있을 뿐, 하는 일은 HTTP 응답에서 맵을 만드는 것이다
+2. `jsonDecode(raw)` + `is! List`로 좁혔는데 **`progress_transfer.dart`**가
+   걸렸다 — 그쪽 `is! List`는 `value is! List`(진행값 되돌리기)다
+
+끝에는 **칸 이름까지** 봤다: `final decoded = jsonDecode(raw);`와
+`if (decoded is! List) return`. 반복 107에서 배운 것이 또 들어맞았다 —
+**`lib/` 전체 가드는 표식을 좁게 잡아야 한다.**
+
+## 같은 머리가 하나 더 있다 (다음 조각)
+
+`practice_reminder.dart`도 **같은 머리**다. 다른 것은 `[]` 대신 `const []`를
+돌려주는 것뿐이다. 이 조각에 넣으면 파일 다섯이 되므로 넣지 않았고,
+**가드가 그 파일을 알고 있다** — 기대 목록에 적어 뒀으니 **새 자리가 더
+생기면 잡히고**, 다음 조각에서 그 줄을 지우면 기대 목록도 같이 줄여야 한다.
+
+## 테스트
+
+`test/core/content/json_list_prefs_test.dart` 9개.
+
+- 칸이 없으면 / 적어 둔 것을 읽는지
+- **JSON이 아니면 / 목록이 아니면** 빈 목록인지(판이 바뀌다 반쯤 쓰인 글)
+- **이상한 낱개만 버리고 나머지는 지키는지**
+- 바꾸다 터지면 빈 목록인지
+- 손으로 적은 곳이 더 늘지 않는지
+- 저장소 셋이 공용 머리를 쓰는지
+- **네 가지 막음을 다 갖는지**(소스 — 하나라도 빠지면 망가진 글에 터진다)
+
+일부러 망가뜨려 봤다(5가지): 한 저장소가 다시 제 머리 적기 / `try` 빼기 /
+목록인지 안 보기 / 칸이 없을 때를 안 보기 / 이상한 낱개에서 통째로 버리기 —
+**5가지 다 잡혔다.**
+
+## 겪은 실수
+
+문장 저장소를 고칠 때 **함수 끝을 `'\n  }\n'`으로 찾는 스크립트가 엉뚱한
+자리를 잘라** 파일이 깨졌다(`flutter analyze`에 115개). scratchpad 사본에서
+되살리고 **바꿀 토막을 글자 그대로 집어** 다시 했다. `git checkout --`은 쓰지
+않았다(루프 규칙).
+
+## 잰 것
+
+`flutter analyze` **No issues found**. `flutter test` **2,287개 통과**
+(전에는 2,278개, +9).

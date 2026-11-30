@@ -1,3 +1,4 @@
+import 'package:parrokit/core/content/json_list_prefs.dart';
 import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
@@ -32,19 +33,13 @@ class MySentenceStore {
     String accountId,
   ) async {
     if (_useCloud(accountId)) return cloud!.load(accountId);
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_key(accountId));
-    if (raw == null) return [];
-    try {
-      final decoded = jsonDecode(raw);
-      if (decoded is! List) return [];
-      return [
-        for (final item in decoded)
-          if (item is Map<String, dynamic> && _isValid(item)) _fromJson(item),
-      ];
-    } catch (_) {
-      return [];
-    }
+    // 읽는 머리는 json_list_prefs.dart 한 곳에 있다(반복 114).
+    return loadJsonListFromPrefs(
+      _key(accountId),
+      (item) => item is Map<String, dynamic> && _isValid(item)
+          ? _fromJson(item)
+          : null,
+    );
   }
 
   static Future<List<DefaultConversationSentence>> loadFor(

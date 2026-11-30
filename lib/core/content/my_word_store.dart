@@ -1,3 +1,4 @@
+import 'package:parrokit/core/content/json_list_prefs.dart';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -304,21 +305,10 @@ class MyWordStore {
     return '$base-${DateTime.now().microsecondsSinceEpoch}';
   }
 
-  static Future<List<MyWord>> _loadDevice(String accountId) async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_key(accountId));
-    if (raw == null) return [];
-    try {
-      final decoded = jsonDecode(raw);
-      if (decoded is! List) return [];
-      return [
-        for (final item in decoded)
-          if (MyWord.fromJson(item) case final word?) word,
-      ];
-    } catch (_) {
-      return [];
-    }
-  }
+  static Future<List<MyWord>> _loadDevice(String accountId) =>
+      // 읽는 머리는 json_list_prefs.dart 한 곳에 있다(반복 114).
+      loadJsonListFromPrefs(_key(accountId), MyWord.fromJson);
+
 
   static Future<void> _saveDevice(String accountId, List<MyWord> words) async {
     final prefs = await SharedPreferences.getInstance();
