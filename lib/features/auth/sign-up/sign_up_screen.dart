@@ -1,3 +1,4 @@
+import 'package:parrokit/features/auth/nickname_check.dart';
 import 'package:parrokit/features/auth/auth_result_text.dart';
 import 'package:parrokit/features/auth/auth_input_text.dart';
 import 'package:parrokit/core/shared/utils/user_error_message.dart';
@@ -46,40 +47,26 @@ class _SignUpScreenState extends State<SignUpScreen> {
   Future<void> _checkNickname() async {
     if (_isCheckingNickname) return;
     final nickname = _nicknameController.text.trim();
-    if (nickname.isEmpty) {
-      setState(() {
-        _nicknameCheckMessage = nicknameNeededMessage;
-        _isNicknameAvailable = false;
-        _hasCheckedNickname = true;
-      });
-      return;
+    if (nickname.isNotEmpty) {
+      setState(() => _isCheckingNickname = true);
     }
-    setState(() => _isCheckingNickname = true);
 
-    // 프로필 수정 화면과 같은 모양으로 맞춘다. 전에는 try도 mounted 검사도
-    // 없었다. 네트워크가 흔들리면 예외가 비동기로 사라져 아무 안내도 안 뜨고,
-    // 확인을 누른 뒤 뒤로 가면 사라진 화면에 setState가 불려 터진다.
-    try {
-      final isAvailable =
-          await context.read<UserProvider>().isNicknameAvailable(nickname);
-      if (!mounted) return;
-      setState(() {
-        _isCheckingNickname = false;
-        _isNicknameAvailable = isAvailable;
-        _hasCheckedNickname = true;
-        _nicknameCheckMessage =
-            isAvailable ? nicknameAvailableMessage : nicknameTakenMessage;
-      });
-    } catch (e) {
-      AppLogger.e('[Auth] 닉네임 중복 확인 실패', error: e);
-      if (!mounted) return;
-      setState(() {
-        _isCheckingNickname = false;
-        _isNicknameAvailable = false;
-        _hasCheckedNickname = false;
-        _nicknameCheckMessage = nicknameCheckFailedMessage;
-      });
-    }
+    // 세 갈래(빈 이름·중복·실패)를 어떻게 볼지는 nickname_check.dart 한 곳에
+    // 있다(반복 104). 전에는 이 37줄이 온보딩과 회원가입에 똑같이 있었다.
+    //
+    // mounted 검사는 여기 남는다. 네트워크가 흔들리는 사이 뒤로 가면 사라진
+    // 화면에 setState가 불려 터진다.
+    final result = await checkNicknameAvailability(
+      nickname: nickname,
+      isAvailable: context.read<UserProvider>().isNicknameAvailable,
+    );
+    if (!mounted) return;
+    setState(() {
+      _isCheckingNickname = false;
+      _isNicknameAvailable = result.available;
+      _hasCheckedNickname = result.checked;
+      _nicknameCheckMessage = result.message;
+    });
   }
 
   Future<void> _onSubmit() async {

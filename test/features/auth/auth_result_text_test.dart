@@ -69,12 +69,17 @@ void main() {
     expect(nicknameCheckFailedMessage, contains('닉네임을 확인하지 못했어요'));
     expect(emailNotFoundMessage, '등록되지 않은 이메일이에요.');
 
+    // 반복 104에서 두 화면의 닉네임 확인을 nickname_check.dart로 모았다.
+    // 글귀를 꺼내 쓰는 자리는 이제 그 한 곳이고, 두 화면은 글귀의 이름조차
+    // 적지 않는다.
+    expect(
+        File('lib/features/auth/nickname_check.dart').readAsStringSync(),
+        contains('nicknameCheckFailedMessage'));
     for (final path in [
       'lib/features/auth/onboarding/onboarding_screen.dart',
       'lib/features/auth/sign-up/sign_up_screen.dart',
     ]) {
       final code = File(path).readAsStringSync();
-      expect(code, contains('nicknameCheckFailedMessage'), reason: path);
       expect(code, isNot(contains("'닉네임을 확인하지 못했어요")), reason: path);
     }
     for (final path in [
