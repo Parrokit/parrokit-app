@@ -48,36 +48,29 @@ void main() {
   });
 
   test('세 화면이 같은 확인 창을 쓰고, 지운 댓글은 옵션을 열지 않는다', () {
-    const screens = [
-      (
-        'lib/features/community/board/presentation/board_view_screen.dart',
-        "comment.status == 'deleted'"
-      ),
-      (
-        'lib/features/community/question/presentation/question_view_screen.dart',
-        "answer.status == 'deleted'"
-      ),
-      (
-        'lib/features/community/vote/presentation/vote_view_screen.dart',
-        "comment.status == 'deleted'"
-      ),
-    ];
-    // 6차 반복 92에서 투표·질문을 **공용 시트**로 옮겼다. 확인 창과 지운
-    // 댓글 가드도 그 안에 있다. 게시판은 아직 제 핸들러를 쓴다(반복 93).
+    // 6차 반복 92·93에서 **셋 다 공용 시트**로 옮겼다. 확인 창과 지운 댓글
+    // 가드가 그 안에 한 번만 있다. 전에는 화면 셋이 저마다 들고 있어서,
+    // 한 곳만 잊으면 샜다(5차 399·400이 그 결함이다).
     final sheet = _code(
         'lib/features/community/shared/presentation/widgets/comment_options_sheet.dart');
     expect(sheet, contains('confirmDeleteComment(context)'));
     expect(sheet, contains("if (comment.status == 'deleted') return;"));
+    // 가드가 시트를 띄우기 **전**이어야 한다.
+    expect(sheet.indexOf("status == 'deleted'"),
+        lessThan(sheet.indexOf('showCommunityOptionsSheet(')));
 
-    for (final (path, guard) in screens) {
+    const screens = [
+      'lib/features/community/board/presentation/board_view_screen.dart',
+      'lib/features/community/question/presentation/question_view_screen.dart',
+      'lib/features/community/vote/presentation/vote_view_screen.dart',
+    ];
+    for (final path in screens) {
       final code = _code(path);
-      // 화면은 공용 시트를 쓰거나(투표·질문) 제 핸들러를 쓴다(게시판).
-      final delegates = code.contains('showCommentOptionsSheet(');
-      expect(delegates || code.contains('confirmDeleteComment(context)'), isTrue,
-          reason: '$path가 확인 창에 닿는 길이 없다');
-      // 지운 댓글을 가리는 자리는 그대로 있다(목록에서 이름을 지우는 쪽).
-      expect(code, contains(guard), reason: path);
-      // 확인 창을 화면마다 또 적지 않는다.
+      expect(code, contains('showCommentOptionsSheet('),
+          reason: '$path가 공용 시트를 쓰지 않는다');
+      // 확인 창도, 지우기 흐름도 화면에 다시 적지 않는다.
+      expect(code, isNot(contains('confirmDeleteComment(context)')),
+          reason: '$path가 확인 창을 또 부른다');
       expect(code, isNot(contains("const Text('댓글 지우기'")), reason: path);
     }
   });
@@ -93,7 +86,6 @@ void main() {
       await tester.pumpAndSettle();
     }
   });
-
   test('글 지우기도 세 화면이 같은 창을 쓴다(5차 400)', () {
     const screens = [
       ('lib/features/community/board/presentation/board_view_screen.dart', '글'),

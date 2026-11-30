@@ -183,14 +183,21 @@ void main() {
         expect(screen, isNot(contains('showCommentEditDialog(')), reason: path);
       }
 
-      // 투표·질문은 공용 시트를 부른다.
+      // 셋 다 공용 시트를 부른다(반복 93에서 게시판까지 옮겼다).
       for (final path in [
+        'lib/features/community/board/presentation/board_view_screen.dart',
         'lib/features/community/vote/presentation/vote_view_screen.dart',
         'lib/features/community/question/presentation/question_view_screen.dart',
       ]) {
         expect(source(path), contains('showCommentOptionsSheet( context: context'),
             reason: path);
       }
+
+      // 게시판 핸들러에는 댓글 시트가 남아 있지 않다. 글 옵션만 맡는다.
+      final handler = source(
+          'lib/features/community/board/presentation/handlers/board_options_handler.dart');
+      expect(handler, isNot(contains('showCommentOptionsSheet(')));
+      expect(handler, contains('showPostOptionsSheet('));
 
       // 공용 시트가 다섯 가지를 다 갖는다.
       final sheet = source(
@@ -227,9 +234,10 @@ void main() {
       // 그 가드가 시트를 띄우기 **전**이어야 한다.
       expect(sheet.indexOf("status == 'deleted'"),
           lessThan(sheet.indexOf('showCommunityOptionsSheet(')));
-      // 게시판은 아직 제 핸들러를 쓴다(반복 93에서 옮긴다).
+      // 셋 다 그 가드를 공용 시트에 맡긴다. 화면이 또 막을 필요는 없지만,
+      // 목록에서 이름을 지우는 쪽은 그대로 `status`를 본다.
       expect(source('lib/features/community/board/presentation/board_view_screen.dart'),
-          contains("status == 'deleted'"));
+          isNot(contains('confirmDeleteComment(')));
     });
   });
 }

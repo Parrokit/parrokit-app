@@ -23,8 +23,7 @@ import 'package:parrokit/core/shared/theme/app_spacing.dart';
 import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
 import 'package:parrokit/features/community/shared/presentation/community_error_text.dart';
 import 'package:parrokit/features/community/shared/presentation/community_delete_confirm.dart';
-import 'package:parrokit/features/community/shared/presentation/comment_edit_dialog.dart';
-import 'package:parrokit/features/community/shared/presentation/community_delete_text.dart';
+import 'package:parrokit/features/community/shared/presentation/widgets/comment_options_sheet.dart';
 import 'package:parrokit/features/community/shared/presentation/comment_input_text.dart';
 
 class BoardViewScreen extends StatefulWidget {
@@ -128,41 +127,21 @@ class _BoardViewScreenState extends State<BoardViewScreen> {
     });
   }
 
+  /// 댓글 옵션. 투표·질문과 **같은 시트**를 쓴다(6차 반복 93).
+  ///
+  /// 전에는 `BoardOptionsHandler`에 따로 있었다. 셋이 같은 다섯 가지를
+  /// 저마다 들고 있어서, 하나만 빠뜨리면 그 화면에서만 안 됐다(5차 399·400,
+  /// 6차 반복 75·80).
+  ///
+  /// 보고에 넘기는 글 id도 `widget.postId` 하나로 맞췄다. 전에는 지우기·고치기는
+  /// `widget.postId`, 신고는 `comment.postId`를 썼다. 지금 댓글은 둘이 같지만
+  /// (`AddCommentUseCase`가 `postId`를 넣는다), **그 칸이 생기기 전에 쓴 옛
+  /// 댓글은 빈 값**이라 신고가 글을 못 가리켰다.
   void _showCommentOptionsSheet(Comment comment) {
-    // 이미 지운 댓글에는 지우기·신고가 뜨지 않게 한다. 투표 화면만
-    // 막고 있었다(5차 399).
-    if (comment.status == 'deleted') return;
-
-    final currentUser = context.read<UserProvider>().currentUser;
-    final isMyComment =
-        currentUser != null && comment.authorId == currentUser.id;
-    BoardOptionsHandler.showCommentOptionsSheet(
+    showCommentOptionsSheet(
       context: context,
-      isMyComment: isMyComment,
-      blockedUserId: comment.authorId,
-      blockedUserDisplayName: comment.authorNickname,
-      postId: comment.postId,
-      commentId: comment.id,
-      onDelete: () async {
-        final provider = context.read<CommunityProvider>();
-        if (!await confirmDeleteComment(context) || !mounted) return false;
-        return provider.deleteComment(widget.postId, comment.id);
-      },
-      // 오타를 고치려고 지우면 '삭제된 댓글입니다'가 남고 좋아요도 잃는다
-      // (6차 반복 75).
-      onEdit: () async {
-        final provider = context.read<CommunityProvider>();
-        final next = await showCommentEditDialog(
-          context,
-          content: comment.content,
-          reply: comment.parentId != null,
-        );
-        if (next == null || !mounted) return;
-        final edited =
-            await provider.updateComment(widget.postId, comment.id, next);
-        if (!mounted) return;
-        showToast(edited ? commentEditedMessage : commentEditFailedMessage);
-      },
+      postId: widget.postId,
+      comment: comment,
     );
   }
 

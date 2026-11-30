@@ -7,53 +7,6 @@ import 'package:parrokit/features/community/shared/presentation/widgets/communit
 import 'package:parrokit/features/community/shared/presentation/community_delete_text.dart';
 
 class BoardOptionsHandler {
-  static Future<void> showCommentOptionsSheet({
-    required BuildContext context,
-    required bool isMyComment,
-    required String blockedUserId,
-    required String? blockedUserDisplayName,
-    required Future<bool> Function() onDelete,
-    required Future<void> Function() onEdit,
-    required String postId,
-    required String commentId,
-  }) async {
-    await showCommunityOptionsSheet(
-      context: context,
-      title: '댓글 옵션',
-      actions: [
-        // 글 옵션과 같은 차례로 둔다 - 수정, 지우기(6차 반복 75).
-        if (isMyComment)
-          CommunityOptionAction(
-            label: '수정',
-            onTap: onEdit,
-          ),
-        if (isMyComment)
-          CommunityOptionAction(
-            label: '지우기',
-            isDestructive: true,
-            onTap: () async {
-              final deleted = await onDelete();
-              if (!context.mounted) return;
-              showToast(deleted ? commentDeletedMessage : deleteFailedMessage);
-            },
-          ),
-        if (!isMyComment)
-          buildCommunityBlockAction(
-            context: context,
-            targetUid: blockedUserId,
-            targetDisplayName: blockedUserDisplayName,
-          ),
-        if (!isMyComment)
-          buildCommunityReportAction(
-            context: context,
-            postId: postId,
-            commentId: commentId,
-            targetAuthorId: blockedUserId,
-          ),
-      ],
-    );
-  }
-
   static Future<void> showPostOptionsSheet({
     required BuildContext context,
     required Post post,
