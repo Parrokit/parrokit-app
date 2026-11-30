@@ -346,15 +346,8 @@ mixin EditSegmentMixin on ChangeNotifier {
     _syncSnapshotAt(index);
   }
 
-  int? _parseMs(String value) {
-    final text = value.trim();
-    if (text.isEmpty) return null;
-    try {
-      return TimecodeService().parseToMs(text);
-    } catch (_) {
-      return null;
-    }
-  }
+  // 바꾸는 일은 TimecodeService.tryParseToMs 한 곳에 있다(반복 116).
+  int? _parseMs(String value) => TimecodeService.tryParseToMs(value);
 }
 
 class _SegmentRangeSnapshot {
