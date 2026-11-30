@@ -203,21 +203,11 @@ class UserRepository {
       throw StateError('FirebaseAuth: user is null after signInWithGoogle');
     }
 
-    // 3) 서버(Firestore) 기준으로 유저 문서를 먼저 조회
-    AppUser? serverUser;
-    try {
-      serverUser = await _firebaseUserService.loadUserDocument(uid: fbUser.uid);
-    } catch (_) {
-      serverUser = null;
-    }
-
-    // 문서가 없으면 초기화 (회원가입의 경우)
-    if (serverUser == null) {
-      await _firebaseUserService.initUserDocument(
-        uid: fbUser.uid,
-        email: fbUser.email ?? '',
-      );
-    }
+    // 3) 서버 문서를 읽고, 없으면 만든다(네 소셜 경로가 같다. 반복 117).
+    final serverUser = await _loadOrInitUserDocument(
+      uid: fbUser.uid,
+      email: fbUser.email ?? '',
+    );
 
     // 4) 로컬 캐시 조회
     final existingLocal = _userPrefs.loadUser();
@@ -253,21 +243,11 @@ class UserRepository {
       throw StateError('FirebaseAuth: user is null after signInWithKakao');
     }
 
-    // 3) 서버(Firestore) 기준으로 유저 문서를 먼저 조회
-    AppUser? serverUser;
-    try {
-      serverUser = await _firebaseUserService.loadUserDocument(uid: fbUser.uid);
-    } catch (_) {
-      serverUser = null;
-    }
-
-    // 문서가 없으면 초기화 (회원가입의 경우)
-    if (serverUser == null) {
-      await _firebaseUserService.initUserDocument(
-        uid: fbUser.uid,
-        email: fbUser.email ?? '',
-      );
-    }
+    // 3) 서버 문서를 읽고, 없으면 만든다(네 소셜 경로가 같다. 반복 117).
+    final serverUser = await _loadOrInitUserDocument(
+      uid: fbUser.uid,
+      email: fbUser.email ?? '',
+    );
 
     // 4) 로컬 캐시 조회
     final existingLocal = _userPrefs.loadUser();
@@ -300,21 +280,11 @@ class UserRepository {
       throw StateError('FirebaseAuth: user is null after signInWithNaver');
     }
 
-    // 2) 서버(Firestore) 기준으로 유저 문서를 먼저 조회
-    AppUser? serverUser;
-    try {
-      serverUser = await _firebaseUserService.loadUserDocument(uid: fbUser.uid);
-    } catch (_) {
-      serverUser = null;
-    }
-
-    // 문서가 없으면 초기화 (회원가입의 경우)
-    if (serverUser == null) {
-      await _firebaseUserService.initUserDocument(
-        uid: fbUser.uid,
-        email: fbUser.email ?? '',
-      );
-    }
+    // 2) 서버 문서를 읽고, 없으면 만든다(네 소셜 경로가 같다. 반복 117).
+    final serverUser = await _loadOrInitUserDocument(
+      uid: fbUser.uid,
+      email: fbUser.email ?? '',
+    );
 
     // 3) 로컬 캐시 조회
     final existingLocal = _userPrefs.loadUser();
@@ -644,19 +614,11 @@ class UserRepository {
       throw StateError('FirebaseAuth: user is null after signInWithApple');
     }
 
-    AppUser? serverUser;
-    try {
-      serverUser = await _firebaseUserService.loadUserDocument(uid: fbUser.uid);
-    } catch (_) {
-      serverUser = null;
-    }
-
-    if (serverUser == null) {
-      await _firebaseUserService.initUserDocument(
-        uid: fbUser.uid,
-        email: fbUser.email ?? '',
-      );
-    }
+    // 서버 문서를 읽고, 없으면 만든다(네 소셜 경로가 같다. 반복 117).
+    final serverUser = await _loadOrInitUserDocument(
+      uid: fbUser.uid,
+      email: fbUser.email ?? '',
+    );
 
     final existingLocal = _userPrefs.loadUser();
     // 다른 로그인 경로와 같이 0에서 시작한다. 전에는 Apple만 20·1000이라,
@@ -675,4 +637,36 @@ class UserRepository {
     await _userPrefs.saveUser(user);
     return user;
   }
+
+  /// 서버(Firestore) 문서를 읽고, **없으면 만든다**(정리 잡 반복 117).
+  ///
+  /// 돌려주는 것은 **읽은 문서**다. 없어서 새로 만들었으면 null을 그대로
+  /// 돌려준다 — 만든 뒤 다시 읽지 않는다(지금 동작 그대로).
+  ///
+  /// 전에는 이 열세 줄이 **소셜 로그인 네 경로에 글자까지 같게** 있었다
+  /// (구글·카카오·네이버·애플). **계정 문서를 만드는 자리라, 한 경로만
+  /// 빠뜨리면 그 제공자로 처음 들어온 사람에게 문서가 없다** — 패롯·크래커·
+  /// 닉네임이 앉을 자리가 없다. 애플 경로에는 전에 갈라졌던 흔적이 주석으로
+  /// 남아 있다('전에는 Apple만 20·1000이라…').
+  ///
+  /// 읽다가 터지면 **삼키고 null로 본다**. 읽기가 한 번 실패했다고 로그인을
+  /// 막지 않으려는 것이다. 이메일 로그인 경로는 이와 달라서 묶지 않았다
+  /// (refactor-notes.md 반복 117).
+  Future<AppUser?> _loadOrInitUserDocument({
+    required String uid,
+    required String email,
+  }) async {
+    AppUser? serverUser;
+    try {
+      serverUser = await _firebaseUserService.loadUserDocument(uid: uid);
+    } catch (_) {
+      serverUser = null;
+    }
+
+    if (serverUser == null) {
+      await _firebaseUserService.initUserDocument(uid: uid, email: email);
+    }
+    return serverUser;
+  }
+
 }
