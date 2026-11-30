@@ -43,7 +43,7 @@ class BoardCommentItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final isDeleted = comment.status == 'deleted';
+    final isDeleted = comment.isDeleted;
     final photoUrl = isBlocked
         ? null
         : (isMyComment ? currentUser?.photoUrl : cachedUser?.photoUrl) ??

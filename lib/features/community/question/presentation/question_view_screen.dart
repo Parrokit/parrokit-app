@@ -530,7 +530,7 @@ class _QuestionViewScreenState extends State<QuestionViewScreen> {
     // 질문 화면만 아무 처리가 없어서, 지운 답변에 이름·시간·메뉴가 그대로
     // 뜨고 서버가 넣어 둔 '이 댓글은 삭제된 댓글입니다.'가 그대로 보였다
     // (5차 404).
-    final isDeleted = answer.status == 'deleted';
+    final isDeleted = answer.isDeleted;
 
     final answererName = (answer.authorId == currentUser?.id)
         ? (currentUser?.displayName ?? answer.authorNickname)

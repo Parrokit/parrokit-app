@@ -312,7 +312,7 @@ class _VoteViewScreenState extends State<VoteViewScreen> {
       {required bool isReply}) {
     final colorScheme = Theme.of(context).colorScheme;
     final currentUser = context.read<UserProvider>().currentUser;
-    final isDeleted = comment.status == 'deleted';
+    final isDeleted = comment.isDeleted;
     final provider = context.watch<CommunityProvider>();
     final isLiked = provider.likedCommentIds.contains(comment.id);
     final isBlocked = provider.isAuthorBlocked(comment.authorId);

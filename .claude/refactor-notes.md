@@ -899,3 +899,77 @@ Provider의 watch는 값보다 **구독** 자체가 일이다.
   열 개라 한 조각으로 넷 이하가 안 된다.** 다음 거리로 적어 둔다
 - 화면 글귀 여덟 개(`'투표 만들기'`, `'음성 만들기'`, `'따라 말하기'` 등)가
   세 파일 이상에 똑같이 적혀 있다. **이 잡은 화면 글귀를 건드리지 않는다**
+
+
+---
+
+# 정리 잡 반복 100 — 지운 댓글인지 묻는 자리를 모델이 갖는다 (2026-11-30)
+
+반복 99가 적어 둔 거리(`status` 문자열)를 **실제 자리로 다시 쟀다.** 루프
+파일에 "10개 파일 12번"이라고 적어 뒀는데, 세어 보니 **그중 둘은 거리가
+아니었다**:
+
+- `r2_storage_service.dart:186` — `result['deleted']`, R2 응답의 맵 키다
+- `subscription_state.dart:71` — 구독의 `'active'`다. 댓글과 무관하다
+
+남은 것이 댓글 몫이고, 셋으로 갈린다.
+
+| 하는 일 | 자리 |
+| --- | --- |
+| **화면이 '지운 댓글인가'를 묻는다** | 게시판·투표·질문 **셋** |
+| 상태를 묻거나 쓴다(상태 쪽) | 공용 옵션 시트, provider 둘, 저장소, 가짜 글 |
+| 모델 기본값 | `comment.dart`, `post.dart` |
+
+**이번 조각은 첫 줄이다** — 루프 파일이 첫 번째 거리로 꼽는 '같은 일을 하는
+화면 셋 이상이 저마다 손으로 적은 것'에 정확히 들어맞는다.
+
+## 왜 이것이 결함으로 자라는가
+
+**5차 404가 바로 이것이었다.** 게시판·투표는 `status == 'deleted'`를 보고 지운
+댓글을 한 줄로 줄였는데 **질문 화면만 그 검사가 없었다.** 그래서 지운 답변에
+이름·시간·메뉴가 그대로 뜨고 서버가 넣어 둔
+`'이 댓글은 삭제된 댓글입니다.'`가 보였다. 세 화면이 저마다 적어 두는 한,
+넷째 화면도 같은 식으로 빠뜨린다.
+
+## 고침
+
+`Comment`에 `deletedCommentStatus`와 `isDeleted`를 뒀다.
+
+```dart
+bool get isDeleted => status == deletedCommentStatus;
+```
+
+화면 셋은 `final isDeleted = comment.isDeleted;` 한 줄로 바뀐다. **값도 쓰는
+자리도 그대로다. 동작은 바뀌지 않는다.**
+
+## 테스트
+
+`test/features/community/comment_is_deleted_test.dart` 7개.
+
+- `deletedCommentStatus`가 서버에 쌓인 값(`'deleted'`) 그대로인지
+- 그 값일 때만 참인지(`'active'`·기본값·대문자 `'Deleted'`는 거짓)
+- **가짜 Firestore로 `deleteComment`가 쓴 것을 `isDeleted`가 지운 것으로
+  보는지** — 쓰는 값과 읽는 값이 어긋나면 지웠는데 안 지워진 것으로 보인다
+- 화면 셋이 그 검사를 손으로 적어 두지 않았는지(주석 줄은 뺀다)
+- 판단이 `lib/` 전체에서 한 곳뿐인지
+
+일부러 망가뜨려 봤다(5가지): 화면 셋을 각각 손으로 적기 / `status` 값 바꾸기 /
+판단을 `!=`로 뒤집기 — **5가지 다 잡혔다.**
+
+## 잰 것
+
+`flutter analyze` **No issues found**. `flutter test` **2,185개 통과**
+(전에는 2,178개, +7).
+
+## 다음 조각 (아직 안 했다)
+
+상태 쪽 네 자리가 아직 `'deleted'`를 손으로 적는다. 화면과 달리 **서버에 쓰는
+쪽**이라 한 묶음으로 보는 것이 맞다.
+
+- `community_repository_comment.dart:113` — 서버에 쓴다
+- `community_provider_comment.dart:114` — 고치기 전에 막는다
+- `community_provider_comment.dart:147` — 지운 직후 목록을 고친다
+- `comment_options_sheet.dart:39` — 시트를 열기 전에 막는다
+- `debug_fake_community.dart:145`·`186` — 가짜 글
+
+파일 넷이라 다음 반복에 한 조각으로 들어간다.

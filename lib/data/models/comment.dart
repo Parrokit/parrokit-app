@@ -12,6 +12,9 @@
 /// 있는 값**이므로 바꾸면 옛 댓글과 어긋난다.
 const String deletedCommentContent = '이 댓글은 삭제된 댓글입니다.';
 
+/// 지운 댓글의 `status` 값.
+const String deletedCommentStatus = 'deleted';
+
 class Comment {
   final String id;
   final String authorId;
@@ -104,6 +107,14 @@ class Comment {
       updatedAt: _parseDateTime(json['updatedAt']),
     );
   }
+
+  /// 지운 댓글인가.
+  ///
+  /// 전에는 화면 셋(게시판·투표·질문)이 저마다 `status == 'deleted'`를 손으로
+  /// 적고 있었다. 5차 404가 **질문 화면만 그 검사를 빠뜨려** 지운 답변에
+  /// 이름·시간·메뉴가 그대로 뜨고 서버가 넣어 둔 글이 보인 것이다.
+  /// 묶어 두면 다음 화면이 또 빠뜨릴 자리가 없다.
+  bool get isDeleted => status == deletedCommentStatus;
 
   Map<String, dynamic> toJson() {
     return {
