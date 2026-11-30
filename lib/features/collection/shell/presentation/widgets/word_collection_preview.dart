@@ -1,3 +1,4 @@
+import 'package:parrokit/features/collection/shell/presentation/widgets/notice_state.dart';
 import 'package:parrokit/core/content/filtered_count_label.dart';
 import 'package:parrokit/core/shared/utils/action_failed_text.dart';
 import 'package:parrokit/core/content/assist_usage_text.dart';
@@ -814,7 +815,8 @@ class _WordDetailSheet extends StatefulWidget {
   State<_WordDetailSheet> createState() => _WordDetailSheetState();
 }
 
-class _WordDetailSheetState extends State<_WordDetailSheet> {
+class _WordDetailSheetState extends State<_WordDetailSheet>
+    with NoticeState<_WordDetailSheet> {
   /// 고친 낱말을 바로 보여 주려고 여기에 둔다(6차 반복 70). 목록은
   /// MyWordStore.revision을 듣고 다시 읽지만, 열려 있는 이 창은 아니다.
   late String wordText = widget.word.word;
@@ -824,23 +826,11 @@ class _WordDetailSheetState extends State<_WordDetailSheet> {
   late String languageOf = widget.word.language;
   late String meaning = widget.word.meaning;
   late String pronunciation = widget.word.pronunciation;
-  /// 시트 안에 적는 알림. 스낵바는 시트 뒤에 깔려 보이지 않는다(5차 392).
-  String? notice;
-  Timer? noticeTimer;
 
-  /// 잠시 뒤 스스로 사라지고, 누르면 바로 사라진다. 문장 상세와 같다(390).
-  void showNotice(String message) {
-    if (!mounted) return;
-    setState(() => notice = message);
-    noticeTimer?.cancel();
-    noticeTimer = Timer(const Duration(seconds: 4), () {
-      if (mounted) setState(() => notice = null);
-    });
-  }
 
   @override
   void dispose() {
-    noticeTimer?.cancel();
+    disposeNotice();
     super.dispose();
   }
 
@@ -1092,8 +1082,7 @@ class _WordDetailSheetState extends State<_WordDetailSheet> {
               top: 8,
               child: GestureDetector(
                 onTap: () {
-                  noticeTimer?.cancel();
-                  setState(() => notice = null);
+                  hideNotice();
                 },
                 child: Material(
                   color: colors.inverseSurface,

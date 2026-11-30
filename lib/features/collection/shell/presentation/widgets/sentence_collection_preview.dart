@@ -1,3 +1,4 @@
+import 'package:parrokit/features/collection/shell/presentation/widgets/notice_state.dart';
 import 'package:parrokit/features/collection/shared/shared_sentence_stats.dart';
 import 'package:parrokit/core/shared/utils/optional_field_label.dart';
 import 'package:parrokit/core/shared/utils/action_failed_text.dart';
@@ -2014,12 +2015,10 @@ class _SentenceDetailSheet extends StatefulWidget {
   State<_SentenceDetailSheet> createState() => _SentenceDetailSheetState();
 }
 
-class _SentenceDetailSheetState extends State<_SentenceDetailSheet> {
+class _SentenceDetailSheetState extends State<_SentenceDetailSheet>
+    with NoticeState<_SentenceDetailSheet> {
   SentenceActivity activity = const SentenceActivity();
 
-  /// 시트 안에 적는 알림. 토스트·스낵바는 시트 뒤에 깔려 보이지 않는다(5차 390).
-  String? notice;
-  Timer? noticeTimer;
   bool loading = true;
   bool changingRoutine = false;
 
@@ -2073,15 +2072,6 @@ class _SentenceDetailSheetState extends State<_SentenceDetailSheet> {
     return null;
   }
 
-  /// 시트 안에 한 줄 알린다. 잠시 뒤 스스로 사라지고, 누르면 바로 사라진다.
-  void showNotice(String message) {
-    if (!mounted) return;
-    setState(() => notice = message);
-    noticeTimer?.cancel();
-    noticeTimer = Timer(const Duration(seconds: 4), () {
-      if (mounted) setState(() => notice = null);
-    });
-  }
 
   Future<void> loadPublished() async {
     final repo = widget.repository;
@@ -2227,7 +2217,7 @@ class _SentenceDetailSheetState extends State<_SentenceDetailSheet> {
   @override
   void dispose() {
     memoTimer?.cancel();
-    noticeTimer?.cancel();
+    disposeNotice();
     memoFocus.removeListener(saveMemo);
     // 시트를 바로 닫아도 쓰던 메모가 사라지지 않게 마지막으로 저장한다.
     saveMemo();
@@ -2818,8 +2808,7 @@ class _SentenceDetailSheetState extends State<_SentenceDetailSheet> {
             top: 4,
             child: GestureDetector(
               onTap: () {
-                noticeTimer?.cancel();
-                setState(() => notice = null);
+                hideNotice();
               },
               child: Material(
                 color: colors.inverseSurface,

@@ -41,7 +41,9 @@ void main() {
     final body = _detailSheetStateBody();
     expect(body.contains("ValueKey('sentence-detail-notice')"), isTrue,
         reason: '시트 안에 알림을 그리는 자리가 있어야 한다');
-    expect(body.contains('void showNotice(String message)'), isTrue);
+    // 띄우는 일 자체는 NoticeState가 한다(정리 잡 반복 105). 전에는 이 몸통에
+    // 적혀 있었고, 낱말 상세에 같은 것이 또 있었다.
+    expect(body.contains('with NoticeState<_SentenceDetailSheet>'), isTrue);
   });
 
   test('시트가 떠 있는 동안에는 SnackBar를 쓰지 않는다', () {
@@ -70,7 +72,7 @@ void main() {
     final body = _wordDetailSheetStateBody();
     expect(body.contains("ValueKey('word-detail-notice')"), isTrue,
         reason: '시트 안에 알림을 그리는 자리가 있어야 한다');
-    expect(body.contains('void showNotice(String message)'), isTrue);
+    expect(body.contains('with NoticeState<_WordDetailSheet>'), isTrue);
   });
 
   test('단어 상세 시트는 SnackBar를 쓰지 않는다', () {
