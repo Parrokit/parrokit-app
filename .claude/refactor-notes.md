@@ -1677,3 +1677,87 @@ String assistErrorNote(Object error, {required String fallback})
 - **질문 그림 수를 앱이 손으로 세는 자리를 못 찾았다.** 서버는
   `MAX_IMAGES = 10`을 본다. 앱 쪽 상수가 없어 묶을 대상이 없다. 그림을 열한
   장 고르면 올린 뒤 거절되는지 **기기에서 봐야 안다**
+
+
+---
+
+# 정리 잡 반복 110 — 시각 읽기가 다섯 벌이고 **하나도 같지 않다** (2026-12-01)
+
+새 자로 쟀다: **네 줄짜리 똑같은 로직**을 세 파일 이상에서 찾았다(로직 줄이
+둘 이상인 창만). 스물한 가지가 나왔고 그중 가장 무거운 것을 집었다.
+
+## 거리이면서 **결함 후보**다
+
+`static DateTime? _parseDateTime(dynamic value)`가 **다섯 파일**에 있다.
+그런데 **하나도 같지 않다.**
+
+| 모델 | `Z` 붙은 글(UTC) | Firestore `Timestamp` | ms 숫자 |
+| --- | --- | --- | --- |
+| `post.dart` | `toLocal()`로 맞춘다 | **못 읽는다(null)** | 읽는다 |
+| `community_notification_model.dart` | 안 맞춘다 | 읽는다 | 읽는다 |
+| `comment.dart` | 안 맞춘다 | **못 읽는다(null)** | 읽는다 |
+| `user.dart` | 안 맞춘다 | **못 읽는다(null)** | 읽는다 |
+| `video_generation_models.dart` | 안 맞춘다 | **못 읽는다(null)** | **못 읽는다** |
+
+**서버가 둘 다 쓴다.**
+
+- `questionInput.ts:114`·`questions.ts:153`이 `toISOString()`으로 **Z 붙은
+  글**을 쓴다 → `post.dart`만 현지 시각으로 맞춘다
+- `communityNotifications.ts:233`·`280`이 **글 문서**에
+  `admin.firestore.Timestamp.now()`로 `updatedAt`을 쓴다 → **`post.dart`는 그걸
+  못 읽어 null이 된다**(Timestamp를 읽는 것은 알림 모델뿐이다)
+
+즉 한쪽은 시간대를 알고 Timestamp를 모르고, 다른 쪽은 그 반대다. **다섯 벌이
+저마다 반쪽만 안다.**
+
+## 고치지 않았다 — 동작이 바뀐다
+
+합치면 **보이는 시각이 바뀐다.** 댓글·프로필 시각이 UTC 그대로 쓰이던 자리가
+현지 시각으로 아홉 시간 움직이고(한국), 지금 '시각 모름'으로 비던 자리에 값이
+들어온다. 이 잡은 동작을 바꾸지 않는다 — **사용자가 정할 일**이다.
+
+**어느 쪽이 맞나**: `post.dart`의 `toLocal()`과 알림 모델의 `Timestamp` 갈래를
+**둘 다** 가진 하나로 모으는 것이 맞다(주석이 그 까닭을 이미 적어 두고 있다 —
+"서버 함수가 쓴 시각은 UTC(끝에 Z)다. 앱이 쓴 시각은 시간대 없는 현지
+시각이다"). 다만 바뀌는 화면을 기기에서 봐야 한다.
+
+## 테스트만 더했다 — `lib/`는 한 줄도 안 건드렸다
+
+`test/data/models/parsed_time_test.dart` 6개. **지금 동작을 그대로 적어 둔다.**
+넷 중 하나를 건드리면 여기서 잡히므로, 나중에 합칠 때 **무엇이 달라지는지가
+테스트 차이로 보인다.**
+
+- 넷이 다 하는 것: 없으면 null / 시간대 없는 글 / ms 숫자
+- **갈리는 것 둘**: Z 붙은 글을 글(post)만 맞춘다 / Timestamp는 알림 모델만 읽는다
+- 영상 기록은 숫자도 안 읽고 빈 글도 null이다
+- **시각을 읽는 자리가 다섯 곳인지**(파일 목록)
+
+일부러 망가뜨려 봤다(5가지): 댓글에 `toLocal` 더하기 / 글에서 `toLocal` 떼기 /
+댓글에서 숫자 갈래 빼기 / 영상 기록에 숫자 갈래 더하기 / 파서 이름 바꾸기 —
+**5가지 다 잡혔다.**
+
+## 가드가 다섯째를 찾아냈다
+
+4줄 창 측정으로는 **넷만** 걸렸다. 다섯째(`video_generation_models.dart`)는
+글 갈래를 `value is String && value.isNotEmpty`로 한 줄 더 보기 때문에 창이
+어긋났다. **파일 목록 가드를 돌리자 바로 나왔다** — 반복 101에서 배운
+"자리를 이름으로 적지 말고 범위로 적는다"가 또 들어맞았다.
+
+## 잰 것
+
+`flutter analyze` **No issues found**. `flutter test` **2,254개 통과**
+(전에는 2,248개, +6). `lib/` 변경 없음(사용자의 앵무새 작업만 그대로).
+
+## 같은 자로 나온 다른 거리 (아직 안 했다)
+
+네 줄 창이 세 파일 이상에서 똑같은 자리 스물한 곳 중, 시각 읽기 말고도:
+
+- **목록을 맨 아래로 내리는 코드**가 게시판·질문·투표 셋에 똑같다
+  (`addPostFrameCallback` + `mounted`·`hasClients` 검사 + `maxScrollExtent`).
+  댓글을 쓴 뒤 그 자리로 내리는 것 — 셋 중 하나만 고치면 한 화면만 안 내려간다
+- **`SharedSentenceRepository`를 늦게 만드는 getter**가 세 위젯에 똑같다
+  (`try`로 감싸 실패하면 null)
+- **이메일 칸 검사**(`emailNeededMessage`·`emailInvalidMessage`)가 인증 화면
+  셋에 똑같다
+- `SharedPreferences`를 열어 `jsonDecode`까지 가는 머리 네 줄이 저장소 셋에
+  똑같다(제네릭으로 묶을 수 있는 꼴)
