@@ -170,39 +170,42 @@ void main() {
 
     // 셋 중 하나만 넣으면 또 갈라진다. 지우기 확인이 게시판에만 있던 것이
     // 5차 399·400이다.
-    test('게시판·투표·질문 셋 다 댓글 옵션에 수정을 띄운다', () {
-      // **댓글 시트 안만 본다.** 세 파일에는 글(게시글·투표·질문) 쪽
-      // '수정'도 들어 있어서, 파일 전체에서 찾으면 댓글 쪽을 지워도
-      // 통과한다(이 테스트를 처음 쓸 때 일부러 망가뜨려 보고 알았다).
-      final handler = source(
-          'lib/features/community/board/presentation/handlers/board_options_handler.dart');
-      final commentSheet = handler.substring(
-          handler.indexOf('showCommentOptionsSheet('),
-          handler.indexOf('showPostOptionsSheet('));
-      expect(commentSheet, contains("label: '수정'"));
-      expect(commentSheet, contains('onTap: onEdit'));
-
+    // 셋이 **같은 시트**를 쓴다(6차 반복 92). 전에는 셋이 같은 다섯 가지를
+    // 저마다 적어 두어, 하나만 빠뜨리면 그 화면에서만 안 됐다.
+    test('셋 다 같은 댓글 옵션 시트를 쓴다', () {
       for (final path in [
+        'lib/features/community/board/presentation/handlers/board_options_handler.dart',
         'lib/features/community/vote/presentation/vote_view_screen.dart',
         'lib/features/community/question/presentation/question_view_screen.dart',
       ]) {
         final screen = source(path);
-        final at = screen.indexOf('showCommentEditDialog(');
-        expect(at, greaterThan(0), reason: path);
-        // 그 창을 여는 단추까지 거꾸로 본다.
-        final from = screen.lastIndexOf('CommunityOptionAction(', at);
-        expect(screen.substring(from, at), contains("label: '수정'"),
-            reason: path);
+        // 화면 안에 다섯 가지를 다시 적어 두면 안 된다.
+        expect(screen, isNot(contains('showCommentEditDialog(')), reason: path);
       }
 
+      // 투표·질문은 공용 시트를 부른다.
       for (final path in [
-        'lib/features/community/board/presentation/board_view_screen.dart',
         'lib/features/community/vote/presentation/vote_view_screen.dart',
         'lib/features/community/question/presentation/question_view_screen.dart',
       ]) {
-        expect(source(path), contains('showCommentEditDialog('), reason: path);
-        expect(source(path), contains('provider.updateComment('), reason: path);
+        expect(source(path), contains('showCommentOptionsSheet( context: context'),
+            reason: path);
       }
+
+      // 공용 시트가 다섯 가지를 다 갖는다.
+      final sheet = source(
+          'lib/features/community/shared/presentation/widgets/comment_options_sheet.dart');
+      expect(sheet, contains("label: '수정'"));
+      expect(sheet, contains("label: '지우기'"));
+      expect(sheet, contains('buildCommunityBlockAction('));
+      expect(sheet, contains('buildCommunityReportAction('));
+      expect(sheet, contains('showCommentEditDialog('));
+      expect(sheet, contains('confirmDeleteComment('));
+      // 수정이 지우기보다 앞이다(글 옵션과 같은 차례).
+      expect(sheet.indexOf("label: '수정'"),
+          lessThan(sheet.indexOf("label: '지우기'")));
+      // 내 댓글인지는 시트가 센다. 부르는 쪽이 세면 한 화면만 다를 수 있다.
+      expect(sheet, contains('comment.authorId == currentUser.id'));
     });
 
     // 지운 댓글을 고치면 '삭제된 댓글입니다' 자리에 글이 되살아난다.
@@ -216,14 +219,17 @@ void main() {
           at, provider.indexOf('Future<bool> deleteComment(', at));
       expect(body, contains("status == 'deleted'"));
       expect(body, contains('return false;'));
-      // 화면 셋도 옵션 시트를 열기 전에 막는다.
-      for (final path in [
-        'lib/features/community/board/presentation/board_view_screen.dart',
-        'lib/features/community/vote/presentation/vote_view_screen.dart',
-        'lib/features/community/question/presentation/question_view_screen.dart',
-      ]) {
-        expect(source(path), contains("status == 'deleted'"), reason: path);
-      }
+      // 열기 전에도 막는다. 반복 92에서 **공용 시트로 옮겼다** - 전에는
+      // 화면 셋이 저마다 막았고, 그래서 한 곳만 잊으면 샜다.
+      final sheet = source(
+          'lib/features/community/shared/presentation/widgets/comment_options_sheet.dart');
+      expect(sheet, contains("if (comment.status == 'deleted') return;"));
+      // 그 가드가 시트를 띄우기 **전**이어야 한다.
+      expect(sheet.indexOf("status == 'deleted'"),
+          lessThan(sheet.indexOf('showCommunityOptionsSheet(')));
+      // 게시판은 아직 제 핸들러를 쓴다(반복 93에서 옮긴다).
+      expect(source('lib/features/community/board/presentation/board_view_screen.dart'),
+          contains("status == 'deleted'"));
     });
   });
 }

@@ -20,7 +20,7 @@ import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme
 import 'package:parrokit/core/shared/theme/app_radius.dart';
 import 'package:parrokit/features/community/shell/presentation/missing_post_view.dart';
 import 'package:parrokit/features/community/shared/presentation/community_delete_confirm.dart';
-import 'package:parrokit/features/community/shared/presentation/comment_edit_dialog.dart';
+import 'package:parrokit/features/community/shared/presentation/widgets/comment_options_sheet.dart';
 import 'package:parrokit/features/community/shared/presentation/comment_input_text.dart';
 import 'package:parrokit/features/community/shared/presentation/community_error_text.dart';
 import 'package:parrokit/features/community/shared/presentation/community_delete_text.dart';
@@ -233,67 +233,13 @@ class _QuestionViewScreenState extends State<QuestionViewScreen> {
     );
   }
 
-  Future<void> _showAnswerOptionsSheet(Post question, Comment answer) async {
-    // 이미 지운 답변에는 지우기·신고가 뜨지 않게 한다(5차 399).
-    if (answer.status == 'deleted') return;
-
-    final currentUser = context.read<UserProvider>().currentUser;
-    final isMyComment =
-        currentUser != null && answer.authorId == currentUser.id;
-
-    await showCommunityOptionsSheet(
-      context: context,
-      title: '댓글 옵션',
-      actions: [
-        // 게시판과 같은 차례로 둔다 - 수정, 지우기(6차 반복 75).
-        if (isMyComment)
-          CommunityOptionAction(
-            label: '수정',
-            onTap: () async {
-              final provider = context.read<CommunityProvider>();
-              final next = await showCommentEditDialog(
-                context,
-                content: answer.content,
-                reply: answer.parentId != null,
-              );
-              if (next == null || !mounted) return;
-              final edited = await provider.updateComment(
-                  question.id, answer.id, next);
-              if (!mounted) return;
-              showToast(
-                  edited ? commentEditedMessage : commentEditFailedMessage);
-            },
-          ),
-        if (isMyComment)
-          CommunityOptionAction(
-            label: '지우기',
-            isDestructive: true,
-            onTap: () async {
-              // 되돌릴 수 없으니 한 번 묻는다. 게시판만 묻고 있었다(5차 399).
-              final provider = context.read<CommunityProvider>();
-              if (!await confirmDeleteComment(context) || !mounted) return;
-              final deleted =
-                  await provider.deleteComment(question.id, answer.id);
-              if (!mounted) return;
-              showToast(deleted ? commentDeletedMessage : deleteFailedMessage);
-            },
-          ),
-        if (!isMyComment)
-          buildCommunityBlockAction(
-            context: context,
-            targetUid: answer.authorId,
-            targetDisplayName: answer.authorNickname,
-          ),
-        if (!isMyComment)
-          buildCommunityReportAction(
-            context: context,
-            postId: question.id,
-            commentId: answer.id,
-            targetAuthorId: answer.authorId,
-          ),
-      ],
-    );
-  }
+  /// 답변 옵션. 게시판·투표와 **같은 시트**를 쓴다(6차 반복 92).
+  Future<void> _showAnswerOptionsSheet(Post question, Comment answer) =>
+      showCommentOptionsSheet(
+        context: context,
+        postId: question.id,
+        comment: answer,
+      );
 
   @override
   Widget build(BuildContext context) {

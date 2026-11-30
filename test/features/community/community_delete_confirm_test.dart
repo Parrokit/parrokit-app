@@ -62,9 +62,20 @@ void main() {
         "comment.status == 'deleted'"
       ),
     ];
+    // 6차 반복 92에서 투표·질문을 **공용 시트**로 옮겼다. 확인 창과 지운
+    // 댓글 가드도 그 안에 있다. 게시판은 아직 제 핸들러를 쓴다(반복 93).
+    final sheet = _code(
+        'lib/features/community/shared/presentation/widgets/comment_options_sheet.dart');
+    expect(sheet, contains('confirmDeleteComment(context)'));
+    expect(sheet, contains("if (comment.status == 'deleted') return;"));
+
     for (final (path, guard) in screens) {
       final code = _code(path);
-      expect(code, contains('confirmDeleteComment(context)'), reason: path);
+      // 화면은 공용 시트를 쓰거나(투표·질문) 제 핸들러를 쓴다(게시판).
+      final delegates = code.contains('showCommentOptionsSheet(');
+      expect(delegates || code.contains('confirmDeleteComment(context)'), isTrue,
+          reason: '$path가 확인 창에 닿는 길이 없다');
+      // 지운 댓글을 가리는 자리는 그대로 있다(목록에서 이름을 지우는 쪽).
       expect(code, contains(guard), reason: path);
       // 확인 창을 화면마다 또 적지 않는다.
       expect(code, isNot(contains("const Text('댓글 지우기'")), reason: path);
