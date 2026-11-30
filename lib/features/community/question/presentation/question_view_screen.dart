@@ -1,26 +1,21 @@
-import 'package:parrokit/features/community/shared/presentation/widgets/community_report_actions.dart';
 import 'package:flutter/material.dart';
-import 'package:parrokit/core/app/navigation/push_screen.dart';
 import 'package:parrokit/features/community/question/presentation/question_filter.dart';
 import 'package:parrokit/core/shared/widgets/currency_icon.dart';
 import 'package:parrokit/features/community/shell/presentation/utils/community_post_ui_utils.dart';
 import 'package:provider/provider.dart';
 import 'package:parrokit/core/shared/utils/show_toast.dart';
 import 'package:parrokit/core/state/provider/user_provider.dart';
-import 'package:parrokit/features/community/board/presentation/board_write_screen.dart';
 import 'package:parrokit/features/community/shell/presentation/providers/community_provider.dart';
 import 'package:parrokit/data/models/post.dart';
 import 'package:parrokit/data/models/comment.dart';
 import 'package:parrokit/core/shared/theme/app_tokens.dart';
 import 'package:parrokit/features/community/question/presentation/question_words.dart';
 import 'package:parrokit/features/community/shared/presentation/widgets/comment_reply_button.dart';
-import 'package:parrokit/features/community/shared/presentation/widgets/community_block_actions.dart';
-import 'package:parrokit/features/community/shared/presentation/widgets/community_options_sheet.dart';
 import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
 import 'package:parrokit/core/shared/theme/app_radius.dart';
 import 'package:parrokit/features/community/shell/presentation/missing_post_view.dart';
-import 'package:parrokit/features/community/shared/presentation/community_delete_confirm.dart';
 import 'package:parrokit/features/community/shared/presentation/widgets/comment_options_sheet.dart';
+import 'package:parrokit/features/community/shared/presentation/widgets/post_options_sheet.dart';
 import 'package:parrokit/features/community/shared/presentation/comment_input_text.dart';
 import 'package:parrokit/features/community/shared/presentation/community_error_text.dart';
 import 'package:parrokit/features/community/shared/presentation/community_delete_text.dart';
@@ -178,60 +173,9 @@ class _QuestionViewScreenState extends State<QuestionViewScreen> {
     }
   }
 
-  Future<void> _showQuestionOptionsSheet(Post question) async {
-    final currentUser = context.read<UserProvider>().currentUser;
-    final isMyPost = currentUser != null && question.authorId == currentUser.id;
-
-    await showCommunityOptionsSheet(
-      context: context,
-      title: '질문 옵션',
-      actions: [
-        if (isMyPost)
-          CommunityOptionAction(
-            label: '수정',
-            onTap: () async {
-              if (!mounted) return;
-              await pushAppScreen(
-                context,
-                BoardWriteScreen(editPost: question),
-              );
-            },
-          ),
-        if (isMyPost)
-          CommunityOptionAction(
-            label: '지우기',
-            isDestructive: true,
-            onTap: () async {
-              // 되돌릴 수 없으니 한 번 묻는다. 게시판만 묻고 있었다(5차 400).
-              final provider = context.read<CommunityProvider>();
-              if (!await confirmDeletePost(context, kind: '질문') || !mounted) {
-                return;
-              }
-              final deleted = await provider.deletePost(question.id);
-              if (!mounted) return;
-              if (deleted) {
-                showToast(postDeletedMessage('질문'));
-                Navigator.maybePop(context);
-              } else {
-                showToast(deleteFailedMessage);
-              }
-            },
-          ),
-        if (!isMyPost)
-          buildCommunityBlockAction(
-            context: context,
-            targetUid: question.authorId,
-            targetDisplayName: question.authorNickname,
-          ),
-        if (!isMyPost)
-          buildCommunityReportAction(
-            context: context,
-            postId: question.id,
-            targetAuthorId: question.authorId,
-          ),
-      ],
-    );
-  }
+  /// 질문 옵션. 게시판·투표와 **같은 시트**를 쓴다(6차 반복 94).
+  Future<void> _showQuestionOptionsSheet(Post question) =>
+      showPostOptionsSheet(context: context, post: question, kind: '질문');
 
   /// 답변 옵션. 게시판·투표와 **같은 시트**를 쓴다(6차 반복 92).
   Future<void> _showAnswerOptionsSheet(Post question, Comment answer) =>

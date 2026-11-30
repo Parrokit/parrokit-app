@@ -10,12 +10,9 @@
 // [레이어]
 // Presentation Layer > Screens
 import 'package:parrokit/features/community/vote/presentation/vote_confirm_text.dart';
-import 'package:parrokit/features/community/shared/presentation/widgets/community_report_actions.dart';
 import 'package:flutter/material.dart';
-import 'package:parrokit/core/app/navigation/push_screen.dart';
 import 'package:parrokit/features/community/shell/presentation/utils/community_post_ui_utils.dart';
 import 'package:provider/provider.dart';
-import 'package:parrokit/features/community/board/presentation/board_write_screen.dart';
 import 'package:parrokit/features/community/shell/presentation/providers/community_provider.dart';
 import 'package:parrokit/core/shared/utils/show_toast.dart';
 import 'package:parrokit/core/state/provider/user_provider.dart';
@@ -24,12 +21,10 @@ import 'package:parrokit/data/models/comment.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'vote_screen.dart';
 import 'package:parrokit/core/shared/theme/app_tokens.dart';
-import 'package:parrokit/features/community/shared/presentation/community_delete_confirm.dart';
 import 'package:parrokit/features/community/shared/presentation/widgets/comment_options_sheet.dart';
+import 'package:parrokit/features/community/shared/presentation/widgets/post_options_sheet.dart';
 import 'package:parrokit/features/community/shared/presentation/comment_input_text.dart';
 import 'package:parrokit/features/community/shared/presentation/widgets/comment_reply_button.dart';
-import 'package:parrokit/features/community/shared/presentation/widgets/community_block_actions.dart';
-import 'package:parrokit/features/community/shared/presentation/widgets/community_options_sheet.dart';
 import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
 import 'package:parrokit/core/shared/theme/app_radius.dart';
 import 'package:parrokit/features/community/shell/presentation/missing_post_view.dart';
@@ -516,61 +511,9 @@ class _VoteViewScreenState extends State<VoteViewScreen> {
     );
   }
 
-  Future<void> _showVoteOptionsSheet(Post vote) async {
-    final currentUser = context.read<UserProvider>().currentUser;
-    final isMyPost = currentUser != null && vote.authorId == currentUser.id;
-
-    await showCommunityOptionsSheet(
-      context: context,
-      title: '투표 옵션',
-      actions: [
-        if (isMyPost)
-          CommunityOptionAction(
-            label: '수정',
-            onTap: () async {
-              if (!mounted) return;
-              await pushAppScreen(
-                context,
-                BoardWriteScreen(editPost: vote),
-              );
-            },
-          ),
-        if (isMyPost)
-          CommunityOptionAction(
-            label: '지우기',
-            isDestructive: true,
-            onTap: () async {
-              // 되돌릴 수 없으니 한 번 묻는다. 게시판만 묻고 있었다(5차 400).
-              final provider = context.read<CommunityProvider>();
-              if (!await confirmDeletePost(context, kind: '투표') || !mounted) {
-                return;
-              }
-              final deleted = await provider.deletePost(vote.id);
-              if (!mounted) return;
-              if (deleted) {
-                showToast(postDeletedMessage('투표'));
-                Navigator.maybePop(context);
-              } else {
-                showToast(deleteFailedMessage);
-              }
-            },
-          ),
-        if (!isMyPost)
-          buildCommunityBlockAction(
-            context: context,
-            targetUid: vote.authorId,
-            targetDisplayName: vote.authorNickname,
-          ),
-        if (!isMyPost)
-          buildCommunityReportAction(
-            context: context,
-            postId: vote.id,
-            targetAuthorId: vote.authorId,
-          ),
-      ],
-    );
-  }
-
+  /// 투표 옵션. 게시판·질문과 **같은 시트**를 쓴다(6차 반복 94).
+  Future<void> _showVoteOptionsSheet(Post vote) =>
+      showPostOptionsSheet(context: context, post: vote, kind: '투표');
   Widget _buildStickyReplyBar() {
     final colorScheme = Theme.of(context).colorScheme;
     final provider = context.watch<CommunityProvider>();

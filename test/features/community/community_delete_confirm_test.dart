@@ -86,20 +86,60 @@ void main() {
       await tester.pumpAndSettle();
     }
   });
+  // 6차 반복 94에서 **투표·질문을 공용 글 옵션 시트**로 옮겼다. 확인 창을
+  // 그 안에서 한 번만 부르고, 부르는 이름('글'·'투표'·'질문')만 받아 쓴다.
+  // 게시판은 아직 제 핸들러를 쓴다(다음 조각).
   test('글 지우기도 세 화면이 같은 창을 쓴다(5차 400)', () {
-    const screens = [
-      ('lib/features/community/board/presentation/board_view_screen.dart', '글'),
+    final sheet = _code(
+        'lib/features/community/shared/presentation/widgets/post_options_sheet.dart');
+    // 이름을 받아서 확인 창·제목·알림에 같이 쓴다.
+    expect(sheet, contains('confirmDeletePost(context, kind: kind)'));
+    expect(sheet, contains("title: '\$kind 옵션'"));
+    expect(sheet, contains('postDeletedMessage(kind)'));
+
+    // 부르는 쪽이 이름을 준다.
+    const callers = [
       (
         'lib/features/community/question/presentation/question_view_screen.dart',
         '질문'
       ),
       ('lib/features/community/vote/presentation/vote_view_screen.dart', '투표'),
     ];
-    for (final (path, kind) in screens) {
+    for (final (path, kind) in callers) {
       final code = _code(path);
-      expect(code, contains("confirmDeletePost(context, kind: '$kind')"),
-          reason: path);
-      expect(code, isNot(contains("const Text('글 지우기'")), reason: path);
+      expect(code, contains("kind: '$kind'"), reason: path);
+      // 화면에 확인 창을 다시 적지 않는다.
+      expect(code, isNot(contains('confirmDeletePost(context')), reason: path);
     }
+
+    // 게시판은 제 핸들러에서 부른다(아직 안 옮겼다).
+    expect(
+        _code('lib/features/community/board/presentation/board_view_screen.dart'),
+        contains("confirmDeletePost(context, kind: '글')"));
+
+    for (final path in [
+      'lib/features/community/board/presentation/board_view_screen.dart',
+      'lib/features/community/question/presentation/question_view_screen.dart',
+      'lib/features/community/vote/presentation/vote_view_screen.dart',
+    ]) {
+      expect(_code(path), isNot(contains("const Text('글 지우기'")), reason: path);
+    }
+  });
+
+  // 셋이 같은 네 가지를 갖는지. 하나만 빠뜨리면 그 화면에서만 안 된다.
+  test('공용 글 옵션 시트가 네 가지를 다 갖는다', () {
+    final sheet = _code(
+        'lib/features/community/shared/presentation/widgets/post_options_sheet.dart');
+    expect(sheet, contains("label: '수정'"));
+    expect(sheet, contains("label: '지우기'"));
+    expect(sheet, contains('buildCommunityBlockAction('));
+    expect(sheet, contains('buildCommunityReportAction('));
+    // 수정이 지우기보다 앞이다.
+    expect(sheet.indexOf("label: '수정'"),
+        lessThan(sheet.indexOf("label: '지우기'")));
+    // 내 글인지는 시트가 센다.
+    expect(sheet, contains('post.authorId == currentUser.id'));
+    // 지운 뒤에는 그 화면을 닫는다.
+    expect(sheet, contains('navigator.maybePop()'));
   });
 }
