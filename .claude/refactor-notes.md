@@ -1434,3 +1434,81 @@ mixin이 `dispose`를 덮어쓸 수도 있지만 **일부러 안 했다.** 두 �
 꾸밈이 겹치는 것(여백·색 값이 비슷한 것)과 **같은 것이 두 벌인 것**은 다르다 —
 뒤의 것은 글귀만 빼면 글자까지 같다. 다음부터는 쌍마다 **무엇이 다른지**를
 먼저 세어 본다.
+
+
+---
+
+# 정리 잡 반복 107 — 저장 용량 카드와 범례 알약을 한 곳으로 (2026-12-01)
+
+반복 106에서 배운 대로, "화면 꾸밈"으로 밀어 둔 쌍마다 **무엇이 다른지** 세었다.
+가장 큰 쌍(창 50개)이 꾸밈이 아니었다.
+
+## 거리
+
+| 파일 | 어디 |
+| --- | --- |
+| `library_folder_section.dart` | 라이브러리 폴더 섹션 |
+| `remote_storage_section.dart` | 설정 > 원격 저장소 |
+
+**범례 알약(`_buildLegendChip`, 23줄)은 글자까지 같았다**(diff가 비었다).
+
+**용량 카드(`_buildUsageCard`)는 설정 쪽이 라이브러리 쪽의 위**였다. 같은
+68줄에 설정 쪽만 `action`과 `breakdown` 둘을 더 받고, 설명 칸 이름이
+`description`(라이브러리) / `subtitle`(설정)로 **이름만 달랐다.** 그래서 설정
+쪽을 공용으로 올리고 라이브러리 쪽은 둘을 안 넘기면 **그리는 것이 똑같다**
+(없으면 그 `if` 두 개가 아무것도 안 그린다).
+
+**두 화면이 같은 것(저장 용량)을 보여 준다.** 한쪽 테두리나 진행 막대를
+다듬으면 다른 쪽은 옛 모양으로 남고, 나란히 보면 바로 눈에 띈다.
+
+## 고침
+
+`lib/core/shared/widgets/storage_usage_card.dart`에 `storageUsageCard`와
+`storageLegendChip`. 두 섹션은 제 몫을 지우고 부른다(부르는 자리 14곳).
+라이브러리 쪽의 `description:`을 `subtitle:`로 바꾼 것 하나뿐이다.
+
+위젯 나무를 글자 그대로 옮겼다. **보이는 것은 바뀌지 않는다.**
+
+## 테스트
+
+`test/features/settings/storage_usage_card_test.dart` 7개.
+
+- 제목·용량·설명을 적는지
+- `progress`가 없으면 막대를 안 그리는지
+- **`progress`를 0~1로 자르는지**(1.5 → 1.0, -0.5 → 0.0). 1을 넘는 값을 그대로
+  주면 Flutter가 터진다 — **쓴 용량이 할당량을 넘는 계정이 실제로 있다**
+- `breakdown`·`action`은 준 것만 그리는지
+- 알약이 그 색을 **옅게(alpha 0.16)** 까는지
+- 그리는 곳이 `lib/` 전체에 한 곳뿐인지
+- 두 섹션이 공용 것을 부르고 제 몫을 다시 두지 않는지
+
+일부러 망가뜨려 봤다(7가지): 한 섹션이 다시 제 몫 두기 / `progress`를 안
+자르기 / 없을 때도 막대 그리기 / 설명·`breakdown`·`action`을 안 그리기 /
+알약 색을 진하게 — **7가지 다 잡혔다.**
+
+**이 카드에도 테스트가 없었다.** `clamp`가 빠져도 아무것도 안 잡혔다.
+
+## 가드를 좁혀야 했다
+
+처음 가드가 `color.withValues(alpha: 0.16)`을 그냥 찾아서 **자막 파형**
+(`audio_waveform_bar.dart`의 `range.color.withValues(alpha: 0.16)`)이 걸렸다.
+다른 색을 옅게 까는 자리일 뿐 거리가 아니다. **칸 이름까지**
+(`color: color.withValues(alpha: 0.16),`) 보게 좁혔다.
+
+반복 103에서 `clip_repository_impl:348`을 피하려고 두 표를 **함께** 보게 한
+것과 같은 결이다 — `lib/` 전체 가드는 넓게 잡으면 엉뚱한 것을 집는다.
+
+## 잰 것
+
+`flutter analyze` **No issues found**. `flutter test` **2,237개 통과**
+(전에는 2,230개, +7).
+
+## 남은 "꾸밈" 쌍 (아직 안 셌다)
+
+- `word_collection_preview` ↔ `word_edit_sheet`(창 43개) — 카드 여백·테두리
+- 인증 화면 셋(창 32개) — `InputDecoration`
+- `question_write` ↔ `vote_write`(창 25개) — 테두리 없는 제목 칸
+- `stt_confirm_dialog` ↔ `model_selector_sheet`(창 21개) — 고른 것의 색
+
+**다음 반복에 하나씩 무엇이 다른지 센다.** 반복 106·107이 둘 다 "꾸밈"
+속에서 거리를 찾았다.

@@ -1,3 +1,4 @@
+import 'package:parrokit/core/shared/widgets/storage_usage_card.dart';
 import 'package:parrokit/features/collection/shared/drive_disconnect.dart';
 // ============================================================================
 // lib/features/settings/more/presentation/sections/remote_storage_section.dart
@@ -71,85 +72,6 @@ class _RemoteStorageDetailsState extends State<RemoteStorageDetails> {
     final bytes = await read();
     if (!mounted) return;
     setState(() => _cacheBytes = bytes);
-  }
-
-  Widget _buildUsageCard(
-    BuildContext context, {
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required String usageText,
-    required Color color,
-    double? progress,
-    Widget? action,
-    List<Widget> breakdown = const [],
-  }) {
-    final cs = Theme.of(context).colorScheme;
-
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerHighest.withValues(alpha: 0.45),
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(
-          color: cs.outlineVariant.withValues(alpha: 0.35),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(icon, size: 18, color: color),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  title,
-                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                        fontWeight: FontWeight.w800,
-                        color: cs.onSurface,
-                      ),
-                ),
-              ),
-              Text(
-                usageText,
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: cs.onSurfaceVariant,
-                      fontWeight: FontWeight.w600,
-                    ),
-              ),
-            ],
-          ),
-          if (progress != null) ...[
-            const SizedBox(height: 10),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(AppRadius.full),
-              child: LinearProgressIndicator(
-                value: progress.clamp(0.0, 1.0),
-                minHeight: 10,
-                backgroundColor: cs.surfaceContainerHigh,
-                valueColor: AlwaysStoppedAnimation<Color>(color),
-              ),
-            ),
-          ],
-          const SizedBox(height: 8),
-          Text(
-            subtitle,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: cs.onSurfaceVariant,
-                ),
-          ),
-          if (breakdown.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Wrap(spacing: 8, runSpacing: 8, children: breakdown),
-          ],
-          if (action != null) ...[
-            const SizedBox(height: 4),
-            Align(alignment: Alignment.centerLeft, child: action),
-          ],
-        ],
-      ),
-    );
   }
 
   Widget _buildDriveUsageCard(BuildContext context) {
@@ -244,18 +166,18 @@ class _RemoteStorageDetailsState extends State<RemoteStorageDetails> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              _buildLegendChip(
+              storageLegendChip(
                 context,
                 label: 'Parrokit ${formatBytes(parrokitUsed)}',
                 color: cs.primary,
               ),
-              _buildLegendChip(
+              storageLegendChip(
                 context,
                 label: '기타 파일 ${formatBytes(otherUsed)}',
                 color: cs.surfaceContainerHigh,
               ),
               if (hasQuota)
-                _buildLegendChip(
+                storageLegendChip(
                   context,
                   label: '남은 공간 ${formatBytes(remaining)}',
                   color: cs.surfaceContainerHighest,
@@ -265,30 +187,6 @@ class _RemoteStorageDetailsState extends State<RemoteStorageDetails> {
           // 가득 참 경고는 뺐다(5차). 이제 Drive에 새로 올리지 않으므로
           // '새 클립을 올릴 수 없어요'는 맞지 않는 말이다.
         ],
-      ),
-    );
-  }
-
-  Widget _buildLegendChip(
-    BuildContext context, {
-    required String label,
-    required Color color,
-  }) {
-    final cs = Theme.of(context).colorScheme;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.16),
-        borderRadius: BorderRadius.circular(AppRadius.full),
-        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.3)),
-      ),
-      child: Text(
-        label,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: cs.onSurfaceVariant,
-              fontWeight: FontWeight.w600,
-            ),
       ),
     );
   }
@@ -330,7 +228,7 @@ class _RemoteStorageDetailsState extends State<RemoteStorageDetails> {
         serverTotal == 0 ? 0.0 : (serverUsed / serverTotal).clamp(0.0, 1.0);
     return Column(
       children: [
-        _buildUsageCard(
+        storageUsageCard(
           context,
           icon: Icons.phone_android_rounded,
           title: '기기',
@@ -345,17 +243,17 @@ class _RemoteStorageDetailsState extends State<RemoteStorageDetails> {
           usageText: formatBytes(deviceTotal),
           color: Theme.of(context).colorScheme.tertiary,
           breakdown: [
-            _buildLegendChip(
+            storageLegendChip(
               context,
               label: '보관한 영상 ${formatBytes(localUsed)}',
               color: Theme.of(context).colorScheme.tertiary,
             ),
-            _buildLegendChip(
+            storageLegendChip(
               context,
               label: '받아 둔 영상 ${formatBytes(cachedBytes)}',
               color: Theme.of(context).colorScheme.primary,
             ),
-            _buildLegendChip(
+            storageLegendChip(
               context,
               label: _cacheBytes == null
                   ? '임시 파일 세는 중'
@@ -365,7 +263,7 @@ class _RemoteStorageDetailsState extends State<RemoteStorageDetails> {
           ],
         ),
         const SizedBox(height: AppSpacing.sm),
-        _buildUsageCard(
+        storageUsageCard(
           context,
           icon: Icons.cloud_queue_rounded,
           title: '서버',

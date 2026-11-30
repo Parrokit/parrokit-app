@@ -1,3 +1,4 @@
+import 'package:parrokit/core/shared/widgets/storage_usage_card.dart';
 import 'package:parrokit/features/collection/shared/drive_disconnect.dart';
 // ============================================================================
 // lib/features/_content/library/presentation/sections/library_folder_section.dart
@@ -221,85 +222,16 @@ class _LibraryFolderSectionState extends State<LibraryFolderSection> {
     );
   }
 
-  Widget _buildUsageCard(
-    BuildContext context, {
-    required IconData icon,
-    required String title,
-    required String usageText,
-    required String description,
-    required Color color,
-    double? progress,
-  }) {
-    final cs = Theme.of(context).colorScheme;
-
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerHighest.withValues(alpha: 0.45),
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(
-          color: cs.outlineVariant.withValues(alpha: 0.35),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(icon, size: 18, color: color),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  title,
-                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                        fontWeight: FontWeight.w800,
-                        color: cs.onSurface,
-                      ),
-                ),
-              ),
-              Text(
-                usageText,
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: cs.onSurfaceVariant,
-                      fontWeight: FontWeight.w600,
-                    ),
-              ),
-            ],
-          ),
-          if (progress != null) ...[
-            const SizedBox(height: 10),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(AppRadius.full),
-              child: LinearProgressIndicator(
-                value: progress.clamp(0.0, 1.0),
-                minHeight: 10,
-                backgroundColor: cs.surfaceContainerHigh,
-                valueColor: AlwaysStoppedAnimation<Color>(color),
-              ),
-            ),
-          ],
-          const SizedBox(height: 8),
-          Text(
-            description,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: cs.onSurfaceVariant,
-                ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildLocalStorageSummary(BuildContext context) {
     final clipProvider = context.watch<ClipProvider>();
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
-      child: _buildUsageCard(
+      child: storageUsageCard(
         context,
         icon: Icons.phone_android_rounded,
         title: '이 기기 저장 용량',
         usageText: _formatBytes(clipProvider.localStorageUsedBytes),
-        description: '인터넷이 없어도 바로 열 수 있게 이 기기에 남아 있는 파일이에요.',
+        subtitle: '인터넷이 없어도 바로 열 수 있게 이 기기에 남아 있는 파일이에요.',
         color: Theme.of(context).colorScheme.tertiary,
       ),
     );
@@ -396,18 +328,18 @@ class _LibraryFolderSectionState extends State<LibraryFolderSection> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                _buildLegendChip(
+                storageLegendChip(
                   context,
                   label: 'Parrokit ${_formatBytes(parrokitUsed)}',
                   color: cs.primary,
                 ),
-                _buildLegendChip(
+                storageLegendChip(
                   context,
                   label: '기타 파일 ${_formatBytes(otherUsed)}',
                   color: cs.surfaceContainerHigh,
                 ),
                 if (hasQuota)
-                  _buildLegendChip(
+                  storageLegendChip(
                     context,
                     label: '남은 공간 ${_formatBytes(remaining)}',
                     color: cs.surfaceContainerHighest,
@@ -417,30 +349,6 @@ class _LibraryFolderSectionState extends State<LibraryFolderSection> {
             // 가득 참 경고는 뺐다(5차). Drive에 새로 올리지 않는다.
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildLegendChip(
-    BuildContext context, {
-    required String label,
-    required Color color,
-  }) {
-    final cs = Theme.of(context).colorScheme;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.16),
-        borderRadius: BorderRadius.circular(AppRadius.full),
-        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.3)),
-      ),
-      child: Text(
-        label,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: cs.onSurfaceVariant,
-              fontWeight: FontWeight.w600,
-            ),
       ),
     );
   }
