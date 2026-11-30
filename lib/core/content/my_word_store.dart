@@ -605,24 +605,7 @@ class MyWordStore {
     if (before.examples.length >= examplesMaxCount) return false;
     final next = clipWordExamples([...before.examples, example]);
 
-    final device = await _loadDevice(accountId);
-    final deviceIndex = device.indexWhere((w) => w.id == id);
-    if (deviceIndex >= 0) {
-      device[deviceIndex] = before.copyWith(examples: next);
-      await _saveDevice(accountId, device);
-      revision.value++;
-      return true;
-    }
-    if (_useCloud(accountId)) {
-      try {
-        await cloud!.setExamples(id, next);
-        revision.value++;
-        return true;
-      } catch (_) {
-        return false;
-      }
-    }
-    return false;
+    return _saveExamples(accountId, id, before, next);
   }
 
   /// 저장해 둔 예문 하나를 뺀다(5차 328).
@@ -641,24 +624,7 @@ class MyWordStore {
     if (index < 0 || index >= before.examples.length) return false;
     final next = [...before.examples]..removeAt(index);
 
-    final device = await _loadDevice(accountId);
-    final deviceIndex = device.indexWhere((w) => w.id == id);
-    if (deviceIndex >= 0) {
-      device[deviceIndex] = before.copyWith(examples: next);
-      await _saveDevice(accountId, device);
-      revision.value++;
-      return true;
-    }
-    if (_useCloud(accountId)) {
-      try {
-        await cloud!.setExamples(id, next);
-        revision.value++;
-        return true;
-      } catch (_) {
-        return false;
-      }
-    }
-    return false;
+    return _saveExamples(accountId, id, before, next);
   }
 
   /// 예문 하나를 고친다(5차 338, 사용자 요청: 이미 만든 단어도 예문을 고칠 수
@@ -677,24 +643,7 @@ class MyWordStore {
     if (index < 0 || index >= before.examples.length) return false;
     final next = clipWordExamples([...before.examples]..[index] = example);
 
-    final device = await _loadDevice(accountId);
-    final deviceIndex = device.indexWhere((w) => w.id == id);
-    if (deviceIndex >= 0) {
-      device[deviceIndex] = before.copyWith(examples: next);
-      await _saveDevice(accountId, device);
-      revision.value++;
-      return true;
-    }
-    if (_useCloud(accountId)) {
-      try {
-        await cloud!.setExamples(id, next);
-        revision.value++;
-        return true;
-      } catch (_) {
-        return false;
-      }
-    }
-    return false;
+    return _saveExamples(accountId, id, before, next);
   }
 
   /// 단어장에서 이 낱말과 같거나 어형만 다른 단어들(5차, 사용자 요청).
@@ -756,6 +705,44 @@ class MyWordStore {
       } catch (_) {/* 다음에 다시 지울 수 있게 목록에는 그대로 둔다 */}
     }
     revision.value++;
+  }
+
+  /// 고친 예문 목록을 적어 둔다(정리 잡 반복 118).
+  ///
+  /// 기기 목록에 그 낱말이 있으면 **기기에** 적고, 없고 로그인했으면
+  /// **서버에** 적는다. 어느 쪽이든 적었으면 [revision]을 올려 보고 있는
+  /// 화면이 다시 읽게 한다.
+  ///
+  /// 전에는 이 열여덟 줄이 예문 **더하기·빼기·바꾸기 셋에 글자까지 같게**
+  /// 있었다. 한 곳만 `revision.value++`를 빠뜨리면 **그 동작만 화면에 바로
+  /// 안 보이고**(앱을 다시 열어야 보인다), 기기 갈래를 빠뜨리면 기기에 둔
+  /// 낱말의 예문이 **조용히 안 저장된다.**
+  ///
+  /// 서버에 적다 터지면 false. 부르는 쪽이 '못 했다'로 알린다.
+  static Future<bool> _saveExamples(
+    String accountId,
+    String id,
+    MyWord before,
+    List<WordExample> next,
+  ) async {
+    final device = await _loadDevice(accountId);
+    final deviceIndex = device.indexWhere((w) => w.id == id);
+    if (deviceIndex >= 0) {
+      device[deviceIndex] = before.copyWith(examples: next);
+      await _saveDevice(accountId, device);
+      revision.value++;
+      return true;
+    }
+    if (_useCloud(accountId)) {
+      try {
+        await cloud!.setExamples(id, next);
+        revision.value++;
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+    return false;
   }
 }
 
