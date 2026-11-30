@@ -149,13 +149,7 @@ class _FindPwScreenState extends State<FindPwScreen> {
               borderSide: BorderSide(color: context.tokens.primary, width: 2),
             ),
           ),
-          validator: (value) {
-            if (value == null || value.trim().isEmpty) {
-              return emailNeededMessage;
-            }
-            if (!value.contains('@')) return emailInvalidMessage;
-            return null;
-          },
+          validator: emailFieldError,
         ),
       ],
     );

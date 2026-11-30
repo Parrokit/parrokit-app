@@ -5,6 +5,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:parrokit/features/auth/auth_input_text.dart';
 
 // 428에서 '~합니다/~입니다'까지 막는다. 전에는 '~습니다'만 봐서
 // '…이상적입니다', '…튜닝합니다' 같은 글이 남아 있었다.
@@ -44,13 +45,17 @@ void main() {
     expect(exchange, contains('환전했어요.'));
 
     // 415에서 로그인·가입·비밀번호 찾기의 입력 안내를 한 곳으로 모았다.
+    // 정리 잡 반복 113에서 **검사까지** 그 파일로 옮겼고, 글자 수는 이제
+    // passwordMinLength에서 만든다. 그래서 소스 글자가 아니라 **만들어진 말**을
+    // 본다.
+    expect(passwordShortMessage, '비밀번호는 6자 이상이어야 해요.');
     final authTexts =
         File('lib/features/auth/auth_input_text.dart').readAsStringSync();
-    expect(authTexts, contains('6자 이상이어야 해요.'));
     expect(authTexts, contains('적어 주세요'));
+    // 가입 화면은 그 검사를 제 손으로 적지 않고 공용 것을 쓴다.
     final signUp =
         File('lib/features/auth/sign-up/sign_up_screen.dart').readAsStringSync();
-    expect(signUp, contains('passwordShortMessage'));
+    expect(signUp, contains('validator: passwordFieldError,'));
   });
 
   test('자주 보는 글은 앱 말투로 바뀌어 있다', () {

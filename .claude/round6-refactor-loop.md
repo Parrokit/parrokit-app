@@ -165,8 +165,13 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
   (주석만 달랐다) `sharedSentenceRepositoryOrNull`로 모았다. 덤으로
   `FirestoreSharedSentenceRepository()`를 만드는 자리가 **`lib/` 전체에 한
   곳**이 됐다
-- [ ] **남은 거리 둘** — 이메일 칸 검사(인증 셋), `SharedPreferences` 읽는
-  머리(저장소 셋)
+- [x] ~~이메일 칸 검사(인증 셋)~~ → 했다(반복 113). 이메일 여섯 줄이 셋에,
+  비밀번호 네 줄이 둘에 **글자까지 같았다**. `emailFieldError`·
+  `passwordFieldError`로 모았다. **덤으로 `6`이 검사와 말에 두 번 손으로
+  적혀 있던 것**을 `passwordMinLength`로 묶었다(글자는 그대로)
+- [ ] **남은 거리 하나** — `SharedPreferences` 읽는 머리(저장소 셋).
+  `jsonDecode` 뒤 모양이 저장소마다 달라 **무엇까지 공용으로 둘지 재 봐야
+  한다**
 - [ ] **앱이 자막 파일 크기(30MB)를 안 본다** — 서버는 막는다. 검사를 더하면
   지금 되던 것이 막히므로 **동작 변경**이다. 사용자가 정할 일
 - [ ] 인증 화면 셋의 `InputDecoration`, 질문↔투표 글쓰기, 자막 확인 창↔모델

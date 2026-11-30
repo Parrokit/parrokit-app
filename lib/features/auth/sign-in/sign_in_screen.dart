@@ -293,13 +293,7 @@ class _SignInScreenState extends State<SignInScreen> {
               borderSide: BorderSide(color: context.tokens.primary, width: 2),
             ),
           ),
-          validator: (value) {
-            if (value == null || value.trim().isEmpty) {
-              return emailNeededMessage;
-            }
-            if (!value.contains('@')) return emailInvalidMessage;
-            return null;
-          },
+          validator: emailFieldError,
         ),
         const SizedBox(height: 16),
         // 비밀번호
@@ -322,11 +316,7 @@ class _SignInScreenState extends State<SignInScreen> {
               borderSide: BorderSide(color: context.tokens.primary, width: 2),
             ),
           ),
-          validator: (value) {
-            if (value == null || value.isEmpty) return passwordNeededMessage;
-            if (value.length < 6) return passwordShortMessage;
-            return null;
-          },
+          validator: passwordFieldError,
         ),
       ],
     );
