@@ -1,3 +1,4 @@
+import 'package:parrokit/core/domain/collection_clip/data/utils/collection_pruning.dart';
 import 'package:parrokit/features/collection/shared/drive_disconnect.dart';
 // ============================================================================
 // lib/core/collection_media/data/repositories/clip_migration_repository_impl.dart
@@ -713,15 +714,13 @@ class ClipMigrationRepositoryImpl implements ClipMigrationRepository {
   /// 클립이 빠져나간 콜렉션에 더 이상 클립이 없으면 콜렉션을 지운다.
   /// 원격에 동기화된 콜렉션(server/gdrive)이면 원격 문서도 함께 지워야
   /// 다음 pull 동기화 때 빈 콜렉션이 다시 살아나지 않는다.
-  Future<void> _pruneCollectionIfEmpty(int collectionId) async {
-    final remainingClips = await (db.select(db.clips)
-          ..where((c) => c.collectionId.equals(collectionId)))
-        .get();
-    if (remainingClips.isNotEmpty) return;
-
-    await libraryEntitySyncCoordinator.deleteCollection(collectionId);
-    await db.collectionsDao.pruneIfEmpty(collectionId);
-  }
+  // 치우는 일 자체는 collection_pruning.dart 한 곳에 있다(반복 102).
+  Future<void> _pruneCollectionIfEmpty(int collectionId) =>
+      pruneCollectionIfEmpty(
+        db: db,
+        libraryEntitySyncCoordinator: libraryEntitySyncCoordinator,
+        collectionId: collectionId,
+      );
 
   @override
   Future<bool> clearRemoteClipCache(int clipId) {
