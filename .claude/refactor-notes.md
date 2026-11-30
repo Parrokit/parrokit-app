@@ -973,3 +973,64 @@ bool get isDeleted => status == deletedCommentStatus;
 - `debug_fake_community.dart:145`·`186` — 가짜 글
 
 파일 넷이라 다음 반복에 한 조각으로 들어간다.
+
+
+---
+
+# 정리 잡 반복 101 — 상태 쪽도 그 값을 손으로 적지 않는다 (2026-12-01)
+
+반복 100이 남긴 조각. 화면 셋은 `Comment.isDeleted`로 옮겼지만 **서버에 쓰는
+쪽**이 아직 `'deleted'`를 손으로 적고 있었다. 다섯 자리, 파일 넷.
+
+| 자리 | 하는 일 | 바뀐 것 |
+| --- | --- | --- |
+| `community_repository_comment.dart:113` | 서버에 쓴다 | `deletedCommentStatus` |
+| `community_provider_comment.dart:114` | 고치기 전에 막는다 | `.isDeleted` |
+| `community_provider_comment.dart:147` | 지운 직후 목록을 고친다 | `deletedCommentStatus` |
+| `comment_options_sheet.dart:39` | 시트를 열기 전에 막는다 | `.isDeleted` |
+| `debug_fake_community.dart:186` | 가짜 글 | `deletedCommentStatus` |
+
+**값도 쓰는 자리도 그대로다. 동작은 바뀌지 않는다.**
+
+이제 `lib/`에서 댓글 `status`를 손으로 적는 자리가 **없다**(모델 선언만 남는다).
+
+## 자리를 하나씩 적는 가드로는 모자랐다
+
+반복 100의 가드는 **화면 셋을 이름으로 적어** 뒀다. 그래서 상태 쪽 네 자리는
+그 가드 밖이었다 — 가드가 통과해도 거리가 남아 있었다.
+
+이번에는 **`lib/` 전체를 본다.** 댓글 status를 쓰는 세 꼴만 regex로 찾는다:
+`status == '…'`, `status: '…'`, `'status': '…'`. 이렇게 좁혀야
+`r2_storage_service.dart`의 `result['deleted']`(R2 응답의 맵 키, 댓글과 무관)가
+걸리지 않는다. **새 자리가 생기면 파일 이름을 적어 두지 않아도 잡힌다**
+(새 파일에 손으로 적어 보고 잡히는지 확인했다).
+
+## 먼저 있던 테스트 둘이 옛 글귀를 집고 있었다
+
+`comment_edit_test.dart`와 `community_delete_confirm_test.dart`가 시트·provider
+소스에서 `"if (comment.status == 'deleted') return;"`을 글자 그대로 찾고 있었다.
+**뜻은 그대로 두고**(가드가 시트를 띄우기 전에 있어야 한다) 새 꼴로 옮겼다.
+테스트를 지우지 않았다 — 수는 그대로다.
+
+## 테스트
+
+`comment_is_deleted_test.dart`에 5개를 더했다(7개 → 12개).
+
+- 상태 쪽 네 파일이 그 값을 손으로 적지 않는지(파일마다 하나씩)
+- **`lib/` 전체에 댓글 status를 손으로 적는 자리가 없는지**
+
+일부러 망가뜨려 봤다(6가지): 다섯 자리를 각각 손으로 적기 / **새 파일에
+`'status': 'deleted'`를 적기** — **6가지 다 잡혔다.**
+
+## 잰 것
+
+`flutter analyze` **No issues found**. `flutter test` **2,190개 통과**
+(전에는 2,185개, +5).
+
+## 남은 것 (안 했다)
+
+- `'active'`가 아직 셋에 적혀 있다: `comment.dart:42`(기본값)·`:101`(fromJson),
+  `debug_fake_community.dart:145`(만드는 쪽 기본값), `post.dart:54`·`:163`.
+  **거리로 보기 어렵다** — 둘은 모델 자신의 기본값이고(선언 자리다), 가짜 글의
+  것은 그 기본값을 따라 적은 것, `post.dart`는 **글**의 상태로 댓글과 다른
+  값 묶음이다. 적어만 둔다

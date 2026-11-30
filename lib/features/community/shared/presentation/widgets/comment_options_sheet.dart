@@ -36,7 +36,7 @@ Future<void> showCommentOptionsSheet({
   required String postId,
   required Comment comment,
 }) async {
-  if (comment.status == 'deleted') return;
+  if (comment.isDeleted) return;
 
   final currentUser = context.read<UserProvider>().currentUser;
   final isMyComment =

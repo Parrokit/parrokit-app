@@ -54,9 +54,9 @@ void main() {
     final sheet = _code(
         'lib/features/community/shared/presentation/widgets/comment_options_sheet.dart');
     expect(sheet, contains('confirmDeleteComment(context)'));
-    expect(sheet, contains("if (comment.status == 'deleted') return;"));
+    expect(sheet, contains('if (comment.isDeleted) return;'));
     // 가드가 시트를 띄우기 **전**이어야 한다.
-    expect(sheet.indexOf("status == 'deleted'"),
+    expect(sheet.indexOf('comment.isDeleted'),
         lessThan(sheet.indexOf('showCommunityOptionsSheet(')));
 
     const screens = [

@@ -110,7 +110,7 @@ mixin CommunityRepositoryComment {
           .collection('comments')
           .doc(commentId)
           .update({
-        'status': 'deleted',
+        'status': deletedCommentStatus,
         'content': deletedCommentContent,
         'updatedAt': DateTime.now().toIso8601String(),
       });

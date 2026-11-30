@@ -111,7 +111,7 @@ extension CommunityProviderComment on CommunityProvider {
     // 한 곳만 잊어도 '삭제된 댓글입니다' 자리에 글이 되살아난다. 규칙은
     // status를 되돌리는 것을 막지 않는다.
     final found = _currentPostComments.indexWhere((c) => c.id == commentId);
-    if (found != -1 && _currentPostComments[found].status == 'deleted') {
+    if (found != -1 && _currentPostComments[found].isDeleted) {
       return false;
     }
 
@@ -144,7 +144,7 @@ extension CommunityProviderComment on CommunityProvider {
       final index = _currentPostComments.indexWhere((c) => c.id == commentId);
       if (index != -1) {
         final deletedComment = _currentPostComments[index].copyWith(
-          status: 'deleted',
+          status: deletedCommentStatus,
           content: deletedCommentContent,
         );
         _currentPostComments = List.from(_currentPostComments)

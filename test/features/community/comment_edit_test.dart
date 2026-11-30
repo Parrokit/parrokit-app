@@ -227,15 +227,15 @@ void main() {
       expect(at, greaterThan(0));
       final body = provider.substring(
           at, provider.indexOf('Future<bool> deleteComment(', at));
-      expect(body, contains("status == 'deleted'"));
+      expect(body, contains('isDeleted'));
       expect(body, contains('return false;'));
       // 열기 전에도 막는다. 반복 92에서 **공용 시트로 옮겼다** - 전에는
       // 화면 셋이 저마다 막았고, 그래서 한 곳만 잊으면 샜다.
       final sheet = source(
           'lib/features/community/shared/presentation/widgets/comment_options_sheet.dart');
-      expect(sheet, contains("if (comment.status == 'deleted') return;"));
+      expect(sheet, contains('if (comment.isDeleted) return;'));
       // 그 가드가 시트를 띄우기 **전**이어야 한다.
-      expect(sheet.indexOf("status == 'deleted'"),
+      expect(sheet.indexOf('comment.isDeleted'),
           lessThan(sheet.indexOf('showCommunityOptionsSheet(')));
       // 셋 다 그 가드를 공용 시트에 맡긴다. 화면이 또 막을 필요는 없지만,
       // 목록에서 이름을 지우는 쪽은 그대로 `status`를 본다.

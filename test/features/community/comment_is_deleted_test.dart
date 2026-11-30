@@ -75,6 +75,43 @@ void main() {
       });
     }
 
+    // 상태 쪽도 그 값을 손으로 적지 않는다(정리 잡 반복 101). 화면과 달리
+    // 서버에 쓰는 쪽이라 한 묶음으로 옮겼다.
+    for (final path in [
+      'lib/features/community/shell/data/repositories/community_repository_comment.dart',
+      'lib/features/community/shell/presentation/providers/community_provider_comment.dart',
+      'lib/features/community/shared/presentation/widgets/comment_options_sheet.dart',
+      'lib/features/community/shell/data/debug_fake_community.dart',
+    ]) {
+      test(path.split('/').last, () {
+        final source = code(path);
+        expect(source, isNot(contains("'$deletedCommentStatus'")),
+            reason: '$path가 그 값을 손으로 적어 두고 있다');
+        expect(
+            source,
+            anyOf(contains('deletedCommentStatus'), contains('.isDeleted')),
+            reason: path);
+      });
+    }
+
+    // 자리를 하나씩 적어 두면 새 자리가 생길 때 놓친다. lib 전체를 본다.
+    // `result['deleted']`(R2 응답의 맵 키)처럼 댓글과 무관한 것은 걸리지
+    // 않도록 **댓글 status를 쓰는 세 꼴만** 본다.
+    test('lib 어디에도 댓글 status를 손으로 적지 않는다', () {
+      final handWritten = RegExp(
+          "(status == '$deletedCommentStatus'"
+          "|status: '$deletedCommentStatus'"
+          "|'status': '$deletedCommentStatus')");
+      final offenders = Directory('lib')
+          .listSync(recursive: true)
+          .whereType<File>()
+          .where((file) => file.path.endsWith('.dart'))
+          .where((file) => handWritten.hasMatch(code(file.path)))
+          .map((file) => file.path)
+          .toList();
+      expect(offenders, isEmpty);
+    });
+
     test('판단은 Comment 모델 쪽에 한 번만 있다', () {
       expect(code('lib/data/models/comment.dart'),
           contains('bool get isDeleted => status == deletedCommentStatus;'));
