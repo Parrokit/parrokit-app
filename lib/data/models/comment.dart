@@ -1,5 +1,17 @@
 // lib/data/models/comment.dart
 
+/// 지운 댓글 자리에 **서버에 적어 두는** 글.
+///
+/// 댓글은 지우지 않고 `status`만 'deleted'로 바꾸고 이 글을 넣는다
+/// (`firestore.rules`가 댓글 delete를 막는다). 전에는 이 글이 세 곳에
+/// 손으로 적혀 있었다 - 서버에 쓰는 자리, 지운 직후 목록을 고치는 자리,
+/// 가짜 글. 한 곳만 다듬으면 **지운 직후와 다시 읽은 뒤가 달라진다.**
+///
+/// 화면에 보이는 글은 이것이 아니라 `deletedCommentText`다. 화면은
+/// `status == 'deleted'`만 보고 그 말을 쓴다. 이 글은 **이미 서버에 쌓여
+/// 있는 값**이므로 바꾸면 옛 댓글과 어긋난다.
+const String deletedCommentContent = '이 댓글은 삭제된 댓글입니다.';
+
 class Comment {
   final String id;
   final String authorId;

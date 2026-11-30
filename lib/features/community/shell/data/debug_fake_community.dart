@@ -183,6 +183,6 @@ List<Comment> fakeCommunityComments(String postId, {DateTime? now}) {
     c('3', '봄', '저는 하루 다섯 문장씩 하고 있어요.', likes: 1, ago: 1),
     // 지운 댓글. 세 화면 모두 이름·시간·단추를 숨기고 '지운 댓글이에요.'
     // 한 줄만 보여 줘야 한다(5차 403·404).
-    c('4', '민', '이 댓글은 삭제된 댓글입니다.', status: 'deleted', ago: 1),
+    c('4', '민', deletedCommentContent, status: 'deleted', ago: 1),
   ];
 }

@@ -111,7 +111,7 @@ mixin CommunityRepositoryComment {
           .doc(commentId)
           .update({
         'status': 'deleted',
-        'content': '이 댓글은 삭제된 댓글입니다.',
+        'content': deletedCommentContent,
         'updatedAt': DateTime.now().toIso8601String(),
       });
     } catch (e) {

@@ -145,7 +145,7 @@ extension CommunityProviderComment on CommunityProvider {
       if (index != -1) {
         final deletedComment = _currentPostComments[index].copyWith(
           status: 'deleted',
-          content: '이 댓글은 삭제된 댓글입니다.',
+          content: deletedCommentContent,
         );
         _currentPostComments = List.from(_currentPostComments)
           ..[index] = deletedComment;
