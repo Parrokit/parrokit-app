@@ -1,3 +1,4 @@
+import 'package:parrokit/core/content/json_list_prefs.dart';
 import 'dart:convert';
 import 'dart:math';
 
@@ -65,21 +66,13 @@ class PracticeReminder {
   }
 
   /// 알림에 띄우려고 적어 둔 문장.
-  static Future<List<String>> loadLines() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(linesKey);
-    if (raw == null) return const [];
-    try {
-      final decoded = jsonDecode(raw);
-      if (decoded is! List) return const [];
-      return [
-        for (final item in decoded)
-          if (item is String && item.trim().isNotEmpty) item,
-      ];
-    } catch (_) {
-      return const [];
-    }
-  }
+  static Future<List<String>> loadLines() =>
+      // 읽는 머리는 json_list_prefs.dart 한 곳에 있다(반복 115).
+      // 공백만 적힌 줄은 알림에 띄울 것이 없으므로 버린다.
+      loadJsonListFromPrefs(
+        linesKey,
+        (item) => item is String && item.trim().isNotEmpty ? item : null,
+      );
 
   static Future<void> saveLines(List<String> lines) async {
     final prefs = await SharedPreferences.getInstance();

@@ -12,6 +12,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parrokit/core/content/json_list_prefs.dart';
+import 'package:parrokit/core/content/practice_reminder.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// 낱개를 글자로 바꾼다. 숫자나 빈 글은 버린다.
@@ -61,6 +62,14 @@ void main() {
     expect(got, isEmpty);
   });
 
+  // 알림 줄은 **공백만 적힌 것도 버린다**(알림에 띄울 것이 없다). 저장소
+  // 셋과 다른 그 저장소만의 규칙이므로, 옮긴 뒤에도 남아 있는지 본다.
+  test('알림 줄은 공백만 적힌 것을 버린다', () async {
+    SharedPreferences.setMockInitialValues(
+        {PracticeReminder.linesKey: '["Hello","   ","",null,"Bye"]'});
+    expect(await PracticeReminder.loadLines(), ['Hello', 'Bye']);
+  });
+
   group('손으로 적어 둔 곳이 없다', () {
     String code(String path) => File(path)
         .readAsLinesSync()
@@ -86,20 +95,19 @@ void main() {
           .map((file) => file.path)
           .toList()
         ..sort();
-      // `practice_reminder.dart`도 **같은 머리**다(`const []`를 돌려주는 것만
-      // 다르다). 이 조각에 넣으면 파일 다섯이 되므로 다음 조각으로 적어
-      // 뒀다(refactor-notes.md). 새 자리가 더 생기면 여기서 잡힌다.
-      expect(owners, [
-        'lib/core/content/json_list_prefs.dart',
-        'lib/core/content/practice_reminder.dart',
-      ]);
+      // 반복 115에서 `practice_reminder.dart`까지 옮겼다. 이제 머리를 손으로
+      // 적은 자리는 **없다** — 담은 파일 하나뿐이다. 새 자리가 생기면 여기서
+      // 잡힌다.
+      expect(owners, ['lib/core/content/json_list_prefs.dart']);
     });
 
-    test('저장소 셋이 공용 머리를 쓴다', () {
+    test('저장소 넷이 공용 머리를 쓴다', () {
       for (final path in [
         'lib/core/content/my_sentence_store.dart',
         'lib/core/content/my_word_store.dart',
         'lib/core/content/practice_log.dart',
+        // 반복 115에서 더했다. 알림에 띄울 줄을 읽는다.
+        'lib/core/content/practice_reminder.dart',
       ]) {
         expect(code(path), contains('loadJsonListFromPrefs('), reason: path);
       }
