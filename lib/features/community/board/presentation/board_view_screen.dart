@@ -21,6 +21,7 @@ import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme
 import 'package:parrokit/features/community/shared/presentation/community_error_text.dart';
 import 'package:parrokit/features/community/shared/presentation/widgets/comment_options_sheet.dart';
 import 'package:parrokit/features/community/shared/presentation/widgets/post_options_sheet.dart';
+import 'package:parrokit/features/community/shared/presentation/widgets/post_action_taps.dart';
 import 'package:parrokit/features/community/shared/presentation/comment_input_text.dart';
 
 class BoardViewScreen extends StatefulWidget {
@@ -261,15 +262,7 @@ class _BoardViewScreenState extends State<BoardViewScreen> {
                           count: post.likeCount,
                           selected: liked,
                           accentColor: likeAccent,
-                          onTap: () {
-                            final user =
-                                context.read<UserProvider>().currentUser;
-                            if (user == null) {
-                              showToast(communityLoginRequiredText);
-                              return;
-                            }
-                            provider.toggleLike(widget.postId, user.id);
-                          },
+                          onTap: () => togglePostLike(context, widget.postId),
                         ),
                         const SizedBox(width: AppSpacing.md),
                         BoardActionTile(
@@ -279,15 +272,7 @@ class _BoardViewScreenState extends State<BoardViewScreen> {
                           label: '스크랩',
                           selected: scrapped,
                           accentColor: scrapAccent,
-                          onTap: () {
-                            final user =
-                                context.read<UserProvider>().currentUser;
-                            if (user == null) {
-                              showToast(communityLoginRequiredText);
-                              return;
-                            }
-                            provider.toggleScrap(widget.postId, user.id);
-                          },
+                          onTap: () => togglePostScrap(context, widget.postId),
                         ),
                       ],
                     ),

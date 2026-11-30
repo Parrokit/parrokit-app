@@ -16,6 +16,7 @@ import 'package:parrokit/core/shared/theme/app_radius.dart';
 import 'package:parrokit/features/community/shell/presentation/missing_post_view.dart';
 import 'package:parrokit/features/community/shared/presentation/widgets/comment_options_sheet.dart';
 import 'package:parrokit/features/community/shared/presentation/widgets/post_options_sheet.dart';
+import 'package:parrokit/features/community/shared/presentation/widgets/post_action_taps.dart';
 import 'package:parrokit/features/community/shared/presentation/comment_input_text.dart';
 import 'package:parrokit/features/community/shared/presentation/community_error_text.dart';
 import 'package:parrokit/features/community/shared/presentation/community_delete_text.dart';
@@ -450,15 +451,7 @@ class _QuestionViewScreenState extends State<QuestionViewScreen> {
                 active: isLiked,
                 // 로그아웃 상태면 빈 uid로 부르지 않고 안내한다(게시판과 같게).
                 // 예전에는 users//likes 경로가 되어 예외가 났다.
-                onPressed: () {
-                  if (currentUser == null) {
-                    showToast(communityLoginRequiredText);
-                    return;
-                  }
-                  context
-                      .read<CommunityProvider>()
-                      .toggleLike(question.id, currentUser.id);
-                },
+                onPressed: () => togglePostLike(context, question.id),
               ),
               _QuestionAction(
                 icon: isBookmarked
@@ -466,15 +459,7 @@ class _QuestionViewScreenState extends State<QuestionViewScreen> {
                     : Icons.bookmark_border_rounded,
                 label: '스크랩',
                 active: isBookmarked,
-                onPressed: () {
-                  if (currentUser == null) {
-                    showToast(communityLoginRequiredText);
-                    return;
-                  }
-                  context
-                      .read<CommunityProvider>()
-                      .toggleScrap(question.id, currentUser.id);
-                },
+                onPressed: () => togglePostScrap(context, question.id),
               ),
             ],
           ),

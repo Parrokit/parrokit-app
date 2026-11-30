@@ -23,6 +23,7 @@ import 'vote_screen.dart';
 import 'package:parrokit/core/shared/theme/app_tokens.dart';
 import 'package:parrokit/features/community/shared/presentation/widgets/comment_options_sheet.dart';
 import 'package:parrokit/features/community/shared/presentation/widgets/post_options_sheet.dart';
+import 'package:parrokit/features/community/shared/presentation/widgets/post_action_taps.dart';
 import 'package:parrokit/features/community/shared/presentation/comment_input_text.dart';
 import 'package:parrokit/features/community/shared/presentation/widgets/comment_reply_button.dart';
 import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
@@ -153,7 +154,10 @@ class _VoteViewScreenState extends State<VoteViewScreen> {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final provider = context.watch<CommunityProvider>();
-    final currentUser = context.watch<UserProvider>().currentUser;
+    // 사람이 바뀌면 이 화면을 다시 그려야 한다 - 댓글 줄이 **지금** 이름과
+    // 사진을 보여 주기 때문이다(6차 반복 80). 값은 여기서 쓰지 않지만 이
+    // watch를 지우면 그 고침이 조용히 풀린다(반복 97에 하마터면 지웠다).
+    context.watch<UserProvider>();
     final voteItem =
         provider.posts.where((p) => p.id == widget.voteId).firstOrNull;
 
@@ -212,20 +216,10 @@ class _VoteViewScreenState extends State<VoteViewScreen> {
                       enablePostActions: true,
                       isPostLiked: provider.isCurrentPostLiked,
                       isPostScrapped: provider.isCurrentPostScrapped,
-                      onTogglePostLike: () {
-                        if (currentUser == null) {
-                          showToast(communityLoginRequiredText);
-                          return;
-                        }
-                        provider.toggleLike(voteItem.id, currentUser.id);
-                      },
-                      onTogglePostScrap: () {
-                        if (currentUser == null) {
-                          showToast(communityLoginRequiredText);
-                          return;
-                        }
-                        provider.toggleScrap(voteItem.id, currentUser.id);
-                      },
+                      onTogglePostLike: () =>
+                          togglePostLike(context, voteItem.id),
+                      onTogglePostScrap: () =>
+                          togglePostScrap(context, voteItem.id),
                       onMorePressed: () => _showVoteOptionsSheet(voteItem),
                       onSelect: (idx) async {
                         final user = context.read<UserProvider>().currentUser;
@@ -514,6 +508,7 @@ class _VoteViewScreenState extends State<VoteViewScreen> {
   /// 투표 옵션. 게시판·질문과 **같은 시트**를 쓴다(6차 반복 94).
   Future<void> _showVoteOptionsSheet(Post vote) =>
       showPostOptionsSheet(context: context, post: vote, kind: '투표');
+
   Widget _buildStickyReplyBar() {
     final colorScheme = Theme.of(context).colorScheme;
     final provider = context.watch<CommunityProvider>();
