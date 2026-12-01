@@ -1,3 +1,4 @@
+import 'package:parrokit/core/shared/utils/remote_call_timeout.dart';
 import 'package:parrokit/features/content-studio/tts/domain/validators/tts_validator.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -92,7 +93,12 @@ class TtsProvider extends ChangeNotifier {
   bool get voicesFailed => _voicesFailed;
 
   /// 이보다 오래 걸리면 못 가져온 것으로 본다.
-  static const voicesTimeout = Duration(seconds: 15);
+  ///
+  /// 공용 값에서 꺼낸다(정리 잡 반복 129). 전에는 15초를 손으로 적어 뒀는데,
+  /// **목소리 목록(5차 395)이 바로 `remote_call_timeout.dart`를 만들게 한 세
+  /// 결함 중 하나**다. 공용 값을 다듬으면(8초 → 15초가 그랬다) 여기만 옛
+  /// 값으로 남는다.
+  static const voicesTimeout = shortCallTimeout;
 
   /// 현재 스크립트 기준 예상 소모 패롯.
   int get estimatedCost => _calculateCoinCost(_text.length);
