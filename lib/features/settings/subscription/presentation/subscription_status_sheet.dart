@@ -3,6 +3,7 @@
 // 지금 단계, 다음 결제일, 이번 달 남은 패롯, 서버 백업을 보여 주고
 // 스토어 구독 화면과 구매 복원으로 간다. 값은 모두 서버가 정한 것을 읽는다.
 
+import 'package:parrokit/core/shared/utils/format_bytes.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:parrokit/core/shared/theme/app_radius.dart';
@@ -28,18 +29,6 @@ Future<void> showSubscriptionStatusSheet(
       onUpgrade: onUpgrade,
     ),
   );
-}
-
-String formatStorageBytes(int bytes) {
-  if (bytes <= 0) return '0 B';
-  const units = ['B', 'KB', 'MB', 'GB'];
-  var value = bytes.toDouble();
-  var unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit++;
-  }
-  return '${value.toStringAsFixed(value >= 10 || unit == 0 ? 0 : 1)} ${units[unit]}';
 }
 
 class SubscriptionStatusSheet extends StatelessWidget {
@@ -122,7 +111,7 @@ class SubscriptionStatusSheet extends StatelessWidget {
             _MeterRow(
               title: subscriptionStorageRowTitle,
               valueText:
-                  '${formatStorageBytes(usedStorage)} / ${formatStorageBytes(quota)}',
+                  '${formatBytes(usedStorage)} / ${formatBytes(quota)}',
               progress: quota == 0 ? 0 : usedStorage / quota,
               rowKey: const ValueKey('status-storage'),
             ),

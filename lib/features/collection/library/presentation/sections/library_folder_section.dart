@@ -1,3 +1,4 @@
+import 'package:parrokit/core/shared/utils/format_bytes.dart';
 import 'package:parrokit/core/shared/widgets/storage_usage_card.dart';
 import 'package:parrokit/features/collection/shared/drive_disconnect.dart';
 // ============================================================================
@@ -58,18 +59,6 @@ class _LibraryFolderSectionState extends State<LibraryFolderSection> {
   void _toggleStorageSummary() =>
       setState(() => _isStorageSummaryExpanded = !_isStorageSummaryExpanded);
 
-  String _formatBytes(int bytes) {
-    if (bytes <= 0) return '0 B';
-    const units = ['B', 'KB', 'MB', 'GB'];
-    var value = bytes.toDouble();
-    var unitIndex = 0;
-    while (value >= 1024 && unitIndex < units.length - 1) {
-      value /= 1024;
-      unitIndex++;
-    }
-    return '${value.toStringAsFixed(value >= 10 || unitIndex == 0 ? 0 : 1)} ${units[unitIndex]}';
-  }
-
   Widget _buildServerStorageProgress(BuildContext context) {
     final clipProvider = context.watch<ClipProvider>();
     final cs = Theme.of(context).colorScheme;
@@ -114,8 +103,8 @@ class _LibraryFolderSectionState extends State<LibraryFolderSection> {
                 ),
                 Text(
                   total == 0
-                      ? _formatBytes(used)
-                      : '${_formatBytes(used)} / ${_formatBytes(total)}',
+                      ? formatBytes(used)
+                      : '${formatBytes(used)} / ${formatBytes(total)}',
                   style: Theme.of(context).textTheme.labelMedium?.copyWith(
                         color: cs.onSurfaceVariant,
                         fontWeight: FontWeight.w600,
@@ -230,7 +219,7 @@ class _LibraryFolderSectionState extends State<LibraryFolderSection> {
         context,
         icon: Icons.phone_android_rounded,
         title: '이 기기 저장 용량',
-        usageText: _formatBytes(clipProvider.localStorageUsedBytes),
+        usageText: formatBytes(clipProvider.localStorageUsedBytes),
         subtitle: '인터넷이 없어도 바로 열 수 있게 이 기기에 남아 있는 파일이에요.',
         color: Theme.of(context).colorScheme.tertiary,
       ),
@@ -330,18 +319,18 @@ class _LibraryFolderSectionState extends State<LibraryFolderSection> {
               children: [
                 storageLegendChip(
                   context,
-                  label: 'Parrokit ${_formatBytes(parrokitUsed)}',
+                  label: 'Parrokit ${formatBytes(parrokitUsed)}',
                   color: cs.primary,
                 ),
                 storageLegendChip(
                   context,
-                  label: '기타 파일 ${_formatBytes(otherUsed)}',
+                  label: '기타 파일 ${formatBytes(otherUsed)}',
                   color: cs.surfaceContainerHigh,
                 ),
                 if (hasQuota)
                   storageLegendChip(
                     context,
-                    label: '남은 공간 ${_formatBytes(remaining)}',
+                    label: '남은 공간 ${formatBytes(remaining)}',
                     color: cs.surfaceContainerHighest,
                   ),
               ],
