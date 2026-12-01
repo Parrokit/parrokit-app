@@ -76,6 +76,21 @@ void main() {
     });
   });
 
+  // 댓글을 읽을 때 글쓴이 id로 **지금 닉네임**을 붙인다(닉네임을 바꾼 뒤에도
+  // 옛 댓글에 새 이름이 보이게). 글쓴이 칸을 다른 이름으로 읽으면 id가 비어
+  // **저장할 때의 옛 이름**이 그대로 뜬다. 이 자리는 아무 테스트도 안 봐서
+  // 읽는 칸을 바꿔도 통과했다(정리 잡 반복 158).
+  test('글쓴이 id로 지금 닉네임을 붙인다', () async {
+    await seedPost();
+    await firestore.collection('users').doc('user_1').set({'displayName': '새이름'});
+    await repository.addComment(
+        'post_1', buildComment().copyWith(authorNickname: '옛이름'));
+
+    final comments = await repository.getComments('post_1');
+
+    expect(comments.single.authorNickname, '새이름');
+  });
+
   group('deleteComment', () {
     test('지우지 않고 삭제된 댓글로 표시한다', () async {
       await seedPost();

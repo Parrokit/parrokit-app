@@ -17,7 +17,7 @@ mixin CommunityRepositoryComment {
       final authorIds = <String>{};
       for (final doc in docs) {
         final data = doc.data();
-        final authorId = data['authorId'] as String?;
+        final authorId = data[authorIdField] as String?;
         if (authorId != null) {
           authorIds.add(authorId);
         }
@@ -28,7 +28,7 @@ mixin CommunityRepositoryComment {
       return docs.map((doc) {
         final data = doc.data();
         data['id'] = doc.id;
-        final authorId = data['authorId'] as String?;
+        final authorId = data[authorIdField] as String?;
         if (authorId != null && nicknames.containsKey(authorId)) {
           data['authorNickname'] = nicknames[authorId];
         }

@@ -17,6 +17,17 @@ import 'package:parrokit/data/models/vote_option.dart';
 /// (`community_notification_model.dart`). 둘을 섞지 않는다.
 const String postTypeField = 'postType';
 
+/// 글·댓글을 쓴 사람(정리 잡 반복 158).
+///
+/// **보안 규칙이 이 이름으로 막는다** - 글·댓글을 만들 때
+/// `request.resource.data.authorId == request.auth.uid`, 고치고 지울 때
+/// `resource.data.authorId == request.auth.uid`. 앱이 다른 이름으로 쓰면 **글쓰기
+/// 자체가 막힌다.** 활동의 '내가 쓴 글·댓글'도 이 칸으로 거른다.
+///
+/// 공개 문장 문서에도 같은 이름의 칸이 있지만 **다른 문서**라 여기 값과 묶지
+/// 않는다(`sentence_cloud_store.dart`).
+const String authorIdField = 'authorId';
+
 /// 게시판 종류 값 셋(정리 잡 반복 145).
 ///
 /// `postTypeField`에 들어가는 값이고, **조회에도 그대로 들어간다**
@@ -179,7 +190,7 @@ class Post {
       tags:
           (json['tags'] as List<dynamic>?)?.map((e) => e.toString()).toList() ??
               [],
-      authorId: json['authorId'] as String? ?? '',
+      authorId: json[authorIdField] as String? ?? '',
       authorNickname: json['authorNickname'] as String? ?? '',
       authorAvatarUrl: json['authorAvatarUrl'] as String?,
       snippet: json['snippet'] as String? ?? '',
@@ -221,7 +232,7 @@ class Post {
       'title': title,
       'content': content,
       'tags': tags,
-      'authorId': authorId,
+      authorIdField: authorId,
       'authorNickname': authorNickname,
       'authorAvatarUrl': authorAvatarUrl,
       'snippet': snippet,

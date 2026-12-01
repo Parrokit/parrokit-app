@@ -85,7 +85,7 @@ mixin CommunityRepositoryPost {
       final authorIds = <String>{};
       for (final doc in docs) {
         final data = doc.data() as Map<String, dynamic>;
-        final authorId = data['authorId'] as String?;
+        final authorId = data[authorIdField] as String?;
         if (authorId != null) {
           authorIds.add(authorId);
         }
@@ -96,7 +96,7 @@ mixin CommunityRepositoryPost {
       final posts = docs.map((doc) {
         final data = doc.data() as Map<String, dynamic>;
         data['id'] = doc.id;
-        final authorId = data['authorId'] as String?;
+        final authorId = data[authorIdField] as String?;
         if (authorId != null && nicknames.containsKey(authorId)) {
           data['authorNickname'] = nicknames[authorId];
         }

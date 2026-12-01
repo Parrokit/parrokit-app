@@ -93,7 +93,7 @@ class Comment {
   factory Comment.fromJson(Map<String, dynamic> json) {
     return Comment(
       id: json['id'] as String? ?? '',
-      authorId: json['authorId'] as String? ?? '',
+      authorId: json[authorIdField] as String? ?? '',
       authorNickname: json['authorNickname'] as String? ?? '',
       authorAvatarUrl: json['authorAvatarUrl'] as String?,
       content: json['content'] as String? ?? '',
@@ -120,7 +120,7 @@ class Comment {
   Map<String, dynamic> toJson() {
     return {
       'id': id,
-      'authorId': authorId,
+      authorIdField: authorId,
       'authorNickname': authorNickname,
       'authorAvatarUrl': authorAvatarUrl,
       'content': content,

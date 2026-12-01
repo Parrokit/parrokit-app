@@ -78,7 +78,7 @@ class ActivityRepositoryImpl implements ActivityRepository {
         } else {
           final query = _firestore
               .collection('posts')
-              .where('authorId', isEqualTo: userId)
+              .where(authorIdField, isEqualTo: userId)
               .where(postTypeField, isEqualTo: boardType)
               .orderBy('createdAt', descending: true)
               .limit(limit);
@@ -118,7 +118,7 @@ class ActivityRepositoryImpl implements ActivityRepository {
           activityType == 'commented_reply') {
         final query = _firestore
             .collectionGroup(commentsCollection)
-            .where('authorId', isEqualTo: userId)
+            .where(authorIdField, isEqualTo: userId)
             .where(postTypeField, isEqualTo: boardType)
             .orderBy('createdAt', descending: true)
             .limit(limit);
@@ -383,7 +383,7 @@ class ActivityRepositoryImpl implements ActivityRepository {
   }) async {
     final snapshot = await _firestore
         .collection('posts')
-        .where('authorId', isEqualTo: userId)
+        .where(authorIdField, isEqualTo: userId)
         .where(postTypeField, isEqualTo: boardType)
         .get();
 

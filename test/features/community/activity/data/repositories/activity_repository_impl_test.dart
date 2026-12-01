@@ -12,6 +12,22 @@ void main() {
       repository = ActivityRepositoryImpl(firestore: firestore);
     });
 
+    // 게시판·질문의 '내가 쓴 글'은 `posts`를 **글쓴이 칸으로** 거른다. 투표·
+    // 댓글 갈래만 시험하고 이 갈래는 결과를 안 봐서, 거르는 칸을 바꿔도
+    // 통과했다(정리 잡 반복 158에서 변이가 살아남아 알았다).
+    test('board/written은 내가 쓴 글만 가져온다', () async {
+      await _seedPost(firestore, postId: 'mine', postType: 'board', authorId: 'u1');
+      await _seedPost(firestore, postId: 'theirs', postType: 'board', authorId: 'u2');
+
+      final page = await repository.getActivities(
+        userId: 'u1',
+        boardType: 'board',
+        activityType: 'written',
+      );
+
+      expect(page.items.map((item) => item.id), ['mine']);
+    });
+
     test('vote/written은 작성글이 아닌 참여한 투표를 조회한다', () async {
       await _seedPost(firestore, postId: 'vote_1', postType: 'vote');
       await _seedPost(firestore, postId: 'vote_2', postType: 'vote');
