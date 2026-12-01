@@ -1,7 +1,7 @@
 import 'dart:math' as math;
-import 'dart:ui' as ui;
-import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
+
+import 'parrot_frames.dart';
 
 import 'package:parrokit/core/shared/theme/app_tokens.dart';
 import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
@@ -22,7 +22,7 @@ class _NestPreviewState extends State<NestPreview>
   late final happy = AnimationController(
       vsync: this, duration: const Duration(milliseconds: 1800));
   int meals = 0;
-  ui.Image? sprite;
+  ParrotFrames? sprite;
   bool foreground = true;
   bool reducedMotion = false;
   bool visible = true;
@@ -35,24 +35,13 @@ class _NestPreviewState extends State<NestPreview>
   }
 
   Future<void> loadSprite() async {
-    try {
-      final bytes = await rootBundle
-          .load('assets/characters/nest_parrot/blink-v3-sheet.png');
-      final codec = await ui.instantiateImageCodec(
-          bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes));
-      try {
-        final frame = await codec.getNextFrame();
-        if (!mounted) {
-          frame.image.dispose();
-          return;
-        }
-        setState(() => sprite = frame.image);
-      } finally {
-        codec.dispose();
-      }
-    } catch (_) {
-      // 파일을 읽지 못하면 앵무새 없이 둥지만 그린다.
+    final loaded = await ParrotFrames.load();
+    if (loaded == null) return;
+    if (!mounted) {
+      loaded.dispose();
+      return;
     }
+    setState(() => sprite = loaded);
   }
 
   @override
@@ -222,7 +211,7 @@ class NestScenePainter extends CustomPainter {
       required this.groundOuter,
       required this.groundInner,
       this.sprite});
-  final ui.Image? sprite;
+  final ParrotFrames? sprite;
   final double phase;
   final double joy;
   final int meals;
@@ -309,35 +298,25 @@ class NestScenePainter extends CustomPainter {
                   i.isEven ? const Color(0xFFE9BCB2) : const Color(0xFFDED3A0));
       }
     }
-    // 겹겹이 엮인 작은 둥지.
-    oval(const Rect.fromLTWH(-68, 194, 136, 35), const Color(0xFFB99B7F));
-    oval(const Rect.fromLTWH(-62, 191, 124, 22), const Color(0xFFD6BE9F));
-    oval(const Rect.fromLTWH(-46, 193, 92, 15), const Color(0xFFA68A71));
-    for (var i = 0; i < 8; i++) {
-      final x = -55.0 + i * 14;
-      line(Offset(x, 213 + i % 2 * 4), Offset(x + 24, 208),
-          const Color(0xFFDECAAF), 2);
-    }
+    // 둥지는 뺐다(사용자 요청 2026-12-01). 앵무새는 위의 바닥 그림자 위에
+    // 바로 선다.
     canvas.save();
     final bounce =
         joy > 0 ? math.sin(joy * math.pi * 4).abs() * (1 - joy) * 13 : 0.0;
     canvas.translate(0, -bounce);
     final sheet = sprite;
     if (sheet != null) {
-      // 몸은 고정하고 눈만 짧게 깜빡인다.
-      final t = ((phase * 12000) % 4240).floor();
-      const ends = [3000, 3070, 3170, 3240, 4240];
-      final step = ends.indexWhere((end) => t < end);
-      final index = const [0, 1, 2, 1, 0][step];
-      final cellWidth = sheet.width / 3;
-      final cellHeight = sheet.height.toDouble();
-      final fitted = applyBoxFit(
-          BoxFit.contain, Size(cellWidth, cellHeight), const Size(216, 216));
+      // GIF 안에 눈 깜빡임이 들어 있어 흐른 시간에 맞는 칸만 고른다.
+      final image = sheet.frameAt(phase * 12000);
+      final source = Size(image.width.toDouble(), image.height.toDouble());
+      final fitted = applyBoxFit(BoxFit.contain, source, const Size(216, 216));
+      // 둥지가 빠져서 발 아래가 비었다. 그만큼 내려 바닥 그림자에 닿게 한다
+      // (2026-12-01, 12 → 28).
       final destination = Alignment.bottomCenter.inscribe(
-          fitted.destination, const Rect.fromLTWH(-108, 12, 216, 216));
+          fitted.destination, const Rect.fromLTWH(-108, 28, 216, 216));
       canvas.drawImageRect(
-        sheet,
-        Rect.fromLTWH(index * cellWidth, 0, cellWidth, cellHeight),
+        image,
+        Rect.fromLTWH(0, 0, source.width, source.height),
         destination,
         Paint()..filterQuality = FilterQuality.medium,
       );

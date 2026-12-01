@@ -116,7 +116,8 @@ void main() {
     await finishPhrase(tester);
     expect(currentPhrase('How was your day?'), findsOneWidget);
     expect(find.byKey(complete), findsNothing);
-    expect(find.text('0 / 15 XP'), findsOneWidget);
+    // 숫자는 막대를 누르면 뜨는 말풍선 글이다(2026-12-02).
+    expect(find.byTooltip('0 / 15 XP'), findsOneWidget);
     expect(
         (await SharedPreferences.getInstance())
             .getInt('parrokit.speaking.xp.v1.guest'),
@@ -137,7 +138,8 @@ void main() {
     await tester.ensureVisible(find.byKey(microphone));
     await tester.tap(find.byKey(microphone));
     await tester.pump();
-    expect(find.text('0 / 15 XP'), findsOneWidget);
+    // 숫자는 막대를 누르면 뜨는 말풍선 글이다(2026-12-02).
+    expect(find.byTooltip('0 / 15 XP'), findsOneWidget);
     await tester.ensureVisible(find.byKey(complete));
     await tester.tap(find.byKey(complete));
     await tester.pump();

@@ -1,9 +1,7 @@
 import 'package:parrokit/core/shared/utils/action_failed_text.dart';
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:parrokit/core/shared/utils/audio_focus.dart';
@@ -26,11 +24,14 @@ import 'package:parrokit/features/collection/shell/presentation/widgets/sentence
 import 'add_sentence_screen.dart';
 import 'package:parrokit/core/shared/theme/app_tokens.dart';
 import 'nest_preview.dart';
+import 'parrot_frames.dart';
 import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
 import 'package:parrokit/core/shared/theme/app_radius.dart';
 import 'package:parrokit/core/shared/widgets/app_bottom_sheet.dart';
 import 'package:parrokit/core/content/speaking_xp.dart';
 import 'package:parrokit/core/content/parrot_xp_day.dart';
+import 'package:parrokit/features/home/dashboard/presentation/widgets/xp_progress_bar.dart';
+import 'package:parrokit/features/home/dashboard/presentation/widgets/level_badge.dart';
 
 enum _SpeakingMode { automatic, repeat }
 
@@ -81,7 +82,7 @@ class _StagePreviewScreenState extends State<StagePreviewScreen>
     ..addListener(onBubbleTick);
   late final birdAnimation =
       AnimationController(vsync: this, duration: const Duration(seconds: 12));
-  ui.Image? nestSprite;
+  ParrotFrames? nestSprite;
   _SpeakingMode mode = _SpeakingMode.automatic;
   bool paused = false;
 
@@ -505,22 +506,13 @@ class _StagePreviewScreenState extends State<StagePreviewScreen>
   }
 
   Future<void> loadSprite() async {
-    try {
-      final bytes = await rootBundle
-          .load('assets/characters/nest_parrot/blink-v3-sheet.png');
-      final codec = await ui.instantiateImageCodec(
-          bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes));
-      try {
-        final frame = await codec.getNextFrame();
-        if (!mounted) {
-          frame.image.dispose();
-          return;
-        }
-        setState(() => nestSprite = frame.image);
-      } finally {
-        codec.dispose();
-      }
-    } catch (_) {/* 파일이 없으면 앵무새 없이 배경만 그린다. */}
+    final loaded = await ParrotFrames.load();
+    if (loaded == null) return; // 파일이 없으면 앵무새 없이 배경만 그린다.
+    if (!mounted) {
+      loaded.dispose();
+      return;
+    }
+    setState(() => nestSprite = loaded);
   }
 
   @override
@@ -900,7 +892,6 @@ class _StagePreviewScreenState extends State<StagePreviewScreen>
   @override
   Widget build(BuildContext context) {
     final palette = HomeTokens.of(context);
-    final muted = palette.muted;
     final accent = palette.primary;
     final content =
         Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -919,9 +910,8 @@ class _StagePreviewScreenState extends State<StagePreviewScreen>
                       overflow: TextOverflow.ellipsis,
                       style: context.texts.titleLarge
                           .copyWith(color: palette.ink))),
-              Text('Lv.$level',
-                  style: context.texts.titleMedium
-                      .copyWith(color: palette.primary)),
+              // 레벨 배지(2026-12-02, level_badge.dart).
+              LevelBadge(level: level, color: palette.primary),
               const SizedBox(width: 6),
               Semantics(
                   label: '도움말',
@@ -937,21 +927,16 @@ class _StagePreviewScreenState extends State<StagePreviewScreen>
                               size: 22, color: palette.muted)))),
             ]),
             const SizedBox(height: 10),
-            ClipRRect(
-                borderRadius: BorderRadius.circular(6),
-                child: LinearProgressIndicator(
-                    value: xpInLevelOf(totalXp) / xpForLevel(level),
-                    minHeight: 5,
-                    color: palette.primary,
-                    backgroundColor: palette.surfaceAlt)),
-            const SizedBox(height: 6),
-            Align(
-                alignment: Alignment.centerRight,
-                child: Text(
-                    xpReady
-                        ? '${xpInLevelOf(totalXp)} / ${xpForLevel(level)} XP'
-                        : 'XP 불러오는 중…',
-                    style: context.texts.labelSmall.copyWith(color: muted))),
+            // 막대는 따로 그린다(xp_progress_bar.dart, 2026-12-01).
+            // 숫자는 막대를 누르면 작게 뜬다(2026-12-02). 전에는 막대 아래에
+            // 늘 적혀 있었다.
+            XpProgressBar(
+                value: xpInLevelOf(totalXp) / xpForLevel(level),
+                color: palette.primary,
+                track: palette.surfaceAlt,
+                label: xpReady
+                    ? '${xpInLevelOf(totalXp)} / ${xpForLevel(level)} XP'
+                    : 'XP 불러오는 중…'),
           ])),
       Container(
           // 아래 아이콘 줄을 무대 밖 글자 달린 줄로 옮겨서 무대가 낮다(4차).
@@ -1609,7 +1594,7 @@ class _GrowthPainter extends CustomPainter {
       required this.groundInner,
       this.typedFraction});
   final double birdPhase;
-  final ui.Image? sprite;
+  final ParrotFrames? sprite;
   final double phase;
   final String phrase;
   final bool animate;
@@ -1622,8 +1607,8 @@ class _GrowthPainter extends CustomPainter {
   final double? typedFraction;
 
   // CustomPainter에는 BuildContext가 없어서 스케일 상수를 직접 쓴다.
-  static final _speechStyle =
-      AppTextScale.labelMedium.copyWith(color: const Color(0xFF253C34));
+  static final _speechStyle = AppTextScale.labelMedium
+      .copyWith(color: const Color(0xFF1F2A44), height: 1.35);
 
   /// 말풍선에 보여 줄 수 있는 줄 수. 문장을 200자까지 쓸 수 있게 하면서
   /// 긴 문장이 무대를 다 덮었다(5차 324). 넘치면 '…'로 줄이고, 말풍선을
@@ -1677,18 +1662,35 @@ class _GrowthPainter extends CustomPainter {
           ? 1.0
           : math.min(((phase - 0.08) / 0.05).clamp(0.0, 1.0),
               ((0.88 - phase) / 0.06).clamp(0.0, 1.0));
-      canvas.saveLayer(bubble.inflate(10),
+      // 말풍선(사용자 요청 2026-12-01: "이쁘게"). 흰 바탕에 둥근 모서리,
+      // 앵무새 쪽으로 휘어 내려오는 꼬리를 **한 몸**으로 그려서 그림자와
+      // 테두리가 이어진다. 전에는 옅은 노란 네모에 삼각형을 따로 붙였다.
+      canvas.saveLayer(bubble.inflate(20),
           Paint()..color = Colors.white.withValues(alpha: opacity));
-      paint.color = const Color(0xFFFFFBE3);
-      canvas.drawRRect(
-          RRect.fromRectAndRadius(bubble, const Radius.circular(AppRadius.md)),
-          paint);
-      final tail = Path()
-        ..moveTo(bubble.center.dx - 5, bubble.bottom - 1)
-        ..lineTo(bubble.center.dx + 1, bubble.bottom + 6)
-        ..lineTo(bubble.center.dx + 7, bubble.bottom - 1)
-        ..close();
-      canvas.drawPath(tail, paint);
+      final tailX = bubble.center.dx;
+      final shape = Path.combine(
+        PathOperation.union,
+        Path()
+          ..addRRect(
+              RRect.fromRectAndRadius(bubble, const Radius.circular(16))),
+        Path()
+          ..moveTo(tailX - 10, bubble.bottom - 2)
+          ..quadraticBezierTo(
+              tailX - 3, bubble.bottom + 2, tailX - 1, bubble.bottom + 11)
+          ..quadraticBezierTo(
+              tailX + 4, bubble.bottom + 3, tailX + 12, bubble.bottom - 2)
+          ..close(),
+      );
+      canvas.drawShadow(shape, const Color(0x55223355), 6, false);
+      paint.color = Colors.white;
+      canvas.drawPath(shape, paint);
+      canvas.drawPath(
+          shape,
+          Paint()
+            ..isAntiAlias = true
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1
+            ..color = const Color(0xFFE2E8F3));
       speech.paint(canvas, Offset(bubble.left + 12, bubble.top + 8));
       canvas.restore();
       fullSpeech.dispose();
