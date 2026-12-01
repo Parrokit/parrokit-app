@@ -107,6 +107,22 @@ void main() {
     });
   });
 
+  // 커뮤니티 메뉴의 `boardType`은 경로로 넘어가 활동 목록의 **조회**에
+  // 들어간다(반복 146). 같은 글자를 쓰는 `colorKey`는 **색 고르는 열쇠**라
+  // 묶지 않는다 - 서버 값과 색이 한 줄로 엮이면 안 된다.
+  test('메뉴의 게시판 종류는 공용 값을 쓰고, 색 열쇠는 따로다', () {
+    final factory = code(
+        'lib/features/community/menu/data/factories/community_menu_section_factory.dart');
+    expect(RegExp(r"boardType: '(board|vote|question)'").hasMatch(factory),
+        isFalse,
+        reason: 'boardPostType·votePostType·questionPostType을 쓴다');
+    for (final value in ['boardPostType', 'votePostType', 'questionPostType']) {
+      expect(factory, contains('boardType: $value'), reason: value);
+    }
+    // 색 열쇠는 공용 값을 끌어다 쓰지 않는다.
+    expect(RegExp(r'colorKey: \w+PostType').hasMatch(factory), isFalse);
+  });
+
   // 래칫. **수는 내려가기만 한다.**
   //
   // 아직 서른 파일 가까이가 이 값을 손으로 적어서 `lib/` 전체 가드를 걸 수
@@ -115,7 +131,7 @@ void main() {
   //
   // 줄였으면 이 수도 함께 줄인다. 올리는 것은 안 된다.
   test('손으로 적은 자리가 늘지 않는다', () {
-    const budget = 122;
+    const budget = 105; // 반복 145: 122 → 반복 146: 105
     final pattern = RegExp(r"'(board|vote|question)'");
     var found = 0;
     final where = <String, int>{};
