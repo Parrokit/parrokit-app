@@ -12,6 +12,8 @@ import 'dart:io';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parrokit/features/community/shell/data/community_collections.dart';
+import 'package:parrokit/data/models/post.dart';
+import 'package:parrokit/features/community/activity/data/repositories/activity_repository_impl.dart';
 import 'package:parrokit/features/community/shell/data/repositories/community_repository.dart';
 
 void main() {
@@ -39,6 +41,10 @@ void main() {
           .collection(likesCollection)
           .get();
       expect(written.docs.map((d) => d.id), ['p1']);
+      // 활동 목록이 **이 칸으로 줄을 세운다**(`orderBy('createdAt')`).
+      // Firestore의 줄 세우기는 그 칸이 없는 문서를 건너뛴다 - 빠지면 그
+      // 줄이 조용히 사라진다(반복 140의 `votedAt`과 같은 꼴, 정리 잡 반복 163).
+      expect(written.docs.single.data().containsKey('createdAt'), isTrue);
     });
 
     test('스크랩도 같은 자리에 담긴다', () async {
@@ -51,7 +57,42 @@ void main() {
           .collection(scrapsCollection)
           .get();
       expect(written.docs.map((d) => d.id), ['p1']);
+      // 활동 목록이 **이 칸으로 줄을 세운다**(`orderBy('createdAt')`).
+      // Firestore의 줄 세우기는 그 칸이 없는 문서를 건너뛴다 - 빠지면 그
+      // 줄이 조용히 사라진다(반복 140의 `votedAt`과 같은 꼴, 정리 잡 반복 163).
+      expect(written.docs.single.data().containsKey('createdAt'), isTrue);
     });
+  });
+
+  // 위 셋은 **쓴 자리**를 본다. 여기서는 한 바퀴 돈다 - 공감을 누르고, 활동
+  // 목록(`orderBy('createdAt')`)에서 그 글이 실제로 나오는지(정리 잡 반복 163).
+  //
+  // **한계**: `fake_cloud_firestore`의 줄 세우기는 그 칸이 없는 문서를 **안
+  // 건너뛴다**(진짜 Firestore는 건너뛴다). 그래서 줄 칸이 빠진 것은 이 검사가
+  // 아니라 위 '쓴 자리' 검사가 잡는다. 이 검사는 이름·글 찾기·종류 거르기가
+  // 한 줄로 이어지는지를 묶는다.
+  test('공감한 글이 활동 목록에 실제로 나온다', () async {
+    final firestore = FakeFirebaseFirestore();
+    await firestore.collection('posts').doc('p1').set(Post(
+          id: 'p1',
+          postType: boardPostType,
+          category: '자유',
+          title: '제목',
+          content: '내용',
+          snippet: '내용',
+          authorId: 'u2',
+          authorNickname: '남',
+          createdAt: DateTime(2026, 1, 1),
+        ).toJson());
+
+    await CommunityRepository(firestore: firestore).toggleLike('p1', 'u1', true);
+    final page = await ActivityRepositoryImpl(firestore: firestore).getActivities(
+      userId: 'u1',
+      boardType: boardPostType,
+      activityType: 'liked',
+    );
+
+    expect(page.items.map((item) => item.sourcePostId), ['p1']);
   });
 
   // 댓글 공감도 같은 꼴이다(정리 잡 반복 139). 쓰는 쪽은 댓글 저장소,
@@ -89,6 +130,10 @@ void main() {
       final data = written.docs.single.data();
       expect(data['postId'], 'p1');
       expect(data['commentId'], 'c1');
+      // 활동 목록이 **이 칸으로 줄을 세운다**(`orderBy('createdAt')`).
+      // Firestore의 줄 세우기는 그 칸이 없는 문서를 건너뛴다 - 빠지면 그
+      // 줄이 조용히 사라진다(반복 140의 `votedAt`과 같은 꼴, 정리 잡 반복 163).
+      expect(data.containsKey('createdAt'), isTrue);
     });
 
     // 활동 목록은 공감한 댓글을 보여 주려고 **글 문서 아래**에서 댓글을 다시
