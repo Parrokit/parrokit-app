@@ -32,7 +32,6 @@ import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme
 import 'package:parrokit/core/shared/widgets/app_empty_state.dart';
 import 'package:parrokit/core/state/provider/user_provider.dart';
 import 'package:parrokit/features/collection/library/presentation/widgets/swipe_action_tile.dart';
-import 'package:parrokit/features/collection/shared/collection_tokens.dart';
 import 'package:parrokit/core/shared/widgets/app_bottom_sheet.dart';
 import 'package:parrokit/core/app/config/app_config.dart';
 import 'package:parrokit/core/shared/widgets/reward_celebration.dart';
@@ -208,11 +207,6 @@ class _WordCollectionPreviewState extends State<WordCollectionPreview> {
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 140),
             sliver: SliverList(
                 delegate: SliverChildListDelegate([
-              if (due.isNotEmpty) ...[
-                _ReviewSummary(
-                    count: due.length, onStart: () => startReview(due)),
-                const SizedBox(height: 22),
-              ],
               Row(children: [
                 Text('내 단어', style: context.texts.titleLarge),
                 const SizedBox(width: 6),
@@ -314,45 +308,6 @@ String wordAddResultText(WordAddResult result) => switch (result) {
 void showWordAddResult(BuildContext context, WordAddResult result) {
   ScaffoldMessenger.of(context)
       .showSnackBar(SnackBar(content: Text(wordAddResultText(result))));
-}
-
-class _ReviewSummary extends StatelessWidget {
-  const _ReviewSummary({required this.count, required this.onStart});
-
-  final int count;
-  final VoidCallback onStart;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(18, 14, 14, 14),
-      decoration: BoxDecoration(
-        color: context.collectionTokens.cream,
-        borderRadius: BorderRadius.circular(AppRadius.xl),
-      ),
-      child: Row(children: [
-        Icon(Icons.bolt_rounded, color: context.collectionTokens.creamInk),
-        const SizedBox(width: 10),
-        Expanded(
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('오늘 다시 볼 단어 $count개', style: context.texts.titleMedium),
-            const SizedBox(height: 2),
-            // 복습 창에는 말하기가 없다. 실제로 하는 일(뜻 떠올리고 알았는지 고르기)대로(5차).
-            Text('뜻을 떠올려 보고 알았는지 골라요',
-                style: context.texts.bodySmall
-                    .copyWith(color: colors.onSurfaceVariant)),
-          ]),
-        ),
-        FilledButton(
-          key: const ValueKey('start-word-review'),
-          onPressed: onStart,
-          child: const Text('시작'),
-        ),
-      ]),
-    );
-  }
 }
 
 /// 내 단어 한 줄. 테두리 없는 줄 + 밀어서 삭제(문장 탭과 같은 모양).

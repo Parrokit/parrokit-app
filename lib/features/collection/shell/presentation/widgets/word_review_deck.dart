@@ -68,7 +68,7 @@ class WordReviewDeck extends StatelessWidget {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          key: const ValueKey('home-word-review-deck'),
+          key: const ValueKey('word-review-deck'),
           borderRadius: BorderRadius.circular(AppRadius.lg),
           onTap: onTap,
           child: SizedBox(

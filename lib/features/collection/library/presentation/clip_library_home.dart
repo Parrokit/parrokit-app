@@ -16,14 +16,6 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:parrokit/core/content/study_data_transfer.dart';
-import 'package:parrokit/core/state/provider/user_provider.dart';
-import 'package:parrokit/core/infrastructure/services/backup_service.dart';
-import 'package:parrokit/features/settings/more/presentation/widgets/backup_parts_sheet.dart';
-import 'package:parrokit/features/settings/more/presentation/widgets/backup_progress_dialog.dart';
-import 'package:parrokit/features/settings/subscription/presentation/providers/subscription_provider.dart';
-import 'package:parrokit/features/settings/subscription/presentation/paywall_presenter.dart';
-import 'package:parrokit/features/collection/library/presentation/widgets/local_only_notice.dart';
 import 'package:parrokit/core/shared/utils/korean_josa.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -124,26 +116,6 @@ class _ClipLibraryHomeState extends State<ClipLibraryHome>
   /// 클립 카드에서 부르는 백업. 여기서는 클립만 켜 둔 채로 고르게 한다
   /// (5차 349). 345에서 백업이 문장·단어까지 담게 되면서, 이 단추는 묻지도
   /// 않고 다 담고 있었다.
-  Future<void> _runBackup(BuildContext context) async {
-    final parts = await showBackupPartsSheet(
-      context,
-      restoring: false,
-      initial: const BackupParts(clips: true, sentences: false, words: false),
-    );
-    if (parts == null || !context.mounted) return;
-    final accountId = context.read<UserProvider?>()?.currentUser?.id ?? 'guest';
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => BackupProgressDialog(
-        type: BackupDialogType.backup,
-        parts: parts,
-        onStart: (onProgress) => BackupService.instance.createBackup(
-            onProgress: onProgress, parts: parts, accountId: accountId),
-      ),
-    );
-  }
-
   Future<void> _importDriveClips(BuildContext context) async {
     final targets = _clips
         .where((c) =>
@@ -464,19 +436,6 @@ class _ClipLibraryHomeState extends State<ClipLibraryHome>
                   suffix: '개')),
         ),
       ],
-      // 무료면 클립이 이 기기에만 있다. 폰을 바꾸면 사라진다는 것을 알린다(5차).
-      SliverToBoxAdapter(
-        child: LocalOnlyNotice(
-          tier: context.watch<SubscriptionProvider>().tier,
-          localOnlyCount: _clips
-              .where((item) =>
-                  item.clip.storageMode ==
-                  ClipStorageConstants.storageModeLocal)
-              .length,
-          onBackup: () => _runBackup(context),
-          onSubscribe: () => resolvePaywallPresenter().show(context),
-        ),
-      ),
       SliverToBoxAdapter(
         child: DriveMigrationNotice(
           clipCount: _driveClipCount,

@@ -121,12 +121,31 @@ void main() {
     expect(find.text('되돌리기'), findsNothing);
   });
 
-  test('클립 카드의 백업 단추도 고르는 시트를 거친다', () {
-    final code = File(
-            'lib/features/collection/library/presentation/clip_library_home.dart')
-        .readAsStringSync()
-        .replaceAll(RegExp(r'\s+'), ' ');
-    expect(code, contains('showBackupPartsSheet('));
-    expect(code, contains('clips: true, sentences: false, words: false'));
+  // 시트 없이 백업을 시작하면 사용자가 무엇이 담기는지 모른 채 파일을
+  // 만든다. 범위로 본다(목록 가드가 여섯 번 놓쳤던 꼴).
+  //
+  // 클립 보관함에도 백업 단추가 있었는데 '이 기기에만 있어요' 안내를
+  // 없애면서 함께 사라졌다(사용자 결정 2026-12-01). 백업은 더보기 > 데이터
+  // 한 곳이다.
+  test('시트를 거치지 않고 백업을 시작하는 자리가 없다', () {
+    /// 백업을 시작해도 되는 자리. 까닭을 적어 둔다.
+    const starters = {
+      // 더보기 > 데이터. 같은 화면 안에서 고르고 시작한다.
+      'lib/features/settings/more/presentation/sections/data_section.dart',
+    };
+    final callers = Directory('lib')
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((file) => file.path.endsWith('.dart'))
+        .where((file) => file.path != 'lib/core/infrastructure/services/backup_service.dart')
+        .where((file) => file
+            .readAsLinesSync()
+            .where((line) => !line.trimLeft().startsWith('//'))
+            .join('\n')
+            .contains('createBackup('))
+        .map((file) => file.path)
+        .toSet();
+    expect(callers.difference(starters), isEmpty,
+        reason: '고르는 시트를 먼저 띄운다');
   });
 }

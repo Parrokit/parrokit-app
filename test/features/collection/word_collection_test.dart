@@ -275,7 +275,7 @@ void main() {
     expect(find.text('아직 모은 단어가 없어요'), findsOneWidget);
     expect(find.text('hesitate'), findsNothing);
     expect(find.textContaining('예시 화면'), findsNothing);
-    expect(find.byKey(const ValueKey('start-word-review')), findsNothing);
+    expect(find.byKey(const ValueKey('word-review-deck')), findsNothing);
   });
 
   testWidgets('단어를 직접 추가하면 목록과 오늘 복습에 나온다', (tester) async {
@@ -294,8 +294,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('nuance'), findsOneWidget);
     expect(find.text('미묘한 차이'), findsOneWidget);
-    expect(find.text('오늘 다시 볼 단어 1개'), findsOneWidget);
-    expect(find.text('뜻을 떠올려 보고 알았는지 골라요'), findsOneWidget);
+    // 맨 위 카드는 없앴다(사용자 요청 2026-12-01). 덱이 그 자리를 맡는다 -
+    // 목록을 내려가도 따라오고, 개수를 숫자와 두께로 함께 말한다.
+    expect(find.byKey(const ValueKey('word-review-deck')), findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('word-review-deck')),
+            matching: find.text('1')),
+        findsOneWidget);
     // 점만으로는 무엇을 세는지 알 수 없어 글자도 함께 보여 준다(5차).
     expect(find.text('복습 전'), findsOneWidget);
     expect((await MyWordStore.load('guest')).single.word, 'nuance');
@@ -304,7 +310,7 @@ void main() {
   testWidgets('복습에서 알아요를 누르면 오늘 복습에서 빠진다', (tester) async {
     await MyWordStore.add('guest', language: '영어', word: 'subtle', meaning: '미묘한');
     await openWordTab(tester);
-    await tester.tap(find.byKey(const ValueKey('start-word-review')));
+    await tester.tap(find.byKey(const ValueKey('word-review-deck')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('review-word')), findsOneWidget);
     // 뜻을 보기 전에는 다시/알아요를 고를 수 없다.
@@ -318,7 +324,7 @@ void main() {
     expect(find.text('오늘 복습을 마쳤어요'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('finish-word-review')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('start-word-review')), findsNothing);
+    expect(find.byKey(const ValueKey('word-review-deck')), findsNothing);
     // 한 단계 올라간 것이 목록에도 글자로 보인다.
     expect(find.text('복습 1단계'), findsOneWidget);
     final reviews = await WordReviewStore.loadAll('guest');
@@ -329,7 +335,7 @@ void main() {
     await MyWordStore.add('guest', language: '영어', word: 'subtle', meaning: '미묘한');
     await openWordTab(tester);
     // 한 번 '알아요'로 골라 1단계로 올린다.
-    await tester.tap(find.byKey(const ValueKey('start-word-review')));
+    await tester.tap(find.byKey(const ValueKey('word-review-deck')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('reveal-word')));
     await tester.pump();
@@ -364,7 +370,7 @@ void main() {
     await MyWordStore.add('guest', language: '영어', word: 'subtle', meaning: '미묘한');
     await MyWordStore.add('guest', language: '영어', word: 'vivid', meaning: '생생한');
     await openWordTab(tester);
-    await tester.tap(find.byKey(const ValueKey('start-word-review')));
+    await tester.tap(find.byKey(const ValueKey('word-review-deck')));
     await tester.pumpAndSettle();
 
     // 첫 단어만 '알아요'로 고르고 닫는다.
@@ -379,7 +385,7 @@ void main() {
     final reviews = await WordReviewStore.loadAll('guest');
     expect(reviews.values.where((r) => r.step == 1).length, 1);
     // 남은 한 개는 아직 오늘 복습에 있다.
-    expect(find.byKey(const ValueKey('start-word-review')), findsOneWidget);
+    expect(find.byKey(const ValueKey('word-review-deck')), findsOneWidget);
   });
 
   testWidgets("'다시' 고른 단어는 창을 닫지 않고 한 번 더 본다", (tester) async {
@@ -388,7 +394,7 @@ void main() {
     await MyWordStore.add('guest',
         language: '영어', word: 'linger', meaning: '머무르다');
     await openWordTab(tester);
-    await tester.tap(find.byKey(const ValueKey('start-word-review')));
+    await tester.tap(find.byKey(const ValueKey('word-review-deck')));
     await tester.pumpAndSettle();
 
     // 하나는 '다시', 하나는 '알아요'.
@@ -428,7 +434,7 @@ void main() {
     await MyWordStore.add('guest',
         language: '영어', word: 'subtle', meaning: '미묘한');
     await openWordTab(tester);
-    await tester.tap(find.byKey(const ValueKey('start-word-review')));
+    await tester.tap(find.byKey(const ValueKey('word-review-deck')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('reveal-word')));
     await tester.pump();
