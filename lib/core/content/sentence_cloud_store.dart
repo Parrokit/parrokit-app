@@ -19,6 +19,15 @@ class SentenceCloudStore {
   static const private = 'private';
   static const public = 'public';
 
+  /// 공개 여부 칸(정리 잡 반복 157). 값은 [private]·[public].
+  ///
+  /// **보안 규칙이 이 이름과 값으로** 누가 읽을지를 가른다
+  /// (`resource.data.visibility == 'public'`이면 로그인한 누구나). 둘러보기
+  /// 목록도 이 칸으로 걸러야 규칙이 연다. 이름이 어긋나면 공개한 문장이
+  /// 둘러보기에 안 나오고(공개하기가 엉뚱한 칸만 고친다), 목록 조회는
+  /// 규칙에 막힌다.
+  static const visibilityField = 'visibility';
+
   final FirebaseFirestore _firestore;
 
   CollectionReference<Map<String, dynamic>> get _sentences =>
@@ -65,7 +74,7 @@ class SentenceCloudStore {
       'translation': translation.trim(),
       'pronunciation': pronunciation.trim(),
       'topic': topic,
-      'visibility': private,
+      visibilityField: private,
       'likeCount': 0,
       'createdAt': FieldValue.serverTimestamp(),
       if (sourceSharedId.isNotEmpty) 'sourceSharedId': sourceSharedId,
@@ -94,7 +103,7 @@ class SentenceCloudStore {
   Future<Set<String>> publishedIds(String ownerId) async {
     final snapshot = await _sentences
         .where(ownerIdField, isEqualTo: ownerId)
-        .where('visibility', isEqualTo: public)
+        .where(visibilityField, isEqualTo: public)
         .get();
     return {for (final doc in snapshot.docs) doc.id};
   }

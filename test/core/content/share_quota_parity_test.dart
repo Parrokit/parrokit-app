@@ -88,7 +88,10 @@ void main() {
     final body =
         repo.substring(at, repo.indexOf('Future<void> unpublish(', at));
     final check = body.indexOf('ShareLimitReachedException()');
-    final write = body.indexOf("tx.update(ref, { 'visibility'");
+    // 칸 이름은 공용 값으로 꺼낸다(정리 잡 반복 157). 전에는 글자
+    // `'visibility'`로 찾았다.
+    final write =
+        body.indexOf('tx.update(ref, { SentenceCloudStore.visibilityField');
     expect(check, greaterThan(0), reason: '한도를 던지는 자리가 없다');
     expect(write, greaterThan(0), reason: '공개로 바꾸는 자리가 없다');
     expect(check, lessThan(write), reason: '한도를 쓰기 뒤에 센다');

@@ -227,7 +227,7 @@ class FirestoreSharedSentenceRepository implements SharedSentenceRepository {
   /// 차단한 사람의 문장은 빼고 돌려준다(6차 반복 63).
   Future<List<SharedSentence>> _fetch(String language, String viewerId) async {
     final snapshot = await _shared
-        .where('visibility', isEqualTo: SentenceCloudStore.public)
+        .where(SentenceCloudStore.visibilityField, isEqualTo: SentenceCloudStore.public)
         .where('language', isEqualTo: language)
         .limit(_fetchLimit)
         .get();
@@ -298,7 +298,7 @@ class FirestoreSharedSentenceRepository implements SharedSentenceRepository {
         final ref = _shared.doc(sentenceId);
         final data = (await tx.get(ref)).data();
         if (data == null) throw StateError('sentence not found');
-        if (data['visibility'] == SentenceCloudStore.public) {
+        if (data[SentenceCloudStore.visibilityField] == SentenceCloudStore.public) {
           // 이미 공개돼 있으면 한도를 쓰지 않고 닉네임만 갱신한다.
           tx.update(ref, {'authorName': authorName});
           return;
@@ -311,7 +311,7 @@ class FirestoreSharedSentenceRepository implements SharedSentenceRepository {
         }
         tx.set(quotaRef, {'count': used + 1});
         tx.update(ref, {
-          'visibility': SentenceCloudStore.public,
+          SentenceCloudStore.visibilityField: SentenceCloudStore.public,
           'authorName': authorName,
         });
       }).then((_) => SharedSentenceRepository.revision.value++);
@@ -320,14 +320,14 @@ class FirestoreSharedSentenceRepository implements SharedSentenceRepository {
   Future<void> unpublish({required String sentenceId}) async {
     await _shared
         .doc(sentenceId)
-        .update({'visibility': SentenceCloudStore.private});
+        .update({SentenceCloudStore.visibilityField: SentenceCloudStore.private});
     SharedSentenceRepository.revision.value++;
   }
 
   @override
   Future<bool> isPublished({required String sentenceId}) async {
     final doc = await _shared.doc(sentenceId).get();
-    return doc.data()?['visibility'] == SentenceCloudStore.public;
+    return doc.data()?[SentenceCloudStore.visibilityField] == SentenceCloudStore.public;
   }
 
   @override
