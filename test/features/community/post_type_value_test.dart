@@ -180,15 +180,20 @@ void main() {
   //
   // 줄였으면 이 수도 함께 줄인다. 올리는 것은 안 된다.
   test('손으로 적은 자리가 늘지 않는다', () {
-    const budget = 62; // 반복 145: 122 → 146: 105 → 147: 74 → 148: 62
+    const budget = 36; // 반복 145: 122 → 146: 105 → 147: 74 → 148: 62 → 149: 36
     final pattern = RegExp(r"'(board|vote|question)'");
     var found = 0;
     final where = <String, int>{};
     for (final entity in Directory('lib').listSync(recursive: true)) {
       if (entity is! File || !entity.path.endsWith('.dart')) continue;
       if (entity.path.endsWith('.g.dart')) continue;
-      // 선언한 파일은 뺀다.
+      // 선언한 파일은 뺀다. 메뉴 색 열쇠는 글자만 같은 **다른 상수**다
+      // (반복 149, `community_menu_entry.dart`).
       if (entity.path == 'lib/data/models/post.dart') continue;
+      if (entity.path ==
+          'lib/features/community/menu/domain/entities/community_menu_entry.dart') {
+        continue;
+      }
       final n = pattern.allMatches(code(entity.path)).length;
       if (n > 0) {
         found += n;

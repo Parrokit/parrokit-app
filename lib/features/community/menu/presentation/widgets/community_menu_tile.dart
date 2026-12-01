@@ -94,11 +94,11 @@ IconData _iconOf(String iconKey) {
 
 Color _iconColorOf(BuildContext context, String colorKey) {
   switch (colorKey) {
-    case 'board':
+    case menuColorBoard:
       return AppColors.communityBoardAccent;
-    case 'question':
+    case menuColorQuestion:
       return AppColors.communityQuestionAccent;
-    case 'vote':
+    case menuColorVote:
       return AppColors.communityVoteAccent;
     default:
       return context.tokens.textSecondary;
@@ -109,15 +109,15 @@ Color _backgroundColorOf(BuildContext context, String colorKey) {
   // 연한 파스텔(라이트 값)만 있어서 다크에서 밝은 사각형이 줄줄이 떴다.
   // 다크에서는 아이콘 색을 옅게 깐다.
   if (Theme.of(context).brightness == Brightness.dark &&
-      const {'board', 'question', 'vote'}.contains(colorKey)) {
+      menuAccentColorKeys.contains(colorKey)) {
     return _iconColorOf(context, colorKey).withValues(alpha: 0.16);
   }
   switch (colorKey) {
-    case 'board':
+    case menuColorBoard:
       return AppColors.communityBoardAccentSoft;
-    case 'question':
+    case menuColorQuestion:
       return AppColors.communityQuestionAccentSoft;
-    case 'vote':
+    case menuColorVote:
       return AppColors.communityVoteAccentSoft;
     default:
       return context.tokens.surfaceContainerHigh;
