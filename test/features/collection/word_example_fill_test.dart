@@ -448,9 +448,11 @@ void main() {
   test('개수 고르기 창을 두 화면이 함께 쓴다(5차 474)', () {
     // 전에는 고치기 창에만 있어서, 추가 시트에서는 몇 개가 오는지도
     // 상한이 몇 개인지도 알 수 없었다.
-    final sheet = File(
-            'lib/features/collection/shell/presentation/widgets/example_count_sheet.dart')
-        .readAsStringSync();
+    // 주석을 뺀다(정리 잡 반복 165) - 찾는 글자가 그 파일의 **주석에도** 있어서, 코드가 사라져도 주석 때문에 통과할 수 있었다.
+    final sheet = File('lib/features/collection/shell/presentation/widgets/example_count_sheet.dart')
+            .readAsLinesSync()
+            .where((line) => !line.trimLeft().startsWith('//'))
+            .join('\n');
     // 상한은 서버가 단계별로 알려 주므로 상수가 아니라 maxPerWord로 받는다.
     // 모를 때는 숫자를 단언하지 않는다(5차 507).
     expect(sheet, contains('maxPerWord'), reason: '상한을 서버 값으로 받는다');

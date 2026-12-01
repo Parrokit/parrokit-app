@@ -49,8 +49,11 @@ void main() {
     // passwordMinLength에서 만든다. 그래서 소스 글자가 아니라 **만들어진 말**을
     // 본다.
     expect(passwordShortMessage, '비밀번호는 6자 이상이어야 해요.');
-    final authTexts =
-        File('lib/features/auth/auth_input_text.dart').readAsStringSync();
+    // 주석을 뺀다(정리 잡 반복 165) - 찾는 글자가 그 파일의 **주석에도** 있어서, 코드가 사라져도 주석 때문에 통과할 수 있었다.
+    final authTexts = File('lib/features/auth/auth_input_text.dart')
+            .readAsLinesSync()
+            .where((line) => !line.trimLeft().startsWith('//'))
+            .join('\n');
     expect(authTexts, contains('적어 주세요'));
     // 가입 화면은 그 검사를 제 손으로 적지 않고 공용 것을 쓴다.
     final signUp =

@@ -37,8 +37,11 @@ void main() {
   });
 
   test('미는 길은 root navigator를 쓴다', () {
-    final src =
-        File('lib/core/app/navigation/push_screen.dart').readAsStringSync();
+    // 주석을 뺀다(정리 잡 반복 165) - 찾는 글자가 그 파일의 **주석에도** 있어서, 코드가 사라져도 주석 때문에 통과할 수 있었다.
+    final src = File('lib/core/app/navigation/push_screen.dart')
+            .readAsLinesSync()
+            .where((line) => !line.trimLeft().startsWith('//'))
+            .join('\n');
     expect(src, contains('rootNavigator: true'));
   });
 
