@@ -202,6 +202,33 @@ void main() {
     });
   });
 
+  // 질문 길(반복 151). 쓰는 쪽은 usecase라 거기 테스트가 **실제로 저장되는
+  // 글**을 본다(`question_usecases_test.dart`).
+  group('질문 길', () {
+    const files = {
+      '질문 쓰기': 'lib/features/community/shell/domain/usecases/question/add_question_usecase.dart',
+      '질문 목록': 'lib/features/community/question/presentation/question_screen.dart',
+      '질문 거르개': 'lib/features/community/question/presentation/question_filter.dart',
+      '질문 보기': 'lib/features/community/question/presentation/question_view_screen.dart',
+    };
+
+    test('손으로 적은 값이 없다', () {
+      files.forEach((name, path) {
+        expect(code(path).contains("'question'"), isFalse, reason: name);
+      });
+    });
+
+    test('질문 목록은 질문 값으로 불러온다', () {
+      final list = code(files['질문 목록']!);
+      expect(
+          RegExp(r'fetchPosts\(\s*postType: questionPostType')
+              .allMatches(list)
+              .length,
+          2,
+          reason: '처음 열 때와 당겨서 새로 고칠 때');
+    });
+  });
+
   // 래칫. **수는 내려가기만 한다.**
   //
   // 아직 서른 파일 가까이가 이 값을 손으로 적어서 `lib/` 전체 가드를 걸 수
@@ -210,7 +237,7 @@ void main() {
   //
   // 줄였으면 이 수도 함께 줄인다. 올리는 것은 안 된다.
   test('손으로 적은 자리가 늘지 않는다', () {
-    const budget = 28; // 반복 145: 122 → 146: 105 → 147: 74 → 148: 62 → 149: 36 → 150: 28
+    const budget = 23; // 반복 145: 122 → 146: 105 → 147: 74 → 148: 62 → 149: 36 → 150: 28 → 151: 23
     final pattern = RegExp(r"'(board|vote|question)'");
     var found = 0;
     final where = <String, int>{};

@@ -55,7 +55,7 @@ class _QuestionScreenState extends State<QuestionScreen> {
 
     if (!mounted) return;
     await provider.fetchPosts(
-      postType: 'question',
+      postType: questionPostType,
       refresh: true,
     );
   }
@@ -98,7 +98,7 @@ class _QuestionScreenState extends State<QuestionScreen> {
     return RefreshIndicator(
       onRefresh: () => context
           .read<CommunityProvider>()
-          .fetchPosts(postType: 'question', refresh: true),
+          .fetchPosts(postType: questionPostType, refresh: true),
       child: PostListPaging(
         child: ListView.separated(
           padding: const EdgeInsets.only(bottom: 80), // Fab space

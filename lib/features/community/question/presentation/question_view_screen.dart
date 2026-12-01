@@ -221,7 +221,7 @@ class _QuestionViewScreenState extends State<QuestionViewScreen>
     if (question == null) {
       // 전에는 글자 한 줄뿐이라 왜 못 보는지도, 어디로 가야 할지도
       // 알 수 없었다(5차).
-      return const MissingPostView(boardType: 'question', appBarTitle: '질문');
+      return const MissingPostView(boardType: questionPostType, appBarTitle: '질문');
     }
 
     final answers = provider.currentPostComments;

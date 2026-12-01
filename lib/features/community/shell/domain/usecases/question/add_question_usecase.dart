@@ -60,7 +60,7 @@ class AddQuestionUseCase {
 
     final newPost = Post(
       id: newPostId,
-      postType: 'question',
+      postType: questionPostType,
       category: category,
       title: title,
       content: content,

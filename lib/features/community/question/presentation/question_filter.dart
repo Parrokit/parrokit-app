@@ -14,7 +14,7 @@ List<Post> questionsFor(
   required String status,
   required String sort,
 }) {
-  var questions = posts.where((p) => p.postType == 'question').toList();
+  var questions = posts.where((p) => p.postType == questionPostType).toList();
 
   // 이름이 아니라 목록의 순서로 고른다(이름이 바뀌어도 그대로).
   switch (CommunityFilters.questionStatus.indexOf(status)) {

@@ -4548,3 +4548,53 @@ const String menuColorSettings = 'settings';
 
 같은 꼴로 **질문 길**(질문 쓰기 usecase·질문 목록·질문 거르개·질문 보기)과
 **게시판 길**(게시판 목록·provider 기본값·게시판 보기).
+
+
+# 반복 151 — 질문 길 넷, 래칫 28 → 23
+
+반복 150(투표 길)과 같은 꼴.
+
+| 파일 | 자리 | 하는 일 |
+| --- | --- | --- |
+| `add_question_usecase.dart` | 1 | 질문 글을 **저장할 때** 종류 |
+| `question_screen.dart` | 2 | 목록을 **불러올 때**(처음·새로 고침) |
+| `question_filter.dart` | 1 | 받아 온 글에서 질문만 고를 때 |
+| `question_view_screen.dart` | 1 | 지워진 글 화면의 종류 |
+
+## 이번엔 쓰는 쪽을 실제로 돌렸다
+
+투표 길(반복 150)은 쓰는 쪽이 화면이라 글을 읽어 봤다. 질문은 쓰는 쪽이
+**usecase**라 기존 테스트(`question_usecases_test.dart`, mockito)가 이미 있었다.
+거기에 **저장소로 넘어가는 글을 붙잡아** 종류를 보는 테스트를 더했다.
+
+```dart
+final saved = verify(mockRepository.addQuestion(captureAny, any, any))
+    .captured.single as Post;
+expect(saved.postType, questionPostType);
+expect(saved.toJson()[postTypeField], 'question');  // 서버에 쌓이는 글자
+```
+
+글을 읽는 검사보다 세다 — `postType:` 칸 이름이 바뀌거나 다른 길로 글을 만들어도
+잡힌다.
+
+## 일부러 망가뜨려 확인(이번부터 바꾼 자리 수를 함께 찍는다)
+
+| 망가뜨린 것 | 바꾼 자리 | 결과 |
+| --- | --- | --- |
+| 쓰는 쪽이 투표 값으로 저장 | 1 | 깨짐 |
+| 새로 고칠 때만 게시판 값 | 1 | 깨짐 |
+| 거르개가 투표를 고르기 | 1 | 깨짐(다섯 - 기존 거르개 테스트까지) |
+
+반복 150에서 "변이가 실제로 걸렸는지 먼저 센다"를 배웠다. 이번부터 변이를 거는
+작은 도우미가 **바꾼 자리 수**를 찍는다.
+
+## 결과
+
+래칫 **28 → 23**. `flutter analyze` 깨끗, `flutter test` 통과(작업 트리 2475 —
+이 조각이 셋을 더했다).
+
+## 다음
+
+**게시판 길**(게시판 목록 2·provider 기본값 2·게시판 보기 1). 그 뒤 남는 것은
+가짜 글(6, 개발용)·활동 카드(3)·경로(2)·없는 글 화면(2)·댓글 provider(1)·
+주석 한 줄.
