@@ -281,7 +281,16 @@ void main() {
     final basics = src.indexOf("ValueKey('fill-word-meaning')");
     final example = src.indexOf("ValueKey('word-example-" r"$index')");
     final fillExamples = src.indexOf("ValueKey('fill-word-examples')");
-    expect(basics, greaterThan(-1));
+    // **여섯 자리를 다 찾았는지 먼저 본다**(정리 잡 반복 164). 전에는
+    // `basics`만 확인해서, 사슬 맨 앞(`word`)이나 예문 칸(`example`)의 키
+    // 이름이 바뀌면 `-1`이 되어 `-1 < 어떤 수`가 참이 되고 **조용히
+    // 통과했다** - 실제로 걸어 봐서 알았다.
+    expect(word, greaterThan(-1), reason: '단어 칸을 못 찾았다');
+    expect(basics, greaterThan(-1), reason: '뜻·발음 단추를 못 찾았다');
+    expect(meaning, greaterThan(-1), reason: '뜻 칸을 못 찾았다');
+    expect(pron, greaterThan(-1), reason: '발음 칸을 못 찾았다');
+    expect(example, greaterThan(-1), reason: '예문 칸을 못 찾았다');
+    expect(fillExamples, greaterThan(-1), reason: '예문 단추를 못 찾았다');
     expect(word, lessThan(meaning), reason: '단어가 맨 위');
     expect(meaning, lessThan(pron), reason: '뜻 다음에 발음');
     expect(pron, lessThan(basics), reason: '단추는 세 칸 아래');
