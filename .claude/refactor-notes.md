@@ -4648,3 +4648,63 @@ expect(saved.toJson()[postTypeField], 'question');  // 서버에 쌓이는 글�
 `app_routes.dart`)·없는 글 화면(2)·댓글 provider(1)·활동 항목의 **주석**
 한 줄(래칫이 `//` 줄은 안 세는데 `final String boardType; // '...'`처럼 줄 끝
 주석이라 센다). 경로가 가장 값이 크다(종류 → 화면 주소).
+
+
+# 반복 153 — 경로와 서버, 그리고 지금 있는 댓글 결함(래칫 17 → 9)
+
+| 파일 | 자리 | 하는 일 |
+| --- | --- | --- |
+| `app_routes.dart` | 2 | 게시판 종류 → **글 화면 길**(알림을 누르면 이 길로 간다) |
+| `missing_post_view.dart` | 2 | 지워진 글 화면의 이름(질문·투표·글) |
+| `activity_card.dart` | 3 | 활동 카드의 색·이름 |
+| `community_provider_comment.dart` | 1 | **댓글을 쓸 때 함께 저장하는 종류** |
+
+## 경로는 서버와 짝이다
+
+알림을 앱 안에서 누르면 `communityViewPathOf`로 가고, 푸시로 열면 **서버가
+담아 보낸 길**(`functions/src/communityNotifications.ts`의 `buildRoutePath`)로
+간다. 둘이 어긋나면 같은 알림이 여는 곳에 따라 다른 화면을 연다.
+
+`functions/`는 손대지 않으므로 서버의 `buildRoutePath`를 **글로 읽어** 종류마다
+같은 길이 나오는지 본다(`community_route_of_board_type_test.dart`). `}`로 함수를
+자르면 `${postId}` 안에서 끊긴다 — 처음 그래서 한 번 깨졌다.
+
+## 변이 둘이 진짜로 살아남았다
+
+| 망가뜨린 것 | 바꾼 자리 | 결과 |
+| --- | --- | --- |
+| 경로가 투표를 질문 화면으로 | 1 | 깨짐(셋) |
+| 없는 글 화면의 이름을 바꿔 붙이기 | 1 | **살아남았다** |
+| 댓글 쓰기의 기울기를 투표로 | 1 | **살아남았다** |
+
+둘 다 **아무 테스트도 안 보던 자리**였다. 이름 고르기(`missingPostWord`)에 종류별
+검사를 더했다.
+
+## 그리고 댓글 쓰기에서 지금 있는 결함을 찾았다
+
+댓글 쓰기는 **들고 있는 글에서** 종류를 꺼내 댓글과 함께 저장한다:
+
+```dart
+final postType = postIndex != -1 ? _posts[postIndex].postType : boardPostType;
+```
+
+활동의 '내가 쓴 댓글'은 바로 이 값으로 거른다(`collectionGroup('comments')
+.where(postType, isEqualTo: boardType)`). 그런데 들고 있지 않으면 **게시판으로
+본다.** 알림으로 바로 연 투표·질문처럼 목록을 거치지 않고 연 글에 댓글을 달면,
+그 댓글은 **게시판 댓글로 저장돼** 투표·질문 쪽 '내 댓글'에 안 나온다.
+
+**고치면 동작이 바뀐다**(댓글 쓰기가 글을 읽어 종류를 알아야 한다). 정리 잡이
+고치지 않고 사용자 몫으로 '거리'에 적었다. 대신 **지금 동작을 못 박았다** — 가짜
+Firestore에 투표 글을 두고, 들고 있지 않은 채로 댓글을 쓰면 게시판으로 저장되는
+것을 본다. 누가 이 기울기를 바꾸면 이 테스트가 알려 준다(고칠 때 함께 바꾼다).
+
+## 재다가 하나 더
+
+같은 조회가 `collectionGroup('comments')`를 **손으로** 적는다. 반복 139가
+`commentsCollection`을 두고 가드를 걸었는데, 그 가드는 `collection(...)`만 봤다.
+다음 조각.
+
+## 결과
+
+래칫 **17 → 9**. `flutter analyze` 깨끗, `flutter test` 통과(작업 트리 2485 —
+이 조각이 여섯을 더했다).

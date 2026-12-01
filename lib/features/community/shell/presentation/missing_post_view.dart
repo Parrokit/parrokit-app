@@ -7,13 +7,14 @@ import 'package:flutter/material.dart';
 import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
 import 'package:parrokit/core/shared/utils/korean_josa.dart';
 import 'package:parrokit/core/shared/widgets/app_empty_state.dart';
+import 'package:parrokit/data/models/post.dart';
 
 /// 글 종류에 맞는 이름. 알림·목록에서 쓰는 말과 같게.
 String missingPostWord(String boardType) {
   switch (boardType) {
-    case 'question':
+    case questionPostType:
       return '질문';
-    case 'vote':
+    case votePostType:
       return '투표';
     default:
       return '글';

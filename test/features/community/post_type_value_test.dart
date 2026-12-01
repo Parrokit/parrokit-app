@@ -255,6 +255,20 @@ void main() {
     });
   });
 
+  // 경로·없는 글 화면·활동 카드·댓글 쓰기(반복 153). 댓글 쓰기는 **들고 있는
+  // 글을 못 찾으면 게시판으로 본다** - 그 값으로 댓글의 종류가 저장된다.
+  test('경로·보이는 쪽·댓글 쓰기에 손으로 적은 값이 없다', () {
+    final pattern = RegExp(r"'(board|vote|question)'");
+    for (final path in [
+      'lib/core/app/router/app_routes.dart',
+      'lib/features/community/shell/presentation/missing_post_view.dart',
+      'lib/features/community/activity/presentation/widgets/activity_card.dart',
+      'lib/features/community/shell/presentation/providers/community_provider_comment.dart',
+    ]) {
+      expect(pattern.hasMatch(code(path)), isFalse, reason: path);
+    }
+  });
+
   // 래칫. **수는 내려가기만 한다.**
   //
   // 아직 서른 파일 가까이가 이 값을 손으로 적어서 `lib/` 전체 가드를 걸 수
@@ -263,7 +277,7 @@ void main() {
   //
   // 줄였으면 이 수도 함께 줄인다. 올리는 것은 안 된다.
   test('손으로 적은 자리가 늘지 않는다', () {
-    const budget = 17; // 반복 145: 122 → 146: 105 → 147: 74 → 148: 62 → 149: 36 → 150: 28 → 151: 23 → 152: 17
+    const budget = 9; // 반복 145: 122 → 146: 105 → 147: 74 → 148: 62 → 149: 36 → 150: 28 → 151: 23 → 152: 17 → 153: 9
     final pattern = RegExp(r"'(board|vote|question)'");
     var found = 0;
     final where = <String, int>{};

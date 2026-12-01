@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../domain/entities/activity_item.dart';
 import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
 import 'package:parrokit/core/shared/theme/app_radius.dart';
+import 'package:parrokit/data/models/post.dart';
 
 class ActivityCard extends StatelessWidget {
   const ActivityCard({
@@ -105,7 +106,7 @@ class ActivityCard extends StatelessWidget {
     String label;
 
     switch (item.boardType) {
-      case 'question':
+      case questionPostType:
         bgColor = isDark
             ? colorScheme.secondaryContainer
             : AppColors.communityQuestionAccentSoft;
@@ -114,7 +115,7 @@ class ActivityCard extends StatelessWidget {
             : AppColors.communityQuestionAccent;
         label = '질문';
         break;
-      case 'vote':
+      case votePostType:
         bgColor = isDark
             ? colorScheme.tertiaryContainer
             : AppColors.communityVoteAccentSoft;
@@ -123,7 +124,7 @@ class ActivityCard extends StatelessWidget {
             : AppColors.communityVoteAccent;
         label = '투표';
         break;
-      case 'board':
+      case boardPostType:
       default:
         bgColor = isDark
             ? colorScheme.primaryContainer

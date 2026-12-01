@@ -10,6 +10,8 @@
 // Core Layer > Router
 // ============================================================================
 
+import 'package:parrokit/data/models/post.dart';
+
 /// 라우트 이름/경로 상수.
 abstract class AppRoutes {
   // ─────────────────────────────────────────────────────────────────
@@ -124,8 +126,8 @@ abstract class AppRoutes {
   /// 어긋나면 알림마다 다른 화면이 열린다. 앱 쪽은 여기 한 곳만 쓴다.
   static String communityViewPathOf(String boardType, String postId) =>
       switch (boardType) {
-        'question' => communityQuestionViewPathOf(postId),
-        'vote' => communityVoteViewPathOf(postId),
+        questionPostType => communityQuestionViewPathOf(postId),
+        votePostType => communityVoteViewPathOf(postId),
         _ => communityBoardViewPathOf(postId),
       };
 

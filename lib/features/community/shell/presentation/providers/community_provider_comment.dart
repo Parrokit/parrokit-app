@@ -63,7 +63,7 @@ extension CommunityProviderComment on CommunityProvider {
     _errorMessage = null;
     try {
       final postIndex = _posts.indexWhere((p) => p.id == postId);
-      final postType = postIndex != -1 ? _posts[postIndex].postType : 'board';
+      final postType = postIndex != -1 ? _posts[postIndex].postType : boardPostType;
 
       final createdComment = await addCommentUseCase.execute(
         postId,
