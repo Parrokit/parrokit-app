@@ -117,7 +117,7 @@ class ActivityRepositoryImpl implements ActivityRepository {
       } else if (activityType == 'commented' ||
           activityType == 'commented_reply') {
         final query = _firestore
-            .collectionGroup('comments')
+            .collectionGroup(commentsCollection)
             .where('authorId', isEqualTo: userId)
             .where(postTypeField, isEqualTo: boardType)
             .orderBy('createdAt', descending: true)

@@ -193,12 +193,31 @@ void main() {
           'comments',
           'voted_posts',
         ]) {
-          if (source.contains("collection('$name')")) {
+          // `collectionGroup('...')`도 본다(반복 154). 처음엔 `collection('...')`
+          // 만 봐서, 활동의 '내가 쓴 댓글'이 손으로 적은 `collectionGroup('comments')`
+          // 가 지나갔다 - 글자가 `collectionGroup(`이라 안 걸렸다.
+          //
+          // `\$name`으로 쓰면 끼워 넣기가 아니라 **글자 그대로** `$name`을
+          // 찾는다 - 처음 넓힐 때 그렇게 써서 다섯 이름을 전부 못 잡게 됐었다
+          // (변이가 살아남아 알았다).
+          if (RegExp("collection(Group)?\\('$name'\\)").hasMatch(source)) {
             offenders.add('${entity.path}: $name');
           }
         }
       }
       expect(offenders, isEmpty);
+    });
+
+    // 활동의 '내가 쓴 댓글'은 글마다 따로 있는 `comments`를 **한꺼번에**
+    // 묶어 읽는다. 규칙에 묶음 길(`{path=**}`)이 따로 열려 있어야 한다 -
+    // 이름이 어긋나면 그 목록만 permission-denied로 빈다(반복 154).
+    test('댓글 묶어 읽기가 공용 이름을 쓰고 규칙도 그 이름으로 열려 있다', () {
+      final reader = code(
+          'lib/features/community/activity/data/repositories/activity_repository_impl.dart');
+      expect(reader, contains('collectionGroup(commentsCollection)'));
+
+      final rules = File('firestore.rules').readAsStringSync();
+      expect(rules, contains('match /{path=**}/$commentsCollection/{commentId}'));
     });
 
     test('쓰는 쪽과 읽는 쪽이 공용 이름을 쓴다', () {

@@ -4708,3 +4708,54 @@ Firestore에 투표 글을 두고, 들고 있지 않은 채로 댓글을 쓰면 
 
 래칫 **17 → 9**. `flutter analyze` 깨끗, `flutter test` 통과(작업 트리 2485 —
 이 조각이 여섯을 더했다).
+
+
+# 반복 154 — 손으로 적힌 `collectionGroup`, 그리고 내가 꺼 버린 가드
+
+## 고친 것
+
+반복 153에서 찾았다. 활동의 '내가 쓴 댓글'이 글마다 따로 있는 `comments`를
+**묶어 읽는** 자리(`activity_repository_impl.dart:120`)가 `collectionGroup('comments')`
+를 손으로 적고 있었다. 반복 139가 `commentsCollection`을 두고 가드를 걸었는데
+그 가드는 `collection('...')`만 찾았다 — `collectionGroup(`은 글자가 달라
+지나갔다.
+
+`collectionGroup(commentsCollection)`으로 바꾸고, 규칙의 **묶음 길**
+(`match /{path=**}/comments/{commentId}`)이 같은 이름인지도 본다. 이름이
+어긋나면 그 목록만 permission-denied로 빈다.
+
+## 그리고 내가 가드를 꺼 버렸다
+
+가드를 `collectionGroup`까지 넓히려고 이렇게 바꿨다.
+
+```dart
+RegExp("collection(Group)?\\('\$name'\\)")   // 틀렸다
+```
+
+다트 문자열에서 `\$name`은 **끼워 넣기가 아니라 글자 그대로 `$name`**이다. 그래서
+가드는 `collection('$name')`이라는 **글자**를 찾았고, 원래 잡던 다섯 이름(`likes`·
+`scraps`·`comment_likes`·`comments`·`voted_posts`)을 **전부 못 잡게** 됐다.
+
+변이로 알았다:
+
+| 망가뜨린 것 | 바꾼 자리 | 결과 |
+| --- | --- | --- |
+| 저장소가 다시 손으로 적기 | 1 | 깨짐 - **새로 더한 다른 검사** 덕 |
+| 다른 이름으로 묶어 읽기 | 1 | 깨짐 |
+| 새 화면이 `collectionGroup('likes')`를 적기 | 1 | **살아남았다** |
+
+세 번째가 살아남아서 가드를 열어 봤다. 고친 뒤 다시:
+
+| 망가뜨린 것 | 바꾼 자리 | 결과 |
+| --- | --- | --- |
+| 새 화면이 `collectionGroup('likes')` | 1 | 깨짐 |
+| **옛 꼴**: 새 화면이 `collection('scraps')` | 1 | 깨짐 |
+
+**가드를 고친 뒤에는 그 가드가 원래 잡던 것도 다시 걸어 본다.** 새로 넓힌 쪽만
+확인하면 원래 쪽이 꺼진 것을 못 본다 — 1번이 깨진 것을 보고 가드가 산 줄
+알 뻔했다(실제로는 다른 검사가 잡았다).
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` 통과(작업 트리 2486 — 이 조각이 하나를
+더했다).
