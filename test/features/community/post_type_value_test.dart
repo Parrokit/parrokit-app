@@ -1,0 +1,136 @@
+// 게시판 종류 값 셋(정리 잡 반복 145).
+//
+// `'board'`·`'vote'`·`'question'`은 `postTypeField`에 들어가는 값이고,
+// **조회에도 그대로 들어간다**(`.where(postTypeField, isEqualTo: ...)`).
+// 오타 하나면 목록이 조용히 빈다 - 터지지 않는다.
+//
+// 아직 화면·provider 여럿이 손으로 적는다. 한 번에 못 옮겨서 **저장·조회
+// 길부터** 꿰는 중이고, 그동안 **새로 생기는 것은 막는다**(아래 래칫).
+import 'dart:io';
+
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:parrokit/data/models/comment.dart';
+import 'package:parrokit/data/models/post.dart';
+import 'package:parrokit/features/community/shell/data/repositories/community_repository.dart';
+
+void main() {
+  String code(String path) => File(path)
+      .readAsLinesSync()
+      .where((line) => !line.trimLeft().startsWith('//'))
+      .join('\n');
+
+  test('값은 서버에 쌓인 글자 그대로다', () {
+    // 바꾸면 이미 올라간 글을 못 찾는다.
+    expect(boardPostType, 'board');
+    expect(votePostType, 'vote');
+    expect(questionPostType, 'question');
+  });
+
+  test('셋이 서로 다르다', () {
+    expect({boardPostType, votePostType, questionPostType}, hasLength(3));
+  });
+
+  group('없으면 게시판 글로 본다', () {
+    // 옛 글(칸이 없던 시절)이 게시판 목록에 그대로 남게 하려는 기울기다.
+    // 뒤집으면 **옛 글이 게시판에서 사라진다.**
+    test('글', () {
+      expect(Post.fromJson(const {'id': 'p1'}).postType, boardPostType);
+    });
+
+    test('댓글', () {
+      expect(Comment.fromJson(const {'id': 'c1'}).postType, boardPostType);
+      expect(
+          const Comment(
+            id: 'c1',
+            postId: 'p1',
+            authorId: 'u1',
+            authorNickname: '나',
+            content: '내용',
+          ).postType,
+          boardPostType);
+    });
+  });
+
+  test('아무것도 안 주면 게시판 글을 거른다', () async {
+    // 저장소의 기본값이 조회에 그대로 들어간다.
+    final firestore = FakeFirebaseFirestore();
+    final repository = CommunityRepository(firestore: firestore);
+
+    Future<void> seed(String id, String type) => firestore
+        .collection('posts')
+        .doc(id)
+        .set(Post(
+          id: id,
+          postType: type,
+          category: '자유',
+          title: '제목',
+          content: '내용',
+          snippet: '내용',
+          authorId: 'u1',
+          authorNickname: '나',
+          createdAt: DateTime(2026, 1, 1),
+        ).toJson());
+
+    await seed('p1', votePostType);
+    await seed('p2', boardPostType);
+
+    final page = await repository.getPosts();
+
+    expect(page.posts.map((p) => p.id), ['p2']);
+  });
+
+  group('저장·조회 길은 공용 값을 쓴다', () {
+    const wired = {
+      '글 모델': 'lib/data/models/post.dart',
+      '댓글 모델': 'lib/data/models/comment.dart',
+      '글 저장소': 'lib/features/community/board/data/repositories/community_repository_post.dart',
+      '글 쓰기': 'lib/features/community/shell/domain/usecases/post/add_post_usecase.dart',
+    };
+
+    test('꿴 자리에 손으로 적은 값이 없다', () {
+      final pattern = RegExp(r"'(board|vote|question)'");
+      wired.forEach((name, path) {
+        final source = path == 'lib/data/models/post.dart'
+            // 선언 세 줄은 당연히 글자를 적는다.
+            ? code(path).replaceAll(
+                RegExp(r"const String \w+PostType = '\w+';"), '')
+            : code(path);
+        expect(pattern.hasMatch(source), isFalse, reason: '$name($path)');
+      });
+    });
+
+    test('적어 둔 파일이 실제로 있다', () {
+      for (final path in wired.values) {
+        expect(File(path).existsSync(), isTrue, reason: path);
+      }
+    });
+  });
+
+  // 래칫. **수는 내려가기만 한다.**
+  //
+  // 아직 서른 파일 가까이가 이 값을 손으로 적어서 `lib/` 전체 가드를 걸 수
+  // 없다. 그렇다고 손 놓으면 정리하는 동안 새것이 계속 생긴다. 그래서
+  // **오늘보다 늘면 깨지게** 해 두고, 한 조각씩 줄여 간다.
+  //
+  // 줄였으면 이 수도 함께 줄인다. 올리는 것은 안 된다.
+  test('손으로 적은 자리가 늘지 않는다', () {
+    const budget = 122;
+    final pattern = RegExp(r"'(board|vote|question)'");
+    var found = 0;
+    final where = <String, int>{};
+    for (final entity in Directory('lib').listSync(recursive: true)) {
+      if (entity is! File || !entity.path.endsWith('.dart')) continue;
+      if (entity.path.endsWith('.g.dart')) continue;
+      // 선언한 파일은 뺀다.
+      if (entity.path == 'lib/data/models/post.dart') continue;
+      final n = pattern.allMatches(code(entity.path)).length;
+      if (n > 0) {
+        found += n;
+        where[entity.path] = n;
+      }
+    }
+    expect(found, lessThanOrEqualTo(budget),
+        reason: '새로 손으로 적지 않는다. 공용 값을 쓴다. 지금: $where');
+  });
+}

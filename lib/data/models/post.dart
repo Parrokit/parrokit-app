@@ -17,6 +17,22 @@ import 'package:parrokit/data/models/vote_option.dart';
 /// (`community_notification_model.dart`). 둘을 섞지 않는다.
 const String postTypeField = 'postType';
 
+/// 게시판 종류 값 셋(정리 잡 반복 145).
+///
+/// `postTypeField`에 들어가는 값이고, **조회에도 그대로 들어간다**
+/// (`.where(postTypeField, isEqualTo: ...)`). 오타 하나면 목록이 조용히
+/// 빈다 - 터지지 않는다.
+///
+/// 읽을 때 칸이 없으면 [boardPostType]으로 본다. 옛 글(칸이 없던 시절)이
+/// 게시판 목록에 그대로 남게 하려는 것이라, **이 기울기를 바꾸면 옛 글이
+/// 사라진다.**
+///
+/// 아직 화면·provider 여럿이 이 값을 손으로 적는다. 한 번에 못 옮겨서
+/// 저장·조회 길부터 꿰는 중이다(`refactor-notes.md` 반복 145).
+const String boardPostType = 'board';
+const String votePostType = 'vote';
+const String questionPostType = 'question';
+
 class Post {
   final String id;
   final String postType;
@@ -155,7 +171,7 @@ class Post {
   factory Post.fromJson(Map<String, dynamic> json) {
     return Post(
       id: json['id'] as String? ?? '',
-      postType: json[postTypeField] as String? ?? 'board',
+      postType: json[postTypeField] as String? ?? boardPostType,
       category: json['category'] as String? ?? '',
       targetLanguage: json['targetLanguage'] as String?,
       title: json['title'] as String? ?? '',

@@ -64,7 +64,7 @@ mixin CommunityRepositoryPost {
   /// 게시판·질문·투표가 각각 최신 20개까지만 보이고 그 뒤를 볼 방법이
   /// 없었다.
   Future<PostPage> getPosts({
-    String postType = 'board',
+    String postType = boardPostType,
     int limit = 10,
     DocumentSnapshot? startAfter,
   }) async {

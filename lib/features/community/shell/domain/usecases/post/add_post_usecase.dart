@@ -15,7 +15,7 @@ class AddPostUseCase {
     required String title,
     required String content,
     required String category,
-    String postType = 'board',
+    String postType = boardPostType,
     required String authorId,
     required String authorNickname,
     String? authorAvatarUrl,
