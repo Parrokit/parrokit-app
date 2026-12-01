@@ -7,6 +7,7 @@
 //
 // 환전에서 똑같은 것을 고쳤다(ExchangeRequestId, 반복 44).
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parrokit/features/community/shell/data/debug_fake_community.dart';
@@ -64,6 +65,54 @@ void main() {
     });
   });
 
+  // 서버가 그 id를 받아 주는지(정리 잡 반복 124).
+  //
+  // 위 'Firestore 문서 id로 쓸 수 있는 모양이다'는 **이 테스트가 손으로 적은
+  // 모양**을 본다. 서버가 실제로 보는 것은 `questionInput.ts`의
+  // POST_ID_PATTERN이고, 그 둘이 어긋나면 **다 적어 놓고 올리기를 누른 뒤에**
+  // invalid-argument로 거절된다. 그래서 서버 쪽을 읽어서 본다.
+  group('서버가 받는 꼴', () {
+    /// 서버가 실제로 보는 모양을 `questionInput.ts`에서 읽어 온다.
+    RegExp serverPattern() {
+      final ts = File('functions/src/questionInput.ts').readAsStringSync();
+      final m = RegExp(r'const POST_ID_PATTERN = /([^/]+)/;').firstMatch(ts);
+      if (m == null) {
+        throw StateError('서버 POST_ID_PATTERN을 찾지 못했다');
+      }
+      return RegExp(m.group(1)!);
+    }
+
+    test('난수가 가장 작을 때도 가장 클 때도 서버가 받는다', () {
+      for (final value in [0, (1 << 20) - 1]) {
+        final id = QuestionPostId(random: _FixedRandom(value))
+            .of(title: '제목', content: '본문', rewardCrackers: 100);
+        expect(serverPattern().hasMatch(id), isTrue, reason: id);
+      }
+    });
+
+    // 장부 id는 `_`·`-`도 받지만(wallet.ts) **질문 id는 안 받는다.** 앞머리에
+    // 그런 글자를 넣으면 올리기가 거절된다.
+    test('앞머리가 글자·숫자뿐이다', () {
+      final id =
+          QuestionPostId().of(title: '제목', content: '본문', rewardCrackers: 100);
+      expect(RegExp(r'^[A-Za-z0-9]+$').hasMatch(id), isTrue, reason: id);
+      expect(serverPattern().pattern, isNot(contains('_')),
+          reason: '서버가 밑줄을 받게 바뀌었으면 이 테스트를 다시 본다');
+    });
+
+    // 꼴을 만드는 곳은 request_id.dart 하나다(반복 124에서 모았다).
+    test('꼴을 손으로 다시 적지 않는다', () {
+      final source = File(
+              'lib/features/community/question/domain/question_post_id.dart')
+          .readAsLinesSync()
+          .where((line) => !line.trimLeft().startsWith('//'))
+          .join('\n');
+      expect(source, contains("newLedgerRequestId('q', random: _random)"));
+      expect(source, isNot(contains('microsecondsSinceEpoch')),
+          reason: '식을 여기 다시 적으면 서버 꼴이 바뀔 때 한쪽만 남는다');
+    });
+  });
+
   // 화면이 그 id를 실제로 넘기고, 올라가면 비우는지 지킨다. 여기가 끊기면
   // 다시 누를 때 또 새 id가 나가 크래커가 두 번 깎인다.
   group('화면이 들고 있는지', () {
@@ -92,4 +141,20 @@ void main() {
       );
     });
   });
+}
+
+/// 정해 둔 수만 내는 난수.
+class _FixedRandom implements Random {
+  _FixedRandom(this._value);
+
+  final int _value;
+
+  @override
+  int nextInt(int max) => _value;
+
+  @override
+  bool nextBool() => false;
+
+  @override
+  double nextDouble() => 0;
 }

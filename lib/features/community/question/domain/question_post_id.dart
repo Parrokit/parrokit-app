@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import 'package:parrokit/core/shared/utils/request_id.dart';
+
 /// 질문 글 id를 들고 있는 작은 그릇. 서버가 장부 키(`question_{id}`)로 쓴다.
 ///
 /// 왜 필요한가(6차 반복 55): 전에는 **등록을 누를 때마다 새 id를 만들었다**
@@ -30,8 +32,9 @@ class QuestionPostId {
         _title != title ||
         _content != content ||
         _rewardCrackers != rewardCrackers) {
-      _id = 'q${DateTime.now().microsecondsSinceEpoch}'
-          '${_random.nextInt(1 << 20)}';
+      // 꼴은 request_id.dart 한 곳에서 만든다(정리 잡 반복 124). 전에는 그
+      // 식(앞머리+µs+난수)을 여기 손으로 또 적어 두고 있었다.
+      _id = newLedgerRequestId('q', random: _random);
       _title = title;
       _content = content;
       _rewardCrackers = rewardCrackers;
