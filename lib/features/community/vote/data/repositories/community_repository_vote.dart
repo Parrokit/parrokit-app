@@ -9,7 +9,7 @@ mixin CommunityRepositoryVote {
     final userVotedPostRef = _firestore
         .collection('users')
         .doc(userId)
-        .collection('voted_posts')
+        .collection(votedPostsCollection)
         .doc(postId);
 
     try {
@@ -41,13 +41,13 @@ mixin CommunityRepositoryVote {
         transaction.update(postRef, {'voteOptions': updatedOptions});
         transaction.set(voterRef, {
           'userId': userId,
-          'selectedOption': optionIndex,
-          'votedAt': FieldValue.serverTimestamp(),
+          selectedOptionField: optionIndex,
+          votedAtField: FieldValue.serverTimestamp(),
         });
         transaction.set(userVotedPostRef, {
           'postId': postId,
-          'selectedOption': optionIndex,
-          'votedAt': FieldValue.serverTimestamp(),
+          selectedOptionField: optionIndex,
+          votedAtField: FieldValue.serverTimestamp(),
         });
       });
     } catch (e) {
@@ -67,12 +67,12 @@ mixin CommunityRepositoryVote {
         final snapshot = await _firestore
             .collection('users')
             .doc(userId)
-            .collection('voted_posts')
+            .collection(votedPostsCollection)
             .where(FieldPath.documentId, whereIn: chunk)
             .get();
         for (final doc in snapshot.docs) {
           final selectedOption =
-              (doc.data()['selectedOption'] as num?)?.toInt();
+              (doc.data()[selectedOptionField] as num?)?.toInt();
           if (selectedOption != null) {
             myVotes[doc.id] = selectedOption;
           }
@@ -92,7 +92,7 @@ mixin CommunityRepositoryVote {
       final snapshot = await _firestore
           .collection('users')
           .doc(userId)
-          .collection('voted_posts')
+          .collection(votedPostsCollection)
           .get();
       return snapshot.docs.map((doc) => doc.id).toList();
     } catch (e) {

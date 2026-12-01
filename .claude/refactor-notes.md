@@ -3736,4 +3736,78 @@ CLAUDE.md가 최소 규칙으로 적어 둔 자리다("비동기 작업 뒤 UI�
 
 `'voted_posts'`(쓰는 쪽 `community_repository_vote`, 읽는 쪽 활동 목록).
 다음 반복에 같은 꼴로 묶는다. `'voters'`는 투표 저장소 한 곳뿐이라 거리가
-아니다.
+아니다. → 반복 140에서 묶었다.
+
+
+# 반복 140 — 투표 기록 컬렉션 이름과 칸 이름 둘
+
+반복 138에서 센 열다섯 가지 중 마지막 거리. 138이 `'likes'`·`'scraps'`,
+139가 `'comment_likes'`·`'comments'`를 묶었고 이번이 `'voted_posts'`다.
+
+## 재 본 것
+
+- 쓰는 쪽: `lib/features/community/vote/data/repositories/community_repository_vote.dart`
+  세 자리(`votePost`가 쓰고, `getMyVotes`·`getVotedPostIds`가 읽는다)
+- 읽는 쪽: `lib/features/community/activity/data/repositories/activity_repository_impl.dart`
+  한 자리(활동 목록의 '투표한 글' 칸)
+- 규칙: `firestore.rules:120`의 `match /voted_posts/{postId}`(손대지 않는다)
+
+## 이름 하나가 아니라 셋이었다
+
+재면서 **칸 이름 둘**이 함께 걸려 있는 것을 봤다.
+
+- `votedAt` — 활동 목록이 **이 칸으로 줄을 세운다**
+  (`orderBy('votedAt', descending: true)`, 커서도 같은 칸). Firestore의 줄
+  세우는 조회는 **그 칸이 없는 문서를 아예 건너뛴다.** 쓰는 쪽이 칸 이름을
+  바꾸거나 빠뜨리면 예외도 로그도 없이 **투표한 글이 활동 목록에서 사라진다.**
+  반복 139의 댓글 공감과 같은 꼴이다.
+- `selectedOption` — '내 투표 다시 보기'(`getMyVotes`)가 이 칸을 읽어 어떤
+  항목을 골랐는지 되살린다. 어긋나면 투표한 티가 안 난다.
+
+그래서 세 값을 `community_collections.dart`에 모았다.
+
+```dart
+const String votedPostsCollection = 'voted_posts';
+const String votedAtField = 'votedAt';          // 활동 목록이 이 칸으로 줄을 세운다
+const String selectedOptionField = 'selectedOption';
+```
+
+`votePost`는 `posts/{id}/voters/{uid}`에도 같은 두 칸을 쓰므로 거기까지
+공용 값으로 바꿨다(이름이 같아야 하는 자리가 둘이다).
+
+## 묶은 테스트
+
+`test/features/community/activity_collection_parity_test.dart`에 더했다.
+
+1. **쓴 자리에서 읽는다** — `FakeFirebaseFirestore`로 실제로 투표하고,
+   `users/{uid}/voted_posts/{postId}`에 담겼는지, `votedAt` 칸이 있는지,
+   `selectedOption`이 고른 번호인지 본다
+2. **내 투표 다시 보기** — `getMyVotes`가 그 값을 돌려준다
+3. **규칙과 맞는다** — `firestore.rules`에 `match /voted_posts/{postId}`가 있다
+4. **손으로 적은 이름이 없다** — 네 이름에 `'voted_posts'`를 더했다(이 가드는
+   `lib/` 전체를 범위로 본다. 반복 122·129·131·133·135에서 **목록으로 적은
+   가드가 다섯 번 놓쳤다**는 것을 배운 뒤로 범위로 본다)
+5. **읽는 쪽이 공용 값을 쓴다** — `collection(votedPostsCollection)`,
+   `orderBy(votedAtField`
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 컬렉션 이름을 `'voted_posts2'`로 | 깨짐(규칙과 어긋남) |
+| 쓰는 쪽이 `votedAt`을 안 담게 | 깨짐 |
+| 읽는 쪽이 이름을 손으로 적게 | 깨짐(둘) |
+| 읽는 쪽이 `createdAt`으로 줄 세우게 | 깨짐 |
+
+넷 다 잡혔다.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` 2406개 모두 통과(반복 139의 2404에서
+둘 늘었다). 동작은 그대로다 — 값은 같고 이름만 한 곳에서 꺼낸다.
+
+**컬렉션 이름 거리는 이제 비었다.** 반복 138에서 센 열다섯 가지 중 쓰는
+쪽·읽는 쪽·규칙이 함께 걸린 것을 다 묶었다. `'voters'`는 투표 저장소 한
+곳뿐, `'users'`·`'posts'`는 41번·여러 번이지만 **한 자리만 어긋나도 조용히
+비는 꼴이 아니다**(없는 문서를 읽으면 그냥 빈다). 다음 자는 위젯 키 겹침,
+`watch`/`read` 뒤섞임, 목록만 보는 가드 91개 중 값이 큰 것.

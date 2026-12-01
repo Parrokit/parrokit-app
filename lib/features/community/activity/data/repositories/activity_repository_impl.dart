@@ -37,19 +37,19 @@ class ActivityRepositoryImpl implements ActivityRepository {
           final query = _firestore
               .collection('users')
               .doc(userId)
-              .collection('voted_posts')
-              .orderBy('votedAt', descending: true)
+              .collection(votedPostsCollection)
+              .orderBy(votedAtField, descending: true)
               .limit(limit);
 
           final snap = await _applyCursor(
             query: query,
             cursor: startAfter,
-            cursorField: 'votedAt',
+            cursorField: votedAtField,
           ).get();
 
           final votedAtByPostId = <String, DateTime>{};
           for (final doc in snap.docs) {
-            votedAtByPostId[doc.id] = _parseDateTime(doc.data()['votedAt']);
+            votedAtByPostId[doc.id] = _parseDateTime(doc.data()[votedAtField]);
           }
 
           final votePosts =

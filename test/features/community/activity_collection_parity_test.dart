@@ -112,6 +112,51 @@ void main() {
     });
   });
 
+  // 투표 기록도 같은 꼴이다(정리 잡 반복 140). 여기는 **칸 이름 둘**까지
+  // 걸려 있다.
+  group('투표 기록도 쓴 자리에서 읽는다', () {
+    late FakeFirebaseFirestore firestore;
+    late CommunityRepository repository;
+
+    setUp(() {
+      firestore = FakeFirebaseFirestore();
+      repository = CommunityRepository(firestore: firestore);
+    });
+
+    Future<void> seedVote() => firestore.collection('posts').doc('p1').set({
+          'voteOptions': [
+            {'text': '가', 'count': 0},
+            {'text': '나', 'count': 0},
+          ],
+        });
+
+    test('투표하면 활동 목록이 읽는 자리에 담긴다', () async {
+      await seedVote();
+      await repository.votePost('p1', 'u1', 1);
+
+      final written = await firestore
+          .collection('users')
+          .doc('u1')
+          .collection(votedPostsCollection)
+          .get();
+      expect(written.docs.map((d) => d.id), ['p1']);
+
+      final data = written.docs.single.data();
+      // 활동 목록이 **이 칸으로 줄을 세운다.** 없으면 그 줄이 아예 안 나온다.
+      expect(data.containsKey(votedAtField), isTrue);
+      // '내 투표 다시 보기'가 이 칸을 읽는다. 없으면 투표한 티가 안 난다.
+      expect(data[selectedOptionField], 1);
+    });
+
+    test('내 투표 다시 보기가 고른 항목을 읽는다', () async {
+      await seedVote();
+      await repository.votePost('p1', 'u1', 1);
+
+      final votes = await repository.getMyVotes('u1', ['p1']);
+      expect(votes['p1'], 1);
+    });
+  });
+
   // 규칙이 그 이름으로 길을 열어 둔다. 앱이 다른 이름을 쓰면 눌리지 않는다.
   test('규칙이 같은 이름으로 길을 열어 둔다', () {
     final rules = File('firestore.rules').readAsStringSync();
@@ -119,6 +164,7 @@ void main() {
     expect(rules, contains('match /$scrapsCollection/{postId}'));
     expect(rules, contains('match /$commentLikesCollection/{commentId}'));
     expect(rules, contains('match /$commentsCollection/{commentId}'));
+    expect(rules, contains('match /$votedPostsCollection/{postId}'));
   });
 
   group('손으로 적어 둔 곳이 없다', () {
@@ -140,7 +186,13 @@ void main() {
           continue;
         }
         final source = code(entity.path);
-        for (final name in ['likes', 'scraps', 'comment_likes', 'comments']) {
+        for (final name in [
+          'likes',
+          'scraps',
+          'comment_likes',
+          'comments',
+          'voted_posts',
+        ]) {
           if (source.contains("collection('$name')")) {
             offenders.add('${entity.path}: $name');
           }
@@ -167,6 +219,16 @@ void main() {
       expect(reader, contains('collection(scrapsCollection)'));
       expect(reader, contains('collection(commentLikesCollection)'));
       expect(reader, contains('collection(commentsCollection)'));
+
+      // 투표 쪽(반복 140). 칸 이름 둘도 함께 본다.
+      final voteWriter = code(
+          'lib/features/community/vote/data/repositories/community_repository_vote.dart');
+      expect(voteWriter, contains('collection(votedPostsCollection)'));
+      expect(voteWriter, contains('votedAtField: FieldValue.serverTimestamp()'));
+      expect(voteWriter, contains('selectedOptionField: optionIndex'));
+
+      expect(reader, contains('collection(votedPostsCollection)'));
+      expect(reader, contains('orderBy(votedAtField'));
     });
 
     // 담은 곳이 하나여야 한다. 둘이 되면 또 갈라진다.
