@@ -6,6 +6,8 @@ import 'package:parrokit/core/content/assist_usage_text.dart';
 import 'package:parrokit/core/shared/utils/optional_field_label.dart';
 import 'package:parrokit/features/collection/shell/presentation/widgets/example_count_sheet.dart';
 import 'package:parrokit/features/collection/shell/presentation/widgets/word_edit_sheet.dart';
+import 'package:parrokit/features/collection/shell/presentation/widgets/word_review_entry.dart';
+import 'package:parrokit/features/collection/shell/presentation/widgets/word_review_deck.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -129,11 +131,10 @@ class _WordCollectionPreviewState extends State<WordCollectionPreview> {
   }
 
   Future<void> startReview(List<MyWord> due) async {
-    await showAppSheet<void>(
-      context: context,
-      builder: (_) =>
-          WordReviewSheet(accountId: accountId, words: due, reviews: reviews),
-    );
+    // 홈의 덱과 같은 자리에서 연다(word_review_entry.dart).
+    await openWordReview(context,
+        accountId: accountId,
+        due: DueWords(words: due, reviews: reviews));
   }
 
   Future<void> openDetails(MyWord word) async {
@@ -168,8 +169,8 @@ class _WordCollectionPreviewState extends State<WordCollectionPreview> {
         if (mounted) reload();
       });
     }
-    final due =
-        WordReviewStore.dueWords(languageWords, reviews, DateTime.now());
+    // 기한 판단은 홈의 덱과 같은 한 곳이다(word_review_entry.dart).
+    final due = dueFrom(words: languageWords, reviews: reviews).words;
     final visible = visibleWords;
 
     // 언어·필터 줄. 보관함 안에서는 머리줄로 올라간다(5차 336).
@@ -189,7 +190,8 @@ class _WordCollectionPreviewState extends State<WordCollectionPreview> {
       });
     }
 
-    return RefreshIndicator(
+    return Stack(children: [
+      RefreshIndicator(
       onRefresh: reload,
       child: CustomScrollView(
         key: const PageStorageKey('word-collection'),
@@ -283,7 +285,21 @@ class _WordCollectionPreviewState extends State<WordCollectionPreview> {
           ),
         ],
       ),
-    );
+      ),
+      // 오늘 다시 볼 단어 덱(사용자 요청). **단어 창에만** 뜬다 - 홈에서는
+      // 문장 기록 숫자를 덮었다. 위의 줄은 목록 맨 위라 내려가면 사라지는데,
+      // 덱은 따라다녀서 아래까지 본 뒤에도 바로 시작할 수 있다.
+      //
+      // 0개면 아무것도 그리지 않는다(위의 줄도 그때는 없다).
+      Positioned(
+        right: 16,
+        bottom: MediaQuery.paddingOf(context).bottom + 24,
+        child: WordReviewDeck(
+          count: due.length,
+          onTap: () => startReview(due),
+        ),
+      ),
+    ]);
   }
 }
 
