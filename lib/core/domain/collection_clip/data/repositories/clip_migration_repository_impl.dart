@@ -1,3 +1,4 @@
+import 'package:parrokit/core/domain/collection_clip/data/utils/clip_lookup.dart';
 import 'package:parrokit/core/domain/collection_clip/data/utils/collection_pruning.dart';
 import 'package:parrokit/features/collection/shared/drive_disconnect.dart';
 // ============================================================================
@@ -82,13 +83,8 @@ class ClipMigrationRepositoryImpl implements ClipMigrationRepository {
   }) async {
     AppLogger.i('[Clip][Storage] move-to-server start clipId=$clipId');
 
-    final target = await (db.select(db.clips)
-          ..where((c) => c.id.equals(clipId))
-          ..limit(1))
-        .getSingleOrNull();
-    if (target == null) {
-      throw StateError('클립을 찾을 수 없습니다.');
-    }
+    // 집는 일은 clip_lookup.dart 한 곳에 있다(반복 120).
+    final target = await requireClipById(db, clipId);
 
     final user = fb.FirebaseAuth.instance.currentUser;
     if (user == null) {
@@ -412,13 +408,8 @@ class ClipMigrationRepositoryImpl implements ClipMigrationRepository {
   }) async {
     AppLogger.i('[Clip][Storage] move-to-gdrive start clipId=$clipId');
 
-    final target = await (db.select(db.clips)
-          ..where((c) => c.id.equals(clipId))
-          ..limit(1))
-        .getSingleOrNull();
-    if (target == null) {
-      throw StateError('클립을 찾을 수 없습니다.');
-    }
+    // 집는 일은 clip_lookup.dart 한 곳에 있다(반복 120).
+    final target = await requireClipById(db, clipId);
 
     final previousStorageMode = target.storageMode;
     final previousSourceRef =
@@ -634,13 +625,8 @@ class ClipMigrationRepositoryImpl implements ClipMigrationRepository {
   }) async {
     AppLogger.i('[Clip][Storage] move-to-local start clipId=$clipId');
 
-    final target = await (db.select(db.clips)
-          ..where((c) => c.id.equals(clipId))
-          ..limit(1))
-        .getSingleOrNull();
-    if (target == null) {
-      throw StateError('클립을 찾을 수 없습니다.');
-    }
+    // 집는 일은 clip_lookup.dart 한 곳에 있다(반복 120).
+    final target = await requireClipById(db, clipId);
     if (target.storageMode == ClipStorageConstants.storageModeLocal) {
       AppLogger.i(
         '[Clip][Storage] move-to-local skip already-local clipId=$clipId',

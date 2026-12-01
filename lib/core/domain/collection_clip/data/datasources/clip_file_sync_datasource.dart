@@ -10,6 +10,7 @@
 // Core > Collection Media > Data > Datasources
 // ============================================================================
 
+import 'package:parrokit/core/domain/collection_clip/data/utils/clip_lookup.dart';
 import 'dart:io';
 
 import 'package:drift/drift.dart';
@@ -160,13 +161,8 @@ class ClipFileSyncDatasource {
   }
 
   Future<bool> clearRemoteClipCache(int clipId) async {
-    final clip = await (db.select(db.clips)
-          ..where((c) => c.id.equals(clipId))
-          ..limit(1))
-        .getSingleOrNull();
-    if (clip == null) {
-      throw StateError('클립을 찾을 수 없습니다.');
-    }
+    // 집는 일은 clip_lookup.dart 한 곳에 있다(반복 120).
+    final clip = await requireClipById(db, clipId);
     if (clip.storageMode == ClipStorageConstants.storageModeLocal) {
       throw StateError('로컬 저장본은 캐시로 지울 수 없습니다.');
     }
