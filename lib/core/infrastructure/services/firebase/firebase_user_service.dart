@@ -7,6 +7,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:parrokit/data/models/user.dart';
 import 'package:parrokit/core/infrastructure/services/firebase/migrations/coins_to_parrots_migration.dart';
+import 'package:parrokit/features/community/shell/data/community_collections.dart';
 
 class FirebaseUserService {
   final FirebaseFirestore _firestore;
@@ -245,8 +246,8 @@ class FirebaseUserService {
     final unreadSnapshot = await _firestore
         .collection('users')
         .doc(uid)
-        .collection('notifications')
-        .where('isRead', isEqualTo: false)
+        .collection(notificationsCollection)
+        .where(isReadField, isEqualTo: false)
         .get();
 
     final unreadCount = unreadSnapshot.docs.length;

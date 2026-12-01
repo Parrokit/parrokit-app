@@ -3,6 +3,7 @@ import 'package:parrokit/core/shared/utils/app_logger.dart';
 import 'package:parrokit/features/community/notification/data/models/community_notification_model.dart';
 import 'package:parrokit/features/community/notification/domain/entities/community_notification_item.dart';
 import 'package:parrokit/features/community/notification/domain/repositories/community_notification_repository.dart';
+import 'package:parrokit/features/community/shell/data/community_collections.dart';
 
 class CommunityNotificationRepositoryImpl
     implements CommunityNotificationRepository {
@@ -15,7 +16,7 @@ class CommunityNotificationRepositoryImpl
     return _firestore
         .collection('users')
         .doc(userId)
-        .collection('notifications');
+        .collection(notificationsCollection);
   }
 
   DocumentReference<Map<String, dynamic>> _userDoc(String userId) {
@@ -85,13 +86,13 @@ class CommunityNotificationRepositoryImpl
         if (!notificationSnap.exists) return;
 
         final notificationData = notificationSnap.data() ?? const {};
-        final isRead = notificationData['isRead'] as bool? ?? false;
+        final isRead = notificationData[isReadField] as bool? ?? false;
         if (isRead) return;
 
         transaction.set(
             notificationRef,
             {
-              'isRead': true,
+              isReadField: true,
               'readAt': FieldValue.serverTimestamp(),
             },
             SetOptions(merge: true));
@@ -124,7 +125,7 @@ class CommunityNotificationRepositoryImpl
 
     try {
       final unreadSnapshot =
-          await _collection(userId).where('isRead', isEqualTo: false).get();
+          await _collection(userId).where(isReadField, isEqualTo: false).get();
 
       final docs = unreadSnapshot.docs;
       if (docs.isEmpty) return;
@@ -136,7 +137,7 @@ class CommunityNotificationRepositoryImpl
           batch.set(
               doc.reference,
               {
-                'isRead': true,
+                isReadField: true,
                 'readAt': FieldValue.serverTimestamp(),
               },
               SetOptions(merge: true));
@@ -175,7 +176,7 @@ class CommunityNotificationRepositoryImpl
         if (!notificationSnap.exists) return;
 
         final notificationData = notificationSnap.data() ?? const {};
-        final isRead = notificationData['isRead'] as bool? ?? false;
+        final isRead = notificationData[isReadField] as bool? ?? false;
 
         transaction.delete(notificationRef);
         if (!isRead) {

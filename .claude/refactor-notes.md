@@ -3811,3 +3811,120 @@ const String selectedOptionField = 'selectedOption';
 곳뿐, `'users'`·`'posts'`는 41번·여러 번이지만 **한 자리만 어긋나도 조용히
 비는 꼴이 아니다**(없는 문서를 읽으면 그냥 빈다). 다음 자는 위젯 키 겹침,
 `watch`/`read` 뒤섞임, 목록만 보는 가드 91개 중 값이 큰 것.
+
+
+# 반복 141 — 안 읽은 알림을 가리는 이름, 맞은편이 서버다
+
+컬렉션 이름 거리가 반복 140에서 비었다. 그래서 **자를 셋 들어 쟀다.**
+
+## 먼저 잰 자 둘은 깨끗했다
+
+- **`build` 안의 `context.read`** — 스물다섯 자리. 하나하나 열어 보니
+  **스물넷이 손잡이 안**(`onTap`·`onPressed`·`onRefresh`)이고, 남은 하나
+  (`app.dart:25`)는 `addPostFrameCallback`에 넘기려 **일부러** `read`다
+  (`watch`로 바꾸면 다시 그릴 때마다 동기를 또 돈다). 거리가 아니다
+- **겹치는 위젯 키** — 열여섯 가지가 둘 이상. **대부분 생성 파일의
+  `containsKey('id')`**(내가 쓴 regex가 집은 거짓 양성)였고, 진짜 겹침은
+  `'shared-message'`·`'clip-search-message'`·`'finish-word-review'`처럼
+  **같은 파일의 서로 배타인 갈래**였다(테스트가 `findsOneWidget`으로 확인한다).
+  거리가 아니다
+
+반복 137과 같다. **거짓 양성이 100%면 가드를 두지 않는다** — 고칠 것이 없는데
+깨지는 테스트가 된다.
+
+## 셋째 자에서 나왔다 — 맞은편이 서버인 이름
+
+세는 자를 바꿨다. `FieldValue.increment`가 올리는 칸 이름을 세다가
+`unreadNotificationCount`가 **서버와 앱 양쪽에** 있는 것을 봤고, 거기서
+알림 쪽을 열었다.
+
+| 자리 | 하는 일 |
+| --- | --- |
+| `functions/src/communityNotifications.ts:246,259` | 알림 문서를 **만든다**(`isRead: false`) |
+| `firebase_user_service.dart:248` | `where('isRead', false)`로 **다시 센다** |
+| `community_notification_repository_impl.dart` | 읽음으로 바꾸고(`isRead: true`), 지운다 |
+| `community_notification_model.dart:38` | `json['isRead'] ?? false`로 **읽는다** |
+| `firestore.rules:134` | `match /notifications/{notificationId}` |
+
+**어긋나면 양쪽으로 조용히 틀린다.**
+
+- 다시 세는 쪽은 **조회**다. Firestore의 `where`는 **그 칸이 없는 문서를
+  안 돌려준다** — 이름이 어긋나면 세어 본 값이 늘 0이고 **종이 안 울린다**
+- 읽는 쪽은 없으면 `false`로 본다 — 이름이 어긋나면 **읽은 알림도 영영 안
+  읽은 것처럼** 남는다
+
+반복 138~140과 같은 꼴인데 **맞은편이 우리 코드가 아니다.** `functions/`는
+손대지 않으므로, 서버 글을 **텍스트로 읽어** 같은 이름인지 본다.
+
+## 고친 것
+
+`community_collections.dart`에 둘을 더했다(까닭을 주석으로 적었다).
+
+```dart
+const String notificationsCollection = 'notifications';
+const String isReadField = 'isRead';
+```
+
+쓴 자리 넷: 사람 저장소(조회), 알림 저장소(컬렉션·읽기 둘·쓰기 둘·조회),
+알림 모델(읽기·쓰기), 그리고 선언.
+
+## 묶은 테스트 — `notification_unread_parity_test.dart` 아홉 개
+
+서버가 쓰는 대로 **손으로 적어** 심는다(이 자리에서 공용 값을 쓰면 이름이
+바뀔 때 함께 바뀌어서 어긋남을 못 잡는다).
+
+1. 읽음으로 바꾸면 **서버가 쓴 그 칸**이 바뀐다
+2. 모두 읽음이 조회로 안 읽은 것을 찾는다
+3. 읽는 쪽이 그 칸을 읽는다(모델까지 한 바퀴)
+4. 칸이 없으면 **안 읽은 쪽으로 기운다**(종이 울리는 쪽. 반대로 기울면
+   알림이 조용히 사라진다)
+5. 서버 글에 `.collection("notifications")`·`isRead: false`가 있다
+6. 규칙에 `match /notifications/{notificationId}`가 있다
+7~8. **`lib/` 전체 범위**로 손으로 적은 이름이 없다
+9. 공용 값이 서버와 같은 글자다
+
+7번은 **컬렉션을 여는 꼴만** 본다 — `'notifications'`만 보면 커뮤니티 메뉴의
+**아이콘 이름**을 집는다(반복 107에서 배운 것: 넓게 잡은 가드가 엉뚱한 것을
+집는다).
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 컬렉션 이름을 `'notifications2'`로 | 깨짐(여섯) |
+| 칸 이름을 `'read'`로 | 깨짐(넷) |
+| 사람 저장소가 컬렉션을 손으로 적게 | 깨짐 |
+| 사람 저장소가 칸을 손으로 적게 | 깨짐 |
+| 모델이 다른 칸을 읽게 | 깨짐 |
+
+다섯 다 잡혔다.
+
+## 내가 한 실수 — 사본을 고치기 **전에** 떠 놨다
+
+변이를 되돌릴 사본을 **고치기 전에** 떠 두고, 변이 뒤 그 사본으로 되돌렸다.
+그러니 되돌릴 때마다 **이번 반복의 고침까지 함께 지워졌다.** 다섯 번 돌린 끝에
+파일 셋이 원래대로 돌아가 있었고, 테스트가 '이름이 없다'로 깨져서 알았다.
+
+고친 것은 다시 썼다. **사본은 고친 뒤에 떠야 한다** — 변이의 기준은 고친
+상태다. 반복 86·96의 `git checkout --`과 같은 종류의 실수다(되돌리기가 내
+작업을 먹었다).
+
+## 적어만 두는 것 (지우지 않는다)
+
+- `CommunityNotificationModel.toJson()` — `lib/`에 **부르는 자리가 없다**
+  (알림은 서버가 만든다). 승인 없이 지우지 않는다
+- `coins_to_parrots_migration.dart`가 **사람 문서를 손으로 다시 읽는다**
+  (`AppUser.fromJson`과 같은 일을 열 칸 넘게 따로 적었다). 거리이지만
+  **마이그레이션은 한 번만 도는 코드**라 값이 큰지 다시 재야 한다
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **2415개 통과**(반복 140의 2406에서
+아홉 늘었다). 동작은 그대로다 — 값은 같고 이름만 한 곳에서 꺼낸다.
+
+## 남은 반쪽
+
+`unreadNotificationCount`가 같은 꼴이다. 쓰는 쪽 셋(서버 +1, 알림 저장소 -1,
+사람 저장소가 다시 세어 덮어쓰기)에 읽는 쪽 둘(`user.dart`,
+`coins_to_parrots_migration.dart`). **다섯 파일**이라 이번 조각에 넣지
+않았다(한 조각은 넷 이하). 다음 반복에 묶는다.

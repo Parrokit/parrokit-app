@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:parrokit/features/community/notification/domain/entities/community_notification_item.dart';
+import 'package:parrokit/features/community/shell/data/community_collections.dart';
 
 class CommunityNotificationModel extends CommunityNotificationItem {
   const CommunityNotificationModel({
@@ -35,7 +36,7 @@ class CommunityNotificationModel extends CommunityNotificationItem {
       actorDisplayName: json['actorDisplayName'] as String?,
       title: json['title'] as String? ?? '',
       body: json['body'] as String? ?? '',
-      isRead: json['isRead'] as bool? ?? false,
+      isRead: json[isReadField] as bool? ?? false,
       createdAt: _parseDateTime(json['createdAt']) ?? DateTime.now(),
       readAt: _parseDateTime(json['readAt']),
     );
@@ -53,7 +54,7 @@ class CommunityNotificationModel extends CommunityNotificationItem {
       'actorDisplayName': actorDisplayName,
       'title': title,
       'body': body,
-      'isRead': isRead,
+      isReadField: isRead,
       'createdAt': Timestamp.fromDate(createdAt),
       'readAt': readAt != null ? Timestamp.fromDate(readAt!) : null,
     };
