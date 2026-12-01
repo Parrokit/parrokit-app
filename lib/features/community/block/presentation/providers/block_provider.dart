@@ -64,12 +64,8 @@ class BlockProvider extends ChangeNotifier {
   }
 
   Future<bool> blockUserByDisplayName(String displayName) async {
-    final currentUser = _userProvider.currentUser;
-    if (currentUser == null) {
-      _errorMessage = communityLoginRequiredText;
-      notifyListeners();
-      return false;
-    }
+    final currentUser = _requireSignedIn();
+    if (currentUser == null) return false;
 
     final trimmedDisplayName = displayName.trim();
     if (trimmedDisplayName.isEmpty) {
@@ -85,11 +81,7 @@ class BlockProvider extends ChangeNotifier {
       return false;
     }
 
-    _isLoading = true;
-    _errorMessage = null;
-    notifyListeners();
-
-    try {
+    return _guarded(() async {
       final blockedUserId = await _blockUserUseCase.executeByDisplayName(
         uid: currentUser.id,
         blockedUserIds: currentUser.blockedUserIds,
@@ -109,30 +101,14 @@ class BlockProvider extends ChangeNotifier {
       );
       await loadBlockedUsers();
       return true;
-    } catch (e, st) {
-      // 예외 원문(e.toString())을 토스트에 그대로 띄웠다(5차).
-      AppLogger.e('차단·차단 해제 실패', error: e, stackTrace: st);
-      _errorMessage = userErrorMessage(e, fallback: actionFailedMessage);
-      return false;
-    } finally {
-      _isLoading = false;
-      notifyListeners();
-    }
+    });
   }
 
   Future<bool> blockUserByUid(String blockedUserId) async {
-    final currentUser = _userProvider.currentUser;
-    if (currentUser == null) {
-      _errorMessage = communityLoginRequiredText;
-      notifyListeners();
-      return false;
-    }
+    final currentUser = _requireSignedIn();
+    if (currentUser == null) return false;
 
-    _isLoading = true;
-    _errorMessage = null;
-    notifyListeners();
-
-    try {
+    return _guarded(() async {
       final resolvedUserId = await _blockUserUseCase.executeByUid(
         uid: currentUser.id,
         blockedUserIds: currentUser.blockedUserIds,
@@ -152,30 +128,14 @@ class BlockProvider extends ChangeNotifier {
       );
       await loadBlockedUsers();
       return true;
-    } catch (e, st) {
-      // 예외 원문(e.toString())을 토스트에 그대로 띄웠다(5차).
-      AppLogger.e('차단·차단 해제 실패', error: e, stackTrace: st);
-      _errorMessage = userErrorMessage(e, fallback: actionFailedMessage);
-      return false;
-    } finally {
-      _isLoading = false;
-      notifyListeners();
-    }
+    });
   }
 
   Future<bool> unblockUser(String blockedUserId) async {
-    final currentUser = _userProvider.currentUser;
-    if (currentUser == null) {
-      _errorMessage = communityLoginRequiredText;
-      notifyListeners();
-      return false;
-    }
+    final currentUser = _requireSignedIn();
+    if (currentUser == null) return false;
 
-    _isLoading = true;
-    _errorMessage = null;
-    notifyListeners();
-
-    try {
+    return _guarded(() async {
       await _unblockUserUseCase.execute(
           uid: currentUser.id, blockedUserId: blockedUserId);
 
@@ -189,15 +149,7 @@ class BlockProvider extends ChangeNotifier {
       );
       await loadBlockedUsers();
       return true;
-    } catch (e, st) {
-      // 예외 원문(e.toString())을 토스트에 그대로 띄웠다(5차).
-      AppLogger.e('차단·차단 해제 실패', error: e, stackTrace: st);
-      _errorMessage = userErrorMessage(e, fallback: actionFailedMessage);
-      return false;
-    } finally {
-      _isLoading = false;
-      notifyListeners();
-    }
+    });
   }
 
   Future<void> _syncCurrentUser(AppUser user) async {
@@ -211,5 +163,47 @@ class BlockProvider extends ChangeNotifier {
       updated.add(blockedUserId);
     }
     return updated;
+  }
+
+  /// 로그인한 사람을 집는다. 없으면 **까닭을 적고** null(정리 잡 반복 119).
+  ///
+  /// 전에는 이 여섯 줄이 차단 세 곳에 같게 있었다.
+  AppUser? _requireSignedIn() {
+    final currentUser = _userProvider.currentUser;
+    if (currentUser == null) {
+      _errorMessage = communityLoginRequiredText;
+      notifyListeners();
+    }
+    return currentUser;
+  }
+
+  /// 차단·차단 해제를 **감싸서** 돌린다(정리 잡 반복 119).
+  ///
+  /// 돌기 전에 로딩을 켜고 지난 까닭을 지운다. 터지면 **예외 원문을 그대로
+  /// 띄우지 않고**(5차) 사람에게 적을 말로 바꾼다. 끝나면 어떤 길로 끝나든
+  /// 로딩을 끄고 화면을 깨운다.
+  ///
+  /// 전에는 이 열다섯 줄이 **차단(닉네임)·차단(uid)·차단 해제 셋에 글자까지
+  /// 같게** 있었다. 한 곳만 `finally`를 빠뜨리면 **그 동작이 실패했을 때
+  /// 로딩이 영영 돌고**, `catch`를 빠뜨리면 예외 원문이 사람에게 그대로 뜬다.
+  ///
+  /// `loadBlockedUsers`는 **묶지 않았다** — 적는 말과 로그 꼬리표가 다르고
+  /// (목록 불러오기) 돌려주는 것도 없다.
+  Future<bool> _guarded(Future<bool> Function() action) async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      return await action();
+    } catch (e, st) {
+      // 예외 원문(e.toString())을 토스트에 그대로 띄웠다(5차).
+      AppLogger.e('차단·차단 해제 실패', error: e, stackTrace: st);
+      _errorMessage = userErrorMessage(e, fallback: actionFailedMessage);
+      return false;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
   }
 }
