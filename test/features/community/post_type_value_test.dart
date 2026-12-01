@@ -269,17 +269,14 @@ void main() {
     }
   });
 
-  // 래칫. **수는 내려가기만 한다.**
+  // 래칫이 **0**에 닿았다(반복 145 → 155: 122 → 0). 이제 '늘지 않는다'가
+  // 아니라 **'하나도 없다'**다.
   //
-  // 아직 서른 파일 가까이가 이 값을 손으로 적어서 `lib/` 전체 가드를 걸 수
-  // 없다. 그렇다고 손 놓으면 정리하는 동안 새것이 계속 생긴다. 그래서
-  // **오늘보다 늘면 깨지게** 해 두고, 한 조각씩 줄여 간다.
-  //
-  // 줄였으면 이 수도 함께 줄인다. 올리는 것은 안 된다.
-  test('손으로 적은 자리가 늘지 않는다', () {
-    const budget = 9; // 반복 145: 122 → 146: 105 → 147: 74 → 148: 62 → 149: 36 → 150: 28 → 151: 23 → 152: 17 → 153: 9
+  // 한 번에 못 옮기는 동안은 수를 못 박고 조각마다 내렸다(122 → 105 → 74 →
+  // 62 → 36 → 28 → 23 → 17 → 9 → 0). 다 옮겼으니 이 검사는 다른 `lib/` 전체
+  // 가드와 같은 꼴이 된다.
+  test('손으로 적은 게시판 종류 값이 하나도 없다', () {
     final pattern = RegExp(r"'(board|vote|question)'");
-    var found = 0;
     final where = <String, int>{};
     for (final entity in Directory('lib').listSync(recursive: true)) {
       if (entity is! File || !entity.path.endsWith('.dart')) continue;
@@ -292,12 +289,20 @@ void main() {
         continue;
       }
       final n = pattern.allMatches(code(entity.path)).length;
-      if (n > 0) {
-        found += n;
-        where[entity.path] = n;
-      }
+      if (n > 0) where[entity.path] = n;
     }
-    expect(found, lessThanOrEqualTo(budget),
-        reason: '새로 손으로 적지 않는다. 공용 값을 쓴다. 지금: $where');
+    expect(where, isEmpty,
+        reason: 'boardPostType·votePostType·questionPostType을 쓴다');
+  });
+
+  // 위 검사가 **실제로 무엇을 잡는지** 한 번 확인해 둔다. 반복 154에서 가드를
+  // 고치다 통째로 꺼 버린 적이 있다 - 찾는 꼴이 틀리면 아무것도 못 잡고 늘
+  // 통과한다. 줄 끝 주석은 세고, 줄 머리 주석은 안 센다.
+  test('위 검사의 꼴이 살아 있다', () {
+    final pattern = RegExp(r"'(board|vote|question)'");
+    expect(pattern.hasMatch("x == 'vote'"), isTrue);
+    expect(pattern.hasMatch("final t = boardPostType;"), isFalse);
+    expect(code('lib/data/models/post.dart'), contains("'board'"),
+        reason: '선언 파일에는 있어야 한다 - 없으면 code()가 줄을 다 버리는 것');
   });
 }

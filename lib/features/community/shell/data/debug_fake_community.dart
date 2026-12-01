@@ -58,7 +58,7 @@ List<Post> fakeCommunityPosts(String postType, {DateTime? now}) {
       );
 
   switch (postType) {
-    case 'question':
+    case questionPostType:
       return [
         post('1',
             title: '“I’m good”와 “I’m fine” 차이가 뭔가요?',
@@ -89,7 +89,7 @@ List<Post> fakeCommunityPosts(String postType, {DateTime? now}) {
             views: 21,
             at: ago(80)),
       ];
-    case 'vote':
+    case votePostType:
       return [
         post('1',
             title: '하루에 몇 문장 따라 말하세요?',
@@ -133,10 +133,10 @@ List<Comment> fakeCommunityComments(String postId, {DateTime? now}) {
   if (!isFakePost(postId)) return const [];
   final base = now ?? DateTime.now();
   final type = postId.contains('-question-')
-      ? 'question'
+      ? questionPostType
       : postId.contains('-vote-')
-          ? 'vote'
-          : 'board';
+          ? votePostType
+          : boardPostType;
   Comment c(String id, String who, String text,
           {String? parent,
           String? replyTo,
@@ -171,7 +171,7 @@ List<Comment> fakeCommunityComments(String postId, {DateTime? now}) {
             '끊지 말고 "피겨라웃"처럼 이어서 읽어 보세요. out의 t는 거의 안 들려요.',
           '${fakePostPrefix}question-3' =>
             '처음 만난 사람이나 가게에서는 です·ます가 무난해요. 친해지면 반말로 바꿔요.',
-          _ when type == 'question' =>
+          _ when type == questionPostType =>
             '“I’m good”이 조금 더 편한 말이에요. fine은 상황에 따라 무뚝뚝하게 들릴 수 있어요.',
           _ => '저도 해 보고 있어요! 꾸준히가 제일 어렵네요.',
         },

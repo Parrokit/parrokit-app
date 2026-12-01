@@ -4,7 +4,10 @@ class ActivityItem {
   final String title;
   final String content;
   final DateTime createdAt;
-  final String boardType; // 'board', 'question', 'vote'
+  /// 게시판 종류. `boardPostType`·`questionPostType`·`votePostType` 중 하나
+  /// (`lib/data/models/post.dart`). 전에는 줄 끝 주석에 글자를 적어 두었는데,
+  /// 값이 바뀌어도 주석은 안 따라온다.
+  final String boardType;
   final String activityType; // 'written', 'commented', etc.
   final int likeCount;
   final int commentCount;

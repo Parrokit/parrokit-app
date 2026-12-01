@@ -20,6 +20,13 @@ void main() {
     }
     expect(fakeCommunityPosts('question').map((p) => p.questionStatus).toSet(),
         containsAll(['waiting', 'resolved']));
+    // 종류 값만 보면 투표 갈래가 게시판 갈래로 떨어져도 통과한다(글의 종류는
+    // 넘긴 값을 그대로 쓰므로). 투표 가짜 글은 **보기**가 있어야 투표 화면을
+    // 확인할 수 있다(정리 잡 반복 155에서 변이가 살아남아 알았다).
+    expect(
+        fakeCommunityPosts('vote')
+            .every((p) => (p.voteOptions?.length ?? 0) >= 2),
+        isTrue);
   });
 
   test('가짜 글에 공감·스크랩·투표·댓글·조회수를 눌러도 서버에 아무것도 쓰지 않는다', () async {
