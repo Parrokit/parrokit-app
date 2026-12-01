@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:parrokit/features/community/notification/domain/entities/community_notification_item.dart';
 import 'package:parrokit/features/community/shell/data/community_collections.dart';
+import 'package:parrokit/data/models/post.dart';
 
 class CommunityNotificationModel extends CommunityNotificationItem {
   const CommunityNotificationModel({
@@ -28,7 +29,7 @@ class CommunityNotificationModel extends CommunityNotificationItem {
       id: id,
       recipientUserId: json['recipientUserId'] as String? ?? '',
       notificationType: json['notificationType'] as String? ?? 'post_comment',
-      boardType: json['boardType'] as String? ?? 'board',
+      boardType: json['boardType'] as String? ?? boardPostType,
       postId: json['postId'] as String? ?? '',
       commentId: json['commentId'] as String?,
       parentCommentId: json['parentCommentId'] as String?,

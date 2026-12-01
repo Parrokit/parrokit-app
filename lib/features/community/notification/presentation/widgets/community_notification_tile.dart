@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:parrokit/features/community/notification/domain/entities/community_notification_item.dart';
 import 'package:parrokit/features/community/notification/presentation/utils/notification_text.dart';
 import 'community_notification_chip.dart';
+import 'package:parrokit/data/models/post.dart';
 
 class CommunityNotificationTile extends StatelessWidget {
   final CommunityNotificationItem item;
@@ -109,9 +110,9 @@ class CommunityNotificationTile extends StatelessWidget {
 
   IconData _iconForBoardType(String boardType) {
     switch (boardType) {
-      case 'question':
+      case questionPostType:
         return Icons.quiz_rounded;
-      case 'vote':
+      case votePostType:
         return Icons.how_to_vote_rounded;
       default:
         return Icons.forum_rounded;
@@ -121,9 +122,9 @@ class CommunityNotificationTile extends StatelessWidget {
   Color _backgroundColorForBoardType(
       ColorScheme colorScheme, String boardType) {
     switch (boardType) {
-      case 'question':
+      case questionPostType:
         return colorScheme.secondaryContainer.withValues(alpha: 0.55);
-      case 'vote':
+      case votePostType:
         return colorScheme.tertiaryContainer.withValues(alpha: 0.45);
       default:
         return colorScheme.primaryContainer.withValues(alpha: 0.45);
@@ -133,9 +134,9 @@ class CommunityNotificationTile extends StatelessWidget {
   Color _foregroundColorForBoardType(
       ColorScheme colorScheme, String boardType) {
     switch (boardType) {
-      case 'question':
+      case questionPostType:
         return colorScheme.onSecondaryContainer;
-      case 'vote':
+      case votePostType:
         return colorScheme.onTertiaryContainer;
       default:
         return colorScheme.onPrimaryContainer;

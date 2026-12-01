@@ -138,6 +138,40 @@ void main() {
     }
   });
 
+  // 알림 쪽(반복 148). 알림 문서의 `boardType`은 **서버가 글의 `postType`을
+  // 그대로 옮겨 적은 것**이다(`postData.postType || "board"`). 이름만 다르고
+  // 값은 같다. 그래서 값은 공용으로 쓰고, 서버가 쓰는 글자와 같은지 본다.
+  group('알림의 게시판 종류', () {
+    test('알림 쪽에 손으로 적은 값이 없다', () {
+      final pattern = RegExp(r"'(board|vote|question)'");
+      for (final path in [
+        'lib/features/community/notification/presentation/widgets/community_notification_tile.dart',
+        'lib/features/community/notification/presentation/widgets/community_notification_chip.dart',
+        'lib/features/community/notification/presentation/utils/notification_text.dart',
+        'lib/features/community/notification/data/models/community_notification_model.dart',
+      ]) {
+        expect(pattern.hasMatch(code(path)), isFalse, reason: path);
+      }
+    });
+
+    test('서버가 쓰는 글자와 같다', () {
+      final server = code('functions/src/communityNotifications.ts');
+      // 글에 종류가 없으면 서버도 게시판으로 본다. 앱의 기울기와 같아야
+      // 옛 글의 알림이 게시판 알림으로 읽힌다.
+      expect(server, contains('postData.postType) || "$boardPostType"'));
+      // 투표 마감 알림은 서버가 종류를 못 박아 쓴다.
+      expect(server, contains('boardType: "$votePostType"'));
+      expect(server, contains('case "$questionPostType":'));
+      expect(server, contains('case "$votePostType":'));
+    });
+
+    test('알림 모델도 없으면 게시판으로 본다', () {
+      final model = code(
+          'lib/features/community/notification/data/models/community_notification_model.dart');
+      expect(model, contains("json['boardType'] as String? ?? boardPostType"));
+    });
+  });
+
   // 래칫. **수는 내려가기만 한다.**
   //
   // 아직 서른 파일 가까이가 이 값을 손으로 적어서 `lib/` 전체 가드를 걸 수
@@ -146,7 +180,7 @@ void main() {
   //
   // 줄였으면 이 수도 함께 줄인다. 올리는 것은 안 된다.
   test('손으로 적은 자리가 늘지 않는다', () {
-    const budget = 74; // 반복 145: 122 → 146: 105 → 147: 74
+    const budget = 62; // 반복 145: 122 → 146: 105 → 147: 74 → 148: 62
     final pattern = RegExp(r"'(board|vote|question)'");
     var found = 0;
     final where = <String, int>{};

@@ -4,6 +4,8 @@
 // 글귀를 고쳐도 이미 쌓인 알림은 옛말 그대로 남는다. 저장된 값은 건드리지
 // 않고, 보여줄 때만 지금 말로 바꾼다.
 
+import 'package:parrokit/data/models/post.dart';
+
 /// 예전 서버 문구의 게시판 이름을 지금 이름으로 바꾼다.
 ///
 /// 서버 함수는 99813053에서 '일반' → '게시판'으로 고쳤지만, 그 전에 만들어져
@@ -12,7 +14,7 @@
 /// 서버가 쓰던 꼴('일반에 ', '일반의 ')만 바꾼다(닉네임 등 다른 곳의 '일반'은
 /// 그대로).
 String _renameBoard(String text, String boardType) {
-  if (boardType != 'board') return text;
+  if (boardType != boardPostType) return text;
   return text.replaceAll('일반에 ', '게시판에 ').replaceAll('일반의 ', '게시판의 ');
 }
 
@@ -24,7 +26,7 @@ const String _voteEndBodySuffix = ' 결과를 확인해 보세요.';
 
 /// 알림 제목.
 String displayNotificationTitle(String title, String boardType) {
-  if (boardType == 'vote' && title.trim() == _oldVoteEndTitle) {
+  if (boardType == votePostType && title.trim() == _oldVoteEndTitle) {
     return voteEndTitleNow;
   }
   return _renameBoard(title, boardType);
@@ -36,7 +38,7 @@ String displayNotificationTitle(String title, String boardType) {
 /// 보세요.") 어디까지가 제목인지 알 수 없었다. 지금 서버처럼 따옴표로 묶어
 /// 보여 준다. 이미 묶여 있거나 제목이 없는 알림은 그대로 둔다.
 String displayNotificationBody(String body, String boardType) {
-  if (boardType == 'vote') {
+  if (boardType == votePostType) {
     final trimmed = body.trim();
     if (trimmed.endsWith(_voteEndBodySuffix)) {
       final head =

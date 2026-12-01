@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:parrokit/data/models/post.dart';
 
 class CommunityNotificationChip extends StatelessWidget {
   final String boardType;
@@ -33,9 +34,9 @@ class CommunityNotificationChip extends StatelessWidget {
 
   String _labelForBoardType(String boardType) {
     switch (boardType) {
-      case 'question':
+      case questionPostType:
         return '질문';
-      case 'vote':
+      case votePostType:
         return '투표';
       default:
         // 커뮤니티 탭 이름이 '게시판'이다. 전에는 '일반'이라 게시판 카테고리
