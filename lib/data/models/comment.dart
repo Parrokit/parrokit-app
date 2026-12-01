@@ -1,4 +1,5 @@
 // lib/data/models/comment.dart
+import 'package:parrokit/data/models/post.dart';
 
 /// 지운 댓글 자리에 **서버에 적어 두는** 글.
 ///
@@ -99,7 +100,7 @@ class Comment {
       parentId: json['parentId'] as String?,
       replyToNickname: json['replyToNickname'] as String?,
       postId: json['postId'] as String? ?? '',
-      postType: json['postType'] as String? ?? 'board',
+      postType: json[postTypeField] as String? ?? 'board',
       likeCount: (json['likeCount'] as num?)?.toInt() ?? 0,
       status: json['status'] as String? ?? 'active',
       isAccepted: json['isAccepted'] as bool? ?? false,
@@ -126,7 +127,7 @@ class Comment {
       'parentId': parentId,
       'replyToNickname': replyToNickname,
       'postId': postId,
-      'postType': postType,
+      postTypeField: postType,
       'likeCount': likeCount,
       'status': status,
       'isAccepted': isAccepted,

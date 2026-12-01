@@ -71,7 +71,7 @@ mixin CommunityRepositoryPost {
     try {
       Query query = _firestore
           .collection('posts')
-          .where('postType', isEqualTo: postType)
+          .where(postTypeField, isEqualTo: postType)
           .orderBy('createdAt', descending: true)
           .limit(limit);
 

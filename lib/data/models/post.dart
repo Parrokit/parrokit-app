@@ -1,6 +1,22 @@
 // lib/data/models/post.dart
 import 'package:parrokit/data/models/vote_option.dart';
 
+/// 글과 댓글이 **어느 게시판 것인지** 적는 칸(정리 잡 반복 144).
+///
+/// 값은 `'board'`·`'vote'`·`'question'` 셋이다. 이 칸 하나가 목록을 가른다.
+///
+/// 어긋나면 **조용하다.**
+/// - 읽는 쪽은 `.where(postTypeField, ...)`로 **조회**한다(게시판 목록,
+///   내가 쓴 글, 활동 목록). Firestore의 `where`는 그 칸이 없는 문서를
+///   **안 돌려준다** - 쓰는 쪽이 이름을 바꾸면 **목록이 통째로 빈다**.
+///   글은 멀쩡히 올라갔는데 어디에도 안 보인다
+/// - 읽을 때 칸이 없으면 `'board'`로 본다 - 이름이 어긋나면 **투표·질문이
+///   전부 게시판 글로** 보인다
+///
+/// 알림 문서는 같은 뜻을 `boardType`이라는 **다른 이름**으로 적는다
+/// (`community_notification_model.dart`). 둘을 섞지 않는다.
+const String postTypeField = 'postType';
+
 class Post {
   final String id;
   final String postType;
@@ -139,7 +155,7 @@ class Post {
   factory Post.fromJson(Map<String, dynamic> json) {
     return Post(
       id: json['id'] as String? ?? '',
-      postType: json['postType'] as String? ?? 'board',
+      postType: json[postTypeField] as String? ?? 'board',
       category: json['category'] as String? ?? '',
       targetLanguage: json['targetLanguage'] as String?,
       title: json['title'] as String? ?? '',
@@ -183,7 +199,7 @@ class Post {
   Map<String, dynamic> toJson() {
     return {
       'id': id,
-      'postType': postType,
+      postTypeField: postType,
       'category': category,
       'targetLanguage': targetLanguage,
       'title': title,
