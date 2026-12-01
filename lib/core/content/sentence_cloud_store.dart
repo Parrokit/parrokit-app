@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'default_conversation_sentences.dart';
+import 'package:parrokit/core/content/cloud_owner_field.dart';
 
 /// 로그인한 사용자의 "내 문장"을 Firestore `sentences` 컬렉션에 보관한다.
 ///
@@ -26,7 +27,7 @@ class SentenceCloudStore {
   /// 내 문장을 오래된 순으로 돌려준다.
   Future<List<DefaultConversationSentence>> load(String ownerId) async {
     final snapshot =
-        await _sentences.where('ownerId', isEqualTo: ownerId).get();
+        await _sentences.where(ownerIdField, isEqualTo: ownerId).get();
     return [
       for (final doc in snapshot.docs) _fromDoc(doc.id, doc.data()),
     ]..sort((a, b) => a.addedAt!.compareTo(b.addedAt!));
@@ -47,7 +48,7 @@ class SentenceCloudStore {
     final trimmed = text.trim();
     if (trimmed.isEmpty) return false;
     final sameLanguage = await _sentences
-        .where('ownerId', isEqualTo: ownerId)
+        .where(ownerIdField, isEqualTo: ownerId)
         .where('language', isEqualTo: language)
         .get();
     final duplicated = sameLanguage.docs
@@ -56,7 +57,7 @@ class SentenceCloudStore {
     // 앱이 문장 id를 "my-"로 시작하는 것으로 내 문장임을 알아본다.
     final id = 'my-${_sentences.doc().id}';
     await _sentences.doc(id).set({
-      'ownerId': ownerId,
+      ownerIdField: ownerId,
       'authorId': authorId.isNotEmpty ? authorId : ownerId,
       'authorName': author.trim(),
       'language': language,
@@ -92,7 +93,7 @@ class SentenceCloudStore {
   /// 지금 둘러보기에 공개 중인 내 문장 id들.
   Future<Set<String>> publishedIds(String ownerId) async {
     final snapshot = await _sentences
-        .where('ownerId', isEqualTo: ownerId)
+        .where(ownerIdField, isEqualTo: ownerId)
         .where('visibility', isEqualTo: public)
         .get();
     return {for (final doc in snapshot.docs) doc.id};

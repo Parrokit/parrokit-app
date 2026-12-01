@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'my_word_store.dart';
+import 'package:parrokit/core/content/cloud_owner_field.dart';
 
 /// 로그인한 사용자의 단어를 Firestore `words`에 둔다. 본인만 읽고 쓴다
 /// (firestore.rules의 match /words). 규칙이 배포되기 전에는 저장이
@@ -18,7 +19,7 @@ class FirestoreWordCloud implements WordCloud {
 
   @override
   Future<List<MyWord>> load(String ownerId) async {
-    final snapshot = await _words.where('ownerId', isEqualTo: ownerId).get();
+    final snapshot = await _words.where(ownerIdField, isEqualTo: ownerId).get();
     return [
       for (final doc in snapshot.docs)
         MyWord(
@@ -49,7 +50,7 @@ class FirestoreWordCloud implements WordCloud {
   @override
   Future<bool> add(String ownerId, MyWord word) async {
     final same = await _words
-        .where('ownerId', isEqualTo: ownerId)
+        .where(ownerIdField, isEqualTo: ownerId)
         .where('language', isEqualTo: word.language)
         .get();
     final normalized = word.word.trim().toLowerCase();
@@ -59,7 +60,7 @@ class FirestoreWordCloud implements WordCloud {
       return false;
     }
     await _words.doc().set({
-      'ownerId': ownerId,
+      ownerIdField: ownerId,
       'language': word.language,
       'word': word.word,
       'meaning': word.meaning,

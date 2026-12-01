@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 
 import 'sentence_cloud_store.dart';
+import 'package:parrokit/core/content/cloud_owner_field.dart';
 
 /// 하루 공유 한도를 넘겨서 공개하지 못했을 때 던진다.
 class ShareLimitReachedException implements Exception {
@@ -302,7 +303,7 @@ class FirestoreSharedSentenceRepository implements SharedSentenceRepository {
           tx.update(ref, {'authorName': authorName});
           return;
         }
-        final quotaRef = _quota(data['ownerId'] as String, DateTime.now());
+        final quotaRef = _quota(data[ownerIdField] as String, DateTime.now());
         final used =
             ((await tx.get(quotaRef)).data()?['count'] as num?)?.toInt() ?? 0;
         if (used >= SharedSentenceRepository.dailyShareLimit) {
