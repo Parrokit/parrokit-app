@@ -54,11 +54,71 @@ void main() {
     });
   });
 
+  // 댓글 공감도 같은 꼴이다(정리 잡 반복 139). 쓰는 쪽은 댓글 저장소,
+  // 읽는 쪽은 활동 목록이다.
+  group('댓글 공감도 쓴 자리에서 읽는다', () {
+    late FakeFirebaseFirestore firestore;
+    late CommunityRepository repository;
+
+    setUp(() {
+      firestore = FakeFirebaseFirestore();
+      repository = CommunityRepository(firestore: firestore);
+    });
+
+    test('댓글 공감을 누르면 활동 목록이 읽는 자리에 담긴다', () async {
+      // 댓글은 글 문서 아래에 있다.
+      await firestore
+          .collection('posts')
+          .doc('p1')
+          .collection(commentsCollection)
+          .doc('c1')
+          .set({'authorId': 'u2', 'content': '글', 'likeCount': 0});
+
+      await repository.toggleCommentLike('p1', 'c1', 'u1', true);
+
+      final written = await firestore
+          .collection('users')
+          .doc('u1')
+          .collection(commentLikesCollection)
+          .get();
+      // 칸 이름은 `{postId}_{commentId}`다.
+      expect(written.docs.map((d) => d.id), ['p1_c1']);
+
+      // **읽는 쪽은 칸 이름을 쪼개지 않고 담아 둔 두 칸을 본다.** 쓰는 쪽이
+      // 그 둘을 안 담으면 활동 목록이 그 줄을 조용히 건너뛴다(`continue`).
+      final data = written.docs.single.data();
+      expect(data['postId'], 'p1');
+      expect(data['commentId'], 'c1');
+    });
+
+    // 활동 목록은 공감한 댓글을 보여 주려고 **글 문서 아래**에서 댓글을 다시
+    // 읽는다. 그 이름이 어긋나면 목록에 글만 있고 댓글은 비어 보인다.
+    test('댓글은 글 문서 아래에서 읽는다', () async {
+      await firestore
+          .collection('posts')
+          .doc('p1')
+          .collection(commentsCollection)
+          .doc('c1')
+          .set({'authorId': 'u2', 'content': '글'});
+
+      final read = await firestore
+          .collection('posts')
+          .doc('p1')
+          .collection(commentsCollection)
+          .doc('c1')
+          .get();
+      expect(read.exists, isTrue);
+      expect(read.data()!['content'], '글');
+    });
+  });
+
   // 규칙이 그 이름으로 길을 열어 둔다. 앱이 다른 이름을 쓰면 눌리지 않는다.
   test('규칙이 같은 이름으로 길을 열어 둔다', () {
     final rules = File('firestore.rules').readAsStringSync();
     expect(rules, contains('match /$likesCollection/{postId}'));
     expect(rules, contains('match /$scrapsCollection/{postId}'));
+    expect(rules, contains('match /$commentLikesCollection/{commentId}'));
+    expect(rules, contains('match /$commentsCollection/{commentId}'));
   });
 
   group('손으로 적어 둔 곳이 없다', () {
@@ -80,7 +140,7 @@ void main() {
           continue;
         }
         final source = code(entity.path);
-        for (final name in ['likes', 'scraps']) {
+        for (final name in ['likes', 'scraps', 'comment_likes', 'comments']) {
           if (source.contains("collection('$name')")) {
             offenders.add('${entity.path}: $name');
           }
@@ -95,10 +155,18 @@ void main() {
       expect(writer, contains('collection(likesCollection)'));
       expect(writer, contains('collection(scrapsCollection)'));
 
+      // 댓글 쪽 쓰는 자리(반복 139).
+      final commentWriter = code(
+          'lib/features/community/shell/data/repositories/community_repository_comment.dart');
+      expect(commentWriter, contains('collection(commentLikesCollection)'));
+      expect(commentWriter, contains('collection(commentsCollection)'));
+
       final reader = code(
           'lib/features/community/activity/data/repositories/activity_repository_impl.dart');
       expect(reader, contains('collection(likesCollection)'));
       expect(reader, contains('collection(scrapsCollection)'));
+      expect(reader, contains('collection(commentLikesCollection)'));
+      expect(reader, contains('collection(commentsCollection)'));
     });
 
     // 담은 곳이 하나여야 한다. 둘이 되면 또 갈라진다.

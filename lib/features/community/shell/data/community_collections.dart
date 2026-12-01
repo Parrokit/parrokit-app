@@ -18,3 +18,15 @@ const String likesCollection = 'likes';
 
 /// 스크랩한 글. `users/{uid}/scraps/{postId}`
 const String scrapsCollection = 'scraps';
+
+/// 공감한 댓글. `users/{uid}/comment_likes/{commentId}`
+///
+/// 쓰는 쪽은 `community_repository_comment.dart`, 읽는 쪽은 활동 목록이다
+/// (정리 잡 반복 139).
+const String commentLikesCollection = 'comment_likes';
+
+/// 글에 달린 댓글. `posts/{postId}/comments/{commentId}`
+///
+/// 위의 것들과 달리 **사람 문서가 아니라 글 문서 아래**다. 활동 목록은
+/// 공감한 댓글을 보여 주려고 이 자리에서 댓글을 다시 읽는다.
+const String commentsCollection = 'comments';

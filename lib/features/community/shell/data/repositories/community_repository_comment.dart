@@ -9,7 +9,7 @@ mixin CommunityRepositoryComment {
       final snapshot = await _firestore
           .collection('posts')
           .doc(postId)
-          .collection('comments')
+          .collection(commentsCollection)
           .orderBy('createdAt', descending: false)
           .get();
 
@@ -44,7 +44,7 @@ mixin CommunityRepositoryComment {
       final docRef = _firestore
           .collection('posts')
           .doc(postId)
-          .collection('comments')
+          .collection(commentsCollection)
           .doc();
 
       final newComment = comment.copyWith(
@@ -91,7 +91,7 @@ mixin CommunityRepositoryComment {
       await _firestore
           .collection('posts')
           .doc(postId)
-          .collection('comments')
+          .collection(commentsCollection)
           .doc(commentId)
           .update({
         'content': content,
@@ -107,7 +107,7 @@ mixin CommunityRepositoryComment {
       await _firestore
           .collection('posts')
           .doc(postId)
-          .collection('comments')
+          .collection(commentsCollection)
           .doc(commentId)
           .update({
         'status': deletedCommentStatus,
@@ -129,13 +129,13 @@ mixin CommunityRepositoryComment {
       final commentRef = _firestore
           .collection('posts')
           .doc(postId)
-          .collection('comments')
+          .collection(commentsCollection)
           .doc(commentId);
       final likeDocId = '${postId}_$commentId';
       final likeRef = _firestore
           .collection('users')
           .doc(userId)
-          .collection('comment_likes')
+          .collection(commentLikesCollection)
           .doc(likeDocId);
 
       await _firestore.runTransaction((transaction) async {
@@ -163,7 +163,7 @@ mixin CommunityRepositoryComment {
       final snap = await _firestore
           .collection('users')
           .doc(userId)
-          .collection('comment_likes')
+          .collection(commentLikesCollection)
           .get();
       return snap.docs.map((doc) {
         final data = doc.data();

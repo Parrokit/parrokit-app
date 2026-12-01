@@ -201,7 +201,7 @@ class ActivityRepositoryImpl implements ActivityRepository {
         final query = _firestore
             .collection('users')
             .doc(userId)
-            .collection('comment_likes')
+            .collection(commentLikesCollection)
             .orderBy('createdAt', descending: true)
             .limit(limit);
 
@@ -221,7 +221,7 @@ class ActivityRepositoryImpl implements ActivityRepository {
           final commentDoc = await _firestore
               .collection('posts')
               .doc(postId)
-              .collection('comments')
+              .collection(commentsCollection)
               .doc(commentId)
               .get();
           if (!commentDoc.exists) continue;
