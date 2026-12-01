@@ -3541,3 +3541,64 @@ Exception(`으로 끝나면 그 줄은 예외의 글이다. 카카오 OIDC 안�
 여섯 번 돌렸다. 넷에서 뭔가 나왔고(122·129·131·133·135 중 다섯 번은 이 자
 이전 반복까지 포함), 마지막 둘(132·136)은 구멍만 막았다. **남은 91개는
 '언제든 넓힐 수 있는 것'으로 적어 두고, 다음 반복은 또 다른 자로 간다.**
+
+
+---
+
+# 정리 잡 반복 137 — 자를 둘 돌렸고, 둘 다 깨끗했다 (2026-12-01)
+
+**거리를 찾지 못했다.** 지어내지 않고 잰 것을 적어 둔다.
+
+## 자 하나 — `await` 뒤에 `mounted` 검사 없이 `setState`
+
+CLAUDE.md가 최소 규칙으로 적어 둔 자리다("비동기 작업 뒤 UI를 사용할 때는
+필요한 mounted 검사와 자원 해제를 지킨다"). 사라진 화면에 `setState`를 부르면
+터진다.
+
+처음 그물(앞으로 열두 줄 안에 `await`가 있나)에 **여덟**이 걸렸다. 함수
+경계를 넘어 세고 있어서, **함수 단위로 다시** 세니 **넷**이 남았다. 넷을
+하나씩 읽었다.
+
+| 자리 | 판단 |
+| --- | --- |
+| `speak_controls.dart:151` | 앞의 `await`는 `return`하는 갈래 안이다. **지나지 않는다** |
+| `shorts_page.dart:221` | 바로 위 216에 `if (!mounted \|\| ...) return;`이 있다. 그 갈래의 `await c.dispose()`를 내 그물이 센 것이다 |
+| `video_prompt_recommendation_sheet.dart:65` | `onTap` 안이다. `build` 안의 `await`와 상관없다 |
+| `script_recommendation_sheet.dart:69` | 같다 |
+
+**넷 다 거짓 양성이다. 진짜 구멍은 없다.**
+
+## 자 둘 — 만들어 놓고 버리지 않는 칸
+
+`TextEditingController`·`ScrollController`·`FocusNode` 같은 것을 만들고
+`dispose()`를 안 부르면 샌다.
+
+**셋**이 걸렸고 셋 다 거짓 양성이었다.
+
+| 자리 | 판단 |
+| --- | --- |
+| `character_dashboard_screen.dart` | `scrollController..removeListener(..)..dispose()` — **이어 쓰기(cascade)**라 내 그물이 못 봤다 |
+| `vote_write_screen.dart` | `newController`는 `_optionControllers`에 담기고 그 목록을 `dispose`에서 돌며 버린다 |
+| `word_edit_sheet.dart` | 만든 칸을 `_exampleTexts`·`_exampleMeanings`에 담는다(같은 꼴) |
+
+## 가드를 두지 않았다
+
+둘 다 **거짓 양성이 100%**였다(4/4, 3/3). 이 그물로 가드를 두면 **고칠 것이
+없는데 깨지는** 테스트가 된다 — 닫는 괄호 하나만 움직여도 함수 경계 셈이
+흔들리고, 이어 쓰기·목록에 담는 꼴을 일일이 예외로 적어야 한다. **가드는
+범위로 보되 그물이 또렷할 때만 둔다**(반복 136의 메타 가드가 지키는 것은
+'범위'이고, 그물의 또렷함은 각 가드의 몫이다).
+
+적어 두는 것으로 갈음한다. 다음에 같은 자를 다시 들지 않게.
+
+## 잰 것
+
+`lib/`과 `test/`를 **한 줄도 바꾸지 않았다**. `flutter analyze`와
+`flutter test`는 반복 136 그대로다(2,396개 통과).
+
+## 다음 반복이 들 자 (아직 안 쓴 것)
+
+- 위젯 키(`ValueKey('…')`)가 두 파일 이상에 같은 것
+- `Provider`를 `watch`로 받는 자리와 `read`로 받는 자리가 뒤섞인 화면
+- 같은 Firestore 컬렉션 이름을 손으로 적는 자리(`'users'`가 열두 파일)
+- 목록만 보는 가드 91개 중 값이 큰 것(반복 136 목록)
