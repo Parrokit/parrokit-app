@@ -41,7 +41,7 @@ class _VoteScreenState extends State<VoteScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final provider = context.read<CommunityProvider>();
-      await provider.fetchPosts(postType: 'vote', refresh: true);
+      await provider.fetchPosts(postType: votePostType, refresh: true);
       await _syncVoteState(
           loadVotedPosts: widget.selectedFilter == CommunityFilters.vote[2]);
       if (!mounted) return;
@@ -135,7 +135,7 @@ class _VoteScreenState extends State<VoteScreen> {
 
   Future<void> _refreshVotes() async {
     final provider = context.read<CommunityProvider>();
-    await provider.fetchPosts(postType: 'vote', refresh: true);
+    await provider.fetchPosts(postType: votePostType, refresh: true);
     if (!mounted) return;
     setState(() {
       _currentCardIndex = 0;
@@ -168,7 +168,7 @@ class _VoteScreenState extends State<VoteScreen> {
     }
     await provider.fetchMyVotes(user.id);
     final votePostIds = provider.posts
-        .where((p) => p.postType == 'vote')
+        .where((p) => p.postType == votePostType)
         .map((p) => p.id)
         .toList();
     await provider.loadUserActionsForPosts(votePostIds, userId: user.id);
@@ -389,14 +389,14 @@ class _VoteScreenState extends State<VoteScreen> {
   bool _hasOngoingVote(CommunityProvider provider) {
     final now = DateTime.now();
     return provider.posts.any((post) =>
-        post.postType == 'vote' &&
+        post.postType == votePostType &&
         !(post.voteEndTime?.isBefore(now) ?? false));
   }
 
   List<Post> _visibleVotePosts(CommunityProvider provider) {
     final now = DateTime.now();
     return provider.posts.where((post) {
-      if (post.postType != 'vote') return false;
+      if (post.postType != votePostType) return false;
       final isExpired =
           post.voteEndTime != null && post.voteEndTime!.isBefore(now);
       if (widget.selectedFilter == CommunityFilters.vote[3]) {

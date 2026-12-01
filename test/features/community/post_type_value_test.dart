@@ -172,6 +172,36 @@ void main() {
     });
   });
 
+  // 투표가 쓰이고·걸러지고·보이는 길(반복 150). **쓰는 쪽이 가장 위험하다** -
+  // 투표 글을 다른 글자로 저장하면 그 글은 투표 목록에 영영 안 나온다.
+  // 서버에 그대로 쌓이므로 앱을 고쳐도 이미 올라간 글은 안 돌아온다.
+  group('투표 길', () {
+    const files = {
+      '투표 쓰기': 'lib/features/community/vote/presentation/vote_write_screen.dart',
+      '투표 목록': 'lib/features/community/vote/presentation/vote_screen.dart',
+      '투표 provider': 'lib/features/community/vote/presentation/provider/community_provider_vote.dart',
+      '투표 보기': 'lib/features/community/vote/presentation/vote_view_screen.dart',
+    };
+
+    test('손으로 적은 값이 없다', () {
+      files.forEach((name, path) {
+        expect(code(path).contains("'vote'"), isFalse, reason: name);
+      });
+    });
+
+    test('투표 글은 투표 값으로 저장한다', () {
+      expect(code(files['투표 쓰기']!), contains('postType: votePostType'));
+    });
+
+    test('투표 목록은 투표 값으로 불러온다', () {
+      final list = code(files['투표 목록']!);
+      expect(
+          RegExp(r'fetchPosts\(postType: votePostType').allMatches(list).length,
+          2,
+          reason: '처음 열 때와 당겨서 새로 고칠 때');
+    });
+  });
+
   // 래칫. **수는 내려가기만 한다.**
   //
   // 아직 서른 파일 가까이가 이 값을 손으로 적어서 `lib/` 전체 가드를 걸 수
@@ -180,7 +210,7 @@ void main() {
   //
   // 줄였으면 이 수도 함께 줄인다. 올리는 것은 안 된다.
   test('손으로 적은 자리가 늘지 않는다', () {
-    const budget = 36; // 반복 145: 122 → 146: 105 → 147: 74 → 148: 62 → 149: 36
+    const budget = 28; // 반복 145: 122 → 146: 105 → 147: 74 → 148: 62 → 149: 36 → 150: 28
     final pattern = RegExp(r"'(board|vote|question)'");
     var found = 0;
     final where = <String, int>{};

@@ -25,6 +25,7 @@ import 'package:parrokit/core/shared/theme/app_tokens.dart';
 import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
 import 'package:parrokit/core/shared/theme/app_radius.dart';
 import 'package:parrokit/features/community/shared/presentation/community_error_text.dart';
+import 'package:parrokit/data/models/post.dart';
 
 class VoteWriteScreen extends StatefulWidget {
   const VoteWriteScreen({super.key});
@@ -206,7 +207,7 @@ class _VoteWriteScreenState extends State<VoteWriteScreen> {
       _titleController.text.trim(),
       _contentController.text.trim(),
       '투표', // category
-      postType: 'vote',
+      postType: votePostType,
       authorId: user.id,
       authorNickname: user.displayName ?? '익명',
       authorAvatarUrl: null, // 임시 프사 지원 시 수정 가능

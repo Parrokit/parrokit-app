@@ -156,7 +156,7 @@ class _VoteViewScreenState extends State<VoteViewScreen>
 
     if (voteItem == null) {
       // 전에는 글자 한 줄만 있고 위 바가 없어 뒤로 갈 길도 없었다(5차).
-      return const MissingPostView(boardType: 'vote', appBarTitle: '투표');
+      return const MissingPostView(boardType: votePostType, appBarTitle: '투표');
     }
 
     return Scaffold(
