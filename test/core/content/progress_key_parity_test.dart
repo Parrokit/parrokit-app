@@ -11,6 +11,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parrokit/core/content/practice_calendar.dart';
+import 'package:parrokit/core/content/parrot_xp_day.dart';
 import 'package:parrokit/core/content/practice_log.dart';
 import 'package:parrokit/core/content/progress_transfer.dart';
 import 'package:parrokit/core/content/sentence_activity_store.dart';
@@ -37,6 +38,8 @@ void main() {
       'PracticeLogStore.keyPrefix': '${PracticeLogStore.keyPrefix}$account',
       'SentenceActivityStore.keyPrefix':
           '${SentenceActivityStore.keyPrefix}$account',
+      // 이것은 처음부터 공개돼 있었다(반복 128에서 묶었다).
+      'ParrotXpDay.key': ParrotXpDay.key(account),
     };
 
     builders.forEach((name, key) {
@@ -75,10 +78,18 @@ void main() {
     });
 
     test('문장 기록은 문장 갈래에만 든다', () {
-      expect(isProgressKey(speakingXpKey(account), sentences: false, words: true),
-          isFalse);
-      expect(isProgressKey(speakingXpKey(account), sentences: true, words: false),
-          isTrue);
+      // 캐릭터 XP와 오늘 준 성취도 문장 쪽이다. 단어 갈래로 옮기면 문장만
+      // 고른 백업에서 친밀도가 빠진다.
+      for (final key in [
+        speakingXpKey(account),
+        parrotXpKey(account),
+        ParrotXpDay.key(account),
+      ]) {
+        expect(isProgressKey(key, sentences: false, words: true), isFalse,
+            reason: key);
+        expect(isProgressKey(key, sentences: true, words: false), isTrue,
+            reason: key);
+      }
     });
   });
 
@@ -111,6 +122,47 @@ void main() {
       expect(source, contains(r"'$keyPrefix$accountId'"), reason: path);
       // 앞머리를 두 번 적지 않는다(선언 한 줄뿐).
       expect("'$prefix'".allMatches(source).length, 1, reason: path);
+    });
+  });
+
+  // 담는 목록에 **만드는 곳이 없는 앞머리 둘**이 남아 있다(정리 잡 반복 128).
+  //
+  // `lib/` 어디에서도 그 키를 만들지 않는다. 크래커 상한 장부와 레벨 보따리는
+  // **서버가 센다**(`functions/src/practiceReward.ts`·`levelReward.ts`). 담는
+  // 목록의 주석은 아직 '안 담으면 복원한 기기에서 오늘 몫이 비어 상한을 한 번
+  // 더 받는다'고 적혀 있는데, 그 장부가 기기에 없으므로 **그 까닭은 더 이상
+  // 맞지 않는다.**
+  //
+  // 지우지 않았다 — 쓰는 곳이 없는 것은 **찾아서 적고 승인받은 뒤에** 지운다
+  // (루프 규칙). 대신 지금 사실을 여기 못 박는다. 나중에 기기 쪽 장부가
+  // 생기면 이 테스트가 깨지고, 그때 목록이 이미 그 키를 담고 있는지 다시
+  // 보게 된다.
+  group('만드는 곳이 없는 앞머리', () {
+    const orphans = [
+      'parrokit.parrot.level_rewards.v1.',
+      'parrokit.practice_reward.ledger.v1.',
+    ];
+
+    test('목록에는 들어 있다', () {
+      for (final prefix in orphans) {
+        expect(isProgressKey('${prefix}uid-1'), isTrue, reason: prefix);
+      }
+    });
+
+    test('lib 어디에서도 그 키를 만들지 않는다', () {
+      for (final prefix in orphans) {
+        final builders = Directory('lib')
+            .listSync(recursive: true)
+            .whereType<File>()
+            .where((file) => file.path.endsWith('.dart'))
+            .where((file) =>
+                file.path != 'lib/core/content/progress_transfer.dart')
+            .where((file) => file.readAsStringSync().contains(prefix))
+            .map((file) => file.path)
+            .toList();
+        expect(builders, isEmpty,
+            reason: '$prefix를 만드는 곳이 생겼다. 담는 목록을 다시 보라');
+      }
     });
   });
 
