@@ -11,6 +11,7 @@ import 'package:parrokit/core/state/provider/user_provider.dart';
 import 'providers/activity_provider.dart';
 import 'widgets/activity_card.dart';
 import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
+import 'package:parrokit/data/models/post.dart';
 
 class CommunityActivityScreen extends StatefulWidget {
   const CommunityActivityScreen({
@@ -61,11 +62,11 @@ class _CommunityActivityScreenState extends State<CommunityActivityScreen> {
       return null;
     }
     switch (widget.boardType) {
-      case 'board':
+      case boardPostType:
         return AppRoutes.communityBoardWritePath;
-      case 'question':
+      case questionPostType:
         return AppRoutes.communityQuestionWritePath;
-      case 'vote':
+      case votePostType:
         // '참여한 투표'는 내가 쓴 투표가 아니라 참여한 것이라 버튼을 뺀다.
         return widget.activityType == 'written_posted'
             ? AppRoutes.communityVoteWritePath
@@ -77,9 +78,9 @@ class _CommunityActivityScreenState extends State<CommunityActivityScreen> {
 
   String _writeLabel() {
     switch (widget.boardType) {
-      case 'question':
+      case questionPostType:
         return '질문하기';
-      case 'vote':
+      case votePostType:
         return '투표 만들기';
       default:
         return '글쓰기';
@@ -89,15 +90,15 @@ class _CommunityActivityScreenState extends State<CommunityActivityScreen> {
   String _getAppBarTitle() {
     String boardName = '';
     switch (widget.boardType) {
-      case 'board':
+      case boardPostType:
         // 탭 이름이 '게시판'이라 '일반'을 뺐다(5차, 알림·내 활동 칩과 같게).
         boardName = '게시판';
         break;
-      case 'question':
+      case questionPostType:
         // 메뉴 묶음 이름·탭과 같게(5차).
         boardName = '질문';
         break;
-      case 'vote':
+      case votePostType:
         boardName = '투표';
         break;
       default:
@@ -130,7 +131,7 @@ class _CommunityActivityScreenState extends State<CommunityActivityScreen> {
         activityName = '활동';
     }
 
-    if (widget.boardType == 'vote' && widget.activityType == 'written') {
+    if (widget.boardType == votePostType && widget.activityType == 'written') {
       activityName = '참여한 투표';
     }
     // 메뉴에서 누른 줄과 같은 이름을 쓴다(5차).
@@ -144,11 +145,11 @@ class _CommunityActivityScreenState extends State<CommunityActivityScreen> {
   String? _resolveDetailPath(String boardType, String postId) {
     if (postId.isEmpty) return null;
     switch (boardType) {
-      case 'question':
+      case questionPostType:
         return AppRoutes.communityQuestionViewPathOf(postId);
-      case 'vote':
+      case votePostType:
         return AppRoutes.communityVoteViewPathOf(postId);
-      case 'board':
+      case boardPostType:
       default:
         return AppRoutes.communityBoardViewPathOf(postId);
     }

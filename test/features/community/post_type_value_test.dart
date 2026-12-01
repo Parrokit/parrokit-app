@@ -123,6 +123,21 @@ void main() {
     expect(RegExp(r'colorKey: \w+PostType').hasMatch(factory), isFalse);
   });
 
+  // 내 활동 쪽 셋(반복 147). 메뉴가 넘긴 `boardType`을 받아 **어느 조회를
+  // 돌릴지**(저장소), **어떤 화면 갈래로 갈지**(화면), **빈 글귀를 무엇으로
+  // 할지**(빈 글귀)를 고른다. 비교하는 값이 메뉴와 어긋나면 갈래를 잘못
+  // 골라 목록·글귀가 조용히 엇나간다.
+  test('내 활동 쪽은 메뉴와 같은 값으로 갈래를 고른다', () {
+    final pattern = RegExp(r"'(board|vote|question)'");
+    for (final path in [
+      'lib/features/community/activity/data/repositories/activity_repository_impl.dart',
+      'lib/features/community/activity/presentation/activity_screen.dart',
+      'lib/features/community/activity/presentation/activity_empty_text.dart',
+    ]) {
+      expect(pattern.hasMatch(code(path)), isFalse, reason: path);
+    }
+  });
+
   // 래칫. **수는 내려가기만 한다.**
   //
   // 아직 서른 파일 가까이가 이 값을 손으로 적어서 `lib/` 전체 가드를 걸 수
@@ -131,7 +146,7 @@ void main() {
   //
   // 줄였으면 이 수도 함께 줄인다. 올리는 것은 안 된다.
   test('손으로 적은 자리가 늘지 않는다', () {
-    const budget = 105; // 반복 145: 122 → 반복 146: 105
+    const budget = 74; // 반복 145: 122 → 146: 105 → 147: 74
     final pattern = RegExp(r"'(board|vote|question)'");
     var found = 0;
     final where = <String, int>{};

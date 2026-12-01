@@ -33,7 +33,7 @@ class ActivityRepositoryImpl implements ActivityRepository {
 
     try {
       if (activityType == 'written' || activityType == 'written_posted') {
-        if (boardType == 'vote' && activityType == 'written') {
+        if (boardType == votePostType && activityType == 'written') {
           final query = _firestore
               .collection('users')
               .doc(userId)
@@ -58,7 +58,7 @@ class ActivityRepositoryImpl implements ActivityRepository {
 
           for (final doc in snap.docs) {
             final post = votePostMap[doc.id];
-            if (post == null || post.postType != 'vote') continue;
+            if (post == null || post.postType != votePostType) continue;
             activities.add(
               _postToActivity(
                 post,
@@ -137,21 +137,21 @@ class ActivityRepositoryImpl implements ActivityRepository {
           });
 
           final isQuestionAnswer =
-              boardType == 'question' && comment.parentId == null;
+              boardType == questionPostType && comment.parentId == null;
           final isQuestionReply =
-              boardType == 'question' && comment.parentId != null;
+              boardType == questionPostType && comment.parentId != null;
 
           if (activityType == 'commented' &&
-              boardType == 'question' &&
+              boardType == questionPostType &&
               !isQuestionAnswer) {
             continue;
           }
           if (activityType == 'commented_reply' &&
-              boardType == 'question' &&
+              boardType == questionPostType &&
               !isQuestionReply) {
             continue;
           }
-          if (activityType == 'commented_reply' && boardType != 'question') {
+          if (activityType == 'commented_reply' && boardType != questionPostType) {
             continue;
           }
 
