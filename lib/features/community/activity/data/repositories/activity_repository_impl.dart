@@ -1,3 +1,4 @@
+import 'package:parrokit/features/community/shell/data/community_collections.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:parrokit/core/shared/utils/app_logger.dart';
 import 'package:parrokit/data/models/comment.dart';
@@ -168,7 +169,7 @@ class ActivityRepositoryImpl implements ActivityRepository {
         final query = _firestore
             .collection('users')
             .doc(userId)
-            .collection('likes')
+            .collection(likesCollection)
             .orderBy('createdAt', descending: true)
             .limit(limit);
 
@@ -250,7 +251,7 @@ class ActivityRepositoryImpl implements ActivityRepository {
         final query = _firestore
             .collection('users')
             .doc(userId)
-            .collection('scraps')
+            .collection(scrapsCollection)
             .orderBy('createdAt', descending: true)
             .limit(limit);
 

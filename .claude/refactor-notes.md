@@ -3602,3 +3602,79 @@ CLAUDE.md가 최소 규칙으로 적어 둔 자리다("비동기 작업 뒤 UI�
 - `Provider`를 `watch`로 받는 자리와 `read`로 받는 자리가 뒤섞인 화면
 - 같은 Firestore 컬렉션 이름을 손으로 적는 자리(`'users'`가 열두 파일)
 - 목록만 보는 가드 91개 중 값이 큰 것(반복 136 목록)
+
+
+---
+
+# 정리 잡 반복 138 — 공감·스크랩 컬렉션 이름을 한 곳으로 (2026-12-01)
+
+**또 다른 자**: `collection('…')`에 손으로 적은 **서버 컬렉션 이름**을 셌다.
+열다섯 가지가 나왔다.
+
+| 이름 | 쓰는 자리 |
+| --- | --- |
+| `'users'` | **41번 / 12개 파일** |
+| `'posts'` | 21번 / 5개 파일 |
+| `'comments'`·`'likes'`·`'scraps'`·`'comment_likes'`·`'voted_posts'`·`'notifications'` | 각 2개 파일 |
+| 나머지 일곱 | 1개 파일 |
+
+## 무엇을 골랐나 — 41번짜리가 아니라 2번짜리
+
+`'users'`는 마흔한 번이지만 **이름이 바뀔 일이 없다**(바꾸면 자료 이사다).
+위험은 다른 데 있었다.
+
+`'likes'`·`'scraps'`는 **쓰는 쪽과 읽는 쪽이 다른 파일**이다.
+
+| 자리 | 하는 일 |
+| --- | --- |
+| `community_repository_user_action.dart` | 공감·스크랩을 **쓴다** |
+| `activity_repository_impl.dart` | 활동 목록에서 **읽는다** |
+| `firestore.rules:111·114` | 그 길을 **열어 둔다** |
+
+**한 이름을 세 곳이 쓴다.** 어긋나면 조용하다.
+
+- 쓰는 쪽과 읽는 쪽이 다르면 **활동 목록(공감한 글·스크랩)이 빈다** — 누를
+  때는 멀쩡히 되고 목록만 비어서 **쓰기가 안 된 것처럼** 보인다
+- 규칙과 다르면 **permission-denied**로 눌리지도 않는다
+
+## 고침
+
+`community_collections.dart`에 `likesCollection`·`scrapsCollection`을 뒀다.
+쓰는 쪽 넷, 읽는 쪽 둘이 그것을 쓴다. **글자가 같으므로 자료 자리도
+그대로다. 동작은 바뀌지 않는다.**
+
+`firestore.rules`는 **건드리지 않았다**(이 잡의 범위 밖). 대신 **같은 이름으로
+길을 열어 뒀는지 테스트가 본다.**
+
+## 테스트
+
+`test/features/community/activity_collection_parity_test.dart` 6개.
+
+- **쓴 것이 읽는 자리에서 그대로 읽히는지**(가짜 Firestore로 실제로 해 본다 —
+  이름이 어긋나면 여기서 먼저 깨진다)
+- **규칙이 같은 이름으로 길을 열어 뒀는지**
+- 커뮤니티 어디에도 그 이름을 손으로 적지 않는지(**범위로** 본다)
+- 쓰는 쪽·읽는 쪽이 공용 이름을 쓰는지 / 담은 곳이 하나인지
+
+일부러 망가뜨려 봤다(4가지): 이름을 바꾸기(규칙과 어긋남) / 스크랩 이름 바꾸기 /
+읽는 쪽이 다시 손으로 적기 / **읽는 쪽이 엉뚱한 이름을 보기**(공감 자리에서
+스크랩을 읽기) — **4가지 다 잡혔다.**
+
+## 잰 것
+
+`flutter analyze` **No issues found**. `flutter test` **2,402개 통과**
+(전에는 2,396개, +6).
+
+## 남은 것 (같은 자)
+
+같은 꼴이 셋 더 있다 — **쓰는 쪽과 읽는 쪽이 다른 파일**인 이름들.
+
+| 이름 | 쓰는 쪽 / 읽는 쪽 |
+| --- | --- |
+| `'comment_likes'` | `community_repository_comment` / `activity_repository_impl` |
+| `'comments'` | `community_repository_comment` / `activity_repository_impl` |
+| `'voted_posts'` | `community_repository_vote` / `activity_repository_impl` |
+
+**셋을 한 조각에 넣으면 파일 다섯이 된다.** 다음 반복에 둘씩 쪼개 묶는다
+(반복 127에서 쪼갠 것과 같은 까닭 — 각 이름이 따로 묶이므로 반쪽 상태가
+생기지 않는다).

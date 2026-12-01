@@ -19,7 +19,7 @@ mixin CommunityRepositoryUserAction {
       final likeRef = _firestore
           .collection('users')
           .doc(userId)
-          .collection('likes')
+          .collection(likesCollection)
           .doc(postId);
 
       await _firestore.runTransaction((transaction) async {
@@ -43,7 +43,7 @@ mixin CommunityRepositoryUserAction {
       final scrapRef = _firestore
           .collection('users')
           .doc(userId)
-          .collection('scraps')
+          .collection(scrapsCollection)
           .doc(postId);
 
       await _firestore.runTransaction((transaction) async {
@@ -67,13 +67,13 @@ mixin CommunityRepositoryUserAction {
       final likeDoc = await _firestore
           .collection('users')
           .doc(userId)
-          .collection('likes')
+          .collection(likesCollection)
           .doc(postId)
           .get();
       final scrapDoc = await _firestore
           .collection('users')
           .doc(userId)
-          .collection('scraps')
+          .collection(scrapsCollection)
           .doc(postId)
           .get();
 
