@@ -8,6 +8,7 @@
 // 저장 자리(SharedPreferences 키)와 모양은 예전 그대로라 전에 쌓은 기록을
 // 그대로 읽는다.
 
+import 'package:parrokit/core/content/speaking_xp.dart';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -111,8 +112,9 @@ class PracticeCalendar {
         _decodeCounts(prefs.getString(wordHistoryKey(accountId)));
     // 예전에는 XP 자리에 누적 문장 수를 적었다. 그 값도 읽어 준다.
     // 지금 그 자리에는 double이 들어 있으므로 숫자로만 받아 본다.
-    final legacyTotal =
-        _readInt(prefs, 'parrokit.speaking.xp.v1.$accountId') ?? 0;
+    // 그 키를 만드는 곳은 speaking_xp.dart 하나다(정리 잡 반복 126). 전에는
+    // 여기 손으로 또 적어 두고 있었다.
+    final legacyTotal = _readInt(prefs, speakingXpKey(accountId)) ?? 0;
     return PracticeCalendarData(
       counts: counts,
       goals: goals,
