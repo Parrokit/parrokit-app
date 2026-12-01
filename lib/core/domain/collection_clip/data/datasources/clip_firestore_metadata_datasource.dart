@@ -13,6 +13,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'package:parrokit/data/local/app_database.dart';
+import 'package:parrokit/core/domain/collection_clip/data/constants/clip_storage_constants.dart';
 
 class ClipFirestoreMetadataDatasource {
   final AppDatabase db;
@@ -61,7 +62,7 @@ class ClipFirestoreMetadataDatasource {
     if (uid.isEmpty) return;
 
     final ref = libraryClipsRef(uid);
-    final docs = await ref.where('localId', isEqualTo: clipId).get();
+    final docs = await ref.where(ClipStorageConstants.localIdField, isEqualTo: clipId).get();
     for (final doc in docs.docs) {
       if (doc.id == keepDocId) continue;
       await doc.reference.delete();

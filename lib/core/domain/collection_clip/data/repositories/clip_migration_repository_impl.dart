@@ -220,7 +220,7 @@ class ClipMigrationRepositoryImpl implements ClipMigrationRepository {
         keepDocId: remoteDocId,
       );
       await docRef.set({
-        'localId': target.id,
+        ClipStorageConstants.localIdField: target.id,
         'title': target.title,
         'storageMode': ClipStorageConstants.storageModeServer,
         'provider': ClipStorageConstants.providerServer,

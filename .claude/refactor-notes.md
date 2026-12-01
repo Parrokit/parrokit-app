@@ -5038,3 +5038,56 @@ request.resource.data.authorId == resource.data.authorId
 
 `flutter analyze` 깨끗, `flutter test` 통과(작업 트리 2514 — 이 조각이 일곱을
 더했다).
+
+
+# 반복 160 — 클립 메타의 '이 기기 클립 id' 칸
+
+남은 조회 칸 넷(`createdAt` 9, `language` 3, `localId` 1, `displayName` 1)을 쟀다.
+수는 작지만 **`localId`가 값이 가장 크다** — 클립 데이터다.
+
+서버에 둔 클립 메타 문서(`users/{uid}/namespaces/library/clips/{docId}`)에 **이 기기
+클립의 id**를 적는 칸이다.
+
+| 자리 | 하는 일 |
+| --- | --- |
+| `clip_cloud_metadata_datasource.dart:46` | 클라우드 메타를 **쓸 때** |
+| `clip_migration_repository_impl.dart:223` | 서버로 **옮길 때** |
+| `clip_firestore_metadata_datasource.dart:64` | `cleanupLegacyLibraryClipDocs` — 이 칸으로 **같은 클립의 옛 메타**를 찾아 지운다 |
+
+이름이 어긋나면 읽는 쪽이 옛 문서를 못 찾는다. 같은 클립의 메타가 **겹겹이
+쌓이고**, 복원할 때 같은 클립이 여러 번 나온다.
+
+`ClipStorageConstants.localIdField`로 꿰었다(같은 클래스의 저장 모드·주인 범위
+상수 옆).
+
+## 묶은 테스트 — `clip_local_id_field_test.dart` 다섯
+
+- 값이 서버에 쌓인 글자 그대로
+- **실제로 돌린다**: 가짜 Firestore에 같은 클립(7)의 옛·새 메타와 다른 클립(8)의
+  메타를 **글자 그대로** 심고 지우기를 부르면, 옛 것만 사라지고 새것과 다른 클립은
+  남는다
+- 쓰는 쪽 둘이 같은 이름으로 쓴다
+- `lib/` 어디에도 손으로 적은 이름이 없다 + 선언 파일 안에서도 한 번만
+
+## 일부러 망가뜨려 확인(기준선 먼저 깨끗)
+
+| 망가뜨린 것 | 바꾼 자리 | 결과 |
+| --- | --- | --- |
+| 이름을 `'clipId'`로 | 1 | 깨짐(셋) |
+| 읽는 쪽이 다른 이름으로 | 1 | 깨짐(실제 지우기 테스트) |
+| 옮기기가 다른 이름으로 쓴다 | 1 | 깨짐 |
+| 남길 것까지 지운다 | 1 | 깨짐 |
+
+네 번째는 처음 거는 도우미가 줄바꿈을 못 풀어 **바꾼 자리 0**이 찍혔다 — 다시
+걸어 1을 확인하고 읽었다. 반복 150에서 배운 대로 **세는 것이 먼저**다.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` 통과(작업 트리 2519 — 이 조각이 다섯을
+더했다).
+
+## 다음
+
+`language`(문장·단어 저장소 셋, 기기 쪽 JSON에도 같은 글자가 많아 범위를 좁혀야
+한다), `displayName`(닉네임 찾기 조회 - 사람 문서의 다른 자리와 함께 본다),
+`createdAt`(여러 문서가 같은 이름을 쓴다 - 묶을지부터 잰다).

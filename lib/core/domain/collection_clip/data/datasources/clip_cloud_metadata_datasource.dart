@@ -43,7 +43,7 @@ class ClipCloudMetadataDatasource {
     return {
       'schemaVersion': 1,
       'remoteDocId': remoteDocId,
-      'localId': clip.id,
+      ClipStorageConstants.localIdField: clip.id,
       'title': clip.title,
       'durationMs': clip.durationMs,
       'storageBytes': storageBytes,

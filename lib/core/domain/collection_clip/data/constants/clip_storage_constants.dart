@@ -28,6 +28,14 @@ class ClipStorageConstants {
   static const String storageModeServer = 'server';
   static const String storageModeGoogleDrive = 'gdrive';
 
+  /// 서버 메타 문서에 적는 **이 기기 클립의 id** 칸(정리 잡 반복 160).
+  ///
+  /// 쓰는 쪽이 둘이고(클라우드 메타 저장, 서버로 옮기기) 읽는 쪽이 하나다
+  /// (`cleanupLegacyLibraryClipDocs`가 이 칸으로 **같은 클립의 옛 메타 문서**를
+  /// 찾아 지운다). 이름이 어긋나면 옛 문서를 못 찾아 같은 클립의 메타가
+  /// 겹겹이 쌓인다 - 복원할 때 같은 클립이 여러 번 나온다.
+  static const String localIdField = 'localId';
+
   /// 서버 스토리지 유료화 준비 중 — 결제 연동 전까지 UI에서 잠가둔다.
   /// 결제가 붙으면 이 값을 false로 바꾼다.
   static const bool isServerStorageLocked = true;
