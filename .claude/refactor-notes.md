@@ -3928,3 +3928,98 @@ const String isReadField = 'isRead';
 사람 저장소가 다시 세어 덮어쓰기)에 읽는 쪽 둘(`user.dart`,
 `coins_to_parrots_migration.dart`). **다섯 파일**이라 이번 조각에 넣지
 않았다(한 조각은 넷 이하). 다음 반복에 묶는다.
+
+
+# 반복 142 — 뱃지 숫자 칸, 그리고 가드가 못 보던 쪽
+
+반복 141의 남은 반쪽. `unreadNotificationCount`는 **셋이 쓰고 둘이 읽는다.**
+
+| 자리 | 하는 일 |
+| --- | --- |
+| `functions/src/communityNotifications.ts:279` | 알림을 만들 때 **+1** |
+| `community_notification_repository_impl.dart` | 읽음·지움에서 **-1**, 모두 읽음에서 **0** |
+| `firebase_user_service.syncUnreadNotificationCount` | **다시 세어 덮어쓴다** |
+| `AppUser.fromJson` | 읽는다 |
+| `coins_to_parrots_migration.dart` | 읽는다(패롯 환산 때 사람 문서를 손으로 읽는다) |
+
+어긋나면 **뱃지가 늘 0이다** — 알림 목록에는 떠 있는데 종이 안 울린다.
+
+## 다섯 파일이 넷이 됐다
+
+반복 141에서 "다섯 파일이라 넣지 않았다"고 적었다. 이번에 **선언을 어디에
+둘지**를 바꿨다. 이 칸은 커뮤니티가 아니라 **사람 문서의 칸**이라
+`lib/data/models/user.dart`에 뒀다 — 반복 125의 `guestAccountId`가 이미 거기
+있고, 쓰는 쪽 둘이 그 파일을 **이미 가져다 쓴다.** 그래서 고친 파일은 넷이다
+(선언 포함).
+
+```dart
+const String unreadNotificationCountField = 'unreadNotificationCount';
+```
+
+## 일부러 묶지 않은 것
+
+기기에 두는 키 `'user.unreadNotificationCount'`(`user_prefs.dart`)는 **묶지
+않았다.** 글자는 닮았지만 **다른 자리**다 — 서버 칸 이름을 바꿀 일이 생겨도
+기기 키는 그대로여야 한다. 바꾸면 그 기기에 쌓인 것을 못 찾는다(반복 125에서
+`guestAccountId`로 같은 것을 배웠다). 테스트가 **양쪽을 본다**: 기기 키는
+그대로 손으로 적혀 있고, 공용 값을 끌어다 쓰지 않는다.
+
+## 변이 하나가 살아남았다 — 가드가 못 보던 쪽
+
+처음 쓴 가드는 `lib/`에서 **`'unreadNotificationCount'`라는 글자**를 찾았다.
+그런데 마이그레이션이 `data['unreadCount']`를 보게 바꿨더니 **지나갔다.**
+찾는 글자가 사라졌으니 가드가 조용했다.
+
+**이름을 모은 가드는 '맞는 이름을 손으로 적은 것'만 잡는다.** 틀린 이름을
+보는 것은 못 잡는다 — 그런데 결함은 **그쪽**이다.
+
+그래서 꼴로 보는 가드를 더했다.
+
+```dart
+final literal = RegExp(r"'unread[A-Za-z]*'");
+```
+
+그 자리에 올 수 있는 글자 전부를 본다. 다시 돌리니 잡혔다. 반복 101·122에서
+배운 것("자리를 이름으로 적지 말고 범위로")의 **한 켜 더**다 — 범위만 넓혀도
+**찾는 글자**가 좁으면 같은 구멍이 남는다.
+
+## 묶은 테스트 — 열여섯 개(141의 아홉에서 일곱 늘었다)
+
+- **다시 세는 쪽이 서버가 쓴 칸에 덮어쓴다** — `FirebaseUserService`에
+  `FakeFirebaseFirestore`를 넣어 **실제로 돌린다.** 서버가 쓰는 대로 손으로
+  심은 알림 둘 중 하나를 읽음으로 바꾸고 다시 세면 1이 된다. 조회·칸 이름이
+  **한 번에** 걸린다
+- **모두 읽음은 그 칸을 0으로 적는다**
+- **읽음으로 바꾸면 그 칸을 고친다** — 여기서는 **숫자를 보지 않는다.**
+  `fake_cloud_firestore`가 트랜잭션의 `set(merge)`에서 `increment`를 늘 0
+  기준으로 세기 때문이다(기존 `community_notification_repository_impl_test`에
+  이미 적혀 있다). 그래서 **고친 칸이 그 이름인지**와 **엉뚱한 칸을 만들지
+  않았는지**만 본다
+- `AppUser.fromJson`이 그 칸을 읽는다
+- 서버 글에 그 이름이 있다
+- `lib/` 전체에 손으로 적은 이름이 없다(두 가지 가드: 맞는 이름, 그리고
+  `'unread…'` 꼴 전부)
+- 기기 키는 묶이지 않았다
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 칸 이름을 `'unreadCount'`로 | 깨짐(여섯) |
+| 다시 세는 쪽이 손으로 적게 | 깨짐 |
+| 알림 저장소가 손으로 적게 | 깨짐 |
+| `AppUser.fromJson`이 다른 칸을 보게 | 깨짐 |
+| 마이그레이션이 다른 칸을 보게 | **처음엔 살아남았다** → 꼴 가드를 더하고 잡힘 |
+| 기기 키를 서버 칸에 묶게 | 깨짐 |
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **2422개 통과**(반복 141의 2415에서
+일곱 늘었다). 동작은 그대로다.
+
+## 적어만 두는 것
+
+`coins_to_parrots_migration.dart`가 **사람 문서를 손으로 다시 읽는다**
+(`AppUser.fromJson`과 같은 일을 열 칸 넘게 따로 적었다). 반복 141에도 적었고,
+이번에 그 파일을 만지면서 다시 봤다. **한 번만 도는 코드**라 값이 큰지 다시
+재야 한다 — 다음 반복에 잰다.

@@ -4,6 +4,7 @@ import 'package:parrokit/features/community/notification/data/models/community_n
 import 'package:parrokit/features/community/notification/domain/entities/community_notification_item.dart';
 import 'package:parrokit/features/community/notification/domain/repositories/community_notification_repository.dart';
 import 'package:parrokit/features/community/shell/data/community_collections.dart';
+import 'package:parrokit/data/models/user.dart';
 
 class CommunityNotificationRepositoryImpl
     implements CommunityNotificationRepository {
@@ -99,7 +100,7 @@ class CommunityNotificationRepositoryImpl
         transaction.set(
             userRef,
             {
-              'unreadNotificationCount': FieldValue.increment(-1),
+              unreadNotificationCountField: FieldValue.increment(-1),
               'updatedAt': FieldValue.serverTimestamp(),
             },
             SetOptions(merge: true));
@@ -149,7 +150,7 @@ class CommunityNotificationRepositoryImpl
       // 실제보다 많은 쪽으로 남는데, 적은 쪽으로 남는 것보다 낫다 —
       // 음수가 되면 배지가 아예 안 보인다.
       await _userDoc(userId).set({
-        'unreadNotificationCount': 0,
+        unreadNotificationCountField: 0,
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
     } catch (e) {
@@ -183,7 +184,7 @@ class CommunityNotificationRepositoryImpl
           transaction.set(
               userRef,
               {
-                'unreadNotificationCount': FieldValue.increment(-1),
+                unreadNotificationCountField: FieldValue.increment(-1),
                 'updatedAt': FieldValue.serverTimestamp(),
               },
               SetOptions(merge: true));
@@ -217,7 +218,7 @@ class CommunityNotificationRepositoryImpl
       }
 
       await _userDoc(userId).set({
-        'unreadNotificationCount': 0,
+        unreadNotificationCountField: 0,
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
     } catch (e) {

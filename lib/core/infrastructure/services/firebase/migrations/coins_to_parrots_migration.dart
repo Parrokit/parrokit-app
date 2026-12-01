@@ -31,7 +31,7 @@ class CoinsToParrotsMigration {
       // 구독으로 받은 패롯. 서버만 쓰고 앱은 읽기만 한다(5차).
       subParrots: (data['subParrots'] as num?)?.toInt() ?? 0,
       unreadNotificationCount:
-          (data['unreadNotificationCount'] as num?)?.toInt() ?? 0,
+          (data[unreadNotificationCountField] as num?)?.toInt() ?? 0,
       blockedUserIds: (data['blockedUserIds'] as List<dynamic>?)
               ?.map((value) => value.toString())
               .where((value) => value.isNotEmpty)

@@ -51,7 +51,7 @@ class FirebaseUserService {
       if (photoUrl != null) 'photoUrl': photoUrl,
       'createdAt': FieldValue.serverTimestamp(),
       'parrots': 0,
-      'unreadNotificationCount': 0,
+      unreadNotificationCountField: 0,
       'blockedUserIds': <String>[],
       'fcmTokens': <String>[],
       'isPremium': false,
@@ -253,7 +253,7 @@ class FirebaseUserService {
     final unreadCount = unreadSnapshot.docs.length;
 
     await _firestore.collection('users').doc(uid).set({
-      'unreadNotificationCount': unreadCount,
+      unreadNotificationCountField: unreadCount,
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
 

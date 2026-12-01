@@ -16,6 +16,26 @@
 /// `currentUser?.id ?? guestAccountId`로 **이 이름을 써서** 기기에 저장한다.
 /// 저장소 키에 그대로 들어가므로(`parrokit.my_words.v1.guest`) **바꾸면 그
 /// 기기에 쌓인 것을 못 찾는다.**
+/// 사람 문서의 **안 읽은 알림 수** 칸(정리 잡 반복 142).
+///
+/// 뱃지에 뜨는 숫자다. 이 칸 하나를 **셋이 쓰고 둘이 읽는다.**
+/// - 서버가 알림을 만들 때 +1
+///   (`functions/src/communityNotifications.ts`)
+/// - 알림 저장소가 읽음·지움에서 -1, 모두 읽음에서 0
+///   (`community_notification_repository_impl.dart`)
+/// - 사람 저장소가 **다시 세어 덮어쓴다**
+///   (`firebase_user_service.syncUnreadNotificationCount`)
+/// - 읽는 쪽은 `AppUser.fromJson`과 패롯 환산 마이그레이션
+///
+/// 어긋나면 **조용하다.** 쓰는 쪽과 읽는 쪽이 다른 이름을 보면 뱃지가 늘 0이라
+/// **안 읽은 알림이 있는 줄 모른다**(알림 목록에는 떠 있다). 거꾸로 읽는 쪽만
+/// 어긋나도 같은 꼴이다.
+///
+/// 기기에 두는 키(`user.unreadNotificationCount`)는 **다른 자리**다
+/// (`user_prefs.dart`). 그것은 서버 칸 이름과 묶이지 않는다 — 바꾸면 그 기기에
+/// 쌓인 것을 못 찾는다.
+const String unreadNotificationCountField = 'unreadNotificationCount';
+
 const String guestAccountId = 'guest';
 
 /// 이 계정의 것을 **서버에 둘지**. 아니면 이 기기에만 둔다.
@@ -132,7 +152,7 @@ class AppUser {
       crackers: (json['crackers'] as num?)?.toInt() ?? 0,
       subParrots: (json['subParrots'] as num?)?.toInt() ?? 0,
       unreadNotificationCount:
-          (json['unreadNotificationCount'] as num?)?.toInt() ?? 0,
+          (json[unreadNotificationCountField] as num?)?.toInt() ?? 0,
       blockedUserIds: (json['blockedUserIds'] as List<dynamic>?)
               ?.map((e) => e.toString())
               .where((id) => id.isNotEmpty)
@@ -154,7 +174,7 @@ class AppUser {
       'parrots': parrots,
       'crackers': crackers,
       'subParrots': subParrots,
-      'unreadNotificationCount': unreadNotificationCount,
+      unreadNotificationCountField: unreadNotificationCount,
       'blockedUserIds': blockedUserIds,
       'createdAt': createdAt?.toIso8601String(),
       'updatedAt': updatedAt?.toIso8601String(),
