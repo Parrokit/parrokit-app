@@ -5,6 +5,7 @@ import 'package:parrokit/features/community/shell/presentation/widgets/community
 import 'package:provider/provider.dart';
 import 'package:parrokit/features/community/shell/presentation/providers/community_provider.dart';
 import 'package:parrokit/features/community/shared/presentation/widgets/post_list_paging.dart';
+import 'package:parrokit/data/models/post.dart';
 
 class BoardScreen extends StatefulWidget {
   final String selectedFilter;
@@ -22,7 +23,7 @@ class _BoardScreenState extends State<BoardScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context
           .read<CommunityProvider>()
-          .fetchPosts(postType: 'board', refresh: true);
+          .fetchPosts(postType: boardPostType, refresh: true);
     });
   }
 
@@ -59,7 +60,7 @@ class _BoardScreenState extends State<BoardScreen> {
     return RefreshIndicator(
       onRefresh: () => context
           .read<CommunityProvider>()
-          .fetchPosts(postType: 'board', refresh: true),
+          .fetchPosts(postType: boardPostType, refresh: true),
       child: PostListPaging(
         child: ListView.separated(
           padding: const EdgeInsets.only(bottom: 80),

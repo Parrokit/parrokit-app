@@ -174,7 +174,7 @@ class _BoardViewScreenState extends State<BoardViewScreen>
     }
 
     if (post == null) {
-      return const MissingPostView(boardType: 'board', appBarTitle: '게시판');
+      return const MissingPostView(boardType: boardPostType, appBarTitle: '게시판');
     }
 
     final currentUser = context.watch<UserProvider>().currentUser;

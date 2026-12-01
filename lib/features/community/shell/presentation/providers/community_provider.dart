@@ -169,7 +169,7 @@ class CommunityProvider with ChangeNotifier {
   final Map<String, bool> _postLikedStates = {};
   final Map<String, bool> _postScrappedStates = {};
 
-  String _currentPostType = 'board';
+  String _currentPostType = boardPostType;
 
   /// 종류(게시판·질문·투표)를 정해 부른 fetchPosts마다 1씩 늘린다. 다른 종류를
   /// 읽는 중에 기다리던 요청이 그 사이 더 새 요청이 왔는지 보는 데 쓴다.

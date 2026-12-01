@@ -2,7 +2,7 @@ part of '../../../shell/presentation/providers/community_provider.dart';
 
 extension CommunityProviderPost on CommunityProvider {
   List<Post> getBoardPostsByFilter(String selectedFilter) {
-    final boardPosts = _posts.where((post) => post.postType == 'board');
+    final boardPosts = _posts.where((post) => post.postType == boardPostType);
     if (selectedFilter == '전체') {
       return boardPosts.toList();
     }
@@ -107,7 +107,7 @@ extension CommunityProviderPost on CommunityProvider {
     String title,
     String content,
     String category, {
-    String postType = 'board',
+    String postType = boardPostType,
     required String authorId,
     required String authorNickname,
     String? authorAvatarUrl,
