@@ -11,8 +11,11 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parrokit/core/content/practice_calendar.dart';
+import 'package:parrokit/core/content/practice_log.dart';
 import 'package:parrokit/core/content/progress_transfer.dart';
+import 'package:parrokit/core/content/sentence_activity_store.dart';
 import 'package:parrokit/core/content/speaking_xp.dart';
+import 'package:parrokit/core/content/word_review_store.dart';
 
 void main() {
   const account = 'uid-1';
@@ -28,6 +31,12 @@ void main() {
       'PracticeCalendar.totalKey': PracticeCalendar.totalKey(account),
       'PracticeCalendar.wordHistoryKey':
           PracticeCalendar.wordHistoryKey(account),
+      // 반복 127에서 앞머리를 열어 묶었다. 저장소가 판을 올리면(v1 → v2)
+      // 여기서 잡힌다.
+      'WordReviewStore.keyPrefix': '${WordReviewStore.keyPrefix}$account',
+      'PracticeLogStore.keyPrefix': '${PracticeLogStore.keyPrefix}$account',
+      'SentenceActivityStore.keyPrefix':
+          '${SentenceActivityStore.keyPrefix}$account',
     };
 
     builders.forEach((name, key) {
@@ -43,6 +52,26 @@ void main() {
       final wordHistory = PracticeCalendar.wordHistoryKey(account);
       expect(isProgressKey(wordHistory, sentences: true, words: false), isFalse);
       expect(isProgressKey(wordHistory, sentences: false, words: true), isTrue);
+    });
+
+    // 복습 진도는 **단어와 함께만** 담는다. 문장만 고른 백업에 섞이면 안 된다.
+    test('복습 진도는 단어 갈래에만 든다', () {
+      final key = '${WordReviewStore.keyPrefix}$account';
+      expect(isProgressKey(key, sentences: true, words: false), isFalse);
+      expect(isProgressKey(key, sentences: false, words: true), isTrue);
+    });
+
+    // 연습 기록과 문장별 친밀도는 문장 쪽이다.
+    test('연습 기록과 문장 친밀도는 문장 갈래에만 든다', () {
+      for (final key in [
+        '${PracticeLogStore.keyPrefix}$account',
+        '${SentenceActivityStore.keyPrefix}$account',
+      ]) {
+        expect(isProgressKey(key, sentences: false, words: true), isFalse,
+            reason: key);
+        expect(isProgressKey(key, sentences: true, words: false), isTrue,
+            reason: key);
+      }
     });
 
     test('문장 기록은 문장 갈래에만 든다', () {
@@ -63,6 +92,26 @@ void main() {
     ]) {
       expect(isProgressKey(key), isFalse, reason: key);
     }
+  });
+
+  // 앞머리를 열어 둔 저장소는 **키를 그 앞머리로 만들어야** 한다. 앞머리만
+  // 고치고 키는 손으로 적으면 테스트는 통과하면서 저장 자리는 안 바뀐다.
+  test('앞머리를 연 셋이 그 앞머리로 키를 만든다', () {
+    final files = {
+      'lib/core/content/word_review_store.dart': WordReviewStore.keyPrefix,
+      'lib/core/content/practice_log.dart': PracticeLogStore.keyPrefix,
+      'lib/core/content/sentence_activity_store.dart':
+          SentenceActivityStore.keyPrefix,
+    };
+    files.forEach((path, prefix) {
+      final source = File(path)
+          .readAsLinesSync()
+          .where((line) => !line.trimLeft().startsWith('//'))
+          .join('\n');
+      expect(source, contains(r"'$keyPrefix$accountId'"), reason: path);
+      // 앞머리를 두 번 적지 않는다(선언 한 줄뿐).
+      expect("'$prefix'".allMatches(source).length, 1, reason: path);
+    });
   });
 
   group('손으로 적어 둔 곳이 없다', () {

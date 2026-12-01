@@ -2891,3 +2891,63 @@ _id = 'q${DateTime.now().microsecondsSinceEpoch}${_random.nextInt(1 << 20)}';
 `sentence_activity_store`·`parrot_xp_day` 등). 공개된 것만 묶었으므로 **그
 여덟은 아직 목록과 안 묶여 있다.** 저장소마다 앞머리를 공개하면 묶을 수 있지만
 파일 일곱을 건드린다 — 쪼개서 할지 정해야 한다.
+
+
+---
+
+# 정리 잡 반복 127 — 안 묶인 여섯 중 셋을 묶는다 (2026-12-01)
+
+반복 126이 남긴 결정("쪼개서 할지 정해야 한다")을 **쪼개는 쪽으로** 정했다.
+저장소 일곱을 한 번에 건드리면 한 조각(파일 넷)을 넘고, 쪼개도 **각 저장소가
+따로 묶이는 것이라 반쪽 상태가 생기지 않는다** — 묶인 것은 묶인 대로 지켜지고
+안 묶인 것은 전처럼 그대로다.
+
+## 쟀다: 안 묶인 것이 여섯
+
+`progress_transfer`의 열다섯 줄 중 공개된 키 만들기로 묶인 것은 일곱이고,
+나머지는 **저장소의 private `_key`**가 만든다.
+
+| 앞머리 | 만드는 곳 | 이번에 |
+| --- | --- | --- |
+| `parrokit.word_reviews.v1.` | `word_review_store.dart:113` | **열었다** |
+| `parrokit.practice_log.v1.` | `practice_log.dart:74` | **열었다** |
+| `parrokit.sentence_activity.v1.` | `sentence_activity_store.dart:257` | **열었다** |
+| `parrokit.parrot.xp_day.v1.` | `parrot_xp_day.dart:39` | 다음 |
+| `parrokit.parrot.level_rewards.v1.` | (찾아야 한다) | 다음 |
+| `parrokit.practice_reward.ledger.v1.` | (찾아야 한다) | 다음 |
+
+## 고침
+
+셋에 `static const String keyPrefix`를 두고 `_key`가 그것으로 만들게 했다.
+
+```dart
+static const String keyPrefix = 'parrokit.word_reviews.v1.';
+static String _key(String accountId) => '$keyPrefix$accountId';
+```
+
+**글자가 같으므로 저장 자리도 그대로다. 동작은 바뀌지 않는다.**
+
+## 테스트
+
+`progress_key_parity_test.dart`에 6개를 더했다(12개 → 18개).
+
+- 열어 둔 셋의 키가 **백업 목록에 드는지**
+- **복습 진도는 단어 갈래에만**, 연습 기록·문장 친밀도는 **문장 갈래에만** 드는지
+- **앞머리를 연 셋이 그 앞머리로 키를 만드는지** — 앞머리만 고치고 키는 손으로
+  적으면 테스트는 통과하면서 저장 자리는 안 바뀐다. 앞머리 글자가 그 파일에
+  **한 번만** 있는지까지 본다
+
+일부러 망가뜨려 봤다(5가지): **복습 저장소가 판을 올리고 목록은 그대로** /
+연습 기록이 판을 올리고 목록은 그대로 / 앞머리는 열고 키는 손으로 적기 /
+복습 진도를 문장 갈래로 옮기기 / 연습 기록을 목록에서 빼기 —
+**5가지 다 잡혔다.**
+
+## 잰 것
+
+`flutter analyze` **No issues found**. `flutter test` **2,369개 통과**
+(전에는 2,363개, +6).
+
+## 남은 셋
+
+`parrot.xp_day`·`parrot.level_rewards`·`practice_reward.ledger`. 뒤의 둘은
+만드는 곳을 아직 찾지 않았다 — 다음 반복에 찾아서 같은 꼴로 묶는다.

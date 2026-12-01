@@ -71,7 +71,15 @@ class PracticeLogStore {
   /// 시도가 쌓일 때마다 오른다. 기록 화면이 실시간으로 갱신하는 데 쓴다.
   static final ValueNotifier<int> revision = ValueNotifier<int>(0);
 
-  static String _key(String accountId) => 'parrokit.practice_log.v1.$accountId';
+  /// 이 저장소 키의 앞머리(정리 잡 반복 127).
+  ///
+  /// `progress_transfer.dart`가 **백업에 담을 목록**에 같은 글을 손으로 적어
+  /// 둔다. 앞머리를 열어 두면 **그 목록과 테스트로 묶을 수 있다** — 판을
+  /// 올렸는데(`v1` → `v2`) 목록을 안 고치면 **이 기록만 백업·이어받기에서
+  /// 조용히 빠진다**(5차 566이 그 꼴이었다).
+  static const String keyPrefix = 'parrokit.practice_log.v1.';
+
+  static String _key(String accountId) => '$keyPrefix$accountId';
 
   static Future<List<PracticeAttempt>> load(String accountId) =>
       // 읽는 머리는 json_list_prefs.dart 한 곳에 있다(반복 114).
