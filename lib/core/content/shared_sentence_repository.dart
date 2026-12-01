@@ -228,7 +228,7 @@ class FirestoreSharedSentenceRepository implements SharedSentenceRepository {
   Future<List<SharedSentence>> _fetch(String language, String viewerId) async {
     final snapshot = await _shared
         .where(SentenceCloudStore.visibilityField, isEqualTo: SentenceCloudStore.public)
-        .where('language', isEqualTo: language)
+        .where(SentenceCloudStore.languageField, isEqualTo: language)
         .limit(_fetchLimit)
         .get();
     final likedIds = await _likedIds(viewerId);
@@ -266,7 +266,7 @@ class FirestoreSharedSentenceRepository implements SharedSentenceRepository {
   }) =>
       SharedSentence(
         id: id,
-        language: data['language'] as String? ?? '',
+        language: data[SentenceCloudStore.languageField] as String? ?? '',
         text: data['text'] as String? ?? '',
         translation: data['translation'] as String? ?? '',
         pronunciation: data['pronunciation'] as String? ?? '',

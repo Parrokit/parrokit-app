@@ -39,6 +39,12 @@ class SentenceCloudStore {
   /// 문서**라 묶지 않는다.
   static const authorIdField = 'authorId';
 
+  /// 언어 칸(정리 잡 반복 161). 둘러보기는 이 칸으로 언어를 거르고, 같은
+  /// 문장을 두 번 넣지 않는 검사도 이 칸으로 같은 언어만 본다. 쓰는 곳은 이
+  /// 파일이고 둘러보기(`shared_sentence_repository.dart`)는 다른 파일이다 -
+  /// 어긋나면 둘러보기가 언어마다 텅 빈다.
+  static const languageField = 'language';
+
   final FirebaseFirestore _firestore;
 
   CollectionReference<Map<String, dynamic>> get _sentences =>
@@ -69,7 +75,7 @@ class SentenceCloudStore {
     if (trimmed.isEmpty) return false;
     final sameLanguage = await _sentences
         .where(ownerIdField, isEqualTo: ownerId)
-        .where('language', isEqualTo: language)
+        .where(languageField, isEqualTo: language)
         .get();
     final duplicated = sameLanguage.docs
         .any((doc) => (doc.data()['text'] as String? ?? '').trim() == trimmed);
@@ -80,7 +86,7 @@ class SentenceCloudStore {
       ownerIdField: ownerId,
       authorIdField: authorId.isNotEmpty ? authorId : ownerId,
       'authorName': author.trim(),
-      'language': language,
+      languageField: language,
       'text': trimmed,
       'translation': translation.trim(),
       'pronunciation': pronunciation.trim(),
@@ -105,7 +111,7 @@ class SentenceCloudStore {
         'text': text.trim(),
         // 언어도 고친다(6차 반복 71). 공개한 문장이면 둘러보기에서도 그
         // 언어로 옮겨 간다 - 잘못 들어간 것을 바로잡는 것이 맞다.
-        'language': language,
+        languageField: language,
         'pronunciation': pronunciation.trim(),
         'translation': translation.trim(),
       });
@@ -124,7 +130,7 @@ class SentenceCloudStore {
   DefaultConversationSentence _fromDoc(String id, Map<String, dynamic> data) =>
       DefaultConversationSentence(
         id: id,
-        language: data['language'] as String? ?? '',
+        language: data[languageField] as String? ?? '',
         text: data['text'] as String? ?? '',
         translation: data['translation'] as String? ?? '',
         pronunciation: data['pronunciation'] as String? ?? '',

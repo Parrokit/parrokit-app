@@ -266,7 +266,7 @@ void main() {
           reason: '읽을 때 발음을 읽지 않는다');
       expect(source, contains("_words.doc(id).update({'word': word})"),
           reason: '낱말을 고치는 길이 없다');
-      expect(source, contains("_words.doc(id).update({'language': language})"),
+      expect(source, contains("_words.doc(id).update({languageField: language})"),
           reason: '언어를 고치는 길이 없다');
     });
   });

@@ -12,6 +12,11 @@ class FirestoreWordCloud implements WordCloud {
 
   static const collection = 'words';
 
+  /// 언어 칸(정리 잡 반복 161). **규칙이 이 칸을 요구한다**(`validWord`:
+  /// `d.language is string`) - 이름이 어긋나면 단어 저장이 규칙에 막힌다.
+  /// 같은 단어를 두 번 넣지 않는 검사도 이 칸으로 같은 언어만 본다.
+  static const languageField = 'language';
+
   final FirebaseFirestore _firestore;
 
   CollectionReference<Map<String, dynamic>> get _words =>
@@ -24,7 +29,7 @@ class FirestoreWordCloud implements WordCloud {
       for (final doc in snapshot.docs)
         MyWord(
           id: doc.id,
-          language: doc.data()['language'] as String? ?? '',
+          language: doc.data()[languageField] as String? ?? '',
           word: doc.data()['word'] as String? ?? '',
           meaning: doc.data()['meaning'] as String? ?? '',
           // 발음을 읽지 않아서, 로그인 계정에서는 적어 둔 발음이 다시 열면
@@ -51,7 +56,7 @@ class FirestoreWordCloud implements WordCloud {
   Future<bool> add(String ownerId, MyWord word) async {
     final same = await _words
         .where(ownerIdField, isEqualTo: ownerId)
-        .where('language', isEqualTo: word.language)
+        .where(languageField, isEqualTo: word.language)
         .get();
     final normalized = word.word.trim().toLowerCase();
     if (same.docs.any((d) =>
@@ -61,7 +66,7 @@ class FirestoreWordCloud implements WordCloud {
     }
     await _words.doc().set({
       ownerIdField: ownerId,
-      'language': word.language,
+      languageField: word.language,
       'word': word.word,
       'meaning': word.meaning,
       // 이 칸이 없어서 추가할 때 적은 발음이 서버에 올라가지 않았다
@@ -81,7 +86,7 @@ class FirestoreWordCloud implements WordCloud {
 
   @override
   Future<void> setLanguage(String id, String language) =>
-      _words.doc(id).update({'language': language});
+      _words.doc(id).update({languageField: language});
 
   @override
   Future<void> setWord(String id, String word) =>
