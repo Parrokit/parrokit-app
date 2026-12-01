@@ -10,6 +10,26 @@
 /// - blockedUserIds: 차단한 유저 ID 목록
 /// - createdAt   : 계정이 처음 생성된 시각 (없으면 null)
 /// - updatedAt   : 마지막으로 정보가 갱신된 시각 (없으면 null)
+/// 로그인하지 않은 사람의 계정 id(정리 잡 반복 125).
+///
+/// 로그인 전에도 낱말·문장·연습 기록을 쓸 수 있어야 하므로, 화면은
+/// `currentUser?.id ?? guestAccountId`로 **이 이름을 써서** 기기에 저장한다.
+/// 저장소 키에 그대로 들어가므로(`parrokit.my_words.v1.guest`) **바꾸면 그
+/// 기기에 쌓인 것을 못 찾는다.**
+const String guestAccountId = 'guest';
+
+/// 이 계정의 것을 **서버에 둘지**. 아니면 이 기기에만 둔다.
+///
+/// 전에는 이 판단이 `my_sentence_store`·`my_word_store`에 따로 적혀 있었다.
+/// 한 곳만 `guest` 검사를 빠뜨리면 **로그인 안 한 사람의 것을 서버에 쓰려
+/// 하거나**, 반대로 로그인한 사람의 것을 기기에만 남긴다.
+///
+/// 빈 글도 서버에 두지 않는다. 지금 동작 그대로 **`trim()`은 하지 않는다** —
+/// 공백만 있는 계정 id는 실제로 오지 않고(Firebase uid), 다듬기 시작하면
+/// 판단이 달라지는 자리가 생긴다(`share_my_sentence_sheet`는 다듬는다).
+bool isCloudAccountId(String accountId) =>
+    accountId.isNotEmpty && accountId != guestAccountId;
+
 class AppUser {
   final String id;
   final String? displayName;

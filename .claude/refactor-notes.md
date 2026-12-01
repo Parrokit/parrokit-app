@@ -2753,3 +2753,75 @@ _id = 'q${DateTime.now().microsecondsSinceEpoch}${_random.nextInt(1 << 20)}';
 앱이 만들어 서버가 검사하는 값이 또 있는지 훑었다. `request_id.dart`를 쓰는
 다섯은 이미 `request_id_test.dart`가 서버 모양으로 묶고 있다. **남은 것은
 없다** — 다음 반복은 또 다른 자가 필요하다.
+
+
+---
+
+# 정리 잡 반복 125 — 손님 계정과 '서버에 둘까' 판단 (2026-12-01)
+
+**또 다른 자**: 이번에는 **여러 파일에 적힌 키 같은 글자**를 셌다. 두 파일
+이상에 나오는 것이 110가지였고 대부분은 JSON 칸 이름(`text`·`language`·
+`title`…)이라 모델이 읽고 쓰는 같은 이름이다. 하나가 달랐다.
+
+## 거리
+
+**`'guest'`가 열네 파일에 서른세 번** 적혀 있었다. 두 가지로 쓰인다.
+
+| 쓰임 | 자리 |
+| --- | --- |
+| 기본값 `currentUser?.id ?? 'guest'` | 13곳 |
+| 검사 `accountId != 'guest'` | 12곳 |
+
+**저장소 키에 그대로 들어간다**(`parrokit.my_words.v1.guest`). 그래서 이 이름을
+바꾸면 **그 기기에 쌓인 낱말·문장을 못 찾는다.**
+
+그리고 **'진짜 계정인가' 판단이 적어도 세 가지 꼴**이었다.
+
+| 자리 | 꼴 |
+| --- | --- |
+| `my_sentence_store`·`my_word_store` | `accountId.isNotEmpty && accountId != 'guest'` |
+| `trending_sentences_preview` | `accountId != null && accountId != 'guest'` (**빈 글 검사 없음**) |
+| `share_my_sentence_sheet` | `accountId.trim().isEmpty \|\| accountId == 'guest'` (**다듬는다**) |
+
+## 고친 범위 — 저장 자리를 가르는 둘만
+
+`user.dart`에 `guestAccountId`와 `isCloudAccountId(accountId)`를 뒀다.
+**저장소 둘**(`my_sentence_store`·`my_word_store`)이 그것을 쓴다 — 그 판단이
+**서버에 둘지 기기에 둘지를 가르는** 자리다. 한 곳만 `guest` 검사를 빠뜨리면
+**로그인 안 한 사람의 것을 서버에 쓰려 한다.**
+
+화면 쪽 열두 자리(`?? 'guest'` 기본값과 `== 'guest'` 검사)는 **이번에 안
+건드렸다** — 파일 열네 개가 되고, 꼴이 셋이라 **맞추면 동작이 바뀐다.** 다음
+결정으로 적어 둔다.
+
+`isCloudAccountId`는 **`trim()`을 하지 않는다** — 지금 저장소 둘의 동작 그대로다.
+다듬으면 공백만 있는 id의 판단이 달라진다(실제로 오지 않는 값이지만, 그
+갈림을 이 조각에서 만들지 않는다).
+
+## 테스트
+
+`test/data/models/guest_account_test.dart` 9개.
+
+- **손님 계정 이름이 `guest` 그대로인지**(바꾸면 기기에 쌓인 것을 못 찾는다)
+- 로그인한 계정은 서버, 손님과 빈 글은 기기
+- **공백만 있는 id는 다듬지 않는지**(지금 동작을 적어 둔다)
+- 손님 낱말·문장이 **실제로 기기에 남는지**(저장소를 돌려 본다)
+- 손으로 적은 판단이 `lib/` 전체에 남아 있지 않은지
+- 두 저장소가 공용 판단을 쓰는지 / 담은 곳이 하나인지
+
+일부러 망가뜨려 봤다(5가지): 한 저장소가 다시 손으로 적기 / 손님 이름 바꾸기 /
+**손님도 서버에 두기** / 빈 글도 서버에 두기 / 공백을 다듬기 —
+**5가지 다 잡혔다.**
+
+## 잰 것
+
+`flutter analyze` **No issues found**. `flutter test` **2,351개 통과**
+(전에는 2,342개, +9).
+
+## 다음 결정 (동작이 바뀔 수 있다)
+
+화면 열두 자리의 '진짜 계정인가' 꼴을 하나로 맞출지. 맞추면
+`trending_sentences_preview`는 **빈 글을 손님으로 보게 되고**(지금은 서버 쪽),
+`share_my_sentence_sheet`는 **공백만 있는 id를 서버 쪽으로 보게 된다**(지금은
+손님). 둘 다 실제로 오지 않는 값이지만 **보이는 것이 달라질 수 있으니 사용자가
+정할 일**이다.

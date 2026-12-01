@@ -1,3 +1,4 @@
+import 'package:parrokit/data/models/user.dart';
 import 'package:parrokit/core/content/json_list_prefs.dart';
 import 'dart:convert';
 
@@ -271,7 +272,8 @@ class MyWordStore {
   static final ValueNotifier<int> revision = ValueNotifier<int>(0);
 
   static bool _useCloud(String accountId) =>
-      cloud != null && accountId.isNotEmpty && accountId != 'guest';
+      // 판단은 user.dart 한 곳에 있다(반복 125).
+      cloud != null && isCloudAccountId(accountId);
 
   static String _key(String accountId) => 'parrokit.my_words.v1.$accountId';
 
