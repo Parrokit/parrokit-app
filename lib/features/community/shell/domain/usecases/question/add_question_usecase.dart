@@ -70,7 +70,7 @@ class AddQuestionUseCase {
       authorId: authorId,
       authorNickname: authorNickname,
       authorAvatarUrl: authorAvatarUrl,
-      snippet: content.length > 50 ? '${content.substring(0, 50)}...' : content,
+      snippet: PostValidator.postSnippet(content),
       rewardCrackers: rewardCrackers,
       expireAt: expireAt,
       questionStatus: 'waiting',

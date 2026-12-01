@@ -2623,3 +2623,64 @@ return _guarded(() async { ...제 일... });
 (`content.length > 50 ? '${content.substring(0, 50)}...' : content`).
 **서버에도 `questionInput.ts`의 `SNIPPET_LENGTH = 50`이 있다** — 묶으면서
 서버와 맞는지도 함께 볼 자리다.
+
+
+---
+
+# 정리 잡 반복 123 — 목록 요약을 한 곳에서 만든다 (2026-12-01)
+
+반복 122가 숫자를 세며 찾아 둔 둘째 거리. **`50`이 넷에 손으로** 적혀 있었다.
+
+| 자리 | 무엇 |
+| --- | --- |
+| `add_post_usecase.dart:69` | 글 쓰기 |
+| `edit_post_usecase.dart:62` | 글 고치기 |
+| `add_question_usecase.dart:73` | 질문 쓰기 |
+| **`functions/src/questionInput.ts:19·128`** | **서버가 만드는 질문** |
+
+앱 셋은 `content.length > 50 ? '${content.substring(0, 50)}...' : content`를
+글자까지 같게 들고 있었고, 서버는 같은 꼴을 `SNIPPET_LENGTH`로 만든다.
+
+**왜 거리인가**: 목록에 보여 줄 요약이다. 길이가 어긋나면 **어느 길로 올린
+글인지에 따라 목록에서 다르게 잘린다** — 콜러블로 올린 질문과 앱이 만든 글이
+나란히 보이므로 바로 눈에 띈다. 앱 안에서도 세 곳이라, 한 곳만 바꾸면 그
+길로 만든 글만 다르다.
+
+## 고침
+
+`PostValidator`에 `snippetMaxLength = 50`과 `postSnippet(content)`를 뒀다
+(`maxTags`·`maxTagLength`가 이미 있는 그 자리 — **반복 109가 서버와 묶어 둔
+파일**이다). 앱 셋은 `PostValidator.postSnippet(content)` 한 줄이 된다.
+**동작은 바뀌지 않는다.**
+
+`functions/`는 **건드리지 않았다**(이 잡의 범위 밖). 대신 **서버와 맞는지
+테스트가 본다.**
+
+## 테스트
+
+`test/features/community/post_snippet_test.dart` 8개.
+
+- 길이를 넘지 않으면 그대로(빈 글·짧은 글·**딱 맞는 길이**)
+- 넘치면 자르고 **점 셋**을 붙이는지(길이와 앞부분까지)
+- 줄바꿈도 그대로 세는지
+- **길이가 서버와 같은지**(`questionInput.ts`의 `SNIPPET_LENGTH`를 읽는다)
+- **서버도 같은 꼴로 만드는지**(`content.length > SNIPPET_LENGTH`와
+  `${content.substring(0, SNIPPET_LENGTH)}...`) — 한쪽만 점이 붙으면 잡힌다
+- 커뮤니티 어디에도 손으로 자르지 않는지(**범위로** 본다)
+- 셋이 공용 것을 부르는지 / 만드는 곳이 한 곳뿐인지
+
+일부러 망가뜨려 봤다(5가지): 한 길이 다시 손으로 자르기 / 길이를 40으로 /
+점을 안 붙이기 / **딱 맞는 것도 자르기**(`>` → `>=`) / 넘쳐도 안 자르기 —
+**5가지 다 잡혔다.**
+
+## 잰 것
+
+`flutter analyze` **No issues found**. `flutter test` **2,339개 통과**
+(전에는 2,331개, +8).
+
+## 반복 122의 자도 다 썼다
+
+한도 숫자 열 가지 중 거리는 둘이었고(1024·50) 둘 다 모았다. 나머지 여덟은
+우연히 같은 숫자였다(10·100·300·200·12·20·30·60).
+
+**다음 반복은 또 다른 자가 필요하다.**

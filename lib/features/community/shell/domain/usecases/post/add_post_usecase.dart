@@ -66,7 +66,7 @@ class AddPostUseCase {
       authorAvatarUrl: authorAvatarUrl,
       voteOptions: voteOptions,
       voteEndTime: voteEndTime,
-      snippet: content.length > 50 ? '${content.substring(0, 50)}...' : content,
+      snippet: PostValidator.postSnippet(content),
     );
 
     // 글 저장이 엎어지면 방금 올린 이미지는 아무도 가리키지 않는다.
