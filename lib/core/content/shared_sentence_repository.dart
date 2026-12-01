@@ -235,7 +235,7 @@ class FirestoreSharedSentenceRepository implements SharedSentenceRepository {
     final blockedIds = await _blockedAuthorIds(viewerId);
     return [
       for (final doc in snapshot.docs)
-        if (!blockedIds.contains(doc.data()['authorId']))
+        if (!blockedIds.contains(doc.data()[SentenceCloudStore.authorIdField]))
           _fromDoc(doc.id, doc.data(), liked: likedIds.contains(doc.id)),
     ];
   }
@@ -271,7 +271,7 @@ class FirestoreSharedSentenceRepository implements SharedSentenceRepository {
         translation: data['translation'] as String? ?? '',
         pronunciation: data['pronunciation'] as String? ?? '',
         topic: data['topic'] as String? ?? '내 문장',
-        authorId: data['authorId'] as String? ?? '',
+        authorId: data[SentenceCloudStore.authorIdField] as String? ?? '',
         authorName: data['authorName'] as String? ?? '',
         likeCount: (data['likeCount'] as num?)?.toInt() ?? 0,
         importCount: (data['importCount'] as num?)?.toInt() ?? 0,
@@ -340,7 +340,7 @@ class FirestoreSharedSentenceRepository implements SharedSentenceRepository {
         final sharedRef = _shared.doc(sharedId);
         final shared = await tx.get(sharedRef);
         final data = shared.data();
-        if (data == null || data['authorId'] == viewerId) return false;
+        if (data == null || data[SentenceCloudStore.authorIdField] == viewerId) return false;
         if ((await tx.get(importRef)).exists) return false;
         tx.set(importRef, {'at': FieldValue.serverTimestamp()});
         tx.update(sharedRef, {'importCount': FieldValue.increment(1)});

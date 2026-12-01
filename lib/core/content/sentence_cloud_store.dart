@@ -28,6 +28,17 @@ class SentenceCloudStore {
   /// 규칙에 막힌다.
   static const visibilityField = 'visibility';
 
+  /// 원작자 칸(정리 잡 반복 159). 남의 공개 문장을 저장한 **사본**은 원작자가
+  /// 주인([ownerIdField])과 다르다.
+  ///
+  /// **규칙이 이 이름으로 가른다** - 공개로 바꾸려면 내가 원작자여야 하고,
+  /// 원작자는 바꿀 수 없다. 앱은 이 칸으로 **차단한 사람의 문장을 빼고**, 내
+  /// 문장을 내가 가져가면 세지 않는다.
+  ///
+  /// 글·댓글에도 같은 이름의 칸이 있지만(`authorIdField`, `post.dart`) **다른
+  /// 문서**라 묶지 않는다.
+  static const authorIdField = 'authorId';
+
   final FirebaseFirestore _firestore;
 
   CollectionReference<Map<String, dynamic>> get _sentences =>
@@ -67,7 +78,7 @@ class SentenceCloudStore {
     final id = 'my-${_sentences.doc().id}';
     await _sentences.doc(id).set({
       ownerIdField: ownerId,
-      'authorId': authorId.isNotEmpty ? authorId : ownerId,
+      authorIdField: authorId.isNotEmpty ? authorId : ownerId,
       'authorName': author.trim(),
       'language': language,
       'text': trimmed,
@@ -119,7 +130,7 @@ class SentenceCloudStore {
         pronunciation: data['pronunciation'] as String? ?? '',
         topic: data['topic'] as String? ?? '내 문장',
         author: data['authorName'] as String? ?? '',
-        authorId: data['authorId'] as String? ?? '',
+        authorId: data[authorIdField] as String? ?? '',
         sourceSharedId: data['sourceSharedId'] as String? ?? '',
         // 방금 만들어 서버 시각이 아직 없으면 지금으로 본다.
         addedAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
