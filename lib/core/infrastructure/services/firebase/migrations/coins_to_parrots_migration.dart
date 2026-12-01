@@ -23,7 +23,7 @@ class CoinsToParrotsMigration {
   }) {
     return AppUser(
       id: uid,
-      displayName: data['displayName'],
+      displayName: data[displayNameField],
       email: data['email'],
       photoUrl: data['photoUrl'],
       parrots: readParrots(data),

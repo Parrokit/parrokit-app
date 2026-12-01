@@ -5,6 +5,7 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:parrokit/core/shared/utils/app_logger.dart';
 import 'package:parrokit/data/models/comment.dart';
 import 'package:parrokit/data/models/post.dart';
+import 'package:parrokit/data/models/user.dart';
 
 part '../../../board/data/repositories/community_repository_post.dart';
 part 'community_repository_comment.dart';
@@ -68,7 +69,7 @@ class CommunityRepository
           .get();
 
       for (final doc in snap.docs) {
-        final displayName = doc.data()['displayName'] as String?;
+        final displayName = doc.data()[displayNameField] as String?;
         if (displayName != null && displayName.isNotEmpty) {
           _authorNicknameCache[doc.id] = displayName;
           nicknames[doc.id] = displayName;

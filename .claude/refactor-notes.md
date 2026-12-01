@@ -5147,3 +5147,61 @@ request.resource.data.authorId == resource.data.authorId
 
 `flutter analyze` 깨끗, `flutter test` 통과(작업 트리 2526 — 이 조각이 일곱을
 더했다).
+
+
+# 반복 162 — 사람 문서의 닉네임 칸, 서버가 탈퇴 때 읽는다
+
+조회로는 한 자리(`loadUserDocumentByDisplayName`)뿐이라 가볍게 봤는데, 재 보니
+**서버가 이 칸을 읽는다**:
+
+```ts
+// functions/src/accountDelete.ts
+const nickname = snap.exists ? snap.get("displayName") : undefined;
+await releaseNickname(db, uid, ...);
+```
+
+계정을 지울 때 사람 문서의 닉네임을 읽어 **그 닉네임을 풀어 준다.** 앱이 다른
+이름으로 쓰면 탈퇴해도 닉네임이 안 풀려 **아무도 못 쓰는 닉네임**이 남는다
+(이 세션 앞에서 만든 옛 닉네임 치우기 함수가 바로 이런 것을 쓸어 담는다).
+
+| 자리 | 하는 일 |
+| --- | --- |
+| `AppUser.toJson`/`fromJson` | 쓰고 읽는다 |
+| `updateUserDisplayName` | **닉네임을 바꿀 때** 쓴다 |
+| `loadUserDocumentByDisplayName` | 닉네임으로 사람을 **찾는다** |
+| `coins_to_parrots_migration.dart` | 사람 문서를 손으로 다시 읽는다 |
+| `community_repository.dart` | 댓글에 **지금 닉네임**을 붙인다(반복 158에서 묶은 자리) |
+
+`user.dart`에 `displayNameField`를 두고(반복 142의 뱃지 칸 옆) 여섯 자리를 꿰었다.
+`lib/`에 다른 곳이 없어서 처음부터 '하나도 없다'.
+
+## 묶은 테스트 — `display_name_field_test.dart` 일곱
+
+- 서버가 계정을 지울 때 **같은 칸**을 읽는다(`accountDelete.ts`를 글로 읽어서)
+- 닉네임을 바꾸면 서버가 읽는 그 칸에 적힌다(가짜 Firestore로 실제로)
+- 닉네임으로 사람을 찾는다(서버 꼴 그대로 심어서)
+- 사람 모델이 그 칸으로 쓰고 읽는다
+- `lib/` 어디에도 손으로 적은 이름이 없다 + 선언 파일 안에서도 한 번만
+
+## 일부러 망가뜨려 확인(기준선 먼저 깨끗)
+
+| 망가뜨린 것 | 바꾼 자리 | 결과 |
+| --- | --- | --- |
+| 이름을 `'nickname'`으로 | 1 | 깨짐(여덟) |
+| 닉네임 바꾸기가 다른 칸 | 1 | 깨짐 |
+| 닉네임 찾기가 다른 칸 | 1 | 깨짐(둘) |
+| 마이그레이션 읽기가 다른 칸 | 1 | 깨짐 |
+| 댓글 닉네임 붙이기가 다른 칸 | 1 | 깨짐(반복 158의 테스트) |
+
+다섯 다 잡혔다. 이번엔 기준선을 먼저 봤다.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` 통과(작업 트리 2533 — 이 조각이 일곱을
+더했다).
+
+## 다음
+
+남은 조회 칸은 `createdAt`(9, 줄 세우기)뿐이다. 여러 문서(글·댓글·알림·문장)가
+같은 이름을 쓰므로 **하나로 묶을지부터** 잰다 — 문서마다 다른 상수로 두면 같은
+글자가 넷이 된다.

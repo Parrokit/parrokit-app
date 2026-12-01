@@ -36,6 +36,15 @@
 /// 쌓인 것을 못 찾는다.
 const String unreadNotificationCountField = 'unreadNotificationCount';
 
+/// 사람 문서의 **닉네임** 칸(정리 잡 반복 162).
+///
+/// **서버가 계정을 지울 때 이 칸을 읽어 그 닉네임을 풀어 준다**
+/// (`functions/src/accountDelete.ts`: `snap.get("displayName")`). 앱이 다른
+/// 이름으로 쓰면 탈퇴해도 닉네임이 안 풀려 **아무도 못 쓰는 닉네임**이 남는다.
+/// 닉네임으로 사람을 찾는 조회와 댓글에 지금 닉네임을 붙이는 자리도 이 칸을
+/// 본다.
+const String displayNameField = 'displayName';
+
 const String guestAccountId = 'guest';
 
 /// 이 계정의 것을 **서버에 둘지**. 아니면 이 기기에만 둔다.
@@ -143,7 +152,7 @@ class AppUser {
   factory AppUser.fromJson(Map<String, dynamic> json) {
     return AppUser(
       id: json['id'] as String,
-      displayName: json['displayName'] as String?,
+      displayName: json[displayNameField] as String?,
       email: json['email'] as String?,
       photoUrl: json['photoUrl'] as String?,
       parrots: (json['parrots'] as num?)?.toInt() ??
@@ -168,7 +177,7 @@ class AppUser {
   Map<String, dynamic> toJson() {
     return {
       'id': id,
-      'displayName': displayName,
+      displayNameField: displayName,
       'email': email,
       'photoUrl': photoUrl,
       'parrots': parrots,

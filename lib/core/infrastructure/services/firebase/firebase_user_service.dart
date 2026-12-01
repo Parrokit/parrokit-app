@@ -179,7 +179,7 @@ class FirebaseUserService {
 
       // 1. 유저 문서 업데이트 (lastNicknameChangedAt 기록)
       transaction.update(userRef, {
-        'displayName': newNickname,
+        displayNameField: newNickname,
         'updatedAt': FieldValue.serverTimestamp(),
         'lastNicknameChangedAt': FieldValue.serverTimestamp(),
       });
@@ -361,7 +361,7 @@ class FirebaseUserService {
 
     final snapshot = await _firestore
         .collection('users')
-        .where('displayName', isEqualTo: displayName)
+        .where(displayNameField, isEqualTo: displayName)
         .limit(1)
         .get();
 
