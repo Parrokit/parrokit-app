@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parrokit/features/community/activity/domain/entities/activity_cursor.dart';
@@ -168,5 +169,66 @@ void main() {
     await loading;
 
     expect(notified, 0);
+  });
+
+  // 새로고침·이어 받기·실패(정리 잡 반복 300). 세 곳이 따로 적던 '조회
+  // 조건이 정해졌나' 검사를 _hasQuery 하나로 모았다.
+  group('새로고침과 이어 받기(반복 300)', () {
+    test('불러온 적이 없으면 새로고침·이어 받기가 아무것도 묻지 않는다', () async {
+      await provider.refresh();
+      await provider.loadMore();
+      expect(repository.requested, isEmpty);
+      expect(provider.isLoading, isFalse);
+    });
+
+    test('새로고침은 같은 조건으로 처음부터 다시 받는다', () async {
+      final first = fetch('written');
+      repository.complete('written', ['w1', 'w2'], hasMore: true);
+      await first;
+
+      final again = provider.refresh();
+      expect(repository.requested, ['written', 'written']);
+      expect(provider.activities, isEmpty, reason: '처음부터라 비우고 받는다');
+      repository.complete('written', ['w9']);
+      await again;
+      expect(provider.activities.map((a) => a.id), ['w9']);
+      expect(provider.hasMore, isFalse);
+    });
+
+    test('이어 받기는 뒤에 붙이고, 도는 동안 표시하고, 끝이면 묻지 않는다',
+        () async {
+      final first = fetch('written');
+      repository.complete('written', ['w1'], hasMore: true);
+      await first;
+
+      final more = provider.loadMore();
+      expect(provider.isLoadingMore, isTrue);
+      repository.complete('written', ['w2']);
+      await more;
+      expect(provider.activities.map((a) => a.id), ['w1', 'w2']);
+      expect(provider.isLoadingMore, isFalse);
+
+      await provider.loadMore();
+      expect(repository.requested, ['written', 'written'],
+          reason: '더 없으면 또 묻지 않는다');
+    });
+
+    test('실패하면 불러오기 실패 글을 둔다', () async {
+      final first = fetch('written');
+      repository.fail('written', Exception('서버'));
+      await first;
+      expect(provider.error, '불러오지 못했어요. 잠시 뒤 다시 해 주세요.');
+      expect(provider.isLoading, isFalse);
+    });
+
+    test('세 곳이 같은 검사 하나를 쓴다', () {
+      final code = File(
+              'lib/features/community/activity/presentation/providers/activity_provider.dart')
+          .readAsLinesSync()
+          .where((l) => !l.trimLeft().startsWith('//'))
+          .join('\n');
+      expect('if (!_hasQuery) return;'.allMatches(code).length, 3);
+      expect(code, isNot(contains('_userId == null')));
+    });
   });
 }

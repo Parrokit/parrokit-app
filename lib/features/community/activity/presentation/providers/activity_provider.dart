@@ -33,6 +33,13 @@ class ActivityProvider extends ChangeNotifier {
   String? _activityType;
   static const int _pageSize = 20;
 
+  /// 무엇을 불러올지 정해졌는지. [fetchActivities]가 셋을 함께 정한다.
+  ///
+  /// 새로고침·이어 받기·한 쪽 불러오기 세 곳이 같은 세 칸 검사를 따로
+  /// 적고 있었다(정리 잡 반복 300).
+  bool get _hasQuery =>
+      _userId != null && _boardType != null && _activityType != null;
+
   Future<void> fetchActivities({
     required String userId,
     required String boardType,
@@ -48,7 +55,7 @@ class ActivityProvider extends ChangeNotifier {
   }
 
   Future<void> refresh() async {
-    if (_userId == null || _boardType == null || _activityType == null) return;
+    if (!_hasQuery) return;
     await fetchActivities(
       userId: _userId!,
       boardType: _boardType!,
@@ -57,7 +64,7 @@ class ActivityProvider extends ChangeNotifier {
   }
 
   Future<void> loadMore() async {
-    if (_userId == null || _boardType == null || _activityType == null) return;
+    if (!_hasQuery) return;
     if (_isLoadingMore || !_hasMore) return;
     await _loadPage();
   }
@@ -83,7 +90,7 @@ class ActivityProvider extends ChangeNotifier {
   int _loadRequestId = 0;
 
   Future<void> _loadPage({bool reset = false}) async {
-    if (_userId == null || _boardType == null || _activityType == null) return;
+    if (!_hasQuery) return;
 
     final requestId = ++_loadRequestId;
 
