@@ -6609,3 +6609,43 @@ collections_dao_test.dart` — `db.collectionsDao`로 닿아 `import`가 없다)
 ## 결과
 
 `lib/`는 그대로. `flutter analyze` 깨끗, `flutter test` **2660** 통과(+9).
+
+---
+
+# 반복 195 — 클립 가시성 규칙 세 벌을 한 벌로, 로그인 계정을 받게
+
+반복 194가 남긴 조각. `clip_source_ref_datasource.dart`에 '주인 범위 셋 → 지금 계정과 비교'
+규칙이 **세 벌**이었다(`isClipVisible`, `visibleClips`, `currentCacheEntries`). 한 벌만 틀리면
+목록에는 보이는데 용량에는 안 세거나 그 반대가 된다. 그리고 로그인 계정을
+`FirebaseAuth.instance`로 **직접** 읽어 서버 쪽은 테스트를 못 했다.
+
+## 고친 것(동작 같다)
+
+- 최상위 `isOwnedByCurrentAccount(...)` 한 벌. 기기 범위는 부르는 쪽이 정한다(`deviceOwned`) —
+  클립은 기기 것이 늘 보이고, **캐시 줄은 기기 범위를 세지 않던** 그대로(`false`를 넘긴다)
+- 생성자에 `currentUid`(선택, 안 주면 전처럼 Firebase 인증) — `LibraryEntitySyncCoordinator`와
+  같은 꼴. 부르는 곳(`clip_provider`)은 그대로
+- `isClipVisible`은 **그 범위일 때만** 계정을 읽는다(드라이브 계정 조회 `signInSilently`가 느려서
+  전에도 그랬다) — 테스트가 묻는 횟수까지 본다
+
+## 테스트 — `clip_source_ref_datasource_test.dart`에 아홉 더(열여덟)
+
+- 규칙 표: 범위마다, 계정 없음, 범위가 다르면 키가 같아도 아님, 모르는 범위
+- 보이는 클립: 기기 + 지금 두 계정 것만 / 로그아웃하면 기기 것만 / 원격만·저장 방식별(새것부터)
+- **하나씩 물어도 목록과 같은 답**, 드라이브 계정은 드라이브 클립에서만 묻는다(두 번)
+- 서버 클립의 현재 연결 = 지금 앱 계정 것, 로그아웃하면 null
+- 받아 둔 파일: 지금 계정 것 + 보이는 원격 클립 + **파일이 있는 것만**, 기기 범위 줄은 안 셈 /
+  로그아웃하면 하나도 안 셈
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 앱 계정 비교에서 '로그인했나'를 뺀다 | 깨짐 |
+| 캐시 줄도 기기 범위를 센다 | 깨짐 |
+| 하나씩 물을 때 드라이브 계정을 늘 묻는다 | 깨짐(횟수) |
+| 목록이 앱 범위에 드라이브 계정을 댄다 | 넷 깨짐 |
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **2669** 통과(+9).

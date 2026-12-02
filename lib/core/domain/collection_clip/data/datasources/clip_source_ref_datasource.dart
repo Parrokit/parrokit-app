@@ -23,29 +23,63 @@ import 'package:parrokit/core/infrastructure/services/cloud/user_file_storage.da
 import 'package:parrokit/core/domain/collection_clip/data/constants/clip_storage_constants.dart';
 import 'cached_files_on_disk.dart';
 
+/// 주인 범위([ownerScope])와 키([ownerKey])가 지금 계정의 것인가(정리 잡 반복 195).
+///
+/// 같은 규칙이 이 파일에 세 벌(`isClipVisible`·`visibleClips`·`currentCacheEntries`)
+/// 따로 적혀 있었다. 한 벌만 틀리면 목록에는 보이는데 용량에는 안 세거나 그 반대가
+/// 된다. 기기 범위는 **부르는 쪽이 정한다**([deviceOwned]) - 클립은 기기 것이 늘
+/// 보이고, 캐시 줄에는 기기 범위가 없어서 세지 않는다.
+bool isOwnedByCurrentAccount({
+  required String ownerScope,
+  required String? ownerKey,
+  required String? appAccountId,
+  required String? googleAccountKey,
+  bool deviceOwned = true,
+}) {
+  if (ownerScope == ClipStorageConstants.ownerScopeDevice) return deviceOwned;
+  if (ownerScope == ClipStorageConstants.ownerScopeAppAccount) {
+    return appAccountId != null && ownerKey == appAccountId;
+  }
+  if (ownerScope == ClipStorageConstants.ownerScopeCloudAccount) {
+    return googleAccountKey != null && ownerKey == googleAccountKey;
+  }
+  return false;
+}
+
 class ClipSourceRefDatasource {
   final AppDatabase db;
   final GoogleDriveStorageService googleDriveStorageService;
 
-  ClipSourceRefDatasource(this.db, this.googleDriveStorageService);
+  /// 지금 로그인한 앱 계정 id. 테스트가 끼울 수 있게 받는다(반복 195). 안 주면
+  /// 전처럼 Firebase 인증에서 읽는다.
+  final String? Function() _currentUid;
 
-  String? get _currentAccountId => fb.FirebaseAuth.instance.currentUser?.uid;
+  ClipSourceRefDatasource(
+    this.db,
+    this.googleDriveStorageService, {
+    String? Function()? currentUid,
+  }) : _currentUid =
+            currentUid ?? (() => fb.FirebaseAuth.instance.currentUser?.uid);
+
+  String? get _currentAccountId => _currentUid();
 
   // ─────────────────────────────────────────────────────────────────
   // Clip visibility (현재 로그인 계정/gdrive 계정 기준 가시성 필터)
   // ─────────────────────────────────────────────────────────────────
 
   Future<bool> isClipVisible(Clip clip) async {
-    if (clip.ownerScope == ClipStorageConstants.ownerScopeDevice) return true;
-    if (clip.ownerScope == ClipStorageConstants.ownerScopeAppAccount) {
-      final accountId = _currentAccountId;
-      return accountId != null && clip.ownerKey == accountId;
-    }
-    if (clip.ownerScope == ClipStorageConstants.ownerScopeCloudAccount) {
-      final accountKey = await googleDriveStorageService.currentAccountKey();
-      return accountKey != null && clip.ownerKey == accountKey;
-    }
-    return false;
+    // 계정은 그 범위일 때만 읽는다 - 드라이브 계정 조회(`signInSilently`)는 느리다.
+    final scope = clip.ownerScope;
+    return isOwnedByCurrentAccount(
+      ownerScope: scope,
+      ownerKey: clip.ownerKey,
+      appAccountId: scope == ClipStorageConstants.ownerScopeAppAccount
+          ? _currentAccountId
+          : null,
+      googleAccountKey: scope == ClipStorageConstants.ownerScopeCloudAccount
+          ? await googleDriveStorageService.currentAccountKey()
+          : null,
+    );
   }
 
   /// 클립 하나하나마다 [isClipVisible]을 호출하면 gdrive 계정 조회
@@ -57,18 +91,14 @@ class ClipSourceRefDatasource {
     final googleAccountKey =
         await googleDriveStorageService.currentAccountKey();
 
-    return rows.where((clip) {
-      if (clip.ownerScope == ClipStorageConstants.ownerScopeDevice) {
-        return true;
-      }
-      if (clip.ownerScope == ClipStorageConstants.ownerScopeAppAccount) {
-        return appAccountId != null && clip.ownerKey == appAccountId;
-      }
-      if (clip.ownerScope == ClipStorageConstants.ownerScopeCloudAccount) {
-        return googleAccountKey != null && clip.ownerKey == googleAccountKey;
-      }
-      return false;
-    }).toList();
+    return rows
+        .where((clip) => isOwnedByCurrentAccount(
+              ownerScope: clip.ownerScope,
+              ownerKey: clip.ownerKey,
+              appAccountId: appAccountId,
+              googleAccountKey: googleAccountKey,
+            ))
+        .toList();
   }
 
   Future<List<Clip>> visibleClipsByStorageMode(String storageMode) async {
@@ -293,15 +323,16 @@ class ClipSourceRefDatasource {
     final googleAccountKey =
         await googleDriveStorageService.currentAccountKey();
 
-    final ownerMatched = entries.where((entry) {
-      if (entry.ownerScope == ClipStorageConstants.ownerScopeAppAccount) {
-        return appAccountId != null && entry.ownerKey == appAccountId;
-      }
-      if (entry.ownerScope == ClipStorageConstants.ownerScopeCloudAccount) {
-        return googleAccountKey != null && entry.ownerKey == googleAccountKey;
-      }
-      return false;
-    }).toList();
+    final ownerMatched = entries
+        .where((entry) => isOwnedByCurrentAccount(
+              ownerScope: entry.ownerScope,
+              ownerKey: entry.ownerKey,
+              appAccountId: appAccountId,
+              googleAccountKey: googleAccountKey,
+              // 캐시 줄에는 기기 범위가 없다 - 있어도 세지 않던 그대로.
+              deviceOwned: false,
+            ))
+        .toList();
     if (ownerMatched.isEmpty) return ownerMatched;
 
     final liveClipIds =

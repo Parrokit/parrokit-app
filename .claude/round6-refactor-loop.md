@@ -431,9 +431,10 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
   (2026-12-02): "토큰 좀 팍팍 써야 된다"** — 빈손으로 멈추지 말고 아래 끝 없는 거리를 판다
 - [ ] 기다리는 사용자 결정(쓰는 곳 없는 셋 지우기, 폴더 이름 한도, 색인 파일)은 그대로 둔다
 
-- [ ] **클립 가시성 규칙이 한 파일에 세 벌**(반복 194) — `clip_source_ref_datasource`의
-  `isClipVisible`·`visibleClips`·`currentCacheEntries`. `FirebaseAuth.instance`를 직접 읽어
-  테스트도 못 한다. `currentUid` 주입(기본값 그대로) + 한 벌로 모으기 → 묶기. 다음 조각
+- [x] ~~클립 가시성 규칙이 한 파일에 세 벌~~ → 한 벌로 모으고 `currentUid`를 받게 했다
+  (반복 195). 서버 쪽 가시성·받아 둔 파일 세기까지 묶었다
+- [ ] **`FirebaseAuth.instance`를 직접 읽어 테스트를 못 하는 곳**이 더 있는지 — 커버리지 0인
+  돈·데이터 파일(`user_provider`·`clip_migration_repository_impl` 등)이 같은 까닭일 수 있다
 
 ## 끝 없는 거리: 테스트가 하나도 없는 `lib/` 파일 (2026-12-02~, 거리 5번)
 
