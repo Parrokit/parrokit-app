@@ -13,6 +13,10 @@ bool looksOffline(Object error) {
       text.contains('network');
 }
 
+/// 서버 규칙이 막았을 때 보여줄 말(정리 잡 반복 290). 커뮤니티와 음성 만들기가
+/// 글자까지 같게 따로 적고 있었다.
+const String permissionDeniedMessage = '지금은 할 수 없어요. 로그인 상태를 확인하고 다시 해 주세요.';
+
 /// 서버 규칙이 막았을 때(로그인이 풀렸거나 남의 글을 건드렸을 때).
 bool looksPermissionDenied(Object error) {
   final text = error.toString().toLowerCase();

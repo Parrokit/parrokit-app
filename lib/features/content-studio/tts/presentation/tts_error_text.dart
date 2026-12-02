@@ -14,7 +14,7 @@ String ttsErrorText(Object error) {
     return '패롯이 모자라요. 더 채우고 다시 해 주세요.';
   }
   if (looksPermissionDenied(error)) {
-    return '지금은 할 수 없어요. 로그인 상태를 확인하고 다시 해 주세요.';
+    return permissionDeniedMessage;
   }
   return '음성을 만들지 못했어요. 잠시 뒤 다시 해 주세요.';
 }

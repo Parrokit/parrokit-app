@@ -9950,3 +9950,32 @@ Provider `deleteClipById`의 `catch` 갈래는 저장소가 예외를 삼키므�
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **3547** 통과(+1; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 290 — '권한 없음' 안내 글을 한 곳에서
+
+lib 전체에서 두 파일 이상에 같은 한국어 글이 손으로 적힌 곳을 훑었다(주석·상수 선언 줄 뺌). 여덟 쌍이 나왔고, 그중 같은 일에
+같은 말을 쓰는 것은 '서버 규칙이 막았을 때'의 '지금은 할 수 없어요. 로그인 상태를 확인하고 다시 해 주세요.'였다 — 커뮤니티
+(`community_error_text.dart`)와 음성 만들기(`tts_error_text.dart`)가 둘 다 `looksPermissionDenied` 뒤에 글자까지 같게 적고 있었다.
+나머지(예: 플레이어의 '클립을 찾을 수 없어요.'·저장소의 영어 아닌 예외 글)는 쓰는 자리가 달라 묶을 까닭이 약해 그대로 뒀다.
+
+## 고친 것(글 같음)
+
+`network_error.dart`의 `offlineMessage` 옆에 `permissionDeniedMessage`를 두고 두 곳이 그것을 돌려준다. 세 파일 모두 `dart format`
+깨끗(원래도).
+
+## 새 테스트 `test/core/shared/permission_denied_message_test.dart`(3개)
+
+- 글은 그대로 / 커뮤니티의 모든 일과 음성 만들기가 권한 오류에 같은 말 / lib에서 그 글을 적는 곳은 `network_error.dart` 하나
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 음성 쪽이 다시 글을 손으로 | 깨짐(한 곳 지킴) |
+| 음성 쪽이 다른 말 | 깨짐 |
+| 글을 바꿈 | 깨짐 |
+| 커뮤니티가 오프라인 말 | 깨짐 |
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **3550** 통과(+3; 커밋 안 한 사용자 요청 작업의 테스트 포함).

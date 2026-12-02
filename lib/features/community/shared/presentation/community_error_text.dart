@@ -34,7 +34,7 @@ String communityErrorText(CommunityJob job, Object error) {
     return offlineMessage;
   }
   if (looksPermissionDenied(error)) {
-    return '지금은 할 수 없어요. 로그인 상태를 확인하고 다시 해 주세요.';
+    return permissionDeniedMessage;
   }
   return switch (job) {
     CommunityJob.load => '불러오지 못했어요. 잠시 뒤 다시 해 주세요.',
