@@ -11112,3 +11112,38 @@ XP 하루치(`parrotXpDay`), 문장 활동 하루치(`sentenceDayKey`), 공유 �
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **3676** 통과(+3; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 325 — 파일 이름의 시각 도장을 한 곳에서
+
+(이 사이에 사용자 요청 작업이 있었다 — 문장 복습 카드 글, 내 문장 기록의 복습 버튼, 오늘 목표 줄 새 디자인, 단어 등급, 뱃지
+6·7, 빌드 133 업로드. 그것들은 이 루프의 커밋이 아니고 기기 확인 전이라 커밋하지 않았다.)
+
+반복 324에서 '파일 이름 도장 넷은 이름이라 거리가 아니다'라고 적었는데 **재지 않고 넘긴 것**이라 다시 쟀다. 백업
+(`backup_file_name.dart`)·음성(`tts_file_name.dart`)·문장단어(`study_file_name.dart`) 세 파일이 `two()`와
+`'${now.year}${two(now.month)}…${two(now.second)}'`를 **글자까지 같게** 적고 있었고, 주석도 서로를 가리키며 "같은 꼴로 맞춘다"고
+했다. 맞추겠다는 것을 주석으로만 지키고 있었다. 넷째(자막 내보내기, `subtitle_burn.dart`)는 초가 없는 `yyyyMMdd_HHmm`라 꼴이
+달라 그대로 뒀다.
+
+## 고친 것(동작 같음)
+
+새 파일 `lib/core/shared/utils/file_time_stamp.dart`: `String fileTimeStamp(DateTime at)`(`20261117_124400`). 세 이름은
+`'Parrokit_백업_${fileTimeStamp(now)}.zip'`처럼 한 줄. 넷 다 `dart format` 그대로다.
+
+## 테스트(`test/core/shared/utils/file_time_stamp_test.dart` 새로, 3개)
+
+- 연월일_시분초이고 한 자리 수는 0을 채움
+- 세 파일 이름이 전과 같은 글(`Parrokit_백업_20260105_030709.zip` 등)이고, 만든 백업 이름을 찌꺼기 알아보기가 알아봄
+- 세 곳이 `fileTimeStamp(now)`를 쓰고 `padLeft`를 따로 적지 않음
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 초를 뺌 | 깨짐 |
+| 0을 안 채움 | 깨짐 |
+| 음성 이름이 제 도장으로 | 깨짐 |
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **3694** 통과(반복 324의 3676에서 +18. 그중 이 조각이 +3이고, 나머지는 커밋 안 한 사용자
+요청 작업의 테스트다).

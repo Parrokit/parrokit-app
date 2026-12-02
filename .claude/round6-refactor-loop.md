@@ -502,6 +502,10 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
 - [x] ~~클립 주소의 `clipId` 키를 손으로 붙이는 자리~~ → 다 옮겼다(반복 315~318). 재생·고치기 주소는
   `AppRoutes.clipsPlayPathOf`·`clipsEditPathOf`, 이름 붙인 이동은 `AppRoutes.clipIdQuery`. **남은 하나는
   `collection_shell_screen.dart`(사용자 파일)** — 사용자가 그 작업을 커밋한 뒤 옮긴다
+- [ ] **익힌 기록 올리기가 실패하면 그 값을 다시 올리지 않는다**(2026-12-03, 결함 후보, 작음) —
+  `ProgressCloudSync.push`가 `batch.commit()` **전에** `_lastSynced[docId] = text`를 적는다. 커밋이 거절되면(규칙 배포 전의
+  permission-denied처럼) 그 값은 '올린 것'으로 남아, 값이 바뀌거나 다시 붙을 때(앱 재시작·재로그인)까지 건너뛴다. 고치면
+  동작이 바뀌어 사용자 몫
 - [ ] **사용자 파일 둘에 '같은 열쇠 다시 짓기'가 남았다**(반복 323~324) — 사용자가 그 작업을 커밋한 뒤 옮긴다.
   `cloud_sentence_assist.dart`의 `_todayKst`(→ `kstDayKey`), `character_dashboard_screen.dart`의 `dateKey`
   (→ `PracticeCalendar.dateKey`). 두 가드(`kst_day_test`·`practice_date_key_test`)가 그 파일을 '남은 자리'로 들고 있다
