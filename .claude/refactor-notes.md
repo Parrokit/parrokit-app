@@ -8433,3 +8433,33 @@ fake_cloud_firestore는 문서 없는 `update`를 통과시킨다. 가짜로는 
 ## 결과
 
 `lib/`는 그대로. `flutter analyze` 깨끗, `flutter test` **3184** 통과(+7; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 243 — 광고 서비스: 광고가 없을 때 길(테스트만)
+
+`ad_service.dart`는 돈(패롯)이 걸린데 97/114줄이 안 돌았다. 테스트는 macOS에서 돌아 광고 단위 ID가 늘 비므로,
+광고 SDK를 부르지 않고 **준비된 광고가 없는 길**만 묶었다. 새 테스트
+`test/core/infrastructure/services/ad_service_test.dart`(6개):
+
+- 하나뿐이다(싱글턴)
+- 보상형: 준비된 광고가 없으면 `onRewarded(null)`을 곧바로 한 번 / ID가 비면 준비 안 됨·불러오지 못함
+- 전면: 준비된 광고가 없으면 `onClosed`를 곧바로 한 번(쇼츠가 영상을 다시 트는 자리), 안 넘겨도 넘어지지 않음
+- 디버그 빌드는 `serverCreditsReward`가 false이고 보상 서버를 깨우지 않는다(`http.runWithClient`로 요청 0개)
+- 광고 한 번 패롯 `rewardCoins`가 `functions/src/adReward.ts`의 `AD_REWARD_PARROTS`와 같다(읽기만)
+
+광고가 실제로 뜨는 길(불러옴·닫힘 뒤 다시 불러오기·SSV 옵션)은 광고 SDK가 있어야 해서 묶지 못했다.
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 광고 없을 때 `onRewarded(null)`을 뺌 | 깨짐 |
+| 광고 없을 때 `onClosed`를 뺌 | 깨짐 |
+| ID가 비어도 '불러오지 못함'을 안 켬 | 깨짐 |
+| 디버그에서도 보상 서버를 깨움 | 깨짐 |
+| 패롯 3 → 5 | 깨짐 |
+| 싱글턴이 아님 | 깨짐 |
+| `serverCreditsReward`를 늘 true | 깨짐 |
+
+## 결과
+
+`lib/`는 그대로. `flutter analyze` 깨끗, `flutter test` **3190** 통과(+6; 커밋 안 한 사용자 요청 작업의 테스트 포함).
