@@ -10949,3 +10949,36 @@ provider의 처음 값은 옛 숫자로 남는다.
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **3658** 통과(+3; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 320 — 글 화면 셋의 길 변수를 한 곳에서
+
+질의 키 다음으로 **길 변수**(`:postId`)를 쟀다. 게시판·질문·투표 글 화면이 길 패턴(`'/community/board/:postId'`), 길 짓기
+(`'/community/board/$postId'`), 라우터 읽기(`state.pathParameters['postId']`) **세 곳에 따로** 적혀 있었다. 한 곳만 바뀌면
+알림·목록에서 연 글이 빈 id로 열려 '없는 글'이 된다.
+
+## 고친 것(동작 같음, 파일 둘)
+
+- `app_routes.dart`: `postIdParam`·`questionIdParam`·`voteIdParam`. 패턴은 `'/community/board/:$postIdParam'`처럼 그 상수로,
+  짓기는 `communityBoardViewPath.replaceFirst(':$postIdParam', postId)`로 패턴에서 만든다(같은 글. `replaceFirst`의 바꿀
+  글은 `$`를 특별히 다루지 않는다 — 테스트가 `a$1b`로 본다)
+- `app_router.dart`: 세 읽기를 상수로
+둘 다 원래 `dart format` 그대로다.
+
+## 테스트(`test/core/app/router/community_route_params_test.dart` 새로, 4개)
+
+- 길·변수 이름이 전과 같음(서버 `buildRoutePath`와 맞춰 둔 값이라 못 박는다)
+- 지은 길이 전과 같은 글(`$`·`:`가 든 id 포함)
+- 지은 길의 변수 자리가 그 id(패턴과 같은 마디 수)
+- 라우터가 `pathParameters['…']`를 손으로 적지 않고 상수 셋을 씀
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 투표 변수 이름을 바꿈(세 곳이 함께 따라감) | 깨짐(값 못 박기 — 서버 짝 때문에) |
+| 질문 짓기가 게시판 변수로 바꿈 | 깨짐 |
+| 라우터가 손으로 다시 | 깨짐 |
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **3662** 통과(+4; 커밋 안 한 사용자 요청 작업의 테스트 포함).

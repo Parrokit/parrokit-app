@@ -109,7 +109,7 @@ GoRouter buildAppRouter({
         path: AppRoutes.communityVoteViewPath,
         name: AppRoutes.communityVoteView,
         builder: (context, state) {
-          final voteId = state.pathParameters['voteId'];
+          final voteId = state.pathParameters[AppRoutes.voteIdParam];
           if (voteId == null || voteId.isEmpty) {
             return const BrokenLinkScreen();
           }
@@ -120,7 +120,7 @@ GoRouter buildAppRouter({
         path: AppRoutes.communityQuestionViewPath,
         name: AppRoutes.communityQuestionView,
         builder: (context, state) {
-          final questionId = state.pathParameters['questionId'];
+          final questionId = state.pathParameters[AppRoutes.questionIdParam];
           if (questionId == null || questionId.isEmpty) {
             return const BrokenLinkScreen();
           }
@@ -166,7 +166,7 @@ GoRouter buildAppRouter({
         path: AppRoutes.communityBoardViewPath,
         name: AppRoutes.communityBoardView,
         builder: (context, state) {
-          final postId = state.pathParameters['postId'];
+          final postId = state.pathParameters[AppRoutes.postIdParam];
           if (postId == null || postId.isEmpty) {
             return const BrokenLinkScreen();
           }

@@ -68,12 +68,13 @@ abstract class AppRoutes {
   static const dashboardPath = '/dashboard';
   static const learningHubPath = '/dashboard/learn';
   static const communityPath = '/community';
-  static const communityBoardViewPath = '/community/board/:postId';
+  static const communityBoardViewPath = '/community/board/:$postIdParam';
   static const communityBoardWritePath = '/community/board/write';
   static const communityQuestionWritePath = '/community/question/write';
-  static const communityQuestionViewPath = '/community/question/:questionId';
+  static const communityQuestionViewPath =
+      '/community/question/:$questionIdParam';
   static const communityVoteWritePath = '/community/vote/write';
-  static const communityVoteViewPath = '/community/vote/:voteId';
+  static const communityVoteViewPath = '/community/vote/:$voteIdParam';
   static const communityMenuPath = '/community/menu';
   static const communityNotificationPath = '/community/notification';
   static const communityActivityPath = '/community/activity';
@@ -110,14 +111,24 @@ abstract class AppRoutes {
   /// 네이티브 플레이어 시험 화면. 개발 빌드에서만 등록된다(5차 1단계).
   static const devNativePlayerPath = '/dev/native-player';
 
+  /// 글 화면 셋의 길 변수 이름.
+  ///
+  /// 길 패턴(`:postId`), 길 짓기(`/community/board/p1`), 라우터 읽기
+  /// (`pathParameters['postId']`) 세 곳이 따로 적고 있었다(정리 잡 반복 320).
+  /// 한 곳만 바뀌면 알림·목록에서 연 글이 빈 id로 열려 '없는 글'이 된다.
+  /// 짓기는 패턴의 변수 자리를 바꿔 만든다.
+  static const postIdParam = 'postId';
+  static const questionIdParam = 'questionId';
+  static const voteIdParam = 'voteId';
+
   static String communityBoardViewPathOf(String postId) =>
-      '/community/board/$postId';
+      communityBoardViewPath.replaceFirst(':$postIdParam', postId);
 
   static String communityQuestionViewPathOf(String questionId) =>
-      '/community/question/$questionId';
+      communityQuestionViewPath.replaceFirst(':$questionIdParam', questionId);
 
   static String communityVoteViewPathOf(String voteId) =>
-      '/community/vote/$voteId';
+      communityVoteViewPath.replaceFirst(':$voteIdParam', voteId);
 
   /// 게시판 종류에 맞는 글 화면 길(5차 380).
   ///
