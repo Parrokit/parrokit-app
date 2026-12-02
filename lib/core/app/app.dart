@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:parrokit/core/content/progress_cloud_sync.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:parrokit/core/state/provider/clip_provider.dart';
@@ -27,6 +30,8 @@ class _AppState extends State<App> {
     final uid = userProvider.isLoggedIn ? userProvider.currentUser?.id : null;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       clipProvider.syncRemoteClipsOnLogin(uid);
+      // 익힌 기록도 서버와 맞춘다(2026-12-02). 같은 계정이면 아무것도 안 한다.
+      unawaited(ProgressCloudSync.instance.attach(uid));
     });
 
     return MaterialApp.router(
