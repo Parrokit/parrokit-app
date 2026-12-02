@@ -14,6 +14,7 @@
 //
 // 실행: flutter test test/core/state/user_provider_sign_in_test.dart
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -368,5 +369,17 @@ void main() {
       await pumpEventQueue();
       expect(provider.currentUser, _me);
     });
+  });
+
+  // 들어온 사람 걸기·지켜보기·결제 로그인 세 줄을 _adoptSignedInUser 하나로
+  // 모았다(정리 잡 반복 308). 알림 순서와 카카오의 라우터 빠짐은 그대로다.
+  test('여섯 길이 사람 들이기를 한 곳에 맡긴다', () {
+    final code = File('lib/core/state/provider/user_provider.dart')
+        .readAsLinesSync()
+        .where((l) => !l.trimLeft().startsWith('//'))
+        .join('\n');
+    expect('_adoptSignedInUser('.allMatches(code).length, 7,
+        reason: '선언 하나와 가입·이메일·구글·카카오·네이버·애플');
+    expect('Purchases.logIn('.allMatches(code).length, 1);
   });
 }

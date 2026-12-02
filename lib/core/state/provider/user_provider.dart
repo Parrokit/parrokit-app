@@ -117,6 +117,20 @@ class UserProvider extends ChangeNotifier {
     _checkAndNotifyRouter();
   }
 
+  /// 로그인·가입으로 들어온 [user]를 지금 사람으로 걸고, 문서 지켜보기를
+  /// 켜고, 결제(RevenueCat)에 그 id로 들어간다.
+  ///
+  /// 화면·라우터 알림은 부르는 쪽이 한다 — 순서가 길마다 다르고(네이버·
+  /// 애플은 라우터 먼저), 카카오는 라우터를 안 깨운다(결함 후보, 반복 223).
+  /// 그 차이는 그대로 두고 같은 세 줄만 모았다. 여섯 길(가입·이메일·구글·
+  /// 카카오·네이버·애플)이 따로 적고 있었다(정리 잡 반복 308). 한 길만 결제
+  /// 로그인을 빠뜨리면 그 길로 들어온 사람의 구독이 앱에 안 보인다.
+  void _adoptSignedInUser(AppUser user) {
+    _currentUser = user;
+    _startUserSubscription();
+    unawaited(Purchases.logIn(user.id));
+  }
+
   /// 이메일 + 비밀번호 회원가입 래핑
   Future<void> signUpWithEmail({
     required String email,
@@ -139,14 +153,7 @@ class UserProvider extends ChangeNotifier {
 
       // 최신 상태 다시 불러오기
       final updatedUser = await _userRepository.getCurrentUser();
-      if (updatedUser != null) {
-        _currentUser = updatedUser;
-      } else {
-        _currentUser = user;
-      }
-      _startUserSubscription();
-
-      unawaited(Purchases.logIn(_currentUser!.id));
+      _adoptSignedInUser(updatedUser ?? user);
       notifyListeners();
       _checkAndNotifyRouter();
     } finally {
@@ -165,9 +172,7 @@ class UserProvider extends ChangeNotifier {
         email: email,
         password: password,
       );
-      _currentUser = user;
-      _startUserSubscription();
-      unawaited(Purchases.logIn(user.id));
+      _adoptSignedInUser(user);
       notifyListeners();
       _checkAndNotifyRouter();
     } finally {
@@ -181,9 +186,7 @@ class UserProvider extends ChangeNotifier {
     try {
       final user = await _userRepository.signInWithGoogle();
       if (user != null) {
-        _currentUser = user;
-        _startUserSubscription();
-        unawaited(Purchases.logIn(user.id));
+        _adoptSignedInUser(user);
         notifyListeners();
         _checkAndNotifyRouter();
       }
@@ -198,9 +201,7 @@ class UserProvider extends ChangeNotifier {
     try {
       final user = await _userRepository.signInWithKakao();
       if (user != null) {
-        _currentUser = user;
-        _startUserSubscription();
-        unawaited(Purchases.logIn(user.id));
+        _adoptSignedInUser(user);
         notifyListeners();
       }
     } finally {
@@ -214,9 +215,7 @@ class UserProvider extends ChangeNotifier {
     try {
       final user = await _userRepository.signInWithNaver();
       if (user != null) {
-        _currentUser = user;
-        _startUserSubscription();
-        unawaited(Purchases.logIn(user.id));
+        _adoptSignedInUser(user);
         _checkAndNotifyRouter();
         notifyListeners();
       }
@@ -230,9 +229,7 @@ class UserProvider extends ChangeNotifier {
     try {
       final user = await _userRepository.signInWithApple();
       if (user != null) {
-        _currentUser = user;
-        _startUserSubscription();
-        unawaited(Purchases.logIn(user.id));
+        _adoptSignedInUser(user);
         _checkAndNotifyRouter();
         notifyListeners();
       }

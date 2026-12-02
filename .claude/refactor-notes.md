@@ -10552,3 +10552,36 @@ provider의 처음 값은 옛 숫자로 남는다.
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **3615** 통과(+5; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 308 — 로그인 뒤 '사람 들이기' 세 줄을 하나로
+
+반복 306에서 적은 마지막 후보. `user_provider.dart`의 로그인 여섯 길(이메일 가입·이메일·구글·카카오·네이버·애플)이
+`_currentUser = user; _startUserSubscription(); unawaited(Purchases.logIn(user.id));` 세 줄을 따로 적고 있었다. 한 길만 결제
+로그인을 빠뜨리면 그 길로 들어온 사람의 구독이 앱에 안 보인다.
+
+**뒤따르는 알림은 모으지 않았다.** 재 보니 길마다 다르다 — 이메일·구글·가입은 '화면 → 라우터', 네이버·애플은 '라우터 →
+화면', 카카오는 라우터를 아예 안 깨운다(반복 223 결함 후보, `user_provider_sign_in_test`에 지금 동작으로 묶여 있다). 묶으면
+순서나 카카오 동작이 바뀐다 — 사용자 몫.
+
+## 고친 것(동작 같음)
+
+`void _adoptSignedInUser(AppUser user)`. 다섯 길은 세 줄을 그 부름으로, 가입은 `if/else`로 고르던 사람을
+`_adoptSignedInUser(updatedUser ?? user)`로(결제 로그인 id도 같은 사람). 원래 `dart format` 그대로다.
+
+## 테스트(`user_provider_sign_in_test.dart`에 1개)
+
+- 소스: `_adoptSignedInUser(` 일곱(선언+여섯), `Purchases.logIn(` 한 곳. 동작은 이미 묶여 있다(길마다 사람·지켜보기·결제·
+  라우터, 가입의 다시 읽기)
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 결제 로그인 빠뜨림 | 깨짐 |
+| 지켜보기 빠뜨림 | 깨짐 |
+| 가입이 다시 읽은 사람을 안 씀 | 깨짐 |
+| 네이버가 손으로 적되 결제를 빠뜨림 | 깨짐 |
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **3616** 통과(+1; 커밋 안 한 사용자 요청 작업의 테스트 포함).
