@@ -513,6 +513,9 @@ mv coverage/lcov.info <scratchpad>/lcov.info && rmdir coverage
 반복 228에서 다시 잰 값: **50.9%(20,148 / 39,600줄)**. 위(위젯 아닌 것): `clip_provider`(400/525)·`backup_service`(169/269 → 반복 228에서
 백업 만들기 묶음)·`edit_file_mixin`(41/132)·`captioning_provider`(145/222)·`clip_activity_provider`(68/139). `practice_reward`의
 안 도는 45줄은 쓰는 곳 없는 `RewardLedger`라 건너뛴다.
+반복 239에서 다시 잰 값: **52.6%(21,108 / 40,164줄)**. 위(위젯 아닌 것, 커밋 안 한 사용자 작업 파일 뺌): `clip_provider`(400/525)·
+`captioning_provider`(145/222)·`providers.dart`(3/70, DI)·`clip_migration_repository_impl`(280/329)·`example_credits`(26/54 → 반복 239에서
+사기 묶음)·`community_repository_user_action`(20/47).
 돈·데이터 쪽 위: `clip_provider`(43/523), `google_drive_storage_service`(26/378),
 `clip_migration_repository_impl`(2/335), `user_provider`(0/209), `user_repository`(0/197 →
 반복 192에서 돈 길 셋 묶음), `backup_service`(77/269), `clip_source_ref_datasource`(17/160),
