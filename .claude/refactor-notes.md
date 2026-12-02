@@ -5810,3 +5810,54 @@ Gemini 쪽은 이미 `defaultGeminiTtsModelId` 하나로 묶였고 서버와 맞
 
 `lib/`는 그대로. `flutter analyze` 깨끗, `flutter test` **2583** 통과(+4, 작업 트리에
 커밋 안 된 진도 동기화 테스트 포함).
+
+---
+
+# 반복 175 — 채팅 응답 actionType 값을 한 곳에서 꺼내고 서버와 맞춘다
+
+## 잰 것
+
+반복 174가 남긴 `'video_prompt_recommendation'`을 따라가 보니 한 값이 아니라 **값
+일곱의 묶음**이었다. 서버가 정한다(`functions/src/contentStudioAi.ts`의
+`ChatbotOutputSchema` — `actionType: z.enum([...])`). 앱은 세 파일 **스물두 자리**가
+손으로 적었다.
+
+| 파일 | 자리 | 하는 일 |
+| --- | --- | --- |
+| `ai_chat_remote_data_source.dart` | 4 | 종류마다 **추천 문장을 꺼낸다** |
+| `chat_bot_provider.dart` | 4 | 모드 바꾸기·추천 처리 |
+| `chat_bubble.dart` | 14 | 말풍선 아래 **단추를 고른다** |
+
+**서버와 맞추는 테스트가 없었다.** 한쪽 이름이 바뀌면 단추가 조용히 안 뜬다.
+
+## 고친 것
+
+`ai_chat_message.dart`에 `chatAction…` 일곱과 `chatActionTypes`(값 그대로)를 두고
+세 파일이 쓴다. `'none'`은 앱이 안 쓰지만 서버 목록과 맞추려고 목록에 둔다.
+`dart format`은 손댄 네 파일만(전에 모두 맞춰져 있었다 — 바뀐 줄은 고친 자리뿐).
+
+## 테스트 — `chat_action_type_test.dart` 넷
+
+1. **앱의 값 = 서버 스키마 enum**(서버 소스를 읽는다)
+2. 채팅 코드(`chat-bot/` 전체, 선언 파일 뺌)에 값 글자가 없다
+3. 세 자리가 실제로 상수를 쓴다(틀린 이름은 2번에 안 걸려서)
+4. 꼴 확인
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 말풍선이 다시 `'tts_trigger'`를 손으로 | 깨짐(2·3) |
+| 데이터 소스가 틀린 이름 `'video_prompt_recommendations'` | 깨짐(3) |
+| 상수 값을 서버와 다르게 | 깨짐(1) |
+| 목록에서 하나를 뺀다 | 깨짐(1) |
+| 프로바이더가 다시 `'ask_routing'`을 손으로 | 깨짐(2) |
+
+## 남긴 것
+
+`'serverCharge'`(요청에 싣는 칸, 셋)는 이번에 안 봤다 — 다음 조각.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **2587** 통과(+4, 작업 트리에 커밋 안 된 진도
+동기화 테스트 포함).

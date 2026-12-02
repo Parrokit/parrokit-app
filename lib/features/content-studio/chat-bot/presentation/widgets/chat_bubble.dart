@@ -142,21 +142,21 @@ class ChatBubble extends StatelessWidget {
                                 const BoxDecoration(color: Colors.transparent),
                           ),
                         ),
-                        if (message.actionType == 'tts_trigger' ||
-                            message.actionType == 'video_trigger' ||
+                        if (message.actionType == chatActionTtsTrigger ||
+                            message.actionType == chatActionVideoTrigger ||
                             message.actionType ==
-                                'video_prompt_recommendation') ...[
+                                chatActionVideoPromptRecommendation) ...[
                           const SizedBox(height: 12),
                           InkWell(
                             onTap: () {
                               if (onTriggerAction != null) {
-                                final isVideo =
-                                    message.actionType == 'video_trigger' ||
-                                        message.actionType ==
-                                            'video_prompt_recommendation';
+                                final isVideo = message.actionType ==
+                                        chatActionVideoTrigger ||
+                                    message.actionType ==
+                                        chatActionVideoPromptRecommendation;
                                 final targetTab = isVideo ? 2 : 1;
                                 if (message.actionType ==
-                                        'video_prompt_recommendation' &&
+                                        chatActionVideoPromptRecommendation &&
                                     message.actionData != null) {
                                   final recommendations =
                                       message.actionData!['recommendations'];
@@ -210,18 +210,18 @@ class ChatBubble extends StatelessWidget {
                                   horizontal: 16, vertical: 10),
                               decoration: BoxDecoration(
                                 gradient: LinearGradient(
-                                  colors:
-                                      (message.actionType == 'video_trigger' ||
-                                              message.actionType ==
-                                                  'video_prompt_recommendation')
-                                          ? [
-                                              context.tokens.primary,
-                                              StudioColors.actionCyan
-                                            ]
-                                          : [
-                                              context.tokens.secondary,
-                                              StudioColors.purpleLight
-                                            ],
+                                  colors: (message.actionType ==
+                                              chatActionVideoTrigger ||
+                                          message.actionType ==
+                                              chatActionVideoPromptRecommendation)
+                                      ? [
+                                          context.tokens.primary,
+                                          StudioColors.actionCyan
+                                        ]
+                                      : [
+                                          context.tokens.secondary,
+                                          StudioColors.purpleLight
+                                        ],
                                   begin: Alignment.topLeft,
                                   end: Alignment.bottomRight,
                                 ),
@@ -230,9 +230,9 @@ class ChatBubble extends StatelessWidget {
                                 boxShadow: [
                                   BoxShadow(
                                     color: ((message.actionType ==
-                                                    'video_trigger' ||
+                                                    chatActionVideoTrigger ||
                                                 message.actionType ==
-                                                    'video_prompt_recommendation')
+                                                    chatActionVideoPromptRecommendation)
                                             ? context.tokens.primary
                                             : context.tokens.secondary)
                                         .withValues(alpha: 0.25),
@@ -245,9 +245,10 @@ class ChatBubble extends StatelessWidget {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Icon(
-                                    message.actionType == 'video_trigger' ||
+                                    message.actionType ==
+                                                chatActionVideoTrigger ||
                                             message.actionType ==
-                                                'video_prompt_recommendation'
+                                                chatActionVideoPromptRecommendation
                                         ? Icons.videocam_rounded
                                         : Icons.audiotrack_rounded,
                                     size: 16,
@@ -255,10 +256,10 @@ class ChatBubble extends StatelessWidget {
                                   ),
                                   const SizedBox(width: 8),
                                   Text(
-                                    message.actionType == 'video_trigger'
+                                    message.actionType == chatActionVideoTrigger
                                         ? '영상 만들기'
                                         : message.actionType ==
-                                                'video_prompt_recommendation'
+                                                chatActionVideoPromptRecommendation
                                             ? '한 쌍 추가하기'
                                             : '음성 만들기',
                                     style:

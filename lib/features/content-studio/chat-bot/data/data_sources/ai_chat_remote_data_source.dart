@@ -41,13 +41,14 @@ class AiChatRemoteDataSource {
         : null;
 
     String? recommendedPrompt;
-    if (actionType == 'video_trigger' && actionData != null) {
+    if (actionType == chatActionVideoTrigger && actionData != null) {
       recommendedPrompt = actionData['prompt'] as String?;
-    } else if (actionType == 'tts_trigger' && actionData != null) {
+    } else if (actionType == chatActionTtsTrigger && actionData != null) {
       recommendedPrompt = actionData['text'] as String?;
-    } else if (actionType == 'script_recommendation' && actionData != null) {
+    } else if (actionType == chatActionScriptRecommendation &&
+        actionData != null) {
       recommendedPrompt = actionData['text'] as String?;
-    } else if (actionType == 'video_prompt_recommendation' &&
+    } else if (actionType == chatActionVideoPromptRecommendation &&
         actionData != null) {
       final recommendations = actionData['recommendations'];
       if (recommendations is List && recommendations.isNotEmpty) {

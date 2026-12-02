@@ -222,7 +222,7 @@ class ChatBotProvider extends ChangeNotifier {
       }
 
       // AI 응답의 actionType이 change_mode인 경우, 클라이언트의 챗봇 모드 전환 처리
-      if (aiResponse.actionType == 'change_mode' &&
+      if (aiResponse.actionType == chatActionChangeMode &&
           aiResponse.actionData != null) {
         final targetMode = aiResponse.actionData!['targetMode'] as String?;
         if (targetMode != null) {
@@ -235,11 +235,11 @@ class ChatBotProvider extends ChangeNotifier {
       AppLogger.d(
           '[Chatbot][Provider] AI Response actionType=${aiResponse.actionType} actionData=${aiResponse.actionData}');
 
-      if (aiResponse.actionType == 'ask_routing') {
+      if (aiResponse.actionType == chatActionAskRouting) {
         _hasPendingRouting = true;
         AppLogger.d(
             '[Chatbot][Provider] Routing action pending flag set to true');
-      } else if (aiResponse.actionType == 'script_recommendation' &&
+      } else if (aiResponse.actionType == chatActionScriptRecommendation &&
           aiResponse.actionData != null) {
         if (aiResponse.actionData!['scripts'] != null) {
           final rawScripts = aiResponse.actionData!['scripts'] as List<dynamic>;
@@ -253,7 +253,7 @@ class ChatBotProvider extends ChangeNotifier {
         }
         AppLogger.d(
             '[Chatbot][Provider] Script recommendation pending: $_pendingScriptRecommendations');
-      } else if (aiResponse.actionType == 'video_prompt_recommendation' &&
+      } else if (aiResponse.actionType == chatActionVideoPromptRecommendation &&
           aiResponse.actionData != null) {
         _pendingVideoRecommendations =
             _extractVideoRecommendations(aiResponse.actionData!);
