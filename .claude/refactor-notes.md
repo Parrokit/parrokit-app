@@ -11013,3 +11013,35 @@ provider의 처음 값은 옛 숫자로 남는다.
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **3664** 통과(+2; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 322 — 셸의 `'/clips/'` 글을 상수 길로, 엇붙은 설명 주석 바로잡기
+
+`app_routes.dart`의 길 상수를 `lib/` 전체의 글 길과 맞대어 셌다. 상수가 있는데 글로 적힌 길은 **하나만** 남아 있었다 —
+`app_shell.dart`의 `appShellHidesNavBar`가 `location.startsWith('/clips/')`. 그리고 그 함수의 설명 주석('탭 바를 숨기는지…')이
+위의 `appShellHidesListeningBar` 설명 앞에 붙어 있어, 듣는 중 줄 함수가 설명 두 개를 달고 탭 바 함수는 설명이 없었다.
+
+재다가 **결함 후보**를 봤다 — `appShellHidesListeningBar`는 `location.contains('play')`로 본다(편집은 `'/edit'`). 글 id 등에
+'play'가 들면 그 화면에서 듣는 중 줄이 사라진다. 지금 동작으로 테스트에 묶고 루프 파일 거리에 적었다.
+
+## 고친 것(동작 같음)
+
+- `location.startsWith('${AppRoutes.clipsPath}/')`(같은 글)
+- 설명 주석을 제 함수 위로 옮겼다(글은 그대로, 한 줄 덧붙임)
+원래 `dart format` 그대로다.
+
+## 테스트(`app_shell_routing_test.dart`에 3개)
+
+- `clipsPlayPathOf`·`clipsEditPathOf`로 지은 길에서 탭 바와 듣는 중 줄을 숨김(대시보드에서는 줄을 보임)
+- 지금 동작(결함 후보): 'play'가 든 글 길에서도 듣는 중 줄을 숨김
+- 소스(주석 뺀 줄): `'/clips/'` 글 없음, 상수 길로 가름
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 글 `'/clips/'`로 되돌림 | 깨짐(소스 지킴) |
+| `/`를 뺌(`startsWith(clipsPath)`) | 깨짐(기존 '/clipsomething' 테스트) |
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **3667** 통과(+3; 커밋 안 한 사용자 요청 작업의 테스트 포함).

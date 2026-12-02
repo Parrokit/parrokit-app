@@ -502,6 +502,10 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
 - [x] ~~클립 주소의 `clipId` 키를 손으로 붙이는 자리~~ → 다 옮겼다(반복 315~318). 재생·고치기 주소는
   `AppRoutes.clipsPlayPathOf`·`clipsEditPathOf`, 이름 붙인 이동은 `AppRoutes.clipIdQuery`. **남은 하나는
   `collection_shell_screen.dart`(사용자 파일)** — 사용자가 그 작업을 커밋한 뒤 옮긴다
+- [ ] **'듣는 중' 줄이 길 어디든 'play'가 들면 숨는다**(반복 322, 결함 후보, 작음) — `appShellHidesListeningBar`가
+  `location.contains(AppRoutes.clipsPlayPath)`로 본다(편집은 `'/edit'`처럼 `/`를 붙여 보는데 재생만 안 붙인다). 글 id나
+  다른 길에 'play'가 들면(예: `/community/board/displayX1`) 그 화면에서 줄이 사라진다. `app_shell_routing_test`에 지금
+  동작으로 묶었다. 고치면 동작이 바뀌어 사용자 몫
 - [ ] **폴더 화면의 '새 클립' 주소가 콜렉션 이름을 인코딩하지 않는다**(반복 317, 결함 후보) —
   `library_folder_section.dart`의 `…/${AppRoutes.clipsCreatePath}?collectionName=$colName`. 보관함 홈과 고치기 주소는
   `Uri.encodeComponent`를 거친다. 이름에 `&`·`#`·`+`가 있으면 만들기 화면이 다른 이름(또는 잘린 이름)을 받는다.

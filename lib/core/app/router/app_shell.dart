@@ -321,8 +321,6 @@ int appShellTabIndex(String location) {
   return BottomTab.home;
 }
 
-/// 이 경로에서 아래 탭 바를 숨기는지. 바텀시트가 탭 바를 피해 뜨려면
-/// (app_bottom_sheet.dart) 탭 바가 있는지 알아야 해서 따로 뺐다.
 /// 이 경로에서 '듣는 중' 줄을 숨기는지.
 ///
 /// 새 플레이어는 화면을 나가도 살아 있어서, 플레이어와 편집 화면에서도 줄이
@@ -331,8 +329,13 @@ bool appShellHidesListeningBar(String location) =>
     location.contains(AppRoutes.clipsPlayPath) ||
     location.contains('/${AppRoutes.clipsEditPath}');
 
+/// 이 경로에서 아래 탭 바를 숨기는지. 바텀시트가 탭 바를 피해 뜨려면
+/// (app_bottom_sheet.dart) 탭 바가 있는지 알아야 해서 따로 뺐다.
+///
+/// 클립 아래 화면(재생·만들기·고치기)은 `${AppRoutes.clipsPath}/`로 가른다 —
+/// 전에는 그 길만 `'/clips/'` 글로 적혀 있었다(정리 잡 반복 322).
 bool appShellHidesNavBar(String location) =>
-    location.startsWith('/clips/') ||
+    location.startsWith('${AppRoutes.clipsPath}/') ||
     location == AppRoutes.recentsPath ||
     location == AppRoutes.contentStudioBridgePath ||
     location.startsWith('${AppRoutes.contentStudioBridgePath}/');

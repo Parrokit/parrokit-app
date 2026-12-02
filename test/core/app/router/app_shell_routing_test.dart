@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -57,6 +59,39 @@ void main() {
     test("'/clips'로 시작만 해서는 숨기지 않는다", () {
       // '/clipsomething' 같은 경로가 생겨도 숨기면 안 된다.
       expect(appShellHidesNavBar('/clipsomething'), isFalse);
+    });
+  });
+
+  // 반복 322: 클립 아래 화면을 상수 길로 가른다. 지은 길로 본다.
+  group('클립 아래 화면(반복 322)', () {
+    test('재생·고치기 주소에서는 탭 바도 듣는 중 줄도 숨긴다', () {
+      for (final path in [
+        AppRoutes.clipsPlayPathOf(7),
+        AppRoutes.clipsEditPathOf(7, collectionName: '여행'),
+      ]) {
+        expect(appShellHidesNavBar(path), isTrue, reason: path);
+        expect(appShellHidesListeningBar(path), isTrue, reason: path);
+      }
+      expect(appShellHidesListeningBar(AppRoutes.dashboardPath), isFalse);
+    });
+
+    // 지금 동작(결함 후보): 듣는 중 줄은 길 어디든 'play'가 들면 숨는다.
+    // 편집은 '/edit'로 보는데 재생만 '/'가 없다. 글 id에 'play'가 들면 그 글
+    // 화면에서 줄이 사라진다. 고치면 동작이 바뀌어 사용자 몫이다.
+    test("지금 동작: 길에 'play'가 들면 듣는 중 줄을 숨긴다", () {
+      expect(
+          appShellHidesListeningBar(
+              AppRoutes.communityBoardViewPathOf('displayX1')),
+          isTrue);
+    });
+
+    test("'/clips/'를 글로 적지 않는다", () {
+      final code = File('lib/core/app/router/app_shell.dart')
+          .readAsLinesSync()
+          .where((l) => !l.trimLeft().startsWith('//'))
+          .join('\n');
+      expect(code, isNot(contains("'/clips/'")));
+      expect(code, contains(r"location.startsWith('${AppRoutes.clipsPath}/')"));
     });
   });
 
