@@ -246,4 +246,144 @@ void main() {
     expect(leftovers(), isEmpty);
     expect(read('app.db'), 'backup-db');
   });
+
+  // ── 반복 329: 문턱에서 한 번도 안 돌던 갈래 ──────────────────────────
+  //
+  // 고른 파일이 zip이 아니거나, 안에 묶음 밖 이름이 있거나, manifest가 없거나
+  // 깨졌을 때다. 넷 다 '지금 데이터는 그대로, 임시 폴더는 안 남긴다'가 약속이다.
+  // 임시 폴더는 앱 폴더 안에 생겨서, 안 치우면 다음 백업이 그것까지 쓸어 담는다.
+
+  /// zip의 파일들을 [rename]이 준 이름으로 다시 담는다(null이면 뺀다).
+  void repack(String zipPath, String? Function(String name) rename,
+      {Map<String, String> extra = const {}}) {
+    final archive = ZipDecoder().decodeBytes(File(zipPath).readAsBytesSync());
+    final out = Archive();
+    for (final f in archive.files) {
+      final name = rename(f.name);
+      if (name == null) continue;
+      final bytes = f.content as List<int>;
+      out.addFile(ArchiveFile(name, bytes.length, bytes));
+    }
+    extra.forEach((name, text) {
+      final bytes = utf8.encode(text);
+      out.addFile(ArchiveFile(name, bytes.length, bytes));
+    });
+    File(zipPath).writeAsBytesSync(ZipEncoder().encode(out));
+  }
+
+  void expectUntouched() {
+    expect(read('app.db'), 'now-db');
+    expect(read('media/old.mp4'), 'old');
+    expect(File(p.join(app.path, 'media', 'clip.mp4')).existsSync(), isFalse);
+    expect(leftovers(), isEmpty);
+    expect(restarts, 0);
+  }
+
+  test('zip이 아닌 파일을 고르면 막고, 지금 데이터는 그대로다', () async {
+    final zip = p.join(root.path, 'backup.zip');
+    File(zip).writeAsStringSync('이것은 zip이 아니다');
+    picker.path = zip;
+    await expectLater(service.restoreBackup(), throwsA(anything));
+    expectUntouched();
+  });
+
+  // 고른 뒤에 파일이 사라졌거나 아직 내려받지 않은 클라우드 파일일 때다.
+  // 여는 데서 터지고, 그때도 만들어 둔 임시 폴더를 치운다.
+  test('고른 파일을 열 수 없으면 막고, 지금 데이터는 그대로다', () async {
+    picker.path = p.join(root.path, '사라진 백업.zip');
+    await expectLater(
+        service.restoreBackup(), throwsA(isA<FileSystemException>()));
+    expectUntouched();
+  });
+
+  // 압축 안 이름이 묶음 밖(../)을 가리키면 풀지 않는다(5차). 풀면 앱 폴더의
+  // 다른 파일을 덮어쓴다.
+  test('zip 안에 묶음 밖을 가리키는 이름이 있으면 풀지 않고 막는다', () async {
+    final zip = makeBackup();
+    repack(zip, (name) => name, extra: {'../evil.txt': '덮어쓰기'});
+    picker.path = zip;
+    await expectLater(
+        service.restoreBackup(),
+        throwsA(isA<StateError>().having(
+            (e) => e.message, 'message', startsWith('백업 파일 안에 이상한 경로가 있어요'))));
+    expect(File(p.join(app.path, 'evil.txt')).existsSync(), isFalse);
+    expectUntouched();
+  });
+
+  test('manifest가 없으면 막는다', () async {
+    final zip = makeBackup();
+    repack(zip, (name) => name == 'manifest.json' ? null : name);
+    picker.path = zip;
+    await expectLater(
+        service.restoreBackup(),
+        throwsA(isA<StateError>().having((e) => e.message, 'message',
+            'Backup manifest.json not found in archive.')));
+    expectUntouched();
+  });
+
+  for (final (label, text) in [
+    ('글이 깨졌으면', '{"entries": ['),
+    ('묶음(맵)이 아니면', '[]'),
+  ]) {
+    test('manifest $label 막는다', () async {
+      final zip = makeBackup();
+      repack(zip, (name) => name == 'manifest.json' ? null : name,
+          extra: {'manifest.json': text});
+      picker.path = zip;
+      await expectLater(
+          service.restoreBackup(),
+          throwsA(isA<StateError>()
+              .having((e) => e.message, 'message', 'Invalid manifest.json.')));
+      expectUntouched();
+    });
+  }
+
+  // 백업을 풀었다가 폴더째 다시 묶으면 모든 파일이 폴더 하나 안에 들어간다.
+  // manifest를 안쪽에서 찾고, 파일도 그 폴더를 기준으로 찾는다.
+  test('manifest가 폴더 안에 들어 있어도 찾아서 되돌린다', () async {
+    final zip = makeBackup();
+    repack(zip, (name) => 'Parrokit 백업/$name');
+    picker.path = zip;
+    await service.restoreBackup();
+    expect(read('app.db'), 'backup-db');
+    expect(read('media/clip.mp4'), 'clip');
+    expect(File(p.join(app.path, 'manifest.json')).existsSync(), isTrue);
+    expect(Directory(p.join(app.path, 'Parrokit 백업')).existsSync(), isFalse,
+        reason: '감싼 폴더째 놓으면 앱이 못 찾는다');
+    expect(leftovers(), isEmpty);
+    expect(restarts, 1);
+  });
+
+  // DB가 목록(entries)에 없고 옛 이름으로만 담긴 zip(5차 566).
+  group('DB가 옛 이름(paro.db)으로만 담긴 백업', () {
+    String legacyBackup() {
+      final zip = makeBackup();
+      repack(zip, (name) => name == 'app.db' ? 'paro.db' : name);
+      editManifest(
+          zip,
+          (m) =>
+              (m['entries'] as List).removeWhere((e) => e['path'] == 'app.db'));
+      return zip;
+    }
+
+    test('기기에 DB가 없으면 그 파일을 지금 이름(app.db)으로 놓는다', () async {
+      File(p.join(app.path, 'app.db')).deleteSync();
+      picker.path = legacyBackup();
+      await service.restoreBackup();
+      expect(read('app.db'), 'backup-db');
+      expect(read('media/clip.mp4'), 'clip');
+      expect(File(p.join(app.path, 'paro.db')).existsSync(), isFalse);
+      expect(restarts, 1);
+    });
+
+    // 지금 동작: 기기에 DB가 이미 있으면 '놓였다'고 보고 옛 이름의 DB를 쓰지
+    // 않는다. 미디어만 들어오고 DB는 지금 것 그대로인데 끝까지 간다.
+    test('지금 동작: 기기에 DB가 있으면 지금 DB를 그대로 둔다', () async {
+      picker.path = legacyBackup();
+      await service.restoreBackup();
+      expect(read('app.db'), 'now-db');
+      expect(read('media/clip.mp4'), 'clip');
+      expect(restarts, 1);
+    });
+  });
 }

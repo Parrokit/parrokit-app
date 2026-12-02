@@ -505,6 +505,10 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
 - [x] ~~클립을 두는 자리 셋을 손으로 늘어놓는 자리~~ → 모았다(반복 328). `ClipStorageConstants.allStorageModes`를 보관함
   화면과 폴더 이름 모으기가 쓴다. `clip_library_home.dart`의 `_fetchModes`는 서버 잠금 때문에 '전부'가 아니라 그대로 뒀다.
   폴더 이름 모으기(`loadCollectionNames`)에 없던 테스트도 이때 붙였다
+- [ ] **옛 이름(`paro.db`)으로만 담긴 DB는 기기에 DB가 있으면 안 놓인다**(반복 329, 결함 후보, 작음) — 되돌리기의
+  '옛 이름 찾기'는 앱 폴더에 `app.db`가 없을 때만 돈다. 켜져 있는 앱에는 늘 있으므로 그런 zip은 미디어만 들어오고 '다 됐다'로
+  끝난다. 옛 백업은 `app.db`를 목록에 같이 담았다고 적혀 있어 실제로 그런 zip이 있는지는 모른다. `backup_restore_test`에
+  지금 동작으로 묶었다. 고치면 동작이 바뀌어 사용자 몫
 - [ ] **음성 재생기의 'm:ss'도 손으로 짓는다**(반복 326에서 봤다) — `tts_audio_player_widget.dart`의 `_formatDuration`이
   `clipClock`과 같은 글을 만든다(1시간 미만). 다만 콘텐츠 제작 쪽이 보관함 플레이어 폴더의 `clip_time_format.dart`를
   끌어와야 해서 그대로 뒀다 — 묶으려면 그 파일을 `core/shared/utils`로 옮기는 일이 먼저다(파일 옮기기는 이 루프가 안 한다)
@@ -625,6 +629,11 @@ mv coverage/lcov.info <scratchpad>/lcov.info && rmdir coverage
 반복 269에서 다시 잰 값: **55.2%(22,189 / 40,167줄)**. 위(위젯 아닌 것)는 이제 대부분 플랫폼에 묶인 것(알림·광고·푸시·
 백그라운드 소리·네이티브 플레이어·SSO·DI)이다. 남은 로직 쪽: `clip_provider`(96/526)·`captioning_provider`(39/222)·
 `library_search`(26/199)·`edit_file_mixin`(26/132)·`subtitle_burn_service`(21/62)·`community_provider`(20/81 → 반복 269에서 묶음).
+반복 328에서 다시 잰 값(위젯 아닌 것, 커밋 안 한 사용자 작업 파일 뺌): 위는 여전히 플랫폼에 묶인 것(`local_notification_service`
+107/124·`ad_service` 81/114·`firebase_messaging_service` 75/85·`audio_bg` 74/74)과 쓰는 곳 없는 것(`RewardLedger` 45줄)이다. 로직 쪽:
+`clip_player_view_model`(54/220)·`audio_mode_mixin`(50/50)·`backup_service`(30/269 → 반복 329에서 되돌리기 문턱 갈래 묶음)·
+`clip_provider`(28/505)·`clip_migration_repository_impl`(28/329)·`playback_control_mixin`(27/97)·`edit_file_mixin`(26/132)·
+`ui_control_mixin`(16/18).
 돈·데이터 쪽 위: `clip_provider`(43/523), `google_drive_storage_service`(26/378),
 `clip_migration_repository_impl`(2/335), `user_provider`(0/209), `user_repository`(0/197 →
 반복 192에서 돈 길 셋 묶음), `backup_service`(77/269), `clip_source_ref_datasource`(17/160),
