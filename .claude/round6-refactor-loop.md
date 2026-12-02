@@ -633,7 +633,8 @@ mv coverage/lcov.info <scratchpad>/lcov.info && rmdir coverage
 107/124·`ad_service` 81/114·`firebase_messaging_service` 75/85·`audio_bg` 74/74)과 쓰는 곳 없는 것(`RewardLedger` 45줄)이다. 로직 쪽:
 `clip_player_view_model`(54/220)·`audio_mode_mixin`(50/50)·`backup_service`(30/269 → 반복 329에서 되돌리기 문턱 갈래 묶음)·
 `clip_provider`(28/505)·`clip_migration_repository_impl`(28/329)·`playback_control_mixin`(27/97)·`edit_file_mixin`(26/132)·
-`ui_control_mixin`(16/18).
+`ui_control_mixin`(16/18 → 반복 330에서 묶음). `audio_mode_mixin`과 `playback_control_mixin`의 남은 줄은 `BgAudio.instance`를 곧바로
+불러 lib를 안 고치고는 못 묶는다(핸들러를 받게 하면 된다 — 동작은 안 바뀌지만 lib 고침이라 따로 한 조각).
 돈·데이터 쪽 위: `clip_provider`(43/523), `google_drive_storage_service`(26/378),
 `clip_migration_repository_impl`(2/335), `user_provider`(0/209), `user_repository`(0/197 →
 반복 192에서 돈 길 셋 묶음), `backup_service`(77/269), `clip_source_ref_datasource`(17/160),
