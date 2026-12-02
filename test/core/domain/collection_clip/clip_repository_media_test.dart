@@ -61,6 +61,35 @@ class _Coordinator implements LibraryEntitySyncCoordinator {
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
 
+/// 원격 파일 지우기만 가로챈다. [failRemote]면 던진다.
+class _Refs extends ClipSourceRefDatasource {
+  _Refs(super.db, super.drive, {super.currentUid});
+  final remoteDeleted = <String>[];
+  bool failRemote = false;
+  @override
+  Future<void> deleteRemoteLinkSource(ClipSourceRef sourceRef) async {
+    if (failRemote) throw StateError('원격을 못 지웠다');
+    remoteDeleted.add('${sourceRef.provider} ${sourceRef.remoteDocId}');
+  }
+}
+
+class _Meta implements ClipFirestoreMetadataDatasource {
+  final deleted = <String>[];
+  @override
+  Future<void> deleteLibraryClipDoc(String uid, String docId) async =>
+      deleted.add('$uid $docId');
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
+class _FileSync implements ClipFileSyncDatasource {
+  @override
+  Future<String> ensurePlayableClipFile(Clip clip) async =>
+      '/abs/${clip.id}.mp4';
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
 class _Unused
     implements
         ClipFileSyncDatasource,
@@ -87,6 +116,8 @@ void main() {
   late _Coordinator coordinator;
   late ClipRepositoryImpl repo;
   late String video;
+  late _Refs refs;
+  late _Meta meta;
 
   setUp(() async {
     docs = await Directory.systemTemp.createTemp('clip_repo');
@@ -97,14 +128,15 @@ void main() {
     thumbs = _Thumbs();
     coordinator = _Coordinator();
     final unused = _Unused();
+    refs = _Refs(db, _Drive(), currentUid: () => 'u1');
+    meta = _Meta();
     repo = ClipRepositoryImpl(
       db: db,
-      sourceRefDatasource:
-          ClipSourceRefDatasource(db, _Drive(), currentUid: () => 'u1'),
+      sourceRefDatasource: refs,
       thumbnailDatasource: thumbs,
-      fileSyncDatasource: unused,
+      fileSyncDatasource: _FileSync(),
       itemQueryDatasource: unused,
-      firestoreMetadataDatasource: unused,
+      firestoreMetadataDatasource: meta,
       libraryEntitySyncCoordinator: coordinator,
     );
   });
@@ -293,6 +325,123 @@ void main() {
         inB
       ]);
       expect(await repo.countVisibleClipsInCollection(a), 2);
+    });
+  });
+
+  // 반복 216: 클립 하나 읽기와 지우기.
+  group('하나 읽기', () {
+    test('지금 계정에 안 보이면 null, 보이면 구간(시작 순)과 틀 파일 절대 경로', () async {
+      final theirs = await db.into(db.clips).insert(ClipsCompanion.insert(
+          title: 't',
+          filePath: '',
+          durationMs: 1,
+          ownerScope: const Value('app_account'),
+          ownerKey: const Value('u2')));
+      expect(await repo.fetchClipById(theirs), isNull);
+      expect(await repo.fetchClipById(9999), isNull);
+
+      final mine = await db.into(db.clips).insert(ClipsCompanion.insert(
+          title: 'm', filePath: 'rel.mp4', durationMs: 1));
+      for (final start in [20, 10]) {
+        await db.into(db.segments).insert(SegmentsCompanion.insert(
+            clipId: mine,
+            startMs: start,
+            endMs: start + 1,
+            original: 'o',
+            pron: '',
+            trans: ''));
+      }
+      final view = (await repo.fetchClipById(mine))!;
+      expect(view.clip.filePath, '/abs/$mine.mp4');
+      expect([for (final s in view.segments) s.startMs], [10, 20]);
+    });
+  });
+
+  group('지우기', () {
+    Future<void> put(String rel) async {
+      final f = File('${docs.path}/$rel');
+      await f.parent.create(recursive: true);
+      await f.writeAsString('x');
+    }
+
+    bool exists(String rel) => File('${docs.path}/$rel').existsSync();
+
+    Future<int> serverClipWithEverything() async {
+      final col = await db.collectionsDao.findOrCreate('S', 'server');
+      final id = await db.into(db.clips).insert(ClipsCompanion.insert(
+            title: 's',
+            filePath: '',
+            sourceFilePath: const Value('media/src.mp4'),
+            thumbnailFilePath: const Value('media/thumbnails/r1.jpg'),
+            durationMs: 1,
+            collectionId: Value(col.id),
+            storageMode: const Value('server'),
+            ownerScope: const Value('app_account'),
+            ownerKey: const Value('u1'),
+          ));
+      await put('media/src.mp4');
+      await put('media/thumbnails/r1.jpg');
+      await put('media/cache/r1.mp4');
+      await db.into(db.clipSourceRefs).insert(ClipSourceRefsCompanion.insert(
+          clipId: id,
+          provider: 'server',
+          ownerScope: 'app_account',
+          ownerKey: 'u1',
+          remoteDocId: 'r1'));
+      await db.into(db.clipCacheEntries).insert(
+          ClipCacheEntriesCompanion.insert(
+              clipId: id,
+              provider: 'server',
+              ownerScope: 'app_account',
+              ownerKey: 'u1',
+              filePath: 'media/cache/r1.mp4'));
+      await db.into(db.segments).insert(SegmentsCompanion.insert(
+          clipId: id,
+          startMs: 0,
+          endMs: 1,
+          original: 'o',
+          pron: '',
+          trans: ''));
+      return id;
+    }
+
+    test('서버 클립: 원격 파일·문서, 줄들, 원본·받아 둔 파일·썸네일, 빈 콜렉션까지', () async {
+      final id = await serverClipWithEverything();
+      final col = (await only()).collectionId!;
+      expect(await repo.deleteClipById(id), isTrue);
+      expect(refs.remoteDeleted, ['server r1']);
+      expect(meta.deleted, ['u1 r1']);
+      expect(await db.select(db.clips).get(), isEmpty);
+      expect(await db.select(db.segments).get(), isEmpty);
+      expect(await db.select(db.clipSourceRefs).get(), isEmpty);
+      expect(await db.select(db.clipCacheEntries).get(), isEmpty);
+      expect(exists('media/src.mp4'), isFalse);
+      expect(exists('media/cache/r1.mp4'), isFalse);
+      expect(exists('media/thumbnails/r1.jpg'), isFalse, reason: '5차 389');
+      expect(coordinator.deleted, [col]);
+    });
+
+    test('원격을 못 지우면 false, 기기 줄과 파일은 그대로(되돌릴 수 있게)', () async {
+      final id = await serverClipWithEverything();
+      refs.failRemote = true;
+      expect(await repo.deleteClipById(id), isFalse);
+      expect(await db.select(db.clips).get(), hasLength(1));
+      expect(exists('media/src.mp4'), isTrue);
+      expect(meta.deleted, isEmpty);
+    });
+
+    test('기기 클립: 원격은 안 부르고 파일만', () async {
+      await put('media/local.mp4');
+      final id = await db.into(db.clips).insert(ClipsCompanion.insert(
+          title: 'l', filePath: 'media/local.mp4', durationMs: 1));
+      expect(await repo.deleteClipById(id), isTrue);
+      expect(refs.remoteDeleted, isEmpty);
+      expect(meta.deleted, isEmpty);
+      expect(exists('media/local.mp4'), isFalse);
+    });
+
+    test('없는 클립이면 false', () async {
+      expect(await repo.deleteClipById(424242), isFalse);
     });
   });
 }
