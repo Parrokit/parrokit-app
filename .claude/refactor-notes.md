@@ -9894,3 +9894,33 @@ Provider `deleteClipById`의 `catch` 갈래는 저장소가 예외를 삼키므�
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **3541** 통과(+6; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 288 — 하단 탭 번호를 한 곳에서(`BottomTab`)
+
+하단 탭을 첫 화면에서 다시 누르면 `TabReselect`가 번호를 알리고 그 탭 화면이 맨 위로 올린다. 듣는 화면마다 번호를 손으로 적었다
+(커뮤니티 `!= 1`, 홈 `== 2`, 더보기 `!= 4`) — 루프 거리 2번 꼴. 탭 차례가 바뀌면 한 화면만 엉뚱한 탭에 반응한다.
+
+## 고친 것(동작 같음)
+
+- `tab_reselect.dart`에 `abstract final class BottomTab { shorts 0, community 1, home 2, collection 3, more 4 }`
+- 커뮤니티(`community_shell_screen.dart`)·더보기(`more_screen.dart`)가 `BottomTab.community`·`BottomTab.more`를 쓴다
+- 홈 대시보드는 사용자의 커밋 안 된 작업이 있는 파일이라 `== 2` 그대로 두고 루프 파일 거리에 적었다
+
+## 새 테스트 `test/core/app/bottom_tab_test.dart`(5개)
+
+- `BottomTab` 번호가 `tabRootPaths`(탭 첫 화면 경로)와 하단 막대 글(쇼츠·커뮤니티·홈·보관함·더보기)과 같은 차례
+- 다시 누르면 그 번호를 알림
+- 커뮤니티·더보기가 번호를 손으로 적지 않음 / **지금 동작**: 홈은 아직 `== 2`이고 그 값이 `BottomTab.home`과 같음
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 홈·보관함 번호를 바꿈 | 깨짐 |
+| 커뮤니티를 다시 `1`로 | 깨짐 |
+| 더보기가 보관함 탭에 반응 | 깨짐 |
+| 다시 누름을 안 알림 | 깨짐 |
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **3546** 통과(+5; 커밋 안 한 사용자 요청 작업의 테스트 포함).

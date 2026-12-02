@@ -76,7 +76,7 @@ class _CommunityShellScreenState extends State<CommunityShellScreen>
 
   /// 커뮤니티에서 커뮤니티 탭을 다시 누르면 위 머리 부분이 다시 보이게 올린다.
   void _onTabReselected() {
-    if (TabReselect.instance.lastIndex != 1) return;
+    if (TabReselect.instance.lastIndex != BottomTab.community) return;
     if (!_outerScrollController.hasClients) return;
     _outerScrollController.animateTo(
       0,

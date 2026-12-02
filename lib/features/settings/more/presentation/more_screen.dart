@@ -49,7 +49,7 @@ class _MoreScreenState extends State<MoreScreen> {
 
   /// 더보기에서 더보기 탭을 다시 누르면 맨 위로.
   void _onTabReselected() {
-    if (TabReselect.instance.lastIndex != 4) return;
+    if (TabReselect.instance.lastIndex != BottomTab.more) return;
     if (!_scrollController.hasClients) return;
     _scrollController.animateTo(
       0,

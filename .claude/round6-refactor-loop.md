@@ -529,6 +529,11 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
   누른 때를 넘긴다. 오래된 글을 오늘 스크랩하면 목록 아래로 가고 날짜도 옛날. 테스트에 '지금 동작'으로 못 박았다.
   고치면 **보이는 것이 바뀌어 사용자 몫**
 
+- [ ] **홈 대시보드의 하단 탭 다시 누름이 아직 숫자 `2`다**(반복 288) — `character_dashboard_screen.dart`의
+  `TabReselect.instance.lastIndex == 2`. 반복 288에서 `BottomTab.home`을 만들고 커뮤니티·더보기는 바꿨는데, 이 파일에
+  커밋 안 한 사용자 작업(단어 기록 카드·목표 시트)이 있어 같이 못 바꿨다. 그 작업이 커밋되면 `BottomTab.home`으로 바꾸고
+  `bottom_tab_test`의 '지금 동작' 줄을 고친다
+
 - [ ] **보관함 + 시트의 콘텐츠 허브 탭이 아직 숫자다**(반복 233) — `collection_shell_screen.dart`의 `?tab=1`·`?tab=2`(음성·영상).
   그 파일에 커밋 안 한 탭 고침(단어 추가 → 클립 탭 결함)이 있어 이번에 같이 못 바꿨다. 그 고침이 커밋되면
   `ContentStudioHubScreen.voiceTab`·`videoTab`으로 바꾸고 `studio_tab_order_test.dart`에 그 파일도 넣는다
