@@ -31,7 +31,6 @@ import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme
 import 'package:parrokit/core/shared/theme/app_radius.dart';
 import 'package:parrokit/features/community/shell/presentation/missing_post_view.dart';
 import 'package:parrokit/features/community/shared/presentation/widgets/comment_row.dart';
-import 'package:parrokit/features/community/shared/presentation/community_error_text.dart';
 import 'package:parrokit/features/community/shared/presentation/community_delete_text.dart';
 
 class VoteViewScreen extends StatefulWidget {
@@ -99,11 +98,8 @@ class _VoteViewScreenState extends State<VoteViewScreen>
     final text = _commentController.text.trim();
     if (text.isEmpty) return;
 
-    final user = context.read<UserProvider>().currentUser;
-    if (user == null) {
-      showToast(communityLoginRequiredText);
-      return;
-    }
+    final user = signedInUserOrNotify(context);
+    if (user == null) return;
 
     final provider = context.read<CommunityProvider>();
 
@@ -208,11 +204,8 @@ class _VoteViewScreenState extends State<VoteViewScreen>
                           togglePostScrap(context, voteItem.id),
                       onMorePressed: () => _showVoteOptionsSheet(voteItem),
                       onSelect: (idx) async {
-                        final user = context.read<UserProvider>().currentUser;
-                        if (user == null) {
-                          showToast(communityLoginRequiredText);
-                          return;
-                        }
+                        final user = signedInUserOrNotify(context);
+                        if (user == null) return;
                         // 실패하면 고른 것이 조용히 되돌아갔다. 까닭을 알린다(5차 381).
                         final ok =
                             await provider.votePost(voteItem.id, idx, user.id);

@@ -10,7 +10,22 @@
 // 실행: flutter test test/features/community/post_action_taps_test.dart
 import 'dart:io';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:parrokit/core/shared/utils/show_toast.dart';
+import 'package:parrokit/core/state/provider/user_provider.dart';
+import 'package:parrokit/data/models/user.dart';
+import 'package:parrokit/features/community/shared/presentation/community_error_text.dart';
+import 'package:parrokit/features/community/shared/presentation/widgets/post_action_taps.dart';
+import 'package:provider/provider.dart';
+
+class _Users extends ChangeNotifier implements UserProvider {
+  _Users(this.currentUser);
+  @override
+  final AppUser? currentUser;
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
 
 void main() {
   String squish(String path) =>
@@ -69,5 +84,64 @@ void main() {
     expect(end, greaterThan(at));
     expect(s.substring(at, end), contains('context.watch<UserProvider>()'),
         reason: '이 watch를 지우면 댓글 줄이 옛 이름·사진으로 남는다(반복 80)');
+  });
+
+  // 댓글 보내기 셋과 투표 고르기도 같은 가드를 쓴다(정리 잡 반복 311).
+  group('로그인한 사람 꺼내기(반복 311)', () {
+    Future<AppUser?> run(WidgetTester tester, AppUser? user) async {
+      AppUser? got;
+      await tester.pumpWidget(ChangeNotifierProvider<UserProvider>.value(
+        value: _Users(user),
+        child: MaterialApp(
+          scaffoldMessengerKey: scaffoldMessengerKey,
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => got = signedInUserOrNotify(context),
+                child: const Text('누르기'),
+              ),
+            ),
+          ),
+        ),
+      ));
+      await tester.tap(find.text('누르기'));
+      await tester.pump();
+      return got;
+    }
+
+    testWidgets('로그인 안 했으면 안내하고 null', (tester) async {
+      expect(await run(tester, null), isNull);
+      expect(find.text(communityLoginRequiredText), findsOneWidget);
+    });
+
+    testWidgets('로그인했으면 그 사람, 안내 없음', (tester) async {
+      const me = AppUser(id: 'u1', displayName: '앵무');
+      expect(await run(tester, me), me);
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
+    test('글 화면이 가드를 손으로 다시 적지 않는다', () {
+      const uses = {
+        'lib/features/community/vote/presentation/vote_view_screen.dart': 2,
+        'lib/features/community/board/presentation/board_view_screen.dart': 1,
+        'lib/features/community/question/presentation/question_view_screen.dart':
+            1,
+      };
+      uses.forEach((path, n) {
+        final s = squish(path);
+        expect('signedInUserOrNotify(context)'.allMatches(s).length, n,
+            reason: path);
+        expect(
+            s,
+            isNot(contains(
+                'if (user == null) { showToast(communityLoginRequiredText); return; }')),
+            reason: path);
+        expect(
+            s,
+            isNot(contains(
+                'if (currentUser == null) { showToast(communityLoginRequiredText); return; }')),
+            reason: path);
+      });
+    });
   });
 }

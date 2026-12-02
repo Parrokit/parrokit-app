@@ -75,11 +75,8 @@ class _QuestionViewScreenState extends State<QuestionViewScreen>
     final text = _replyController.text.trim();
     if (text.isEmpty) return;
 
-    final currentUser = context.read<UserProvider>().currentUser;
-    if (currentUser == null) {
-      showToast(communityLoginRequiredText);
-      return;
-    }
+    final currentUser = signedInUserOrNotify(context);
+    if (currentUser == null) return;
 
     _replyController.clear();
     _replyFocusNode.unfocus();

@@ -16,6 +16,7 @@
 import 'package:flutter/material.dart';
 import 'package:parrokit/core/shared/utils/show_toast.dart';
 import 'package:parrokit/core/state/provider/user_provider.dart';
+import 'package:parrokit/data/models/user.dart';
 import 'package:parrokit/features/community/shell/presentation/providers/community_provider.dart';
 import 'package:parrokit/features/community/shared/presentation/community_error_text.dart';
 import 'package:provider/provider.dart';
@@ -35,11 +36,18 @@ void togglePostScrap(BuildContext context, String postId) {
 }
 
 /// 로그인한 사람의 uid. 없으면 안내를 띄우고 null.
-String? _signedInUid(BuildContext context) {
+String? _signedInUid(BuildContext context) => signedInUserOrNotify(context)?.id;
+
+/// 로그인한 사람. 없으면 '로그인하고 다시 해 주세요' 안내를 띄우고 null.
+///
+/// 공감·스크랩 말고도 글 화면 셋(댓글 보내기 셋, 투표 고르기)이 이 다섯
+/// 줄을 손으로 적고 있었다(정리 잡 반복 311). 이름·사진까지 쓰는 자리가
+/// 있어 uid가 아니라 사람을 돌려준다.
+AppUser? signedInUserOrNotify(BuildContext context) {
   final user = context.read<UserProvider>().currentUser;
   if (user == null) {
     showToast(communityLoginRequiredText);
     return null;
   }
-  return user.id;
+  return user;
 }

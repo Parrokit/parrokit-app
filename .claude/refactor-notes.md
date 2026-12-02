@@ -10659,3 +10659,35 @@ provider의 처음 값은 옛 숫자로 남는다.
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **3635** 통과(+18; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 311 — 글 화면의 로그인 가드 네 자리를 공용 함수로
+
+반복 309 되풀이 목록의 '로그인 안 했으면 안내하고 돌아서기'를 쟀다. `post_action_taps.dart`에 이미 `_signedInUid`(공감·스크랩용,
+반복 97)가 있는데, 글 화면 셋이 같은 다섯 줄을 **네 자리**에 다시 적고 있었다 — 투표 화면의 댓글 보내기·투표 고르기, 게시판
+댓글 보내기, 질문 답글 보내기. 이 자리들은 uid뿐 아니라 이름·사진도 쓴다.
+
+## 고친 것(동작 같음)
+
+`AppUser? signedInUserOrNotify(BuildContext context)`를 공개로 열고 `_signedInUid`는 그 위에 한 줄로. 네 자리는
+`final user = signedInUserOrNotify(context); if (user == null) return;`. 게시판·투표 화면은 그 import(`community_error_text`)가
+더는 안 쓰여 뺐다. 질문 화면 696줄의 `if (currentUser != null) {…} else { showToast(…) }`(채택 단추)는 꼴이 달라 그대로다.
+
+재다가 더 큰 되풀이를 봤다 — 세 화면의 댓글 보내기 전체. 다만 질문만 '답글 중이었나'를 안 잡고 `mounted` 검사도 조금씩
+달라, 묶으면 그 차이가 사라진다. 루프 파일 거리에 적었다.
+
+## 테스트(`post_action_taps_test.dart`에 3개)
+
+- 로그인 안 했으면 '로그인하고 다시 해 주세요.' 안내하고 null / 했으면 그 사람, 안내 없음(위젯)
+- 소스: 투표 둘·게시판 하나·질문 하나가 그 함수를 쓰고, 손으로 적은 다섯 줄 꼴이 없음
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 함수가 안내를 안 띄움 | 깨짐 |
+| 투표 고르기가 조용한 가드로 | 깨짐(소스 지킴) |
+| 함수에서 `return null;`을 뺌 | **살아남음** — 그때 `user`가 null이라 아래 `return user;`도 null이다(같은 동작) |
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **3638** 통과(+3; 커밋 안 한 사용자 요청 작업의 테스트 포함).

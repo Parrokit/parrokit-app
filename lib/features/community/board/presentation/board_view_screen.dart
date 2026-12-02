@@ -19,7 +19,6 @@ import 'package:parrokit/core/shared/theme/app_colors.dart';
 import 'package:parrokit/features/community/shell/presentation/missing_post_view.dart';
 import 'package:parrokit/core/shared/theme/app_spacing.dart';
 import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
-import 'package:parrokit/features/community/shared/presentation/community_error_text.dart';
 import 'package:parrokit/features/community/shared/presentation/widgets/comment_options_sheet.dart';
 import 'package:parrokit/features/community/shared/presentation/widgets/post_options_sheet.dart';
 import 'package:parrokit/features/community/shared/presentation/widgets/post_action_taps.dart';
@@ -78,11 +77,8 @@ class _BoardViewScreenState extends State<BoardViewScreen>
     final text = _commentController.text.trim();
     if (text.isEmpty) return;
 
-    final currentUser = context.read<UserProvider>().currentUser;
-    if (currentUser == null) {
-      showToast(communityLoginRequiredText);
-      return;
-    }
+    final currentUser = signedInUserOrNotify(context);
+    if (currentUser == null) return;
 
     _commentController.clear();
     _commentFocusNode.unfocus();
