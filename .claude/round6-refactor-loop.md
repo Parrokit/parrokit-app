@@ -467,6 +467,10 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
   `_checkAndNotifyRouter()`가 없다. 라우터는 `routerRefreshNotifier`만 들으므로(`app_router.dart:81`) 카카오로
   들어와도 로그인 화면에 머물 수 있다. 한 줄 더하면 되지만 **동작 변경, 사용자 몫**
 
+- [ ] **여러 개 지우기가 못 지운 클립도 지운 것으로 센다**(반복 225, 결함 후보) — `ClipProvider.deleteClipsById`가
+  `_clipRepository.deleteClipById`의 false(원격 삭제 실패 등)를 안 보고 세어 "N개 클립을 모두 지웠어요"를 띄운다.
+  한 개 지우기는 false를 본다. 맞추면 **보이는 글이 바뀌어 사용자 몫**
+
 ## 끝 없는 거리: 테스트가 하나도 없는 `lib/` 파일 (2026-12-02~, 거리 5번)
 
 `test/`가 한 번도 `import`하지 않는 `lib/` 파일이 **178개, 1만 3천 줄**이다. 중복 자가
