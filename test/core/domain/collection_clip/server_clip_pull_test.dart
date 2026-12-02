@@ -1,0 +1,166 @@
+// 서버 클립 당겨 오기: 새 클립 넣기·태그·미분류 채우기·서버에서 지워진 클립 정리(정리 잡 반복 267).
+//
+// `ClipRemoteLibrarySyncDatasource.pullServerClips`는 폴더 경로 테스트(`nested_folder_sync_test`)만
+// 있었다. 서버에서 지워진 클립을 **이 기기에서 지우는** 갈래, 태그 넣기, 이미 있는 클립의 미분류
+// 채우기는 돌지 않았다. 틀리면 서버에서 지운 클립이 남거나, 남의 계정 클립까지 지운다.
+//
+// 가짜 Firestore 위의 진짜 동기화로 돈다. 서버 자리: `users/u1/namespaces/library/clips/{id}`.
+//
+// 실행: flutter test test/core/domain/collection_clip/server_clip_pull_test.dart
+import 'dart:io';
+
+import 'package:drift/drift.dart' show Value;
+import 'package:drift/native.dart';
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:parrokit/core/domain/collection_clip/data/datasources/clip_firestore_metadata_datasource.dart';
+import 'package:parrokit/core/domain/collection_clip/data/datasources/clip_remote_library_sync_datasource.dart';
+import 'package:parrokit/core/domain/collection_clip/data/datasources/clip_source_ref_datasource.dart';
+import 'package:parrokit/core/domain/collection_clip/data/datasources/library_entity_remote_sync_datasource.dart';
+import 'package:parrokit/core/domain/collection_clip/data/datasources/library_entity_sync_coordinator.dart';
+import 'package:parrokit/core/domain/collection_clip/data/datasources/remote_doc_id_resolver.dart';
+import 'package:parrokit/core/infrastructure/services/cloud/google_drive_storage_service.dart';
+import 'package:parrokit/data/local/app_database.dart';
+
+void main() {
+  late AppDatabase db;
+  late FakeFirebaseFirestore fs;
+  late ClipRemoteLibrarySyncDatasource sync;
+  late Directory tmp;
+
+  setUp(() async {
+    db = AppDatabase.withExecutor(NativeDatabase.memory());
+    fs = FakeFirebaseFirestore();
+    tmp = await Directory.systemTemp.createTemp('server_pull');
+    final meta = ClipFirestoreMetadataDatasource(db, firestore: fs);
+    final drive = GoogleDriveStorageService();
+    sync = ClipRemoteLibrarySyncDatasource(
+      db,
+      meta,
+      ClipSourceRefDatasource(db, drive, currentUid: () => 'u1'),
+      drive,
+      LibraryEntitySyncCoordinator(
+        db,
+        LibraryEntityRemoteSyncDatasource(meta, drive),
+        RemoteDocIdResolver(),
+        currentUid: () => 'u1',
+      ),
+    );
+  });
+
+  tearDown(() async {
+    await db.close();
+    await tmp.delete(recursive: true);
+  });
+
+  Future<void> remote(String id, Map<String, dynamic> extra) => fs
+      .collection('users/u1/namespaces/library/clips')
+      .doc(id)
+      .set({'title': id, 'durationMs': 1000, ...extra});
+
+  /// 이 기기에 이미 있는 서버 클립(연결 줄 포함).
+  Future<int> localServerClip(String docId,
+      {String owner = 'u1', int? collectionId, String? cachePath}) async {
+    final id = await db.into(db.clips).insert(ClipsCompanion.insert(
+          title: docId,
+          filePath: '',
+          durationMs: 1,
+          collectionId: Value(collectionId),
+          storageMode: const Value('server'),
+          ownerScope: const Value('app_account'),
+          ownerKey: Value(owner),
+        ));
+    await db.into(db.clipSourceRefs).insert(ClipSourceRefsCompanion.insert(
+        clipId: id,
+        provider: 'server',
+        ownerScope: 'app_account',
+        ownerKey: owner,
+        remoteDocId: docId));
+    if (cachePath != null) {
+      await db.into(db.clipCacheEntries).insert(
+          ClipCacheEntriesCompanion.insert(
+              clipId: id,
+              provider: 'server',
+              ownerScope: 'app_account',
+              ownerKey: owner,
+              filePath: cachePath));
+    }
+    return id;
+  }
+
+  Future<List<Clip>> clips() => db.select(db.clips).get();
+
+  test('새 클립: 제목·길이·연결·구간·태그를 넣는다', () async {
+    await remote('d1', {
+      'remoteDocId': 'd1',
+      'storagePath': 'users/u1/clips/d1/video.mp4',
+      'segments': [
+        {'startMs': 0, 'endMs': 900, 'original': 'hi', 'trans': '안녕'},
+      ],
+      'tags': ['여름', '', 3, '여름', '바다'],
+    });
+    expect(await sync.pullServerClips('u1'), 1);
+
+    final clip = (await clips()).single;
+    expect(clip.title, 'd1');
+    expect(clip.storageMode, 'server');
+    final ref = (await db.select(db.clipSourceRefs).get()).single;
+    expect([ref.remoteDocId, ref.ownerKey, ref.storagePath],
+        ['d1', 'u1', 'users/u1/clips/d1/video.mp4']);
+    expect((await db.select(db.segments).get()).single.trans, '안녕');
+    final tags = {for (final t in await db.select(db.tags).get()) t.name};
+    expect(tags, {'여름', '바다'}, reason: '빈 글·글 아닌 값은 버리고 같은 이름은 하나');
+    expect(await db.select(db.clipTags).get(), hasLength(2));
+  });
+
+  test('이미 있는 클립은 다시 넣지 않는다', () async {
+    final folder = await db.into(db.collections).insert(
+        CollectionsCompanion.insert(
+            name: 'A', storageMode: const Value('server')));
+    await localServerClip('d1', collectionId: folder);
+    await remote('d1', {'remoteDocId': 'd1'});
+    expect(await sync.pullServerClips('u1'), 0);
+    expect(await clips(), hasLength(1));
+  });
+
+  test('폴더 없이 있던 클립은 미분류로 채우고 하나로 센다', () async {
+    final id = await localServerClip('d1');
+    await remote('d1', {});
+    expect(await sync.pullServerClips('u1'), 1);
+    final clip = (await clips()).single;
+    expect(clip.id, id);
+    final folder = await db.collectionsDao.findById(clip.collectionId!);
+    expect(folder!.name, '미분류');
+  });
+
+  group('서버에서 지워진 클립', () {
+    test('이 기기에서도 지우고 받아 둔 파일도 지운다', () async {
+      final cache = File('${tmp.path}/cache.mp4')..writeAsBytesSync([1]);
+      final folder = await db.into(db.collections).insert(
+          CollectionsCompanion.insert(
+              name: '여행', storageMode: const Value('server')));
+      await localServerClip('gone',
+          collectionId: folder, cachePath: cache.path);
+      await remote('kept', {'remoteDocId': 'kept'});
+
+      expect(await sync.pullServerClips('u1'), 2, reason: '하나 받고 하나 지움');
+      expect((await clips()).map((c) => c.title), ['kept']);
+      expect(cache.existsSync(), isFalse);
+      expect(await db.collectionsDao.findById(folder), isNull,
+          reason: '비게 된 폴더도 치운다');
+    });
+
+    test('다른 계정의 서버 클립은 건드리지 않는다', () async {
+      await localServerClip('theirs', owner: 'u2');
+      expect(await sync.pullServerClips('u1'), 0);
+      expect((await clips()).map((c) => c.title), ['theirs']);
+    });
+
+    test('문서 id가 아니라 remoteDocId 칸으로 맞춘다', () async {
+      await localServerClip('r-1');
+      await remote('doc-x', {'remoteDocId': 'r-1'});
+      expect(await sync.pullServerClips('u1'), 1, reason: '미분류 채우기 하나');
+      expect(await clips(), hasLength(1));
+    });
+  });
+}
