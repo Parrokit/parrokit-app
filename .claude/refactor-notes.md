@@ -9726,3 +9726,29 @@ Provider `deleteClipById`의 `catch` 갈래는 저장소가 예외를 삼키므�
 ## 결과
 
 `lib/`는 그대로. `flutter analyze` 깨끗, `flutter test` **3514** 통과(+2; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 282 — 투표 항목 모델 JSON(테스트만) + 쓰는 곳 없는 메서드 둘
+
+`VoteOption`(16줄 중 15줄 안 돎)은 글(`Post.voteOptions`)에 실려 Firestore에 오가고, 투표 저장소가 이 모양 그대로 `count`를 올린다.
+새 테스트 `test/data/models/vote_option_test.dart`(4개):
+
+- 읽기: 없는 칸은 빈 글·0, 수는 소수로 와도 정수로
+- 쓰기: id·글·수 세 칸, 다시 읽으면 같음, 기본 수 0 / 글에 실려 오가도 같음
+- `copyWith`는 준 칸만 바꿈(부르는 곳은 없다)
+
+## 쓰는 곳 없는 것(지우지 않았다 — 승인 필요)
+
+`VoteOption.copyWith`, `CommunityNotificationModel.toJson`(알림은 서버가 만들어 앱은 읽기만 한다). lib grep 0곳. 루프 파일 거리에 적었다.
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 수를 정수로만 읽음 | 깨짐 |
+| 수 칸 이름을 바꿈 | 깨짐 |
+| 없는 글을 '항목'으로 | 깨짐 |
+| copyWith가 수를 무시 | 깨짐 |
+
+## 결과
+
+`lib/`는 그대로. `flutter analyze` 깨끗, `flutter test` **3518** 통과(+4; 커밋 안 한 사용자 요청 작업의 테스트 포함).

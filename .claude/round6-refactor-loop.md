@@ -489,6 +489,9 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
   못 박았다. 고치려면 `setExamples`가 예전 칸도 함께 맞추거나 비워야 한다 — **보이는 것이 바뀌어 사용자 몫**
   (예전 칸을 읽는 옛 앱·규칙이 있는지도 같이 볼 일)
 
+- [ ] **모델 두 곳에 부르는 곳 없는 메서드**(반복 282, 쓰는 곳 없음 — 지우려면 승인) — `VoteOption.copyWith`
+  (`lib/data/models/vote_option.dart`), `CommunityNotificationModel.toJson`(알림은 서버가 만든다). lib grep 0곳
+
 - [ ] **`OpenAIApiException`을 만드는 곳이 없다**(반복 269, 쓰는 곳 없음 — 지우려면 승인) —
   `captioning/data/adapters/openai_api_exception.dart`. 자동 자막이 서버(`RemoteCaptionDraftService`)로 옮겨 간 뒤
   아무도 던지지 않는다(lib grep: 생성자·`fromResponse` 부르는 곳 0). `captioning_provider._sttFailureMessage`의
