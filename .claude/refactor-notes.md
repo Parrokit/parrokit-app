@@ -9924,3 +9924,29 @@ Provider `deleteClipById`의 `catch` 갈래는 저장소가 예외를 삼키므�
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **3546** 통과(+5; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 289 — 경로 → 하단 탭 번호도 `BottomTab`으로
+
+반복 288에서 `BottomTab`을 만들었는데, 경로를 보고 하단 막대의 몇 번째 칸을 켤지 정하는 `appShellTabIndex`(`app_shell.dart`)가 아직
+`return 1`·`0`·`3`·`4`·`2`를 손으로 적고 있었다. `tabRootPaths`·하단 막대와 같은 차례를 따로 맞춘 셋째 자리다.
+
+## 고친 것(동작 같음)
+
+`return BottomTab.community`·`shorts`·`collection`·`more`·`home`. 검사 차례(커뮤니티 → 쇼츠 → 보관함 → 더보기 → 그 밖 홈)는 그대로.
+
+## 테스트
+
+기존 `app_shell_routing_test`가 경로별 값을 숫자로 묶고 있다(그대로 통과). `bottom_tab_test`에 1개 더했다:
+- 다섯 탭 모두 `appShellTabIndex(tabRootPath(tab)) == tab`(오가기), 함수 몸통에 `return 숫자`가 없음
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 커뮤니티를 다시 `1`로 | 깨짐(소스 지킴) |
+| 더보기 경로를 보관함 칸으로 | 깨짐 |
+| 그 밖을 쇼츠로 | 깨짐 |
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **3547** 통과(+1; 커밋 안 한 사용자 요청 작업의 테스트 포함).

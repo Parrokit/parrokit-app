@@ -310,12 +310,17 @@ TabTapAction tabTapAction({
         : TabTapAction.goToRoot;
 
 /// 지금 경로에서 아래 탭 바의 몇 번째 칸이 켜져 보일지.
+///
+/// 번호는 [BottomTab]에서 꺼낸다(정리 잡 반복 288·289). 전에는 여기에도
+/// 1·0·3·4·2를 손으로 적어, [tabRootPaths]·하단 막대와 차례를 따로 맞췄다.
 int appShellTabIndex(String location) {
-  if (location.startsWith(AppRoutes.communityPath)) return 1;
-  if (location.startsWith(AppRoutes.explorePath)) return 0;
-  if (location.startsWith(AppRoutes.collectionPath)) return 3;
-  if (location.startsWith(AppRoutes.morePath)) return 4;
-  return 2; // 홈
+  if (location.startsWith(AppRoutes.communityPath)) return BottomTab.community;
+  if (location.startsWith(AppRoutes.explorePath)) return BottomTab.shorts;
+  if (location.startsWith(AppRoutes.collectionPath)) {
+    return BottomTab.collection;
+  }
+  if (location.startsWith(AppRoutes.morePath)) return BottomTab.more;
+  return BottomTab.home;
 }
 
 /// 이 경로에서 아래 탭 바를 숨기는지. 바텀시트가 탭 바를 피해 뜨려면

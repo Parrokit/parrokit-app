@@ -5,6 +5,7 @@
 // 모았다(값 같음). 홈(대시보드)은 사용자의 커밋 안 된 작업이 있는 파일이라 아직 `== 2` 그대로다.
 //
 // - `BottomTab` 번호가 탭 첫 화면 경로·하단 막대 글과 같은 차례다
+// - 경로 → 탭 번호(`appShellTabIndex`)도 `BottomTab`을 쓰고 첫 화면 경로와 오간다(반복 289)
 // - 다시 누르면 그 번호를 알린다
 // - 커뮤니티·더보기가 번호를 손으로 적지 않는다 / 홈의 `2`는 아직 `BottomTab.home`과 같다
 //
@@ -43,6 +44,17 @@ void main() {
     expect(labels[BottomTab.home], '홈');
     expect(labels[BottomTab.collection], '보관함');
     expect(labels[BottomTab.more], '더보기');
+  });
+
+  test('경로 → 탭 번호가 탭 첫 화면 경로와 오간다(반복 289)', () {
+    for (var tab = 0; tab < tabRootPaths.length; tab++) {
+      expect(appShellTabIndex(tabRootPath(tab)), tab, reason: 'tab $tab');
+    }
+    final code = _code('lib/core/app/router/app_shell.dart');
+    final fn = code.substring(code.indexOf('int appShellTabIndex('));
+    final body = fn.substring(0, fn.indexOf('\n}') + 2);
+    expect(RegExp(r'return\s+\d').hasMatch(body), isFalse,
+        reason: '번호를 손으로 적지 않는다');
   });
 
   test('다시 누르면 그 번호를 알린다', () {
