@@ -6723,3 +6723,41 @@ if (uid == null) …; uid`로. `user`는 `uid` 말고는 쓰이지 않았다(바
 ## 결과
 
 `lib/`는 그대로. `flutter analyze` 깨끗, `flutter test` **2680** 통과(+4).
+
+---
+
+# 반복 198 — 이 기기 클립을 서버로 옮기는 본길과 되돌리기(테스트만)
+
+`server_upload_rollback_test`는 "`moveClipToServer`는 DB와 Firebase가 다 있어야 돌아서 통째로
+부르는 테스트를 두기 어렵다"며 **소스 글자만** 봤다. 반복 196에서 계정을 받게 했고 저장소
+(`UserFileStorage.instance`)는 바꿔 끼울 수 있어서 이제 **실제로 돌린다**(메모리 DB +
+`fake_cloud_firestore` + R2 가짜 + `path_provider` 가짜).
+
+`test/core/domain/collection_clip/clip_move_to_server_test.dart` 다섯:
+1. 본길: 영상·썸네일을 `users/u1/clips/r1/…`에 올리고, 서버 문서(칸 이름·주인·크기·경로·주소·
+   제목·콜렉션 이름), 연결 줄 하나(server/app_account/u1/r1), 캐시 줄(받아 둔 파일로 남김),
+   클립 줄(서버 범위·주인 u1·경로 비움·크기)이 맞고, 비게 된 기기 콜렉션을 치운다
+2. **자리가 없으면 아무것도 올리지 않고** `ClipTransferBlocked`로 막는다(문서도 안 생김)
+3. **올린 뒤 엎어지면(StateError여도) 이번에 올린 둘을 모두 지우고** 클립·콜렉션은 그대로(5차 510·563)
+4. 이미 서버에 있고 연결이 있으면 아무것도 안 올린다
+5. 올릴 파일이 없으면 올리기 전에 던진다
+
+## 걸린 것 하나
+
+기본 저장소(`UserFileStorage.instance`)를 **읽기만 해도** `R2StorageService()`가 만들어지며
+`FirebaseFunctions.instance`를 연다 — 테스트에서 넘어진다. 처음엔 '원래 값을 저장해 뒀다
+되돌리기'로 짰다가 걸렸다. 읽지 않고 바로 바꿔 끼운다(테스트 파일마다 따로 돌아서 되돌릴
+필요가 없다).
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| Error 갈래에서 올린 파일을 안 지운다(5차 563의 그 결함) | 깨짐 |
+| 자리 검사를 건너뛴다 | 깨짐 |
+| 클립 줄에 주인 키를 안 적는다 | 깨짐 |
+| '이미 서버' 문턱을 뺀다 | 깨짐 |
+
+## 결과
+
+`lib/`는 그대로. `flutter analyze` 깨끗, `flutter test` **2685** 통과(+5).
