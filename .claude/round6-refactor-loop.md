@@ -536,6 +536,10 @@ mv coverage/lcov.info <scratchpad>/lcov.info && rmdir coverage
 반복 239에서 다시 잰 값: **52.6%(21,108 / 40,164줄)**. 위(위젯 아닌 것, 커밋 안 한 사용자 작업 파일 뺌): `clip_provider`(400/525)·
 `captioning_provider`(145/222)·`providers.dart`(3/70, DI)·`clip_migration_repository_impl`(280/329)·`example_credits`(26/54 → 반복 239에서
 사기 묶음)·`community_repository_user_action`(20/47).
+반복 248에서 다시 잰 값: **53.8%(21,603 / 40,164줄)**. 위(위젯 아닌 것, 커밋 안 한 사용자 작업 파일 뺌): `clip_provider`(125/525)·
+`local_notification_service`(107/124)·`captioning_provider`(77/222)·`chat_bot_provider`(76/153 → 반복 248에서 할 일·실패 말 묶음)·
+`firebase_messaging_service`(75/85)·`audio_bg`(74/74)·`audio_mode_mixin`(50/50)·`clip_migration_repository_impl`(49/329)·
+`community_provider_vote`(37/48)·`block_provider`(31/87).
 돈·데이터 쪽 위: `clip_provider`(43/523), `google_drive_storage_service`(26/378),
 `clip_migration_repository_impl`(2/335), `user_provider`(0/209), `user_repository`(0/197 →
 반복 192에서 돈 길 셋 묶음), `backup_service`(77/269), `clip_source_ref_datasource`(17/160),
