@@ -512,6 +512,10 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
 - [ ] **소리 모드로 넘기다 파일 경로를 못 찾으면 화면이 소리 모드로 남는다**(반복 331, 결함 후보, 작음) —
   `AudioModeMixin.enterAudioOnlyMode`가 `isBackground = true`로 바꾸고 영상을 멈춘 뒤 `if (src.isEmpty) return;`으로 돌아온다.
   예외로 실패하면 되돌리는데 이 갈래만 안 되돌린다. `audio_mode_mixin_test`에 지금 동작으로 묶었다. 고치면 동작이 바뀌어 사용자 몫
+- [ ] **오늘 상한을 '딱 맞게' 채우면 오늘 남은 연습 알림이 그대로 남는다**(반복 333, 결함 후보, 작음) —
+  `grantPracticeReward`가 알림을 다시 까는 조건이 '오늘 상한에 걸려 깎였고 받은 것이 0이 아님'이다. 남은 만큼만 뽑혀 정확히
+  채우면 걸렸다는 표시가 없고, 다음 연습은 0을 받아 일찍 돌아간다. 서버가 그때 표시를 주는지는 `functions/`를 봐야 안다.
+  `reward_grant_test`에 지금 동작으로 묶었다. 고치면 동작이 바뀌어 사용자 몫
 - [ ] **음성 재생기의 'm:ss'도 손으로 짓는다**(반복 326에서 봤다) — `tts_audio_player_widget.dart`의 `_formatDuration`이
   `clipClock`과 같은 글을 만든다(1시간 미만). 다만 콘텐츠 제작 쪽이 보관함 플레이어 폴더의 `clip_time_format.dart`를
   끌어와야 해서 그대로 뒀다 — 묶으려면 그 파일을 `core/shared/utils`로 옮기는 일이 먼저다(파일 옮기기는 이 루프가 안 한다)
@@ -638,6 +642,7 @@ mv coverage/lcov.info <scratchpad>/lcov.info && rmdir coverage
 `clip_provider`(28/505)·`clip_migration_repository_impl`(28/329)·`playback_control_mixin`(27/97)·`edit_file_mixin`(26/132)·
 `ui_control_mixin`(16/18 → 반복 330에서 묶음). `audio_mode_mixin`(50/50)과 `playback_control_mixin`의 남은 27줄은 반복 331에서
 핸들러를 받게 고치고(`bgAudioHandlerOf`) 묶었다.
+돈 쪽: `practice_reward_grant`(11/14)·`parrot_level_grant`(7/7)는 반복 333에서 묶었다.
 `clip_player_view_model`(54/220)의 앱 내림·돌아옴과 나갈 때 넘기기는 반복 332에서 묶었다. 남은 것은 경로·표지 풀기
 (`path_provider`)다.
 돈·데이터 쪽 위: `clip_provider`(43/523), `google_drive_storage_service`(26/378),
