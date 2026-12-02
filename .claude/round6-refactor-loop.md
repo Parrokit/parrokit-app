@@ -436,6 +436,10 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
 - [ ] **`FirebaseAuth.instance`를 직접 읽어 테스트를 못 하는 곳**이 더 있는지 — 커버리지 0인
   돈·데이터 파일(`user_provider`·`clip_migration_repository_impl` 등)이 같은 까닭일 수 있다
 
+- [ ] **기기로 옮긴 클립에 옛 주인 키가 남는다**(반복 197) — `moveClipToLocal`이
+  `ownerKey: Value.absent()`. 지금은 기기 범위가 키를 안 봐서 드러나지 않는다. 지울지는
+  **동작 변경, 사용자 몫**
+
 ## 끝 없는 거리: 테스트가 하나도 없는 `lib/` 파일 (2026-12-02~, 거리 5번)
 
 `test/`가 한 번도 `import`하지 않는 `lib/` 파일이 **178개, 1만 3천 줄**이다. 중복 자가
