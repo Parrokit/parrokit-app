@@ -482,6 +482,13 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
   `subParrots`·`lastNicknameChangedAt`이 없다. 지금 lib에서 사람끼리 견주는 자리는 못 찾아 드러나지 않지만,
   누가 "같으면 알리지 않기"를 붙이면 구독 패롯만 바뀐 소식이 묻힌다. 넣으면 **같음이 바뀌어 사용자 몫**(테스트 기대도 함께 바뀜)
 
+- [ ] **로그인 계정에서 단어 예문을 모두 지우면 첫 예문이 되살아난다**(반복 277, 결함) —
+  `FirestoreWordCloud.add`는 첫 예문을 예전 칸(`example`·`exampleTranslation`·`sourceSentenceId`)에도 쓰는데,
+  `setExamples`는 `examples`만 바꾼다. 예문을 모두 지우면 `examples: []`가 되고, 읽을 때 `parseWordExamples`가
+  빈 목록이면 예전 칸으로 돌아가 **지운 첫 예문을 다시 보인다**. 게스트(기기)는 해당 없음. 테스트에 '지금 동작'으로
+  못 박았다. 고치려면 `setExamples`가 예전 칸도 함께 맞추거나 비워야 한다 — **보이는 것이 바뀌어 사용자 몫**
+  (예전 칸을 읽는 옛 앱·규칙이 있는지도 같이 볼 일)
+
 - [ ] **`OpenAIApiException`을 만드는 곳이 없다**(반복 269, 쓰는 곳 없음 — 지우려면 승인) —
   `captioning/data/adapters/openai_api_exception.dart`. 자동 자막이 서버(`RemoteCaptionDraftService`)로 옮겨 간 뒤
   아무도 던지지 않는다(lib grep: 생성자·`fromResponse` 부르는 곳 0). `captioning_provider._sttFailureMessage`의
