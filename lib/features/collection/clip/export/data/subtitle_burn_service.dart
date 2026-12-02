@@ -28,11 +28,71 @@ class SubtitleBurnResult {
   bool get isSuccess => path != null;
 }
 
-class SubtitleBurnService {
-  SubtitleBurnService();
+/// ffmpeg 한 번 돌린 결과.
+enum BurnOutcome { success, canceled, failed }
 
+/// ffmpeg를 돌리는 자리(정리 잡 반복 237).
+///
+/// 전에는 [SubtitleBurnService.burn]이 `FFmpegKit`을 직접 불러, 성공·취소·실패와
+/// 진행 표시가 테스트에서 한 줄도 돌 수 없었다. 부르는 일만 여기로 떼어 내고,
+/// 앱은 기본값([FfmpegBurnRunner])을 그대로 쓴다.
+abstract class BurnRunner {
+  /// [arguments]로 돌린다. 끝나면 [onDone], 도는 동안 [onTime](처리한 ms).
+  Future<void> start(
+    List<String> arguments, {
+    required void Function(BurnOutcome outcome) onDone,
+    required void Function(int timeMs) onTime,
+  });
+
+  /// 돌고 있는 작업을 멈춘다. 없으면 아무것도 안 한다.
+  Future<void> cancel();
+}
+
+class FfmpegBurnRunner implements BurnRunner {
   /// 지금 돌고 있는 작업. 취소할 때 쓴다.
   FFmpegSession? _session;
+
+  @override
+  Future<void> start(
+    List<String> arguments, {
+    required void Function(BurnOutcome outcome) onDone,
+    required void Function(int timeMs) onTime,
+  }) async {
+    _session = await FFmpegKit.executeWithArgumentsAsync(
+      arguments,
+      (session) async {
+        _session = null;
+        final code = await session.getReturnCode();
+        if (ReturnCode.isSuccess(code)) {
+          onDone(BurnOutcome.success);
+          return;
+        }
+        if (ReturnCode.isCancel(code)) {
+          onDone(BurnOutcome.canceled);
+          return;
+        }
+        final logs = await session.getAllLogsAsString();
+        AppLogger.w('[SubtitleBurn] 실패: ${logs?.split('\n').last}');
+        onDone(BurnOutcome.failed);
+      },
+      null,
+      (statistics) => onTime(statistics.getTime()),
+    );
+  }
+
+  @override
+  Future<void> cancel() async {
+    final session = _session;
+    if (session == null) return;
+    await FFmpegKit.cancel(session.getSessionId());
+  }
+}
+
+class SubtitleBurnService {
+  SubtitleBurnService({BurnRunner? runner})
+      : _runner = runner ?? FfmpegBurnRunner();
+
+  final BurnRunner _runner;
 
   /// 글꼴은 앱이 들고 있는 것을 쓴다. 기기 글꼴에 맡기면 한글이 깨진다.
   static const _fontAsset =
@@ -74,29 +134,22 @@ class SubtitleBurnService {
 
     final totalMs = videoLength.inMilliseconds;
     final completer = Completer<SubtitleBurnResult>();
-    _session = await FFmpegKit.executeWithArgumentsAsync(
+    await _runner.start(
       arguments,
-      (session) async {
-        _session = null;
-        final code = await session.getReturnCode();
-        if (ReturnCode.isSuccess(code)) {
-          onProgress?.call(1);
-          completer.complete(SubtitleBurnResult(path: outputPath));
-          return;
+      onDone: (outcome) {
+        switch (outcome) {
+          case BurnOutcome.success:
+            onProgress?.call(1);
+            completer.complete(SubtitleBurnResult(path: outputPath));
+          case BurnOutcome.canceled:
+            completer.complete(const SubtitleBurnResult(canceled: true));
+          case BurnOutcome.failed:
+            completer.complete(
+                const SubtitleBurnResult(message: '자막을 넣지 못했어요. 다시 시도해 주세요.'));
         }
-        if (ReturnCode.isCancel(code)) {
-          completer.complete(const SubtitleBurnResult(canceled: true));
-          return;
-        }
-        final logs = await session.getAllLogsAsString();
-        AppLogger.w('[SubtitleBurn] 실패: ${logs?.split('\n').last}');
-        completer.complete(
-            const SubtitleBurnResult(message: '자막을 넣지 못했어요. 다시 시도해 주세요.'));
       },
-      null,
-      (statistics) {
+      onTime: (done) {
         if (totalMs <= 0 || onProgress == null) return;
-        final done = statistics.getTime();
         onProgress((done / totalMs).clamp(0.0, 0.99));
       },
     );
@@ -104,11 +157,7 @@ class SubtitleBurnService {
   }
 
   /// 돌고 있는 작업을 멈춘다. 멈추면 burn이 canceled로 끝난다.
-  Future<void> cancel() async {
-    final session = _session;
-    if (session == null) return;
-    await FFmpegKit.cancel(session.getSessionId());
-  }
+  Future<void> cancel() => _runner.cancel();
 
   /// 앱 안의 글꼴을 파일로 꺼내 둔다. ffmpeg는 자산 번들을 읽지 못한다.
   Future<String> _ensureFontDir(String workDirPath) async {
