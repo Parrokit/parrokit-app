@@ -4,10 +4,13 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parrokit/core/content/progress_cloud_sync.dart';
 import 'package:parrokit/core/content/progress_transfer.dart';
+import 'package:parrokit/core/content/speaking_xp.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -116,9 +119,11 @@ void main() {
           .get();
       expect(docs.docs.map((d) => d.id).toSet(),
           {'parrot.xp.v2', 'practice.history.v1'});
-      expect(decodeProgressValue(docs.docs
-          .firstWhere((d) => d.id == 'parrot.xp.v2')
-          .data()[ProgressCloudSync.valueField]), 40);
+      expect(
+          decodeProgressValue(docs.docs
+              .firstWhere((d) => d.id == 'parrot.xp.v2')
+              .data()[ProgressCloudSync.valueField]),
+          40);
 
       // 아무것도 안 바뀌면 쓰지 않는다.
       expect(await s.push(uid), 0);
@@ -146,7 +151,8 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
       expect(written, 2);
       expect(prefs.getInt(xpKey), 120);
-      expect((jsonDecode(prefs.getString(reviewsKey)!) as Map)['w1']['step'], 4);
+      expect(
+          (jsonDecode(prefs.getString(reviewsKey)!) as Map)['w1']['step'], 4);
     });
 
     test('받을 때 이 기기 것과 합친다', () async {
@@ -166,7 +172,8 @@ void main() {
     });
 
     test('로그인 안 한 사람은 올리지도 받지도 않는다', () async {
-      SharedPreferences.setMockInitialValues({'parrokit.parrot.xp.v2.guest': 10});
+      SharedPreferences.setMockInitialValues(
+          {'parrokit.parrot.xp.v2.guest': 10});
       final s = sync();
       expect(await s.push('guest'), 0);
       expect(await s.pull('guest'), 0);
@@ -183,7 +190,8 @@ void main() {
     test('규칙이 주인에게만 그 자리를 열고 두 칸만 받는다', () {
       final rules = File('firestore.rules').readAsStringSync();
       expect(rules, contains('match /${ProgressCloudSync.collection}/{docId}'));
-      final at = rules.indexOf('match /${ProgressCloudSync.collection}/{docId}');
+      final at =
+          rules.indexOf('match /${ProgressCloudSync.collection}/{docId}');
       expect(at, greaterThan(-1));
       // `{docId}`의 괄호에서 끊기지 않게 덩어리를 닫는 줄로 자른다.
       final block = rules.substring(at, rules.indexOf('\n      }', at));
@@ -213,6 +221,137 @@ void main() {
       // 진도 문서가 탈퇴 뒤에 남지 않는 까닭. 이것이 바뀌면 진도도 따로 지워야 한다.
       final server = File('functions/src/accountDelete.ts').readAsStringSync();
       expect(server, contains('recursiveDelete'));
+    });
+  });
+
+  // 반복 211: 붙기·자동 올리기·계정 바꾸기(커버리지 78 / 122줄 - 이 갈래가 안 돌았다).
+  group('붙기와 자동 올리기', () {
+    Future<Map<String, Object?>> serverDocs(String who) async => {
+          for (final d in (await firestore
+                  .collection('users')
+                  .doc(who)
+                  .collection(ProgressCloudSync.collection)
+                  .get())
+              .docs)
+            d.id: decodeProgressValue(d.data()[ProgressCloudSync.valueField]),
+        };
+
+    test('로그인하면 받아서 합치고 다시 올린다', () async {
+      // 서버에 다른 기기 기록이 있다.
+      await firestore
+          .collection('users')
+          .doc(uid)
+          .collection(ProgressCloudSync.collection)
+          .doc('parrot.xp.v2')
+          .set({ProgressCloudSync.valueField: encodeProgressValue(90)});
+      SharedPreferences.setMockInitialValues({
+        historyKey: jsonEncode({'2026-12-02': 1}),
+      });
+      final s = sync();
+      await s.attach(uid);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getInt(xpKey), 90, reason: '받아서 기기에');
+      expect((await serverDocs(uid)).keys,
+          containsAll(['parrot.xp.v2', 'practice.history.v1']),
+          reason: '기기에만 있던 것도 올린다');
+      await s.attach(null);
+    });
+
+    test('손님·빈 계정에는 붙지 않는다', () async {
+      SharedPreferences.setMockInitialValues(
+          {'parrokit.parrot.xp.v2.guest': 5});
+      final s = sync();
+      await s.attach('guest');
+      await s.attach('');
+      expect(
+          (await firestore.collectionGroup(ProgressCloudSync.collection).get())
+              .docs,
+          isEmpty);
+    });
+
+    test('기록이 바뀌면 5초 모았다가 바뀐 것만 올린다', () {
+      fakeAsync((async) {
+        SharedPreferences.setMockInitialValues({xpKey: 10});
+        final s = sync();
+        s.attach(uid);
+        async.flushMicrotasks();
+        SharedPreferences.getInstance().then((p) => p.setInt(xpKey, 11));
+        async.flushMicrotasks();
+        parrotXpRevision.value++;
+        async.elapse(const Duration(seconds: 4));
+        Object? atFour;
+        serverDocs(uid).then((d) => atFour = d['parrot.xp.v2']);
+        async.flushMicrotasks();
+        expect(atFour, 10, reason: '5초가 안 됐으면 아직 안 올린다');
+        async.elapse(const Duration(seconds: 2));
+        Object? atSix;
+        serverDocs(uid).then((d) => atSix = d['parrot.xp.v2']);
+        async.flushMicrotasks();
+        expect(atSix, 11);
+        s.attach(null);
+        async.flushMicrotasks();
+      });
+    });
+
+    test('앱이 뒤로 가면 기다리지 않고 바로 올린다', () async {
+      SharedPreferences.setMockInitialValues({xpKey: 10});
+      final s = sync();
+      await s.attach(uid);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt(xpKey, 12);
+      s.didChangeAppLifecycleState(AppLifecycleState.paused);
+      await pumpEventQueue();
+      expect((await serverDocs(uid))['parrot.xp.v2'], 12);
+      await s.attach(null);
+    });
+
+    test('떨어지면(로그아웃) 기록이 바뀌어도 안 올린다', () {
+      fakeAsync((async) {
+        SharedPreferences.setMockInitialValues({xpKey: 10});
+        final s = sync();
+        s.attach(uid);
+        async.flushMicrotasks();
+        s.attach(null);
+        async.flushMicrotasks();
+        SharedPreferences.getInstance().then((p) => p.setInt(xpKey, 99));
+        async.flushMicrotasks();
+        parrotXpRevision.value++;
+        async.elapse(const Duration(seconds: 10));
+        Object? after;
+        serverDocs(uid).then((d) => after = d['parrot.xp.v2']);
+        async.flushMicrotasks();
+        expect(after, 10);
+      });
+    });
+
+    test('계정을 바꾸면 앞 계정 것을 먼저 올리고, 새 계정은 처음부터 맞춘다', () async {
+      SharedPreferences.setMockInitialValues({
+        xpKey: 10,
+        'parrokit.parrot.xp.v2.u2': 3,
+      });
+      final s = sync();
+      await s.attach(uid);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt(xpKey, 20);
+      await s.attach('u2');
+      expect((await serverDocs(uid))['parrot.xp.v2'], 20, reason: '떠나기 전에 올렸다');
+      expect((await serverDocs('u2'))['parrot.xp.v2'], 3);
+      await s.attach(null);
+    });
+
+    test('같은 계정으로 다시 붙으면 아무 일도 안 한다', () async {
+      SharedPreferences.setMockInitialValues({xpKey: 10});
+      final s = sync();
+      await s.attach(uid);
+      await firestore
+          .collection('users')
+          .doc(uid)
+          .collection(ProgressCloudSync.collection)
+          .doc('parrot.xp.v2')
+          .delete();
+      await s.attach(uid);
+      expect((await serverDocs(uid)).containsKey('parrot.xp.v2'), isFalse);
+      await s.attach(null);
     });
   });
 }
