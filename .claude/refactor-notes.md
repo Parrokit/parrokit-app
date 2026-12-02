@@ -9830,3 +9830,34 @@ Provider `deleteClipById`의 `catch` 갈래는 저장소가 예외를 삼키므�
 ## 결과
 
 `lib/`는 그대로. `flutter analyze` 깨끗, `flutter test` **3532** 통과(+5; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 286 — 콘텐츠 허브: 자막 탭을 숫자 대신 이름으로
+
+반복 233에서 허브 탭 자리를 `ContentStudioHubScreen.clipTab`·`voiceTab`·`videoTab`으로 모았는데, `StudioHubProvider.sendAudioToCaptioning`만
+`_requestedTabIndex = 0; // 자막 화면 탭`으로 손으로 적혀 남아 있었다(루프 거리 2번 꼴 — 같은 값이 두 곳). 탭 차례가 바뀌면 음성 탭에서
+'자막 만들기'로 보낸 소리가 다른 탭을 열게 된다.
+
+## 고친 것(동작 같음)
+
+`_requestedTabIndex = ContentStudioHubScreen.clipTab;`(값 0 그대로). 허브 화면이 이미 이 Provider를 불러오므로 서로 부르는 꼴이
+되지만 Dart에서는 문제없다. 파일은 바꾼 뒤 `dart format`이 깨끗하다(다른 줄은 안 건드렸다).
+
+## 새 테스트 `test/features/content_studio/studio_hub_request_test.dart`(3개)
+
+- 보내면 클립 탭을 부탁하고 파일을 맡아 두며 한 번 알림
+- 파일은 한 번만 넘김 / 탭 부탁은 비울 수 있고 이미 비었어도 안 넘어짐
+- 허브 Provider가 탭을 숫자로 적지 않음(주석 뺀 소스)
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 다시 `0`으로 | 깨짐(소스 지킴) |
+| 음성 탭으로 | 깨짐 |
+| 파일을 두 번 넘김 | 깨짐 |
+| 안 알림 | 깨짐 |
+| 탭 부탁을 안 비움 | 깨짐 |
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **3535** 통과(+3; 커밋 안 한 사용자 요청 작업의 테스트 포함).

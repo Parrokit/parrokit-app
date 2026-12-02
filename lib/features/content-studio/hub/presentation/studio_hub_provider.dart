@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'content_studio_hub_screen.dart';
+
 class StudioHubProvider extends ChangeNotifier {
   String? _pendingCaptionFilePath;
   String? get pendingCaptionFilePath => _pendingCaptionFilePath;
@@ -9,7 +11,9 @@ class StudioHubProvider extends ChangeNotifier {
 
   void sendAudioToCaptioning(String filePath) {
     _pendingCaptionFilePath = filePath;
-    _requestedTabIndex = 0; // 자막 화면 탭
+    // 탭 자리는 허브 한 곳에서 꺼낸다(정리 잡 반복 286). 여기만 `0`으로
+    // 적혀 있어서, 탭 차례가 바뀌면 자막으로 보낸 소리가 다른 탭을 열게 된다.
+    _requestedTabIndex = ContentStudioHubScreen.clipTab;
     notifyListeners();
   }
 
