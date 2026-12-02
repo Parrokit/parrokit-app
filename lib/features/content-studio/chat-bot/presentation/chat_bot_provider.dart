@@ -49,10 +49,13 @@ class ChatBotProvider extends ChangeNotifier {
   bool get isTyping => _isTyping;
 
   /// 오늘 남은/전체 채팅 횟수. 첫 응답을 받기 전에는 서버 기본 한도(30)로 표시한다.
-  int _remainingChatsToday = 30;
+  ///
+  /// 그 한도는 저장소의 [chatbotDailyLimitFallback]이 서버와 맞춰 들고 있다.
+  /// 여기 둘은 `30`을 따로 적고 있었다(정리 잡 반복 293).
+  int _remainingChatsToday = chatbotDailyLimitFallback;
   int get remainingChatsToday => _remainingChatsToday;
 
-  int _dailyChatLimit = 30;
+  int _dailyChatLimit = chatbotDailyLimitFallback;
   int get dailyChatLimit => _dailyChatLimit;
 
   /// 서버에서 실제 값을 받아 본 적이 있는지(5차 456).

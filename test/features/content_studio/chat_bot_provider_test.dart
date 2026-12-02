@@ -3,9 +3,11 @@
 // 예전엔 예전 대화의 답이 새 대화에 끼어들고, 그 답의 모드 전환·추천까지
 // 새 대화에 걸렸다.
 import 'dart:async';
+import 'dart:io';
 
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:parrokit/features/content-studio/chat-bot/data/repositories/ai_chat_repository_impl.dart';
 import 'package:parrokit/features/content-studio/chat-bot/domain/entities/ai_chat_message.dart';
 import 'package:parrokit/features/content-studio/chat-bot/domain/repositories/ai_chat_repository.dart';
 import 'package:parrokit/features/content-studio/chat-bot/domain/usecases/send_chat_message_usecase.dart';
@@ -249,5 +251,24 @@ void main() {
 
     expect(provider.usageKnown, isTrue);
     expect(provider.usedChatsToday, 1);
+  });
+
+  // 처음 보이는 한도는 저장소가 서버와 맞춰 든 값을 쓴다(정리 잡 반복 293).
+  // provider가 `30`을 따로 적으면 서버 한도를 바꿀 때 여기만 옛 숫자로 남는다.
+  group('처음 한도(반복 293)', () {
+    test('조회 전 한도와 남은 횟수는 저장소의 대신 값이다', () {
+      expect(provider.dailyChatLimit, chatbotDailyLimitFallback);
+      expect(provider.remainingChatsToday, chatbotDailyLimitFallback);
+    });
+
+    test('provider는 한도 숫자를 따로 적지 않는다', () {
+      final code = File(
+              'lib/features/content-studio/chat-bot/presentation/chat_bot_provider.dart')
+          .readAsLinesSync()
+          .where((l) => !l.trimLeft().startsWith('//'))
+          .join('\n');
+      expect(RegExp(r'Chats?(Today|Limit) = \d+;').hasMatch(code), isFalse);
+      expect('= chatbotDailyLimitFallback;'.allMatches(code).length, 2);
+    });
   });
 }

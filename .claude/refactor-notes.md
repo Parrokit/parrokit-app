@@ -10045,3 +10045,32 @@ lib 전체에서 두 파일 이상에 같은 한국어 글이 손으로 적힌 �
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **3554** 통과(+2; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 293 — 챗봇 처음 한도를 저장소 값에서
+
+반복 180에서 사용량을 못 읽었을 때의 하루 한도를 `chatbotDailyLimitFallback`(`ai_chat_repository_impl.dart`, 서버
+`CHATBOT_DAILY_LIMIT`과 `usage_response_field_test`가 묶음)으로 모았다. 그런데 `ChatBotProvider`가 조회 전 처음 값 두 칸
+(`_remainingChatsToday`·`_dailyChatLimit`)에 `30`을 따로 적고 있었다. 서버 한도를 바꾸면 테스트는 저장소 쪽만 맞추라 하고
+provider의 처음 값은 옛 숫자로 남는다.
+
+## 고친 것(동작 같음)
+
+두 칸이 `chatbotDailyLimitFallback`을 쓴다(값 30 그대로). provider는 이미 그 파일을 import하고 있었다. 원래 `dart format`
+그대로다.
+
+## 테스트(`chat_bot_provider_test.dart`에 2개)
+
+- 조회 전 한도·남은 횟수가 그 상수
+- provider 소스(주석 뺌)에 `...ChatsToday/ChatLimit = 숫자;`가 없고 상수를 두 번 씀 — 꼴로 본다(반복 142 교훈)
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 남은 횟수를 다시 `30`으로 | 깨짐(소스 지킴) |
+| 한도를 `20`으로 | 깨짐 |
+| 한도를 `상수 + 0`으로 | 깨짐 |
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **3556** 통과(+2; 커밋 안 한 사용자 요청 작업의 테스트 포함).
