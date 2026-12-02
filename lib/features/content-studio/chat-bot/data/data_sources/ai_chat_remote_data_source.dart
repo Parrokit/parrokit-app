@@ -3,6 +3,14 @@ import 'package:cloud_functions/cloud_functions.dart';
 import '../../domain/entities/ai_chat_message.dart';
 
 class AiChatRemoteDataSource {
+  /// 테스트가 서버 함수를 끼울 수 있게 받는다(정리 잡 반복 209). 안 주면 전처럼
+  /// `FirebaseFunctions.instance` - 부를 때 처음 연다.
+  AiChatRemoteDataSource({FirebaseFunctions? functions})
+      : _functions = functions;
+
+  final FirebaseFunctions? _functions;
+  FirebaseFunctions get _callables => _functions ?? FirebaseFunctions.instance;
+
   Future<Map<String, dynamic>> sendMessage(String text,
       List<AiChatMessage> history, String model, String chatbotMode) async {
     // 1. 대화 기록을 Genkit 및 Cloud Functions 요구 구조로 매핑 (시간순 정렬)
@@ -21,8 +29,7 @@ class AiChatRemoteDataSource {
         firstUserIndex != -1 ? mappedHistory.sublist(firstUserIndex) : [];
 
     // 3. Firebase Cloud Functions 호출
-    final callable =
-        FirebaseFunctions.instance.httpsCallable('generateChatbotResponse');
+    final callable = _callables.httpsCallable('generateChatbotResponse');
 
     final response = await callable.call({
       'message': text,
@@ -77,8 +84,7 @@ class AiChatRemoteDataSource {
 
   /// 채팅을 보내지 않고 오늘 사용량만 조회합니다.
   Future<Map<String, dynamic>> fetchUsage() async {
-    final callable =
-        FirebaseFunctions.instance.httpsCallable('getChatbotUsage');
+    final callable = _callables.httpsCallable('getChatbotUsage');
     final response = await callable.call().timeout(shortCallTimeout);
     return Map<String, dynamic>.from(response.data as Map);
   }

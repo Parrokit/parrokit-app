@@ -7134,3 +7134,33 @@ UserProvider**를 끼워 진짜는 한 줄도 안 돌았다. 저장소만 가짜
 
 `lib/`는 그대로. `flutter analyze` 깨끗, `flutter test` **2771** 통과(+8). 패롯이 깎이는 요청 셋
 (자막·음성·영상)이 모두 실제로 도는 테스트를 가진다.
+
+---
+
+# 반복 209 — 챗봇 요청 길(서버 함수를 받게)
+
+`ai_chat_remote_data_source.dart`(커버리지 0 / 38줄). 하루 횟수가 깎이는 길인데
+`FirebaseFunctions.instance`를 두 자리에서 직접 불렀다. 반복 207과 같은 꼴로 생성자에
+`functions`(선택, 기본값 그대로, 부를 때 처음 연다)를 두었다. 부르는 곳(`AiChatRemoteDataSource()`)은
+그대로. `dart format`이 바꾼 줄은 고친 두 줄뿐.
+
+`test/features/content_studio/ai_chat_remote_data_source_test.dart` 여섯:
+- 기록은 **시간순으로 뒤집고**, **첫 사용자 말 앞의 모델 말(첫 인사)은 뺀다**(Gemini는 사용자로 시작해야
+  한다) / 사용자 말이 없으면 기록을 안 보낸다
+- 추천 글: 영상 만들기는 prompt, 음성·대본은 text, 그 밖은 null / 영상 추천은 recommendations의 첫
+  prompt, 없거나 맵이 아니면 prompts의 첫 것, 둘 다 없으면 null
+- 답을 화면 꼴로(행동 자료 없으면 null, 답 없으면 빈 글) / 사용량만 묻기
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 기록을 안 뒤집는다 | 깨짐 |
+| 첫 인사를 안 뺀다 | 깨짐 |
+| 영상 추천에서 prompts로 안 물러난다 | 깨짐 |
+| 음성 추천을 prompt 칸에서 꺼낸다 | 깨짐 |
+| 사용자 말이 없을 때 기록을 그대로 보낸다 | 깨짐 |
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **2777** 통과(+6).
