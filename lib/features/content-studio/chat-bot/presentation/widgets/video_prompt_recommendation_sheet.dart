@@ -1,3 +1,4 @@
+import 'package:parrokit/features/content-studio/hub/presentation/content_studio_hub_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:parrokit/core/shared/theme/app_tokens.dart';
 import 'package:parrokit/core/shared/theme/app_radius.dart';
@@ -163,7 +164,8 @@ Future<void> showVideoPromptRecommendationSheet(
                               Navigator.of(sheetContext).pop();
                               Navigator.of(context).pop();
                               if (onTriggerAction != null) {
-                                onTriggerAction(2, {
+                                onTriggerAction(
+                                    ContentStudioHubScreen.videoTab, {
                                   'script': selectedPair['script'] ?? '',
                                   'prompt': selectedPair['prompt'] ?? '',
                                 });

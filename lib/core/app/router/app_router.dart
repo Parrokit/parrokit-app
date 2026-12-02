@@ -418,11 +418,13 @@ ShellRoute get _shellRoute => ShellRoute(
             name: AppRoutes.contentStudioHub,
             transitionDuration: const Duration(milliseconds: 280),
             reverseTransitionDuration: const Duration(milliseconds: 240),
-            // 콘텐츠 제작 첫 화면에서 고른 탭(?tab=0~2)으로 연다. 없으면 0.
+            // 콘텐츠 제작 첫 화면에서 고른 탭(?tab=클립·음성·영상)으로 연다. 없으면 클립.
             child: ContentStudioHubScreen(
               initialIndex:
-                  (int.tryParse(state.uri.queryParameters['tab'] ?? '') ?? 0)
-                      .clamp(0, 2),
+                  (int.tryParse(state.uri.queryParameters['tab'] ?? '') ??
+                          ContentStudioHubScreen.clipTab)
+                      .clamp(ContentStudioHubScreen.clipTab,
+                          ContentStudioHubScreen.videoTab),
             ),
             transitionsBuilder:
                 (context, animation, secondaryAnimation, child) {
@@ -450,7 +452,8 @@ ShellRoute get _shellRoute => ShellRoute(
           name: AppRoutes.contentStudioCaptioning,
           pageBuilder: (context, state) => const NoTransitionPage(
             name: AppRoutes.contentStudioCaptioning,
-            child: ContentStudioHubScreen(initialIndex: 0),
+            child: ContentStudioHubScreen(
+                initialIndex: ContentStudioHubScreen.clipTab),
           ),
         ),
         GoRoute(
@@ -458,7 +461,8 @@ ShellRoute get _shellRoute => ShellRoute(
           name: AppRoutes.contentStudioTts,
           pageBuilder: (context, state) => const NoTransitionPage(
             name: AppRoutes.contentStudioTts,
-            child: ContentStudioHubScreen(initialIndex: 1),
+            child: ContentStudioHubScreen(
+                initialIndex: ContentStudioHubScreen.voiceTab),
           ),
         ),
         GoRoute(
@@ -466,7 +470,8 @@ ShellRoute get _shellRoute => ShellRoute(
           name: AppRoutes.contentStudioVideo,
           pageBuilder: (context, state) => const NoTransitionPage(
             name: AppRoutes.contentStudioVideo,
-            child: ContentStudioHubScreen(initialIndex: 2),
+            child: ContentStudioHubScreen(
+                initialIndex: ContentStudioHubScreen.videoTab),
           ),
         ),
 

@@ -31,6 +31,16 @@ class ContentStudioHubScreen extends StatefulWidget {
 
   final int initialIndex;
 
+  /// 탭 자리. 숫자를 직접 적지 말고 이 이름을 쓴다(정리 잡 반복 233).
+  ///
+  /// 보관함은 탭 순서를 바꾼 뒤 숫자로 적어 둔 자리 하나가 엉뚱한 탭을 열었다
+  /// (단어 추가 → 클립 탭, 사용자 제보 2026-12-02). 허브도 숫자가 라우터·첫 화면·
+  /// 보관함 + 시트·챗봇에 흩어져 있어 같은 일이 날 수 있다. 순서는 아래
+  /// PageView의 자식 차례와 같아야 한다(테스트가 본다).
+  static const int clipTab = 0;
+  static const int voiceTab = 1;
+  static const int videoTab = 2;
+
   @override
   State<ContentStudioHubScreen> createState() => _ContentStudioHubScreenState();
 }
@@ -46,7 +56,9 @@ const String videoStudioRestingMessage = '영상 만들기는 지금 쉬고 있�
   int requested, {
   bool videoEnabled = kVideoStudioEnabled,
 }) {
-  final last = videoEnabled ? 2 : 1;
+  final last = videoEnabled
+      ? ContentStudioHubScreen.videoTab
+      : ContentStudioHubScreen.voiceTab;
   final index = requested.clamp(0, last);
   return (index: index, moved: index != requested);
 }
@@ -55,7 +67,9 @@ class _ContentStudioHubScreenState extends State<ContentStudioHubScreen> {
   late final PageController _pageController;
 
   /// 마지막 탭 번호. 영상 만들기를 숨기면 TTS(1)가 끝이다.
-  static int get _lastIndex => kVideoStudioEnabled ? 2 : 1;
+  static int get _lastIndex => kVideoStudioEnabled
+      ? ContentStudioHubScreen.videoTab
+      : ContentStudioHubScreen.voiceTab;
 
   late int _selectedIndex;
   bool _isAppBarExpanded = false;
@@ -133,14 +147,14 @@ class _ContentStudioHubScreenState extends State<ContentStudioHubScreen> {
       // 같은 화면을 /clips/create로 바로 열면 제목이 '새 클립'이다. 허브
       // 탭으로 열었을 때만 '편집'이라 새로 만드는 화면인데 고치러 온 것처럼
       // 보였다(5차). 두 길의 이름을 '새 클립'으로 맞춘다.
-      0 => studioClipTabName,
+      ContentStudioHubScreen.clipTab => studioClipTabName,
       // 들어온 입구와 같은 말로 둔다(보관함 +, 스튜디오 아래 칸. 5차).
-      1 => studioVoiceTabName,
+      ContentStudioHubScreen.voiceTab => studioVoiceTabName,
       _ => studioVideoTabName,
     };
     // 영상 만들기를 숨기면 챗봇이 영상 탭을 열려고 해도 열 곳이 없다.
     void openFromChatbot(int tabIndex) {
-      if (tabIndex == 2 && !kVideoStudioEnabled) {
+      if (tabIndex == ContentStudioHubScreen.videoTab && !kVideoStudioEnabled) {
         showToast(videoStudioRestingMessage);
         return;
       }
@@ -241,7 +255,8 @@ class _ContentStudioHubScreenState extends State<ContentStudioHubScreen> {
                                       ChatBotFab(
                                         onTriggerAction:
                                             (tabIndex, actionData) {
-                                          if (tabIndex == 1) {
+                                          if (tabIndex ==
+                                              ContentStudioHubScreen.voiceTab) {
                                             final ttsProv =
                                                 context.read<TtsProvider>();
                                             if (actionData != null) {
@@ -273,7 +288,8 @@ class _ContentStudioHubScreenState extends State<ContentStudioHubScreen> {
                                                         as String);
                                               }
                                             }
-                                          } else if (tabIndex == 2) {
+                                          } else if (tabIndex ==
+                                              ContentStudioHubScreen.videoTab) {
                                             final videoProv =
                                                 context.read<VideoProvider>();
                                             if (actionData != null) {

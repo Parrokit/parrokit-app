@@ -1,3 +1,4 @@
+import 'package:parrokit/features/content-studio/hub/presentation/content_studio_hub_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:parrokit/features/content-studio/shared/studio_colors.dart';
 import 'package:flutter/services.dart';
@@ -154,7 +155,9 @@ class ChatBubble extends StatelessWidget {
                                         chatActionVideoTrigger ||
                                     message.actionType ==
                                         chatActionVideoPromptRecommendation;
-                                final targetTab = isVideo ? 2 : 1;
+                                final targetTab = isVideo
+                                    ? ContentStudioHubScreen.videoTab
+                                    : ContentStudioHubScreen.voiceTab;
                                 if (message.actionType ==
                                         chatActionVideoPromptRecommendation &&
                                     message.actionData != null) {

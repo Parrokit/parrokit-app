@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:parrokit/features/content-studio/hub/presentation/studio_tab_names.dart';
+import 'package:parrokit/features/content-studio/hub/presentation/content_studio_hub_screen.dart';
 import 'package:parrokit/features/content-studio/video/domain/models/video_generation_models.dart';
 import 'package:go_router/go_router.dart';
 
@@ -80,7 +81,7 @@ class ContentStudioBridgeScreen extends StatelessWidget {
                         title: studioClipTabName,
                         description: studioClipTabDescription,
                         borderColor: border,
-                        onTap: () => openTab(0),
+                        onTap: () => openTab(ContentStudioHubScreen.clipTab),
                       ),
                       const SizedBox(height: 12),
                       _BridgeFeatureRow(
@@ -89,7 +90,7 @@ class ContentStudioBridgeScreen extends StatelessWidget {
                         title: studioVoiceTabName,
                         description: studioVoiceTabDescription,
                         borderColor: border,
-                        onTap: () => openTab(1),
+                        onTap: () => openTab(ContentStudioHubScreen.voiceTab),
                       ),
                       if (kVideoStudioEnabled) ...[
                         const SizedBox(height: 12),
@@ -99,7 +100,7 @@ class ContentStudioBridgeScreen extends StatelessWidget {
                           title: studioVideoTabName,
                           description: studioVideoTabDescription,
                           borderColor: border,
-                          onTap: () => openTab(2),
+                          onTap: () => openTab(ContentStudioHubScreen.videoTab),
                         ),
                       ],
                       const SizedBox(height: 24),
