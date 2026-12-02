@@ -9808,3 +9808,25 @@ Provider `deleteClipById`의 `catch` 갈래는 저장소가 예외를 삼키므�
 ## 결과
 
 `lib/`는 그대로. `flutter analyze` 깨끗, `flutter test` **3527** 통과(+7; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 285 — 구매 복원·구독 관리 열기를 실제로 돌린다(테스트만)
+
+`subscription_actions.dart`(11줄 모두 안 돎)는 소스 글자만 묶여 있었다(`restore_purchases_text_test`). RevenueCat 두 채널을
+가짜로 두고 진짜 `IapProvider`로 새 테스트 `test/features/settings/subscription_actions_test.dart`(5개):
+
+- 복원: 스토어까지 못 가면 '구매를 복원하지 못했어요. 인터넷을 확인…' / 다녀왔는데 켜진 것이 없으면 '복원할 구독을 찾지
+  못했어요' / 있으면 '구매를 복원했어요'·켜진 것이 Provider에 들어옴
+- 구독 관리: 열리면(`presentCustomerCenter`) 말 없음 / 못 열면 '…스토어 설정에서 바꿀 수 있어요'
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 못 갔을 때 '찾지 못했어요' | 깨짐 |
+| 없음·있음 말을 바꿈 | 깨짐 |
+| 관리 화면 실패에 말 없음 | 깨짐 |
+| 관리 화면을 안 부름 | 깨짐 |
+
+## 결과
+
+`lib/`는 그대로. `flutter analyze` 깨끗, `flutter test` **3532** 통과(+5; 커밋 안 한 사용자 요청 작업의 테스트 포함).
