@@ -11147,3 +11147,39 @@ XP 하루치(`parrotXpDay`), 문장 활동 하루치(`sentenceDayKey`), 공유 �
 
 `flutter analyze` 깨끗, `flutter test` **3694** 통과(반복 324의 3676에서 +18. 그중 이 조각이 +3이고, 나머지는 커밋 안 한 사용자
 요청 작업의 테스트다).
+
+# 반복 326 — 문장 찾기 결과의 자막 시각을 플레이어 시계와 같은 함수로
+
+반복 325에서 `two()`를 센 김에 `padLeft(2, '0')`가 든 자리를 모두 쟀다(열일곱 파일). 대부분은 꼴이 서로 다르다 —
+편집 화면의 `mm:ss.SSS`, 파형의 `mm:ss.d`, 알림 시각 '오후 10:00', 광고 대기 'N분 SS초'. 같은 꼴은 둘:
+
+- **문장 찾기 결과**(`clip_sentence_matches_section.dart`의 `_ClipMatchTile.time`)가 자막 시작 시각 `m:ss`를 손으로 지었다.
+  플레이어는 같은 글을 `clipClock`(`clip_time_format.dart`)으로 만든다. 한쪽 표기만 바뀌면 찾기 결과의 시각과 눌러서 들어간
+  플레이어의 시각이 다르게 읽힌다
+- 음성 재생기(`tts_audio_player_widget`)의 `m:ss` — 폴더가 달라 그대로 두고 루프 파일 거리에 적었다
+
+`backup_service.dart`의 `pad2`는 부르는 곳이 없다 — **이미 적혀 있다**(이 파일 221줄). 지우지 않았다.
+
+## 고친 것(동작 같음)
+
+`String get time => clipClock(match.segment.startMs);`. 두 식은 **1시간 미만에서 글자까지 같다**(1시간부터는 `clipClock`이
+`h:mm:ss`로 적는다). 클립은 5분을 넘지 못하므로(`ClipValidator.maxDurationMs`) 실제로는 늘 같다 — 그 범위를 테스트로 돌렸다.
+원래 `dart format` 그대로다.
+
+## 테스트(`clip_sentence_matches_section_test.dart`에 3개)
+
+- 화면에 `0:03`·`5:00`으로 보임(기존 `1:05` 테스트와 함께)
+- 0~5분을 0.25초씩 돌려 예전 손 계산과 `clipClock`이 글자까지 같음
+- 소스(주석 뺌): `clipClock(match.segment.startMs)`를 쓰고 `padLeft`가 없음
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 끝 시각을 적음 | 깨짐 |
+| 0.1초까지 적음 | 깨짐 |
+| 시계가 분에 0을 채움 | 깨짐(같음 테스트) |
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **3697** 통과(+3; 커밋 안 한 사용자 요청 작업의 테스트 포함).

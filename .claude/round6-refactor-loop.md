@@ -502,6 +502,9 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
 - [x] ~~클립 주소의 `clipId` 키를 손으로 붙이는 자리~~ → 다 옮겼다(반복 315~318). 재생·고치기 주소는
   `AppRoutes.clipsPlayPathOf`·`clipsEditPathOf`, 이름 붙인 이동은 `AppRoutes.clipIdQuery`. **남은 하나는
   `collection_shell_screen.dart`(사용자 파일)** — 사용자가 그 작업을 커밋한 뒤 옮긴다
+- [ ] **음성 재생기의 'm:ss'도 손으로 짓는다**(반복 326에서 봤다) — `tts_audio_player_widget.dart`의 `_formatDuration`이
+  `clipClock`과 같은 글을 만든다(1시간 미만). 다만 콘텐츠 제작 쪽이 보관함 플레이어 폴더의 `clip_time_format.dart`를
+  끌어와야 해서 그대로 뒀다 — 묶으려면 그 파일을 `core/shared/utils`로 옮기는 일이 먼저다(파일 옮기기는 이 루프가 안 한다)
 - [ ] **익힌 기록 올리기가 실패하면 그 값을 다시 올리지 않는다**(2026-12-03, 결함 후보, 작음) —
   `ProgressCloudSync.push`가 `batch.commit()` **전에** `_lastSynced[docId] = text`를 적는다. 커밋이 거절되면(규칙 배포 전의
   permission-denied처럼) 그 값은 '올린 것'으로 남아, 값이 바뀌거나 다시 붙을 때(앱 재시작·재로그인)까지 건너뛴다. 고치면

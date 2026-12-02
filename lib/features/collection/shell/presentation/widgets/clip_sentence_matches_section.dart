@@ -7,6 +7,7 @@ import 'package:parrokit/core/content/db_clip_segment_source.dart';
 import 'package:parrokit/core/state/provider/clip_provider.dart';
 import 'package:parrokit/data/local/app_database.dart';
 import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
+import 'package:parrokit/features/collection/clip/player/presentation/clip_time_format.dart';
 
 /// 누르기 전에 무엇을 하는 단추인지 적어 둔다.
 const String clipSearchIdleHint = '눌러 보면 내 클립 자막에서 이 문장을 찾아 줘요.';
@@ -127,10 +128,10 @@ class _ClipMatchTile extends StatelessWidget {
   const _ClipMatchTile({required this.match});
   final ClipSentenceMatch match;
 
-  String get time {
-    final seconds = match.segment.startMs ~/ 1000;
-    return '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
-  }
+  /// 자막이 시작하는 시각. 플레이어의 시계와 같은 함수로 적는다 - 전에는
+  /// 같은 'm:ss'를 여기서 손으로 다시 지었다(정리 잡 반복 326). 클립은 5분을
+  /// 넘지 않아 두 글은 늘 같다.
+  String get time => clipClock(match.segment.startMs);
 
   @override
   Widget build(BuildContext context) {
