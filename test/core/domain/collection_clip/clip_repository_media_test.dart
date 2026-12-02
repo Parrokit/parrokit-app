@@ -166,6 +166,69 @@ void main() {
     return names;
   }
 
+  // 만들기·고치기가 구간 넣기를 _insertSegments 하나로 쓴다(정리 잡 반복 314).
+  // 전에는 원문만 봐서, 발음·뜻·끝 시각을 빠뜨려도 몰랐다.
+  group('구간 다섯 칸(반복 314)', () {
+    const full = Segment(
+        id: 99,
+        clipId: 4242,
+        startMs: 1200,
+        endMs: 3400,
+        original: 'Hello',
+        pron: '헬로',
+        trans: '안녕');
+
+    Future<List<Segment>> rows(int clipId) => (db.select(db.segments)
+          ..where((s) => s.clipId.equals(clipId)))
+        .get();
+
+    void expectCopied(List<Segment> got, int clipId) {
+      expect(got, hasLength(1));
+      final s = got.single;
+      expect(s.clipId, clipId, reason: '받은 구간의 clipId가 아니라 이 클립');
+      expect(s.id, isNot(99), reason: '받은 id를 쓰지 않는다');
+      expect([s.startMs, s.endMs, s.original, s.pron, s.trans],
+          [1200, 3400, 'Hello', '헬로', '안녕']);
+    }
+
+    test('만들기', () async {
+      await repo.addMedia(
+          collectionName: '',
+          clipTitle: 't',
+          filePath: video,
+          durationMs: 1,
+          segments: const [full],
+          tags: const []);
+      final id = (await only()).id;
+      expectCopied(await rows(id), id);
+    });
+
+    test('고치기', () async {
+      final id = await db.into(db.clips).insert(
+          ClipsCompanion.insert(title: 'l', filePath: video, durationMs: 1));
+      await repo.updateMedia(
+          clipId: id,
+          collectionName: '',
+          clipTitle: 't',
+          filePath: '',
+          durationMs: 1,
+          segments: const [full],
+          tags: null);
+      expectCopied(await rows(id), id);
+    });
+
+    test('구간 넣기는 한 곳에서 한다', () {
+      final code = File(
+              'lib/core/domain/collection_clip/data/repositories/clip_repository_impl.dart')
+          .readAsLinesSync()
+          .where((l) => !l.trimLeft().startsWith('//'))
+          .join('\n');
+      expect('SegmentsCompanion.insert('.allMatches(code).length, 1);
+      expect('await _insertSegments(clipId, segments);'.allMatches(code).length,
+          2);
+    });
+  });
+
   group('만들기', () {
     test('기기 것으로, 콜렉션은 이름을 다듬어 기기 범위에, 크기·썸네일·구간·태그', () async {
       await repo.addMedia(

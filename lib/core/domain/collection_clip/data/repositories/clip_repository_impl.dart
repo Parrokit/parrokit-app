@@ -177,6 +177,26 @@ class ClipRepositoryImpl implements ClipRepository {
     }
   }
 
+  /// [segments]를 [clipId] 클립의 구간으로 넣는다. 받은 구간의 id·clipId는
+  /// 쓰지 않고, 이 클립 것으로 새로 넣는다.
+  ///
+  /// 만들기·고치기 두 자리가 이 열한 줄을 똑같이 적고 있었다(정리 잡 반복
+  /// 314). 한쪽에만 칸이 늘면(예: 메모) 그 길로 저장한 클립만 그 칸이 빈다.
+  Future<void> _insertSegments(int clipId, List<Segment> segments) async {
+    for (final s in segments) {
+      await db.into(db.segments).insert(
+            SegmentsCompanion.insert(
+              clipId: clipId,
+              startMs: s.startMs,
+              endMs: s.endMs,
+              original: s.original,
+              pron: s.pron,
+              trans: s.trans,
+            ),
+          );
+    }
+  }
+
   /// 지운 클립이 쓰던 파일 하나를 지운다(저장해 둔 상대 경로를 풀어서).
   ///
   /// 못 지워도 던지지 않는다. DB 행은 이미 지웠으니 삭제 자체를 되돌리지는
@@ -238,18 +258,7 @@ class ClipRepositoryImpl implements ClipRepository {
         );
       }
 
-      for (final s in segments) {
-        await db.into(db.segments).insert(
-              SegmentsCompanion.insert(
-                clipId: clipId,
-                startMs: s.startMs,
-                endMs: s.endMs,
-                original: s.original,
-                pron: s.pron,
-                trans: s.trans,
-              ),
-            );
-      }
+      await _insertSegments(clipId, segments);
 
       if (tags != null) {
         for (final name in tags) {
@@ -316,18 +325,7 @@ class ClipRepositoryImpl implements ClipRepository {
       // 세그먼트 재작성 (Full replace)
       await (db.delete(db.segments)..where((s) => s.clipId.equals(clipId)))
           .go();
-      for (final s in segments) {
-        await db.into(db.segments).insert(
-              SegmentsCompanion.insert(
-                clipId: clipId,
-                startMs: s.startMs,
-                endMs: s.endMs,
-                original: s.original,
-                pron: s.pron,
-                trans: s.trans,
-              ),
-            );
-      }
+      await _insertSegments(clipId, segments);
 
       // 태그 갱신
       if (tags != null) {

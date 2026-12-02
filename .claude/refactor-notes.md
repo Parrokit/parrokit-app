@@ -10760,3 +10760,35 @@ provider의 처음 값은 옛 숫자로 남는다.
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **3643** 통과(+4; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 314 — 클립 만들기·고치기의 구간 넣기를 하나로, 다섯 칸을 묶는 테스트
+
+반복 313의 태그 붙이기 옆자리. `clip_repository_impl.dart`의 `addMedia`·`updateMedia`가 받은 구간을 넣는 열한 줄
+(`SegmentsCompanion.insert(clipId, startMs, endMs, original, pron, trans)`)을 **똑같이** 적고 있었다. 원격 목록 받기
+(`clip_remote_library_sync_datasource`)는 Map에서 읽고 빈 값 기본값을 둬서 꼴이 달라 묶지 않았다. 한쪽에만 칸이 늘면(예: 메모)
+그 길로 저장한 클립만 그 칸이 빈다.
+
+그리고 기존 테스트(`clip_repository_media_test`)는 구간의 **원문만** 봤다 — 발음·뜻·끝 시각을 빠뜨려도 몰랐다.
+
+## 고친 것(동작 같음)
+
+`Future<void> _insertSegments(int clipId, List<Segment> segments)`. 두 자리는 한 줄로. 고치기의 '먼저 다 지우기'는 부르는
+쪽에 그대로다. 원래 `dart format` 그대로다.
+
+## 테스트(`clip_repository_media_test.dart`에 3개)
+
+- 만들기·고치기 각각: 다섯 칸(시작·끝·원문·발음·뜻)이 그대로 들어가고, clipId는 받은 구간의 것이 아니라 이 클립, id는 새로
+- 소스: `SegmentsCompanion.insert(` 한 곳, `_insertSegments` 부름 둘
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 발음을 빈 글로 | 깨짐(전에는 안 잡혔을 자리) |
+| 끝 시각을 시작으로 | 깨짐 |
+| 받은 구간의 clipId를 씀 | 깨짐 |
+| 만들기가 구간을 안 넣음 | 깨짐 |
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **3646** 통과(+3; 커밋 안 한 사용자 요청 작업의 테스트 포함).
