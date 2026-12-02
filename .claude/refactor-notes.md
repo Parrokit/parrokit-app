@@ -6397,3 +6397,35 @@ return;`이었다 — 같은 일). 두 주석의 결함 번호(5차 506·513)는
 ## 결과
 
 고친 것 없음. 문서만. `flutter analyze`·`flutter test`는 반복 185 그대로(2618).
+
+---
+
+# 반복 189 — 손으로 적은 길이 한도: 거리 없음, 비대칭 하나(사용자 몫)
+
+## 잰 것
+
+`maxLength:`를 숫자로 적은 곳은 **둘뿐**이다(나머지 열여덟은 이름 있는 상수:
+`exampleMaxLength` 여섯, `meaningMaxLength` 넷 …).
+
+- `sentence_collection_preview.dart` 문장 메모 `maxLength: 500` — 한 곳뿐, 서버에 따로
+  한도가 없다(메모는 진도 문서 통째로 오간다). 묶을 짝이 없다
+- `folder_picker_sheet.dart` **새 폴더** 이름 `maxLength: 40` — 한 곳뿐
+
+정리할 중복은 없다.
+
+## 찾은 비대칭(고치면 동작이 바뀐다 — 사용자 몫)
+
+폴더 **만들기**(폴더 고르기 시트)는 이름을 40자로 막는데, 보관함의 **이름 바꾸기**
+(`library_folder_section.dart` `_showRenameCollectionDialog`·`_showRenameGroupDialog`)와
+**그룹 만들기**(`_showCreateGroupDialog`)가 쓰는 입력 칸에는 **한도가 없다.** 그래서
+만들 때는 40자에서 막히는데, 만든 뒤 이름을 바꾸면 얼마든지 길게 할 수 있다. 그 칸은
+꼴도 다르다(테두리 있는 `InputDecoration(hintText:)`, 만들기 쪽은 면으로 그린
+`filledInputDecoration` — 5차 566 '다른 칸과 같은 꼴').
+
+맞추면 이름 바꾸기가 40자에서 막히게 된다 — **동작 변경**이라 이 잡이 하지 않는다.
+'남은 결정'에 올린다. (`folderNameBlockedReason`은 이미 두 길이 함께 쓴다 — 빈 이름·
+`/`·그대로인 이름. 길이만 빠져 있다.)
+
+## 결과
+
+고친 것 없음. 문서만. `flutter analyze`·`flutter test`는 반복 185 그대로(2618).
