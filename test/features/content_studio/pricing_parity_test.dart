@@ -37,6 +37,15 @@ void main() {
     );
   });
 
+  // 모델을 안 고르면 앱은 modelId를 안 보내고 서버 기본 모델로 만든다. 앱이
+  // 미리 센 패롯 수가 그 모델 값이어야 한다(정리 잡 반복 172).
+  test('ElevenLabs 기본 모델이 서버와 같다', () {
+    final serverDefault = RegExp(r'ELEVENLABS_DEFAULT_MODEL = "([^"]+)"')
+        .firstMatch(_pricing)!
+        .group(1);
+    expect(defaultElevenLabsModelId, serverDefault);
+  });
+
   test('Gemini TTS 모델별 1패롯당 글자 수와 기본 모델', () {
     expect(
       {for (final m in geminiModels) m.id: m.charsPerParrot},

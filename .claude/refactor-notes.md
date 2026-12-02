@@ -5656,3 +5656,52 @@ Firestore와 다르다(반복 142의 `increment` 한계와 같은 종류). 그�
 
 `flutter analyze` 깨끗, `flutter test` **2570** 통과(작업 트리, 커밋 안 된 진도
 동기화 테스트 포함).
+
+---
+
+# 반복 172 — ElevenLabs 기본 모델 id를 한 곳에서 꺼낸다
+
+## 잰 것
+
+반복 170에서 센 '셋 이상 파일에 적힌 이름 꼴 글자' 목록을 이어 봤다.
+`'eleven_multilingual_v2'`가 **네 파일**에 있었다 — 모델 표(맞는 자리) 하나와
+**기본값 셋**:
+
+| 자리 | 하는 일 |
+| --- | --- |
+| `tts_provider.dart` `_currentCharsPerParrot` | 모델을 안 골랐을 때 **패롯 수를 센다** |
+| `tts_screen.dart` 모델 줄 | 고른 모델 **이름을 보여 준다** |
+| `tts_elevenlabs_model_selection_sheet.dart` | 고르개에서 **표시할 줄**을 가린다 |
+
+모델을 안 고르면 앱은 `modelId`를 **안 보내고**, 서버가
+`ELEVENLABS_DEFAULT_MODEL`로 만든다(`functions/src/pricing.ts`). 그래서 이 셋은
+**서버 기본값과 같아야** 미리 보여 준 패롯 수가 실제로 깎이는 수와 맞는다.
+Gemini 쪽은 이미 `defaultGeminiTtsModelId` 하나로 묶였고 서버와 맞추는 테스트도
+있었다 — **ElevenLabs만 빠져 있었다.**
+
+## 고친 것
+
+`tts_elevenlabs_models.dart`에 `defaultElevenLabsModelId`(값 그대로)를 두고 셋이 쓴다.
+동작 같다.
+
+## 테스트
+
+- `pricing_parity_test`: **ElevenLabs 기본 모델이 서버와 같다**(Gemini와 같은 꼴)
+- `tts_default_model_test.dart`(새, 넷): 기본 모델이 고를 수 있는 모델 중
+  하나다(두 엔진) / **모델 표 밖 `lib/` 전체에 모델 id 글자가 없다**(틀린 이름까지
+  잡는 꼴: `'eleven_…'`, `'gemini-…tts…'`) / 표 안 기본 선언은 한 줄 / 꼴 확인
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 패롯 수 세기가 다시 손으로 | 깨짐 |
+| 고르개가 틀린 이름(`'eleven_multilingual_v3'`) | 깨짐(꼴로 잡는다) |
+| 기본값을 서버와 다른 모델로 | 깨짐(서버 짝) |
+| 기본값을 표에 없는 모델로 | 깨짐(둘) |
+| 화면이 Gemini 기본값을 손으로 | 깨짐 |
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **2575** 통과(+5, 작업 트리에 커밋 안 된 진도
+동기화 테스트 포함).

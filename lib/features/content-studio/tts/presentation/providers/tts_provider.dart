@@ -332,7 +332,7 @@ class TtsProvider extends ChangeNotifier {
       case TtsProviderType.google:
         return googleTtsCharsPerParrot;
       case TtsProviderType.elevenlabs:
-        final id = _elevenLabs.modelId ?? 'eleven_multilingual_v2';
+        final id = _elevenLabs.modelId ?? defaultElevenLabsModelId;
         return elevenLabsModels
             .firstWhere((m) => m.id == id, orElse: () => elevenLabsModels.first)
             .charsPerParrot;

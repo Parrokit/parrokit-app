@@ -209,6 +209,12 @@ class TtsElevenLabsModel {
   });
 }
 
+/// ElevenLabs 기본 모델. 모델을 안 고르면 앱은 `modelId`를 안 보내고 서버가 이
+/// 모델로 만든다(functions/src/pricing.ts의 `ELEVENLABS_DEFAULT_MODEL`). 앱은 이
+/// 값으로 패롯 수를 미리 세고 고른 모델 이름을 보여 준다 - 서버와 어긋나면
+/// **보여 준 값과 실제로 받는 값이 달라진다**(정리 잡 반복 172).
+const defaultElevenLabsModelId = 'eleven_multilingual_v2';
+
 const List<TtsElevenLabsModel> elevenLabsModels = [
   TtsElevenLabsModel(
     id: 'eleven_multilingual_v2',

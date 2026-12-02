@@ -304,7 +304,7 @@ class _TtsScreenContentState extends State<_TtsScreenContent> {
                                   (m) =>
                                       m.id ==
                                       (provider.modelId ??
-                                          'eleven_multilingual_v2'),
+                                          defaultElevenLabsModelId),
                                   orElse: () => elevenLabsModels.first,
                                 )
                                 .name,

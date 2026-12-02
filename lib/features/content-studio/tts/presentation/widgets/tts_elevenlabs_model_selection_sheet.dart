@@ -56,7 +56,7 @@ class TtsElevenLabsModelSelectionSheet extends StatelessWidget {
                 final model = elevenLabsModels[index];
                 final isSelected = provider.modelId == model.id ||
                     (provider.modelId == null &&
-                        model.id == 'eleven_multilingual_v2');
+                        model.id == defaultElevenLabsModelId);
 
                 return ListTile(
                   title: Text(
