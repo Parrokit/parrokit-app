@@ -10190,3 +10190,40 @@ provider의 처음 값은 옛 숫자로 남는다.
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **3576** 통과(+2; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 297 — 챗봇 모드 글자를 상수 셋에서
+
+`chat_bot_text.dart`에 `chatBotGeneralMode`·`chatBotTtsMode`·`chatBotVideoMode`(서버 `chatbotFlow`와 같은 값)가 있는데,
+챗봇 폴더가 `'general'`·`'tts'`·`'video'`를 손으로 비교하고 넘기고 있었다. 한 자리만 어긋나면 그 모드에서 안내 칸이 안
+뜨거나 색이 일반으로 돌아간다 — 조용하다.
+
+## 고친 것(동작 같음, 파일 넷)
+
+- `chat_bot_provider.dart` 둘(처음 모드, 새 대화)
+- `chat_bot_sheet.dart` 여덟(칩 이름 고르기 둘, 모드 바꾸기 셋, 안내 칸 셋) — 원래 포맷이 아니라 손으로
+- `routing_bottom_sheet.dart` 둘(모드 넘기기), import 하나
+- `gradient_helper.dart` 둘(`case`), import 하나
+
+`chat_bubble.dart`(`?? 'general'`)와 `video_screen.dart`(`updateChatbotMode('video')`)는 파일 넷 한도라 다음 조각으로
+거리에 적었다. 그 파일들의 `setWorkCheck('video'/'tts', …)`는 작업 확인 키라 뜻이 달라 묶지 않는다.
+
+## 테스트(`chat_bot_mode_test.dart` 새로, 4개)
+
+- 상수 값이 서버 글자 그대로
+- 모드마다 색이 다르고 모르는 모드는 일반 색
+- provider가 일반으로 시작, 바꾼 뒤 새 대화면 일반으로
+- 네 파일(주석 뺀 줄)에 모드 글자가 없음
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 색 고르개가 `'tts'`를 다시 | 깨짐(소스 지킴) |
+| 색 고르개의 영상 갈래가 다른 글자 | 깨짐 |
+| provider 처음·새 대화가 tts | 깨짐 |
+| 모드 고르기 시트가 `'video'`를 다시 | 깨짐(소스 지킴) |
+| 챗봇 시트가 `'tts'`를 다시 | 깨짐(소스 지킴) |
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **3580** 통과(+4; 커밋 안 한 사용자 요청 작업의 테스트 포함).

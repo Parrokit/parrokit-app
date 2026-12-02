@@ -138,7 +138,7 @@ class ChatBotProvider extends ChangeNotifier {
     }
   }
 
-  String _chatbotMode = 'general';
+  String _chatbotMode = chatBotGeneralMode;
   String get chatbotMode => _chatbotMode;
 
   void updateChatbotMode(String mode) {
@@ -187,7 +187,7 @@ class ChatBotProvider extends ChangeNotifier {
   void resetChatbot() {
     _conversation++;
     _isTyping = false;
-    _chatbotMode = 'general';
+    _chatbotMode = chatBotGeneralMode;
     _hasPendingRouting = false;
     _pendingScriptRecommendations = null;
     _pendingVideoRecommendations = null;

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:parrokit/features/content-studio/shared/studio_colors.dart';
 import 'package:parrokit/core/shared/theme/app_tokens.dart';
 import '../chat_bot_provider.dart';
+import '../chat_bot_text.dart';
 import 'package:parrokit/core/shared/theme/app_radius.dart';
 import 'package:parrokit/core/shared/widgets/app_bottom_sheet.dart';
 import 'package:parrokit/features/content-studio/video/domain/models/video_generation_models.dart';
@@ -58,7 +59,7 @@ void showRoutingBottomSheet(BuildContext context, ChatBotProvider provider) {
               InkWell(
                 onTap: () {
                   Navigator.pop(modalContext);
-                  provider.updateChatbotMode('tts');
+                  provider.updateChatbotMode(chatBotTtsMode);
                   provider.sendMessage('음성 만들기를 하고 싶어');
                 },
                 borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -147,7 +148,7 @@ void showRoutingBottomSheet(BuildContext context, ChatBotProvider provider) {
                 InkWell(
                   onTap: () {
                     Navigator.pop(modalContext);
-                    provider.updateChatbotMode('video');
+                    provider.updateChatbotMode(chatBotVideoMode);
                     provider.sendMessage('영상 만들기를 하고 싶어');
                   },
                   borderRadius: BorderRadius.circular(AppRadius.lg),

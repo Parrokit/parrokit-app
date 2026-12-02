@@ -296,9 +296,9 @@ class _ChatBotSheetState extends State<_ChatBotSheet> {
                               // 앱의 다른 곳은 한국어로 부른다(앵무새·목소리·클립).
                               // '비디오'는 5차에 '영상'으로 맞췄는데 여기만 남아
                               // 있었다.
-                              provider.chatbotMode == 'tts'
+                              provider.chatbotMode == chatBotTtsMode
                                   ? '음성 도우미'
-                                  : provider.chatbotMode == 'video'
+                                  : provider.chatbotMode == chatBotVideoMode
                                       ? '영상 만들기 도우미'
                                       : '만들기 도우미',
                               style: theme.textTheme.titleMedium?.copyWith(
@@ -495,11 +495,11 @@ class _ChatBotSheetState extends State<_ChatBotSheet> {
                               if (value == 'reset') {
                                 provider.resetChatbot();
                               } else if (value == 'mode_general') {
-                                provider.updateChatbotMode('general');
+                                provider.updateChatbotMode(chatBotGeneralMode);
                               } else if (value == 'mode_tts') {
-                                provider.updateChatbotMode('tts');
+                                provider.updateChatbotMode(chatBotTtsMode);
                               } else if (value == 'mode_video') {
-                                provider.updateChatbotMode('video');
+                                provider.updateChatbotMode(chatBotVideoMode);
                               }
                             },
                             itemBuilder: (context) => [
@@ -561,7 +561,7 @@ class _ChatBotSheetState extends State<_ChatBotSheet> {
                                         ),
                                       ),
                                     ),
-                                    if (provider.chatbotMode == 'general')
+                                    if (provider.chatbotMode == chatBotGeneralMode)
                                       const Icon(
                                         Icons.check_rounded,
                                         size: 16,
@@ -601,7 +601,7 @@ class _ChatBotSheetState extends State<_ChatBotSheet> {
                                         ),
                                       ),
                                     ),
-                                    if (provider.chatbotMode == 'tts')
+                                    if (provider.chatbotMode == chatBotTtsMode)
                                       const Icon(
                                         Icons.check_rounded,
                                         size: 16,
@@ -646,7 +646,7 @@ class _ChatBotSheetState extends State<_ChatBotSheet> {
                                           ),
                                         ),
                                       ),
-                                      if (provider.chatbotMode == 'video')
+                                      if (provider.chatbotMode == chatBotVideoMode)
                                         const Icon(
                                           Icons.check_rounded,
                                           size: 16,
