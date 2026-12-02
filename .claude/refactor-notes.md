@@ -6571,3 +6571,41 @@ collections_dao_test.dart` — `db.collectionsDao`로 닿아 `import`가 없다)
 ## 결과
 
 `lib/`는 그대로. `flutter analyze` 깨끗, `flutter test` **2651** 통과(+14).
+
+---
+
+# 반복 194 — 클립 ↔ 원격 원본 연결 표(테스트만)
+
+`clip_source_ref_datasource.dart`(커버리지 17 / 160줄). `clip_source_refs`·`clip_cache_entries`는
+클립이 **어느 계정의 어느 원격**에 있는지, 받아 둔 파일이 어디인지 적는다. 키는 넷(클립,
+제공자, 주인 범위, 주인 키). 줄을 잘못 지우면 **다른 계정의 연결까지** 사라진다.
+
+`test/core/domain/collection_clip/clip_source_ref_datasource_test.dart` 아홉(메모리 DB + 드라이브
+가짜):
+- 저장 방식 → 제공자 → 주인 범위(서버=앱 계정, 드라이브=클라우드 계정), 모르는 값은 던진다
+- 같은 네 키로 다시 쓰면 덮는다 / 네 키 중 하나라도 다르면 못 찾는다
+- 현재 연결: 기기 클립은 null, 드라이브는 **지금 계정 것만**(로그인 안 했으면 null, `require…`는 던진다)
+- **지금 주인 것만 남기기**: 다른 계정·제공자 줄을 연결·캐시 **둘 다** 지우고, 다른 클립은 그대로
+- 클립의 원격 줄 모두 지우기: 다른 클립은 그대로 / 캐시 줄 덮어쓰기
+
+## 못 묶은 것(lib를 고쳐야 한다 — 다음 조각 후보)
+
+로그인 계정을 `fb.FirebaseAuth.instance`로 **직접** 읽는다(`_currentAccountId`). 테스트에서
+끼울 수 없어서 서버 쪽 가시성(`isClipVisible`·`visibleClips`·`currentCacheEntries`)과 서버
+현재 주인은 못 돌렸다. 그런데 그 **가시성 규칙(주인 범위 셋 → 계정 비교)이 같은 파일에 세
+벌**이다(`isClipVisible`, `visibleClips`, `currentCacheEntries`) — 거리 1번 꼴. 다음 조각:
+`LibraryEntitySyncCoordinator`처럼 `currentUid` 함수를 받게 하고(기본값은 지금 그대로),
+규칙 한 벌로 모은 뒤 묶는다. 동작은 안 바뀐다.
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| '지금 주인 것만 남기기'가 거꾸로 지금 주인 것을 지운다 | 깨짐 |
+| 찾기가 주인 키를 안 본다 | 깨짐 |
+| 클립 줄 모두 지우기가 캐시는 남긴다 | 깨짐 |
+| 기기 클립도 원격을 찾는다 | 깨짐 |
+
+## 결과
+
+`lib/`는 그대로. `flutter analyze` 깨끗, `flutter test` **2660** 통과(+9).
