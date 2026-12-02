@@ -9,6 +9,7 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'package:parrokit/core/shared/utils/app_logger.dart';
+import 'package:parrokit/core/shared/utils/file_has_content.dart';
 import '../../domain/repositories/tts_generation_repository.dart';
 
 class TtsRemoteDataSource {
@@ -62,7 +63,7 @@ class TtsRemoteDataSource {
     final file = File('${tempDir.path}/tts_$cacheKey.$ext');
 
     // 2. 캐시 히트 검사
-    if (await file.exists() && await file.length() > 0) {
+    if (await fileHasContent(file)) {
       AppLogger.d('[TTS][Repository] Cache hit cacheKey=$cacheKey');
       return file.path;
     }

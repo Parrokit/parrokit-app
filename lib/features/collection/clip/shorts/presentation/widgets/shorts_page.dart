@@ -22,6 +22,7 @@ import 'package:parrokit/features/collection/clip/shorts/presentation/widgets/vi
 import 'package:parrokit/features/collection/clip/shorts/presentation/widgets/action_rail.dart';
 import 'package:parrokit/features/collection/clip/shorts/presentation/sections/shorts_page_subtitle_section.dart';
 import 'package:parrokit/features/collection/clip/shorts/presentation/sections/shorts_page_control_section.dart';
+import 'package:parrokit/core/shared/utils/file_has_content.dart';
 
 enum FitMode { cover, contain }
 
@@ -234,13 +235,13 @@ class _ShortsPageState extends State<ShortsPage>
     final current = _resolvedPath;
     if (current != null) {
       final currentFile = File(current);
-      if (await currentFile.exists() && await currentFile.length() > 0) {
+      if (await fileHasContent(currentFile)) {
         return current;
       }
     }
 
     final directFile = File(widget.filePath);
-    if (await directFile.exists() && await directFile.length() > 0) {
+    if (await fileHasContent(directFile)) {
       _resolvedPath = widget.filePath;
       return widget.filePath;
     }

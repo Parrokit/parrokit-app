@@ -38,11 +38,16 @@ void main() {
         RegExp(r'await (\w+)\.exists\(\) && await \1\.length\(\) > 0');
     const dataDir = 'lib/core/domain/collection_clip/data/datasources';
 
-    test('클립 데이터소스 셋은 모두 이 함수를 쓴다', () {
+    test('옮긴 다섯 파일은 모두 이 함수를 쓴다', () {
       const uses = {
         '$dataDir/clip_file_sync_datasource.dart': 5,
         '$dataDir/clip_thumbnail_datasource.dart': 4,
         '$dataDir/clip_item_query_datasource.dart': 2,
+        // 반복 303
+        'lib/features/collection/clip/shorts/presentation/widgets/shorts_page.dart':
+            2,
+        'lib/features/content-studio/tts/data/data_sources/tts_remote_data_source.dart':
+            1,
       };
       uses.forEach((path, count) {
         final code = File(path).readAsStringSync();
@@ -51,8 +56,8 @@ void main() {
       });
     });
 
-    // 아직 손으로 적은 자리. 다음 조각에서 옮기면 이 수가 줄어든다.
-    test('남은 자리는 둘 파일 세 곳', () {
+    // 반복 303에서 쇼츠 화면·TTS까지 옮겨 남은 자리가 없다.
+    test('lib 어디에도 손으로 적은 자리가 없다', () {
       final left = <String, int>{};
       for (final file in Directory('lib')
           .listSync(recursive: true)
@@ -63,12 +68,7 @@ void main() {
         final n = pattern.allMatches(file.readAsStringSync()).length;
         if (n > 0) left[file.path] = n;
       }
-      expect(left, {
-        'lib/features/collection/clip/shorts/presentation/widgets/shorts_page.dart':
-            2,
-        'lib/features/content-studio/tts/data/data_sources/tts_remote_data_source.dart':
-            1,
-      });
+      expect(left, isEmpty);
     });
   });
 }
