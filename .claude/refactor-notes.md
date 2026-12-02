@@ -5861,3 +5861,54 @@ Gemini 쪽은 이미 `defaultGeminiTtsModelId` 하나로 묶였고 서버와 맞
 
 `flutter analyze` 깨끗, `flutter test` **2587** 통과(+4, 작업 트리에 커밋 안 된 진도
 동기화 테스트 포함).
+
+---
+
+# 반복 176 — 서버가 패롯을 깎는 요청 칸 이름을 서버와 맞춘다
+
+## 잰 것
+
+반복 175가 남긴 `'serverCharge'`. **돈이 걸린 이름이었다.**
+
+서버(`contentStudioAi.ts`의 `generateTts`·`generateVideo`, `captioningAi.ts`의
+`generateCaptions`)는 `request.data?.serverCharge === true`일 때만 깎는다. 없으면
+**'옛 앱'으로 보고 0을 깎는다**(옛 앱은 스스로 깎았다). 지금 앱은 스스로 깎지
+않는다 — 그래서 **앱 쪽 이름이 틀리면 영상·음성·자막이 공짜로 만들어진다.** 깨지는
+것도, 에러도 없다.
+
+세 요청 파일이 이름을 손으로 적었고 **서버와 맞추는 테스트가 없었다**
+(`tts_voice_load_test`는 매개변수 `serverCharge`를 넘기는지만 본다). 깎은 양을
+돌려받는 `'chargedParrots'`도 음성·자막 두 곳이 손으로 적었다.
+
+`'requestId'`(깎기 장부 키)는 **일곱 자리**(보상·예문 크레딧·닉네임까지)라 이 조각에
+안 넣었다.
+
+## 고친 것
+
+`lib/features/content-studio/shared/server_charge.dart`에 `serverChargeField`·
+`chargedParrotsField`(값 그대로). 세 파일이 쓴다. 동작 같다.
+
+## 테스트 — `server_charge_field_test.dart` 넷
+
+1. 세 요청이 각각 부르는 서버 함수(`httpsCallable('…')`)를 짚고, **그 함수 본문**이
+   `request.data?.<같은 이름> === true`로 깎을지 정하는지 본다
+2. 음성·자막은 서버가 깎은 양을 같은 이름으로 돌려주고 앱이 그 이름으로 읽는다
+3. 앱 `lib/` 전체에 이 칸 이름 글자가 없다(틀린 이름까지 잡는 꼴)
+4. 꼴 확인(서버 함수 본문을 다음 `export const` 앞에서 끊는다)
+
+처음엔 테스트가 **상수 이름 대신 값**을 찾아(`'$serverChargeField: true'`) 깨졌고,
+자막의 `httpsCallable(`이 줄을 넘겨 적혀 있어 또 깨졌다 — 둘 다 테스트 쪽을 고쳤다.
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 영상이 다시 `'serverCharge'`를 손으로 | 깨짐(1·3) |
+| 상수 값을 서버와 다르게(`'serverCharges'`) | 깨짐(1) |
+| 음성이 깎으라는 칸을 안 싣는다 | 깨짐(1) |
+| 자막이 틀린 이름 `'chargedParrot'`로 읽는다 | 깨짐(2·3) |
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **2591** 통과(+4, 작업 트리에 커밋 안 된 진도
+동기화 테스트 포함).

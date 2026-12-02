@@ -1,3 +1,4 @@
+import 'package:parrokit/features/content-studio/shared/server_charge.dart';
 import 'package:parrokit/core/shared/utils/remote_call_timeout.dart';
 import 'dart:async';
 
@@ -40,7 +41,7 @@ class VideoRemoteDataSource {
         'resolution': resolution,
         'debug': debug,
         // 패롯은 서버가 깎는다. 실패하면 서버가 돌려준다.
-        'serverCharge': true,
+        serverChargeField: true,
       }).timeout(generateCallTimeout);
 
       final operationName = result.data['operationName'] as String;

@@ -1,3 +1,4 @@
+import 'package:parrokit/features/content-studio/shared/server_charge.dart';
 import 'package:parrokit/features/content-studio/captioning/domain/validators/clip_validator.dart';
 import 'package:parrokit/features/content-studio/captioning/data/constants/edit_strings.dart';
 // ============================================================================
@@ -116,12 +117,12 @@ class RemoteCaptionDraftService implements CaptionDraftGenerator {
         'engine': 'whisper',
         'durationMs': durationMs,
         // 패롯은 서버가 자막을 만든 뒤 깎는다. 모자라면 가진 만큼만 깎는다.
-        'serverCharge': true,
+        serverChargeField: true,
         'requestId': requestId,
       });
 
       final segments = _parseSegments(result.data['segments']);
-      final coinCost = (result.data['chargedParrots'] as num?)?.toInt() ?? 0;
+      final coinCost = (result.data[chargedParrotsField] as num?)?.toInt() ?? 0;
       // 서버가 받아들였고 자막도 받았다. 같은 id를 다시 쓸 일은 없다.
       _pendingRequestIds.remove(pendingKey);
       return DraftResult(segments: segments, coinCost: coinCost);

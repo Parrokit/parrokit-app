@@ -1,3 +1,4 @@
+import 'package:parrokit/features/content-studio/shared/server_charge.dart';
 import 'package:parrokit/core/shared/utils/remote_call_timeout.dart';
 import 'dart:convert';
 import 'package:parrokit/core/shared/utils/request_id.dart';
@@ -79,10 +80,10 @@ class TtsRemoteDataSource {
         if (pitch != null) 'pitch': pitch,
         if (elevenLabsSettings != null)
           'elevenLabsSettings': elevenLabsSettings.toJson(),
-        if (serverCharge) 'serverCharge': true,
+        if (serverCharge) serverChargeField: true,
         if (serverCharge) 'requestId': requestId,
       }).timeout(generateCallTimeout);
-      onCharged?.call((response.data['chargedParrots'] as num?)?.toInt() ?? 0);
+      onCharged?.call((response.data[chargedParrotsField] as num?)?.toInt() ?? 0);
       AppLogger.i('[TTS][Repository] generateTts success');
 
       // 4. 결과 저장
