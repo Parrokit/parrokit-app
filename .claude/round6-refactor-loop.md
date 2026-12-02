@@ -471,6 +471,9 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
   `_clipRepository.deleteClipById`의 false(원격 삭제 실패 등)를 안 보고 세어 "N개 클립을 모두 지웠어요"를 띄운다.
   한 개 지우기는 false를 본다. 맞추면 **보이는 글이 바뀌어 사용자 몫**
 
+- [ ] **백업 진행 창의 총 용량이 DB를 두 번 센다**(반복 228, 결함 후보, 작음) — 미디어 폴더가 앱 폴더 전체(`mediaRelativeDir = ''`)라
+  `app.db`가 DB 갈래와 미디어 훑기 양쪽에서 더해진다. zip에는 한 번만 담긴다(압축 쪽이 걸러 냄). 숫자만 크다. **보이는 숫자가 바뀌어 사용자 몫**
+
 ## 끝 없는 거리: 테스트가 하나도 없는 `lib/` 파일 (2026-12-02~, 거리 5번)
 
 `test/`가 한 번도 `import`하지 않는 `lib/` 파일이 **178개, 1만 3천 줄**이다. 중복 자가
@@ -499,6 +502,9 @@ mv coverage/lcov.info <scratchpad>/lcov.info && rmdir coverage
 반복 206에서 다시 잰 값: **45.8%(18,130 / 39,588줄)**.
 반복 219에서 다시 잰 값: **47.3%(18,745 / 39,593줄)**. 위: `clip_provider`(43/523 → 반복 224에서 `currentUid`·드라이브를 받게 하고 보관함 길 묶음)·`google_drive_storage_service`(27/378 → 반복 221·222에서 http·dart:io 길 묶음)·
 `video_provider`(0/166 → 반복 219에서 묶음)·`user_repository`(70/197 → 반복 220에서 로그인 길 묶음)·`user_provider`(98/209 → 반복 223에서 로그인·프로필·탈퇴 묶음).
+반복 228에서 다시 잰 값: **50.9%(20,148 / 39,600줄)**. 위(위젯 아닌 것): `clip_provider`(400/525)·`backup_service`(169/269 → 반복 228에서
+백업 만들기 묶음)·`edit_file_mixin`(41/132)·`captioning_provider`(145/222)·`clip_activity_provider`(68/139). `practice_reward`의
+안 도는 45줄은 쓰는 곳 없는 `RewardLedger`라 건너뛴다.
 돈·데이터 쪽 위: `clip_provider`(43/523), `google_drive_storage_service`(26/378),
 `clip_migration_repository_impl`(2/335), `user_provider`(0/209), `user_repository`(0/197 →
 반복 192에서 돈 길 셋 묶음), `backup_service`(77/269), `clip_source_ref_datasource`(17/160),
