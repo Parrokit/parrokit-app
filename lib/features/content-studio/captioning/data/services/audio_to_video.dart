@@ -26,8 +26,41 @@ abstract class AudioToVideoService {
   Future<String> ensureMp4(String path);
 }
 
+/// 오디오 길이(초, 글)를 재는 일. 모르면 null.
+typedef ProbeAudioDuration = Future<String?> Function(String path);
+
+/// ffmpeg 명령 한 줄을 돌린다. 실패면 [ok]가 false, [detail]에 코드와 로그.
+typedef RunFfmpegCommand = Future<({bool ok, String detail})> Function(
+    String command);
+
 /// ffmpeg 기반 mp3 → mp4 변환 서비스 구현
+///
+/// 길이 재기와 ffmpeg 돌리기는 바꿔 끼울 수 있다(정리 잡 반복 237의 자막 굽기와
+/// 같은 까닭, 반복 238). 전에는 `FFprobeKit`·`FFmpegKit`을 직접 불러 이 파일이
+/// 테스트에서 한 줄도 안 돌았다. 앱은 기본값(플러그인)을 그대로 쓴다.
 class FfmpegAudioToVideoService implements AudioToVideoService {
+  FfmpegAudioToVideoService({
+    ProbeAudioDuration? probeDuration,
+    RunFfmpegCommand? runFfmpeg,
+  })  : _probeDuration = probeDuration ?? _ffprobeDuration,
+        _runFfmpeg = runFfmpeg ?? _ffmpegRun;
+
+  final ProbeAudioDuration _probeDuration;
+  final RunFfmpegCommand _runFfmpeg;
+
+  static Future<String?> _ffprobeDuration(String path) async {
+    final mediaInfoSession = await FFprobeKit.getMediaInformation(path);
+    return mediaInfoSession.getMediaInformation()?.getDuration();
+  }
+
+  static Future<({bool ok, String detail})> _ffmpegRun(String command) async {
+    final session = await FFmpegKit.execute(command);
+    final returnCode = await session.getReturnCode();
+    if (ReturnCode.isSuccess(returnCode)) return (ok: true, detail: '');
+    final logs = await session.getAllLogs();
+    final logText = logs.map((l) => l.getMessage()).join('\n');
+    return (ok: false, detail: '(code: $returnCode)\n$logText');
+  }
   /// mp3 -> mp4 변환
   ///
   /// - input: mp3 파일 경로
@@ -52,9 +85,7 @@ class FfmpegAudioToVideoService implements AudioToVideoService {
     // 1. 오디오 길이 측정 (ffprobe)
     String? durationStr;
     try {
-      final mediaInfoSession = await FFprobeKit.getMediaInformation(mp3Path);
-      final mediaInfo = mediaInfoSession.getMediaInformation();
-      final d = mediaInfo?.getDuration();
+      final d = await _probeDuration(mp3Path);
       if (d != null && double.tryParse(d) != null) {
         durationStr = d;
       }
@@ -83,14 +114,11 @@ class FfmpegAudioToVideoService implements AudioToVideoService {
       _wrapPath(outputPath),
     ].join(' ');
 
-    final session = await FFmpegKit.execute(cmd);
-    final returnCode = await session.getReturnCode();
+    final run = await _runFfmpeg(cmd);
 
-    if (!ReturnCode.isSuccess(returnCode)) {
-      final logs = await session.getAllLogs();
-      final logText = logs.map((l) => l.getMessage()).join('\n');
+    if (!run.ok) {
       throw Exception(
-        'mp3 -> mp4 변환 실패 (code: $returnCode)\n$logText',
+        'mp3 -> mp4 변환 실패 ${run.detail}',
       );
     }
 
