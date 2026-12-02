@@ -7,6 +7,7 @@
 // - 클립이 빠져나간 콜렉션이 비면 치운다(원격도)
 //
 // 실행: flutter test test/core/domain/collection_clip/clip_repository_media_test.dart
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/drift.dart' show Value;
@@ -442,6 +443,47 @@ void main() {
 
     test('없는 클립이면 false', () async {
       expect(await repo.deleteClipById(424242), isFalse);
+    });
+
+    // 파일 하나를 못 지워도 클립 지우기는 끝까지 간다(정리 잡 반복 304).
+    // 원본·캐시·썸네일 세 곳이 따로 적던 '못 지우면 경고만' 갈래를
+    // _deleteClipFile 하나로 모았다. 그 갈래는 테스트가 없었다.
+    test('원본을 못 지우면 경고를 남기고 나머지는 지운다', () async {
+      final id = await serverClipWithEverything();
+      final media = '${docs.path}/media';
+      // media 폴더를 읽기 전용으로 두면 그 바로 아래 원본만 못 지운다.
+      // 캐시(media/cache)·썸네일(media/thumbnails)은 제 폴더라 지워진다.
+      Process.runSync('chmod', ['555', media]);
+      final logs = <String>[];
+      try {
+        final ok = await runZoned(() => repo.deleteClipById(id),
+            zoneSpecification: ZoneSpecification(
+                print: (_, __, ___, line) => logs.add(line)));
+        expect(ok, isTrue, reason: 'DB 행은 이미 지웠으니 성공으로 본다');
+      } finally {
+        Process.runSync('chmod', ['755', media]);
+      }
+      expect(exists('media/src.mp4'), isTrue);
+      expect(exists('media/cache/r1.mp4'), isFalse);
+      expect(exists('media/thumbnails/r1.jpg'), isFalse);
+      expect(await db.select(db.clips).get(), isEmpty);
+      expect(
+          logs.where((l) =>
+              l.startsWith('[WARNING] [ClipRepository] 원본 파일 삭제 실패 clipId=$id')),
+          hasLength(1),
+          reason: logs.join('\n'));
+    });
+
+    test('파일 지우기는 한 곳에서 한다', () {
+      final code = File(
+              'lib/core/domain/collection_clip/data/repositories/clip_repository_impl.dart')
+          .readAsLinesSync()
+          .where((l) => !l.trimLeft().startsWith('//'))
+          .join('\n');
+      expect('if (await f.exists()) await f.delete();'.allMatches(code).length, 1);
+      for (final label in ['원본 파일', '캐시 파일', '썸네일']) {
+        expect(code, contains("label: '$label'"), reason: label);
+      }
     });
   });
 }

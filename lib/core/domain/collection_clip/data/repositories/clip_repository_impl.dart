@@ -152,25 +152,12 @@ class ClipRepositoryImpl implements ClipRepository {
       // 3. 파일 삭제 (절대 경로 보정 후)
       final sourcePath = target.sourceFilePath ?? target.filePath;
       if (sourcePath.isNotEmpty) {
-        try {
-          final abs = await ClipPathUtils.absolutePathFor(sourcePath);
-          final f = File(abs);
-          if (await f.exists()) await f.delete();
-        } catch (e) {
-          // DB 행은 이미 지웠으니 삭제 자체를 되돌리지는 않는다. 다만 남은
-          // 파일이 저장 용량에 계속 잡히므로 조용히 넘기지는 않는다.
-          AppLogger.w('[ClipRepository] 원본 파일 삭제 실패 clipId=$clipId: $e');
-        }
+        await _deleteClipFile(sourcePath, label: '원본 파일', clipId: clipId);
       }
 
       for (final cacheEntry in cacheEntries) {
-        try {
-          final abs = await ClipPathUtils.absolutePathFor(cacheEntry.filePath);
-          final f = File(abs);
-          if (await f.exists()) await f.delete();
-        } catch (e) {
-          AppLogger.w('[ClipRepository] 캐시 파일 삭제 실패 clipId=$clipId: $e');
-        }
+        await _deleteClipFile(cacheEntry.filePath,
+            label: '캐시 파일', clipId: clipId);
       }
 
       // 썸네일도 이 클립만 쓰는 파일이다(media/thumbnails/clip_<id>.jpg 또는
@@ -178,13 +165,7 @@ class ClipRepositoryImpl implements ClipRepository {
       // 용량에 계속 잡혔다(5차 389).
       final thumbnailPath = target.thumbnailFilePath;
       if (thumbnailPath != null && thumbnailPath.isNotEmpty) {
-        try {
-          final abs = await ClipPathUtils.absolutePathFor(thumbnailPath);
-          final f = File(abs);
-          if (await f.exists()) await f.delete();
-        } catch (e) {
-          AppLogger.w('[ClipRepository] 썸네일 삭제 실패 clipId=$clipId: $e');
-        }
+        await _deleteClipFile(thumbnailPath, label: '썸네일', clipId: clipId);
       }
 
       return true;
@@ -192,6 +173,25 @@ class ClipRepositoryImpl implements ClipRepository {
       AppLogger.e('[ClipRepository] 클립 삭제 실패 clipId=$clipId',
           error: e, stackTrace: st);
       return false;
+    }
+  }
+
+  /// 지운 클립이 쓰던 파일 하나를 지운다(저장해 둔 상대 경로를 풀어서).
+  ///
+  /// 못 지워도 던지지 않는다. DB 행은 이미 지웠으니 삭제 자체를 되돌리지는
+  /// 않는다. 다만 남은 파일이 저장 용량에 계속 잡히므로 조용히 넘기지는
+  /// 않는다. 원본·캐시·썸네일 세 곳이 이 일곱 줄을 따로 적고 있었다(정리
+  /// 잡 반복 304).
+  Future<void> _deleteClipFile(
+    String storedPath, {
+    required String label,
+    required int clipId,
+  }) async {
+    try {
+      final f = File(await ClipPathUtils.absolutePathFor(storedPath));
+      if (await f.exists()) await f.delete();
+    } catch (e) {
+      AppLogger.w('[ClipRepository] $label 삭제 실패 clipId=$clipId: $e');
     }
   }
 
