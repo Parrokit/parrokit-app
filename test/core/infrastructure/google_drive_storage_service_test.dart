@@ -5,16 +5,20 @@
 // 살아 있는 폴더인지 물어 다시 쓴다. 여기가 틀리면 폴더가 둘로 갈라져 파일이 흩어진다.
 //
 // `http.Client()`로 부르는 길은 `http.runWithClient`로 가짜 드라이브에 붙인다. `dart:io`
-// HttpClient로 부르는 길(파일 올리기·JSON 올리기·용량 조회)은 이 테스트 밖이다.
+// HttpClient로 부르는 길(파일 올리기·JSON 올리기·용량 조회)은 반복 222에서 `HttpOverrides`로
+// 같은 가짜 드라이브에 붙였다.
 //
 // 실행: flutter test test/core/infrastructure/google_drive_storage_service_test.dart
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:parrokit/core/domain/collection_clip/data/constants/clip_storage_constants.dart';
 import 'package:parrokit/core/infrastructure/services/cloud/google_drive_storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -78,6 +82,11 @@ class _Drive {
 
   /// 이 꼴로 시작하는 요청에 이 상태 코드를 돌려준다.
   final failWith = <String, int>{};
+
+  // dart:io 길에서 쓴다(반복 222).
+  Map<String, dynamic> about = const {};
+  final uploads = <({Map<String, dynamic> meta, String mime, String content})>[];
+  bool answerWithoutId = false;
 
   String add(String name,
       {String parent = 'root',
@@ -151,6 +160,125 @@ class _Drive {
 
   http.Response _json(Object body) => http.Response(jsonEncode(body), 200,
       headers: {'content-type': 'application/json; charset=utf-8'});
+}
+
+// ---- dart:io HttpClient 길(올리기·JSON 덮어쓰기·용량 조회, 반복 222) ----
+
+class _IoHeaders implements HttpHeaders {
+  final map = <String, String>{};
+  @override
+  void set(String name, Object value, {bool preserveHeaderCase = false}) =>
+      map[name.toLowerCase()] = '$value';
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _IoResponse extends Stream<List<int>> implements HttpClientResponse {
+  _IoResponse(this.statusCode, String body) : _body = utf8.encode(body);
+  @override
+  final int statusCode;
+  final List<int> _body;
+  @override
+  StreamSubscription<List<int>> listen(void Function(List<int>)? onData,
+          {Function? onError, void Function()? onDone, bool? cancelOnError}) =>
+      Stream.value(_body).listen(onData,
+          onError: onError, onDone: onDone, cancelOnError: cancelOnError);
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _IoRequest implements HttpClientRequest {
+  _IoRequest(this.method, this.uri, this.drive);
+  @override
+  final String method;
+  @override
+  final Uri uri;
+  final _Drive drive;
+  @override
+  final _IoHeaders headers = _IoHeaders();
+  final _bytes = BytesBuilder();
+  @override
+  void add(List<int> data) => _bytes.add(data);
+  @override
+  Future<HttpClientResponse> close() async =>
+      drive.handleIo(method, uri, headers.map, _bytes.takeBytes());
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _IoClient implements HttpClient {
+  _IoClient(this.drive);
+  final _Drive drive;
+  @override
+  Future<HttpClientRequest> getUrl(Uri url) async =>
+      _IoRequest('GET', url, drive);
+  @override
+  Future<HttpClientRequest> postUrl(Uri url) async =>
+      _IoRequest('POST', url, drive);
+  @override
+  Future<HttpClientRequest> patchUrl(Uri url) async =>
+      _IoRequest('PATCH', url, drive);
+  @override
+  void close({bool force = false}) {}
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// multipart/related 몸통을 (머리 Content-Type, 내용) 조각으로 나눈다.
+List<(String, String)> _parts(String contentType, List<int> body) {
+  final boundary =
+      RegExp(r'boundary="([^"]+)"').firstMatch(contentType)!.group(1)!;
+  final text = utf8.decode(body);
+  expect(text.startsWith('--$boundary\r\n'), isTrue);
+  expect(text.endsWith('\r\n--$boundary--'), isTrue);
+  return text
+      .split('--$boundary')
+      .where((p) => p.startsWith('\r\n'))
+      .map((p) {
+    final cut = p.indexOf('\r\n\r\n');
+    final head = p.substring(2, cut);
+    var content = p.substring(cut + 4);
+    if (content.endsWith('\r\n')) {
+      content = content.substring(0, content.length - 2);
+    }
+    return (head.replaceFirst('Content-Type: ', ''), content);
+  }).toList();
+}
+
+extension on _Drive {
+  _IoResponse handleIo(
+      String method, Uri uri, Map<String, String> headers, List<int> body) {
+    final key = '$method ${uri.path}';
+    log.add(key);
+    authHeaders.add(headers['authorization']);
+    for (final e in failWith.entries) {
+      if (key.startsWith(e.key)) return _IoResponse(e.value, 'boom');
+    }
+    if (uri.path == '/drive/v3/about') {
+      return _IoResponse(200, jsonEncode(about));
+    }
+    const base = '/upload/drive/v3/files';
+    final parts = _parts(headers['content-type']!, body);
+    final meta = jsonDecode(parts[0].$2) as Map<String, dynamic>;
+    uploads.add((meta: meta, mime: parts[1].$1, content: parts[1].$2));
+    if (method == 'POST' && uri.path == base) {
+      final id = add(meta['name'] as String,
+          parent: (meta['parents'] as List).first as String,
+          mime: parts[1].$1,
+          content: parts[1].$2);
+      items[id]!['appProperties'] = meta['appProperties'];
+      return _IoResponse(
+          200,
+          jsonEncode(answerWithoutId
+              ? {}
+              : {'id': id, 'name': meta['name'], 'webViewLink': 'https://v/$id'}));
+    }
+    final id = uri.path.substring(base.length + 1);
+    items[id]!
+      ..['content'] = parts[1].$2
+      ..['appProperties'] = meta['appProperties'];
+    return _IoResponse(200, jsonEncode(answerWithoutId ? {} : {'id': id}));
+  }
 }
 
 void main() {
@@ -388,6 +516,181 @@ void main() {
       drive.failWith['GET /drive/v3/files'] = 503;
       await onDrive(() => service.listFilesInFolderPath(const []));
       expect(drive.foldersNamed('Parrokit'), hasLength(2));
+    });
+  });
+  /// 가짜 드라이브에 http·dart:io 둘 다 붙여 돈다.
+  Future<T> onDriveIo<T>(Future<T> Function() body) => HttpOverrides.runZoned(
+        () => onDrive(body),
+        createHttpClient: (_) => _IoClient(drive),
+      );
+
+  group('클립 영상 올리기(uploadClipFile)', () {
+    late Directory dir;
+    late File video;
+
+    setUp(() async {
+      dir = await Directory.systemTemp.createTemp('drive_upload');
+      video = File('${dir.path}/a.mp4')..writeAsStringSync('VIDEO-BYTES');
+    });
+    tearDown(() => dir.delete(recursive: true));
+
+    Future<GoogleDriveUploadResult> upload({
+      GoogleDriveProgressCallback? onProgress,
+    }) =>
+        onDriveIo(() => service.uploadClipFile(
+              file: video,
+              fileName: 'clip_1.mp4',
+              clipId: '7',
+              storagePath: 'clips/doc1/clip_1.mp4',
+              title: '첫 클립',
+              storageBytes: 11,
+              durationMs: 3000,
+              remoteDocId: 'doc1',
+              ownerScope: 'app_account',
+              onProgress: onProgress,
+            ));
+
+    test('경로의 폴더(Parrokit/clips/doc1)에 내용과 꼬리표를 붙여 올린다', () async {
+      final result = await upload();
+      final doc1 = drive.foldersNamed('doc1').single;
+      expect(doc1['parents'], [drive.foldersNamed('clips').single['id']]);
+      final file = drive.items[result.fileId]!;
+      expect(file['name'], 'clip_1.mp4');
+      expect(file['parents'], [doc1['id']]);
+      expect(file['content'], 'VIDEO-BYTES');
+      expect(file['mimeType'], 'video/mp4');
+      expect(file['appProperties'], {
+        'clipId': '7',
+        'remoteDocId': 'doc1',
+        'title': '첫 클립',
+        'storageMode': ClipStorageConstants.storageModeGoogleDrive,
+        'provider': ClipStorageConstants.providerGoogleDrive,
+        'ownerScope': 'app_account',
+        'ownerKey': 'me@x.com',
+        'storageBytes': '11',
+        'durationMs': '3000',
+        'storagePath': 'clips/doc1/clip_1.mp4',
+      });
+      expect(result.folderId, doc1['id']);
+      expect(result.accountKey, 'me@x.com');
+      expect(result.webViewLink, 'https://v/${result.fileId}');
+      expect(drive.authHeaders.toSet(), {'Bearer tok'});
+    });
+
+    test('진행은 연결 확인 → 0/전체 → 보낸 만큼 → 1/1', () async {
+      final progress = <String>[];
+      await upload(onProgress: (c, t, _) => progress.add('$c/$t'));
+      expect(progress.first, '0/0');
+      expect(progress[1], '0/11');
+      expect(progress[progress.length - 2], '11/11');
+      expect(progress.last, '1/1');
+    });
+
+    test('드라이브가 거절하면 던진다', () async {
+      drive.failWith['POST /upload'] = 403;
+      await expectLater(
+          upload(),
+          throwsA(isA<StateError>()
+              .having((e) => e.message, 'message', contains('업로드 실패'))));
+    });
+
+    test('파일 id를 못 받으면 던진다', () async {
+      drive.answerWithoutId = true;
+      await expectLater(
+          upload(),
+          throwsA(isA<StateError>()
+              .having((e) => e.message, 'message', contains('파일 ID'))));
+    });
+
+    test('연결이 없으면 던지고 아무 요청도 안 한다', () async {
+      signIn.silent = null;
+      await expectLater(upload(), throwsStateError);
+      expect(drive.log, isEmpty);
+    });
+  });
+
+  group('JSON 덮어쓰기(upsertJsonFile)', () {
+    Future<GoogleDriveJsonUploadResult> upsert(Map<String, dynamic> content,
+            {String path = 'collections/c1.json'}) =>
+        onDriveIo(() => service.upsertJsonFile(
+              storagePath: path,
+              content: content,
+              appProperties: {'kind': 'collection'},
+            ));
+
+    test('처음이면 폴더에 새로 만들고, 두 번째는 같은 파일을 고친다(하나만 남는다)', () async {
+      final first = await upsert({'name': '하나'});
+      expect(drive.uploads.single.meta['parents'],
+          [drive.foldersNamed('collections').single['id']]);
+      expect(drive.uploads.single.mime, 'application/json; charset=UTF-8');
+      expect(drive.items[first.fileId]!['content'],
+          const JsonEncoder.withIndent('  ').convert({'name': '하나'}));
+
+      final second = await upsert({'name': '둘'});
+      expect(second.fileId, first.fileId);
+      expect(drive.uploads.last.meta.containsKey('parents'), isFalse,
+          reason: '고칠 때는 부모를 다시 보내지 않는다');
+      expect(drive.log.where((l) => l.startsWith('PATCH')), hasLength(1));
+      expect(
+          drive.items.values.where((f) => f['name'] == 'c1.json'), hasLength(1));
+      expect(drive.items[first.fileId]!['content'], contains('둘'));
+      expect(drive.items[first.fileId]!['appProperties'], {'kind': 'collection'});
+    });
+
+    test('고칠 때 답에 id가 없어도 있던 id를 돌려준다', () async {
+      final first = await upsert({'a': 1});
+      drive.answerWithoutId = true;
+      expect((await upsert({'a': 2})).fileId, first.fileId);
+    });
+
+    test('새로 만들 때 답에 id가 없으면 던진다', () async {
+      drive.answerWithoutId = true;
+      await expectLater(upsert({'a': 1}), throwsStateError);
+    });
+
+    test('폴더 없는 경로면 Parrokit 바로 아래', () async {
+      final r = await upsert({'a': 1}, path: 'meta.json');
+      expect(r.folderId, drive.foldersNamed('Parrokit').single['id']);
+      expect(r.fileName, 'meta.json');
+    });
+
+    test('드라이브가 거절하면 던진다', () async {
+      drive.failWith['POST /upload'] = 500;
+      await expectLater(
+          upsert({'a': 1}),
+          throwsA(isA<StateError>()
+              .having((e) => e.message, 'message', contains('JSON 업로드 실패'))));
+    });
+  });
+
+  group('저장 용량(fetchStorageQuota)', () {
+    test('연결이 없으면 null이고 묻지 않는다', () async {
+      signIn.silent = null;
+      expect(await onDriveIo(() => service.fetchStorageQuota()), isNull);
+      expect(drive.log, isEmpty);
+    });
+
+    test('쓴 양과 한도를 숫자로 읽는다(한도가 없으면 null)', () async {
+      drive.about = {
+        'storageQuota': {'usageInDrive': '1024', 'limit': '2048'}
+      };
+      var q = await onDriveIo(() => service.fetchStorageQuota());
+      expect(q?.usedBytes, 1024);
+      expect(q?.limitBytes, 2048);
+
+      drive.about = {
+        'storageQuota': {'usageInDrive': '5'}
+      };
+      q = await onDriveIo(() => service.fetchStorageQuota());
+      expect(q?.usedBytes, 5);
+      expect(q?.limitBytes, isNull);
+    });
+
+    test('용량 칸이 없으면 null, 거절하면 던진다', () async {
+      expect(await onDriveIo(() => service.fetchStorageQuota()), isNull);
+      drive.failWith['GET /drive/v3/about'] = 401;
+      await expectLater(
+          onDriveIo(() => service.fetchStorageQuota()), throwsStateError);
     });
   });
 }
