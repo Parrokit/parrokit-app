@@ -482,6 +482,10 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
   `subParrots`·`lastNicknameChangedAt`이 없다. 지금 lib에서 사람끼리 견주는 자리는 못 찾아 드러나지 않지만,
   누가 "같으면 알리지 않기"를 붙이면 구독 패롯만 바뀐 소식이 묻힌다. 넣으면 **같음이 바뀌어 사용자 몫**(테스트 기대도 함께 바뀜)
 
+- [ ] **태그 지켜보기의 '쓰는 태그만' 갈래를 부르는 곳이 없다**(반복 263, 쓰는 곳 없음 — 지우려면 승인) —
+  `ClipTagMixin.startWatchingDistinctTags(onlyUsed: true)`. 부르는 두 곳(보관함 화면·보관함 껍데기)이 모두 기본값
+  (`false`)이다. 테스트는 묶어 두었다
+
 - [ ] **구독 상태가 시작할 때 옛 정보로 덮일 수 있다**(반복 258, 결함 후보) — `IapProvider.init`은 구매 정보를
   새로 읽은 **뒤에** `Purchases.addCustomerInfoUpdateListener`를 붙이는데, RevenueCat은 마지막으로 밀려 온 정보를
   새 듣는 이에게 곧바로 다시 준다. 밀려 온 것이 새로 읽은 것보다 오래됐으면 옛 상태가 된다. 앱은 시작 때 한 번만 `init`해서

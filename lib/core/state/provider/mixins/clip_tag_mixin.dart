@@ -14,6 +14,19 @@ import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 import '../../../../../data/local/app_database.dart';
 
+/// 이름이 같은 태그는 먼저 나온 하나만 남기고 이름 차례로 줄 세운다.
+///
+/// 두 갈래(모든 태그·쓰는 태그만)에 같은 여덟 줄이 글자까지 같게 있었다
+/// (정리 잡 반복 263). 한쪽만 고치면 태그 목록 차례가 갈린다.
+@visibleForTesting
+List<Tag> distinctTagsByName(Iterable<Tag> tags) {
+  final map = <String, Tag>{};
+  for (final t in tags) {
+    map.putIfAbsent(t.name, () => t);
+  }
+  return map.values.toList()..sort((a, b) => a.name.compareTo(b.name));
+}
+
 mixin ClipTagMixin on ChangeNotifier {
   AppDatabase get db;
 
@@ -35,28 +48,12 @@ mixin ClipTagMixin on ChangeNotifier {
         innerJoin(jt, jt.tagId.equalsExp(db.tags.id)),
       ]);
 
-      return q.watch().map((rows) {
-        final all = rows.map((r) => r.readTable(db.tags)).toList();
-        final map = <String, Tag>{};
-        for (final t in all) {
-          map.putIfAbsent(t.name, () => t);
-        }
-        final list = map.values.toList()
-          ..sort((a, b) => a.name.compareTo(b.name));
-        return list;
-      });
+      return q.watch().map(
+          (rows) => distinctTagsByName(rows.map((r) => r.readTable(db.tags))));
     } else {
       return (db.select(db.tags)..orderBy([(t) => OrderingTerm.asc(t.name)]))
           .watch()
-          .map((all) {
-        final map = <String, Tag>{};
-        for (final t in all) {
-          map.putIfAbsent(t.name, () => t);
-        }
-        final list = map.values.toList()
-          ..sort((a, b) => a.name.compareTo(b.name));
-        return list;
-      });
+          .map(distinctTagsByName);
     }
   }
 
