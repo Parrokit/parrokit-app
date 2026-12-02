@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -458,6 +459,55 @@ void main() {
           orderReminderLines(candidates, ReminderPick.leastPracticed);
       expect(pickReminderLines(ordered, 6),
           ['never', 'once-old', 'once-new', 'much', 'never', 'once-old']);
+    });
+  });
+
+  // 알림을 거는 쪽(local_notification_service)은 후보판을 쓴다. 전에는
+  // 글판만 테스트했다(정리 잡 반복 301).
+  group('후보판 날짜 수만큼 고르기(반복 301)', () {
+    ReminderCandidate c(String text, [String id = '']) =>
+        ReminderCandidate(text: text, id: id);
+
+    test('id를 들고 돌려 쓰고 빈 문장은 뺀다', () {
+      final picked =
+          pickReminderCandidates([c('a', '1'), c('   ', '2'), c('b', '3')], 5);
+      expect(picked.map((e) => e.id), ['1', '3', '1', '3', '1']);
+    });
+
+    test('없거나 0개면 빈 목록', () {
+      expect(pickReminderCandidates(const [], 3), isEmpty);
+      expect(pickReminderCandidates([c('   ')], 3), isEmpty);
+      expect(pickReminderCandidates([c('a')], 0), isEmpty);
+      expect(pickReminderCandidates([c('a')], -1), isEmpty);
+    });
+
+    test('글판과 같은 차례로 고른다', () {
+      final inputs = [
+        ['a', 'b', 'c'],
+        ['  a ', '', 'b'],
+        ['x'],
+        <String>[],
+      ];
+      for (final texts in inputs) {
+        for (final count in [0, 1, 4, 7]) {
+          expect(
+            pickReminderCandidates([for (final t in texts) c(t)], count)
+                .map((e) => e.text.trim())
+                .toList(),
+            pickReminderLines(texts, count),
+            reason: '$texts × $count',
+          );
+        }
+      }
+    });
+
+    test('돌려 쓰는 줄은 한 곳뿐이다', () {
+      final code = File('lib/core/content/practice_reminder.dart')
+          .readAsLinesSync()
+          .where((l) => !l.trimLeft().startsWith('//'))
+          .join('\n');
+      expect('% usable.length]'.allMatches(code).length, 1);
+      expect('return _cycleTo(usable, count);'.allMatches(code).length, 2);
     });
   });
 }

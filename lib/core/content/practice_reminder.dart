@@ -426,6 +426,16 @@ List<ReminderCandidate> pickReminderCandidates(
     for (final c in candidates)
       if (c.text.trim().isNotEmpty) c,
   ];
+  return _cycleTo(usable, count);
+}
+
+/// 처음부터 [count]개를 채우되 모자라면 앞에서부터 돌려 쓴다. 비었거나
+/// [count]가 0 이하면 빈 목록.
+///
+/// 후보판([pickReminderCandidates])과 글판([pickReminderLines])이 이 두 줄을
+/// 따로 적고 있었다(정리 잡 반복 301). 알림을 거는 쪽은 후보판을 쓰고,
+/// 테스트는 글판만 보고 있어서 한쪽이 어긋나도 몰랐다.
+List<T> _cycleTo<T>(List<T> usable, int count) {
   if (usable.isEmpty || count <= 0) return const [];
   return [for (var i = 0; i < count; i++) usable[i % usable.length]];
 }
@@ -435,8 +445,7 @@ List<String> pickReminderLines(List<String> sentences, int count) {
     for (final s in sentences)
       if (s.trim().isNotEmpty) s.trim(),
   ];
-  if (usable.isEmpty || count <= 0) return const [];
-  return [for (var i = 0; i < count; i++) usable[i % usable.length]];
+  return _cycleTo(usable, count);
 }
 
 /// 알림에 보일 제목과 본문. 적어 둔 문장이 없으면 문장 없이 부른다.
