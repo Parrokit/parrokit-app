@@ -10585,3 +10585,43 @@ provider의 처음 값은 옛 숫자로 남는다.
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **3616** 통과(+1; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 309 — 낱말 한 칸 바꿔 적기 네 벌을 하나로
+
+새 자: **글을 지운 세 줄이 셋 이상 되풀이되는 로직**(화면 꾸밈 낱말이 든 줄은 뺐다)을 파일을 넘나들며 셌다. 나온 것 중 대부분은
+선언·인자 목록(같은 이름을 넘기는 것이라 거리가 아니다)이거나 화면이었다. 로직은 둘 — 커뮤니티 글 화면 셋의 불러오기(투표만
+순서가 달라 묶으면 동시성이 바뀐다, 남은 둘만 같다)와 `my_word_store.dart`의 한 칸 바꾸기. 뒤의 것을 골랐다.
+
+`setMeaning`·`setSynonyms`·`setPronunciation`·`_saveExamples`가 '기기 목록에서 찾아 바꾸고 적기 → 알림 → 없고 서버를 쓰면 서버에
+적기 → 알림 → 터지면 false → 아니면 false' **열일곱 줄을 칸 이름만 바꿔** 적고 있었다. 한 자리만 알림(`revision`)을 빠뜨리면
+그 칸을 고쳐도 목록이 앱을 다시 열 때까지 안 바뀐다.
+
+## 고친 것(동작 같음)
+
+`static Future<bool> _setOne(accountId, id, {onDevice, onCloud})`. 예문만 바탕이 기기 것이 아니라 받은 `before`라서
+(`before.copyWith(examples: next)`, 전부터 그랬다) `onDevice`가 기기 것을 받아 새 것을 돌려주게 해 그 차이를 살렸다
+(`(_) => before.copyWith(...)`). `saveEdits`(다섯 칸을 한 번에, 결과가 `WordEditResult`)는 꼴이 달라 그대로다. 원래 포맷이
+아니라 손으로.
+
+**예문 되살아남 결함(반복 277)과 겹치는 자리지만 동작은 안 바꿨다** — 서버에 `examples`만 적는 것은 그대로다.
+
+## 테스트(`word_example_save_test.dart`)
+
+- **옛 구조를 못 박은 가드 하나를 새 구조로 고쳤다**: '공용 길은 한 곳이고 세 가지를 다 한다'가 `_saveExamples` 몸통에서
+  기기 적기·알림 둘·`catch`를 찾았는데, 이제 그것은 `_setOne`에 있다. `_saveExamples`는 `_setOne`에 `before` 바탕과
+  `setExamples`를 넘기는지 보고, `_setOne`이 세 가지를 하는지 본다
+- 새로 1개: 뜻·비슷한 말·발음이 `_setOne`으로 적고 제 손으로 기기 적기·알림을 하지 않음
+
+## 일부러 망가뜨려 확인(`test/core/content/`·`test/features/collection/`)
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 기기 갈래 알림 빠뜨림 | 깨짐 |
+| 서버 갈래 알림 빠뜨림 | 깨짐 |
+| 비슷한 말을 안 바꿈 | 깨짐 |
+| 예문 바탕을 기기 것으로 | 깨짐(소스 지킴 — 기기 낱말이면 `before`와 같아 동작으로는 안 갈린다) |
+| 서버가 터져도 true | 깨짐 |
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **3617** 통과(+1; 커밋 안 한 사용자 요청 작업의 테스트 포함).

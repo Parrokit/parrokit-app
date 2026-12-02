@@ -420,25 +420,13 @@ class MyWordStore {
     String meaning,
   ) async {
     final clipped = clipToLength(meaning.trim(), meaningMaxLength);
-    final device = await _loadDevice(accountId);
-    final index = device.indexWhere((w) => w.id == id);
-    if (index >= 0) {
+    return _setOne(
+      accountId,
+      id,
       // 뜻만 바꾼다. 나머지는 copyWith가 그대로 들고 온다(5차 468).
-      device[index] = device[index].copyWith(meaning: clipped);
-      await _saveDevice(accountId, device);
-      revision.value++;
-      return true;
-    }
-    if (_useCloud(accountId)) {
-      try {
-        await cloud!.setMeaning(id, clipped);
-        revision.value++;
-        return true;
-      } catch (_) {
-        return false;
-      }
-    }
-    return false;
+      onDevice: (word) => word.copyWith(meaning: clipped),
+      onCloud: () => cloud!.setMeaning(id, clipped),
+    );
   }
 
   /// 저장해 둔 단어의 유의어를 고친다. 고쳤으면 true.
@@ -450,24 +438,12 @@ class MyWordStore {
     List<String> synonyms,
   ) async {
     final clipped = clipWordSynonyms(synonyms);
-    final device = await _loadDevice(accountId);
-    final index = device.indexWhere((w) => w.id == id);
-    if (index >= 0) {
-      device[index] = device[index].copyWith(synonyms: clipped);
-      await _saveDevice(accountId, device);
-      revision.value++;
-      return true;
-    }
-    if (_useCloud(accountId)) {
-      try {
-        await cloud!.setSynonyms(id, clipped);
-        revision.value++;
-        return true;
-      } catch (_) {
-        return false;
-      }
-    }
-    return false;
+    return _setOne(
+      accountId,
+      id,
+      onDevice: (word) => word.copyWith(synonyms: clipped),
+      onCloud: () => cloud!.setSynonyms(id, clipped),
+    );
   }
 
   /// 발음만 고친다(5차 468, 사용자 요청).
@@ -477,24 +453,12 @@ class MyWordStore {
     String pronunciation,
   ) async {
     final clipped = clipToLength(pronunciation.trim(), meaningMaxLength);
-    final device = await _loadDevice(accountId);
-    final index = device.indexWhere((w) => w.id == id);
-    if (index >= 0) {
-      device[index] = device[index].copyWith(pronunciation: clipped);
-      await _saveDevice(accountId, device);
-      revision.value++;
-      return true;
-    }
-    if (_useCloud(accountId)) {
-      try {
-        await cloud!.setPronunciation(id, clipped);
-        revision.value++;
-        return true;
-      } catch (_) {
-        return false;
-      }
-    }
-    return false;
+    return _setOne(
+      accountId,
+      id,
+      onDevice: (word) => word.copyWith(pronunciation: clipped),
+      onCloud: () => cloud!.setPronunciation(id, clipped),
+    );
   }
 
   /// 이미 있는 단어에 예문 하나를 더한다(5차, 사용자 질문).
@@ -727,17 +691,39 @@ class MyWordStore {
     MyWord before,
     List<WordExample> next,
   ) async {
+    return _setOne(
+      accountId,
+      id,
+      // 기기 것이 아니라 받은 [before]를 바탕으로 한다(전부터 그랬다).
+      onDevice: (_) => before.copyWith(examples: next),
+      onCloud: () => cloud!.setExamples(id, next),
+    );
+  }
+
+  /// 낱말 하나의 한 칸을 바꿔 적는다. 기기에 있으면 [onDevice]로 바꿔 기기에,
+  /// 없고 서버를 쓰는 계정이면 [onCloud]로 서버에 적는다. 둘 다 아니면 false.
+  /// 서버에 적다 터지면 false이고 목록 알림도 안 올린다.
+  ///
+  /// 뜻·비슷한 말·발음·예문 네 자리가 이 열일곱 줄을 칸 이름만 바꿔 따로
+  /// 적고 있었다(정리 잡 반복 309). 한 자리만 알림(`revision`)을 빠뜨리면
+  /// 그 칸을 고쳐도 목록이 앱을 다시 열 때까지 안 바뀐다.
+  static Future<bool> _setOne(
+    String accountId,
+    String id, {
+    required MyWord Function(MyWord onDevice) onDevice,
+    required Future<void> Function() onCloud,
+  }) async {
     final device = await _loadDevice(accountId);
-    final deviceIndex = device.indexWhere((w) => w.id == id);
-    if (deviceIndex >= 0) {
-      device[deviceIndex] = before.copyWith(examples: next);
+    final index = device.indexWhere((w) => w.id == id);
+    if (index >= 0) {
+      device[index] = onDevice(device[index]);
       await _saveDevice(accountId, device);
       revision.value++;
       return true;
     }
     if (_useCloud(accountId)) {
       try {
-        await cloud!.setExamples(id, next);
+        await onCloud();
         revision.value++;
         return true;
       } catch (_) {

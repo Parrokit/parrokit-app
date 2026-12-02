@@ -160,17 +160,42 @@ void main() {
       }
     });
 
+    // 반복 309부터 _saveExamples는 뜻·비슷한 말·발음과 같은 _setOne에
+    // 맡긴다. 세 가지(기기·서버·알림)는 이제 _setOne이 한다.
     test('공용 길은 한 곳이고 세 가지를 다 한다', () {
       expect('Future<bool> _saveExamples('.allMatches(source).length, 1);
       final region = body('static Future<bool> _saveExamples(');
-      // 기기에 있으면 기기에
-      expect(region, contains('await _saveDevice(accountId, device)'));
+      expect(region, contains('return _setOne('));
+      // 기기 것이 아니라 받은 before를 바탕으로 한다
+      expect(region, contains('onDevice: (_) => before.copyWith(examples: next)'));
       // 없고 로그인했으면 서버에
-      expect(region, contains('await cloud!.setExamples(id, next)'));
+      expect(region, contains('onCloud: () => cloud!.setExamples(id, next)'));
+
+      expect('Future<bool> _setOne('.allMatches(source).length, 1);
+      final one = body('static Future<bool> _setOne(');
+      // 기기에 있으면 기기에
+      expect(one, contains('await _saveDevice(accountId, device)'));
       // 둘 다 적은 뒤 화면을 깨운다
-      expect('revision.value++'.allMatches(region).length, 2);
+      expect('revision.value++'.allMatches(one).length, 2);
       // 서버가 터지면 false
-      expect(region, contains('catch (_) {'));
+      expect(one, contains('catch (_) {'));
+    });
+
+    test('뜻·비슷한 말·발음도 같은 길로 적는다(반복 309)', () {
+      for (final (head, cloudCall) in [
+        ('static Future<bool> setMeaning(', 'cloud!.setMeaning(id, clipped)'),
+        ('static Future<bool> setSynonyms(', 'cloud!.setSynonyms(id, clipped)'),
+        (
+          'static Future<bool> setPronunciation(',
+          'cloud!.setPronunciation(id, clipped)'
+        ),
+      ]) {
+        final region = body(head);
+        expect(region, contains('return _setOne('), reason: head);
+        expect(region, contains(cloudCall), reason: head);
+        expect(region, isNot(contains('_saveDevice(')), reason: head);
+        expect(region, isNot(contains('revision.value++')), reason: head);
+      }
     });
   });
 }
