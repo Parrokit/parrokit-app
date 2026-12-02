@@ -249,9 +249,7 @@ class _ClipLibraryHomeState extends State<ClipLibraryHome>
         return true;
       }).toList();
 
-  void _openClip(int clipId) => context.push(
-        '${AppRoutes.clipsPath}/${AppRoutes.clipsPlayPath}?clipId=$clipId',
-      );
+  void _openClip(int clipId) => context.push(AppRoutes.clipsPlayPathOf(clipId));
 
   void _enterFolder(ClipFolder? folder) => setState(() {
         _openFolder = folder;

@@ -10828,3 +10828,25 @@ provider의 처음 값은 옛 숫자로 남는다.
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **3650** 통과(+4; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 316 — 보관함 셋의 재생 주소를 `clipsPlayPathOf`로
+
+반복 315의 다음 조각. 보관함 홈(`_openClip`)·태그 화면·폴더 화면이 `'${AppRoutes.clipsPath}/${AppRoutes.clipsPlayPath}?clipId=…'`를
+손으로 짓고 있었다. `AppRoutes.clipsPlayPathOf(id)`로 바꿨다(같은 글). 셋 다 원래 `dart format` 그대로다(보관함 홈은 포매터대로
+한 줄).
+
+## 테스트(`clip_route_query_test.dart`)
+
+- '남은 자리' 표에서 셋을 뺐다(아홉 → 여섯)
+- 새로 1개: 보관함 셋이 `clipsPlayPathOf(`를 쓰고 `AppRoutes.clipsPlayPath}`로 손수 짓지 않음
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 태그 화면이 손으로 다시 | 깨짐 |
+| 폴더 화면이 엉뚱한 id(0)로 엶 | **살아남음** — 폴더·태그 화면의 '열기'가 어느 클립 id를 넘기는지는 **원래부터** 아무 테스트도 안 본다(화면이 ClipProvider·그룹·콜렉션을 다 들고 와야 해서 무겁다). 이번 고침이 만든 빈자리가 아니다. 주소 꼴은 `clip_route_query_test`가 지킨다 |
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **3651** 통과(+1; 커밋 안 한 사용자 요청 작업의 테스트 포함).

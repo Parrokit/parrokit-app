@@ -866,9 +866,7 @@ class _LibraryFolderSectionState extends State<LibraryFolderSection> {
                     clipProvider.toggleClipSelection(item.clip.id);
                   },
                   onOpen: (ci) {
-                    context.push(
-                      '${AppRoutes.clipsPath}/${AppRoutes.clipsPlayPath}?clipId=${ci.clip.id}',
-                    );
+                    context.push(AppRoutes.clipsPlayPathOf(ci.clip.id));
                   },
                 ).buildSlivers(context);
               }

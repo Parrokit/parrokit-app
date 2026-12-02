@@ -22,6 +22,26 @@ void main() {
     expect(int.tryParse(uri.queryParameters[AppRoutes.clipIdQuery] ?? ''), 42);
   });
 
+  // 반복 316: 보관함 셋이 재생 주소를 이 함수로 짓는다.
+  test('보관함 홈·태그·폴더는 재생 주소를 함수로 짓는다', () {
+    for (final (path, n) in [
+      ('lib/features/collection/library/presentation/clip_library_home.dart', 1),
+      (
+        'lib/features/collection/library/presentation/sections/library_tag_section.dart',
+        1
+      ),
+      (
+        'lib/features/collection/library/presentation/sections/library_folder_section.dart',
+        1
+      ),
+    ]) {
+      final code = File(path).readAsStringSync();
+      expect('AppRoutes.clipsPlayPathOf('.allMatches(code).length, n,
+          reason: path);
+      expect(code, isNot(contains('AppRoutes.clipsPlayPath}')), reason: path);
+    }
+  });
+
   test('라우터는 키를 손으로 적지 않는다', () {
     final code =
         File('lib/core/app/router/app_router.dart').readAsStringSync();
@@ -45,11 +65,6 @@ void main() {
       if (n > 0) left[file.path] = n;
     }
     expect(left, {
-      'lib/features/collection/library/presentation/clip_library_home.dart': 1,
-      'lib/features/collection/library/presentation/sections/library_tag_section.dart':
-          1,
-      'lib/features/collection/library/presentation/sections/library_folder_section.dart':
-          1,
       'lib/features/collection/library/presentation/widgets/clip_list_view.dart':
           1,
       'lib/features/home/dashboard/presentation/sections/random_subtitle_section.dart':

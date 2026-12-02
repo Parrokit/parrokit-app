@@ -306,9 +306,7 @@ class LibraryTagSection extends StatelessWidget {
               slivers: ClipListView(
                 items: items,
                 onOpen: (ci) {
-                  context.push(
-                    '${AppRoutes.clipsPath}/${AppRoutes.clipsPlayPath}?clipId=${ci.clip.id}',
-                  );
+                  context.push(AppRoutes.clipsPlayPathOf(ci.clip.id));
                 },
               ).buildSlivers(context),
             );
