@@ -16,6 +16,7 @@ import 'dart:io';
 import 'package:drift/drift.dart';
 import 'package:firebase_auth/firebase_auth.dart' as fb;
 import 'package:parrokit/core/domain/collection_clip/data/constants/clip_storage_constants.dart';
+import 'package:parrokit/core/domain/collection_clip/data/utils/clip_cache_lookup.dart';
 import 'package:parrokit/core/domain/collection_clip/data/utils/clip_tagging.dart';
 import 'package:parrokit/data/local/app_database.dart'; // Import AppDatabase and Tag
 import 'package:parrokit/data/models/clip_item.dart';
@@ -81,18 +82,8 @@ class ShortsRepository {
       if (c.storageMode == ClipStorageConstants.storageModeLocal) {
         previewPath = c.sourceFilePath ?? c.filePath;
       } else if (currentAccountId != null) {
-        final cacheOwnerScope =
-            c.storageMode == ClipStorageConstants.storageModeGoogleDrive
-                ? ClipStorageConstants.ownerScopeCloudAccount
-                : ClipStorageConstants.ownerScopeAppAccount;
-        final cacheEntry = await (pdb.select(pdb.clipCacheEntries)
-              ..where((entry) =>
-                  entry.clipId.equals(c.id) &
-                  entry.provider.equals(c.storageMode) &
-                  entry.ownerScope.equals(cacheOwnerScope) &
-                  entry.ownerKey.equals(currentAccountId))
-              ..limit(1))
-            .getSingleOrNull();
+        final cacheEntry =
+            await clipCacheEntryForAccount(pdb, c, currentAccountId);
         if (cacheEntry != null) {
           previewPath = cacheEntry.filePath;
         } else {

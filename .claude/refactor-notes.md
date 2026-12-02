@@ -11551,3 +11551,40 @@ XP 하루치(`parrotXpDay`), 문장 활동 하루치(`sentenceDayKey`), 공유 �
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **3819** 통과(+5; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 336 — 받아 둔 클립 파일(캐시) 한 줄 찾기를 한 곳으로
+
+반복 335에서 같은 자(여덟 줄이 같은 덩어리)로 보고 남긴 조각이다. 실제로 재 보니 **두 곳이 아니라 세 곳**이었다 — 보관함
+Provider(`ClipProvider._buildClipItems`)와 쇼츠(`ShortsRepository`)가 손으로 적은 조회는, 원본 정보 datasource의
+`getClipCacheEntry`와 **같은 네 조건**(클립·제공자·주인 범위·주인 열쇠 + 한 줄)이다. 조건 하나만 빠져도 한 기기를 같이 쓰는 다른
+계정이 받아 둔 파일을 내 것으로 읽는다.
+
+## 고친 것(동작 같음, lib 넷)
+
+- 새 `utils/clip_cache_lookup.dart`
+  - `findClipCacheEntry(db, clipId:, provider:, ownerScope:, ownerKey:)` — 네 조건 조회 한 벌
+  - `clipCacheEntryForAccount(db, clip, accountId)` — Provider와 쇼츠가 같이 적던 앞부분까지(저장 방식 글자를 제공자로, Drive면
+    `cloud_account` 아니면 `app_account` 범위, 열쇠는 **앱 계정 id**)
+- datasource의 `getClipCacheEntry`는 첫째를, Provider와 쇼츠는 둘째를 부른다
+- 못 찾았을 때는 전과 같다(Provider는 원래 경로를 두고, 쇼츠는 빈 경로로 둔다) — 조회만 모았다
+
+**고치지 않은 것(이미 적힌 결함 후보)**: Provider·쇼츠 길은 Drive 클립도 앱 계정 id로 묻는데, Drive 캐시는 Google 계정 열쇠로
+적힌다(반복 214에서 '`_buildClipItems`가 목록 항목 만들기의 두 번째 벌'로 올려 둔 것, `clip_provider_library_test`에 '지금
+동작(결함 후보)'로 묶여 있다). 그 동작을 그대로 옮겼고, 새 함수의 설명과 테스트에 적어 뒀다.
+
+## 테스트
+
+새 `test/core/domain/clip_cache_lookup_test.dart`(7개): 넷이 다 맞으면 찾음 / 하나라도 다르면(다른 클립·제공자·범위·계정) 못
+찾음 / 같은 클립을 두 계정이 받아 뒀으면 묻는 계정 것 / 서버 클립은 `app_account` 범위 / Drive 클립은 `cloud_account` 범위(같은
+열쇠라도 범위가 다르면 아님) / **지금 동작**: Google 계정 열쇠로 적힌 Drive 캐시는 앱 계정 id로 못 찾음 / 세 곳이 이 조회를 쓰고
+캐시 표에서 '한 줄'을 고르는 조회는 이 파일뿐.
+
+## 일부러 망가뜨려 확인(`test/core/domain`·`test/core/state`·쇼츠, 9가지 다 깨짐)
+
+계정을 안 봄 / 주인 범위를 안 봄 / 제공자를 안 봄 / 클립을 안 봄 / Drive도 `app_account`로 봄 / 서버도 `cloud_account`로 봄 /
+쇼츠가 캐시를 안 찾음 / Provider가 캐시를 안 찾음 / datasource가 계정을 바꿔 물음. 뒤의 셋은 있던 테스트(쇼츠·보관함·파일 동기화)도
+함께 잡았다.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **3826** 통과(+7; 커밋 안 한 사용자 요청 작업의 테스트 포함).

@@ -21,6 +21,7 @@ import 'package:parrokit/data/local/app_database.dart';
 import 'package:parrokit/core/infrastructure/services/cloud/google_drive_storage_service.dart';
 import 'package:parrokit/core/infrastructure/services/cloud/user_file_storage.dart';
 import 'package:parrokit/core/domain/collection_clip/data/constants/clip_storage_constants.dart';
+import 'package:parrokit/core/domain/collection_clip/data/utils/clip_cache_lookup.dart';
 import 'cached_files_on_disk.dart';
 
 /// 주인 범위([ownerScope])와 키([ownerKey])가 지금 계정의 것인가(정리 잡 반복 195).
@@ -207,16 +208,13 @@ class ClipSourceRefDatasource {
     required String ownerScope,
     required String ownerKey,
   }) async {
-    return (db.select(db.clipCacheEntries)
-          ..where(
-            (c) =>
-                c.clipId.equals(clipId) &
-                c.provider.equals(provider) &
-                c.ownerScope.equals(ownerScope) &
-                c.ownerKey.equals(ownerKey),
-          )
-          ..limit(1))
-        .getSingleOrNull();
+    return findClipCacheEntry(
+      db,
+      clipId: clipId,
+      provider: provider,
+      ownerScope: ownerScope,
+      ownerKey: ownerKey,
+    );
   }
 
   Future<void> upsertClipSourceRef({

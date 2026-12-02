@@ -38,6 +38,7 @@ import 'package:parrokit/core/domain/collection_clip/data/datasources/clip_fires
 import 'package:parrokit/core/domain/collection_clip/data/datasources/clip_cloud_metadata_datasource.dart';
 import 'package:parrokit/core/domain/collection_clip/data/datasources/library_entity_remote_sync_datasource.dart';
 import 'package:parrokit/core/domain/collection_clip/data/datasources/library_entity_sync_coordinator.dart';
+import 'package:parrokit/core/domain/collection_clip/data/utils/clip_cache_lookup.dart';
 import 'package:parrokit/core/domain/collection_clip/data/utils/clip_tagging.dart';
 import 'package:parrokit/core/domain/collection_clip/data/repositories/clip_repository_impl.dart';
 import 'package:parrokit/core/domain/collection_clip/data/repositories/clip_migration_repository_impl.dart';
@@ -1107,20 +1108,8 @@ class ClipProvider extends ChangeNotifier with ClipTagMixin, ClipActionMixin {
       if (c.storageMode == ClipStorageConstants.storageModeLocal) {
         resolvedPath = c.sourceFilePath ?? c.filePath;
       } else if (currentAccountId != null) {
-        // gdrive 클립의 캐시 엔트리는 ownerScope='cloud_account'로 저장되므로
-        // storageMode에 맞춰 분기해야 한다. (server -> app_account)
-        final cacheOwnerScope =
-            c.storageMode == ClipStorageConstants.storageModeGoogleDrive
-                ? ClipStorageConstants.ownerScopeCloudAccount
-                : ClipStorageConstants.ownerScopeAppAccount;
-        final cacheEntry = await (db.select(db.clipCacheEntries)
-              ..where((entry) =>
-                  entry.clipId.equals(c.id) &
-                  entry.provider.equals(c.storageMode) &
-                  entry.ownerScope.equals(cacheOwnerScope) &
-                  entry.ownerKey.equals(currentAccountId))
-              ..limit(1))
-            .getSingleOrNull();
+        final cacheEntry =
+            await clipCacheEntryForAccount(db, c, currentAccountId);
         if (cacheEntry != null) {
           resolvedPath = cacheEntry.filePath;
         }
