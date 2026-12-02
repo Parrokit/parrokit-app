@@ -250,7 +250,7 @@ mixin EditFileMixin on ChangeNotifier {
       AppLogger.d('[Captioning][Waveform] PCM 추출 성공 out=$pcmOut');
 
       final bytes = await outFile.readAsBytes();
-      final data = _computeWaveformFromPcm(bytes);
+      final data = waveformFromPcm(bytes);
 
       if (requestId != _waveformRequestId) return;
 
@@ -279,36 +279,6 @@ mixin EditFileMixin on ChangeNotifier {
     }
   }
 
-  static List<double> _computeWaveformFromPcm(Uint8List bytes) {
-    final sampleCount = bytes.length ~/ 2;
-    if (sampleCount == 0) return [];
-
-    final byteData = ByteData.sublistView(bytes);
-    const int samplesPerPoint = 160;
-    final int pointCount = (sampleCount / samplesPerPoint).ceil();
-    final result = <double>[];
-
-    for (int i = 0; i < pointCount; i++) {
-      final start = i * samplesPerPoint;
-      if (start >= sampleCount) break;
-      final end = (start + samplesPerPoint).clamp(0, sampleCount);
-
-      double sumSq = 0;
-      for (int j = start; j < end; j++) {
-        final sample = byteData.getInt16(j * 2, Endian.little).toDouble();
-        sumSq += sample * sample;
-      }
-      final rms = (end > start) ? (sumSq / (end - start)) : 0.0;
-      result.add(rms);
-    }
-
-    if (result.isEmpty) return [];
-
-    final maxVal = result.reduce((a, b) => a > b ? a : b);
-    if (maxVal <= 0) return result.map((_) => 0.0).toList();
-    return result.map((v) => (v / maxVal).clamp(0.0, 1.0)).toList();
-  }
-
   Future<void> _cleanupTempPcm() async {
     final path = _tempPcmPath;
     if (path == null) return;
@@ -326,4 +296,41 @@ mixin EditFileMixin on ChangeNotifier {
       ExtractDurationUseCase(VideoMetaServiceImpl()),
     );
   }
+}
+
+/// 16비트 PCM(리틀 엔디언, 모노)을 화면 파형 값(0~1)으로 바꾼다.
+///
+/// 160샘플(8kHz에서 20ms)마다 제곱 평균 하나를 내고, 가장 큰 값으로 나눠 맞춘다.
+/// 소리가 전혀 없으면 모두 0. 마지막 홀수 바이트는 버린다.
+///
+/// 전에는 mixin 안의 private static이라 테스트로 부를 수 없었다(정리 잡 반복 235).
+/// 셈은 그대로다.
+List<double> waveformFromPcm(Uint8List bytes) {
+  final sampleCount = bytes.length ~/ 2;
+  if (sampleCount == 0) return [];
+
+  final byteData = ByteData.sublistView(bytes);
+  const int samplesPerPoint = 160;
+  final int pointCount = (sampleCount / samplesPerPoint).ceil();
+  final result = <double>[];
+
+  for (int i = 0; i < pointCount; i++) {
+    final start = i * samplesPerPoint;
+    if (start >= sampleCount) break;
+    final end = (start + samplesPerPoint).clamp(0, sampleCount);
+
+    double sumSq = 0;
+    for (int j = start; j < end; j++) {
+      final sample = byteData.getInt16(j * 2, Endian.little).toDouble();
+      sumSq += sample * sample;
+    }
+    final rms = (end > start) ? (sumSq / (end - start)) : 0.0;
+    result.add(rms);
+  }
+
+  if (result.isEmpty) return [];
+
+  final maxVal = result.reduce((a, b) => a > b ? a : b);
+  if (maxVal <= 0) return result.map((_) => 0.0).toList();
+  return result.map((v) => (v / maxVal).clamp(0.0, 1.0)).toList();
 }
