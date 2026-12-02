@@ -9558,3 +9558,35 @@ Provider `deleteClipById`의 `catch` 갈래는 저장소가 예외를 삼키므�
 ## 결과
 
 `lib/`는 그대로. `flutter analyze` 깨끗, `flutter test` **3486** 통과(+8; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 276 — 게시글 저장소: 한 글 읽기·쓰기·지우기·고치기 기록·쪽 나눠 읽기(테스트만)
+
+`community_repository_post.dart`(52줄 중 18줄 안 돎)는 Provider 테스트가 저장소를 가짜로 바꿔 Firestore 모양을 안 봤다. 틀리면 고친
+글에 '(수정됨)'이 안 붙거나 다음 쪽이 첫 쪽을 또 읽는다. 가짜 Firestore 위의 진짜 `CommunityRepository`로 새 테스트
+`test/features/community/board/data/community_post_repository_test.dart`(9개):
+
+- 한 글: 있으면 읽고, 없거나 못 읽으면 null
+- 쓰기: id가 비면 새 id, 있으면 그 id, 쓴 때를 적음 / 못 쓰면 '게시글 등록에 실패했습니다…'
+- 고치기: 받은 칸과 고친 때, 고친 때를 `editHistory`에 쌓음(두 번이면 둘, 마지막 = updatedAt) / 지우기는 문서를 지움 /
+  없는 글 고치기·못 지우기는 사람 말
+- 쪽: 고른 종류만 새 것부터 문서 id로, 닉네임은 사람 문서로 덮음 / 꽉 차면 더 있음, 마지막 문서가 커서 / 비면 커서 없음 /
+  못 읽으면 사람 말. **둘째 쪽 읽기는 못 묶었다** — fake_cloud_firestore가 내림차순 `startAfterDocument`에 빈 결과를 준다
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 늘 새 id | 깨짐 |
+| 없는 글 막기를 뺌 | **통과** — `doc.data()`가 null이라 캐스팅이 던지고 `catch`가 null을 준다(결과 같음) |
+| 고친 기록을 안 남김 | 깨짐 |
+| 고친 기록을 덮어씀 | 깨짐 |
+| 고친 때를 안 씀 | 깨짐 |
+| 옛 것부터 | 깨짐 |
+| 닉네임을 안 덮음 | 깨짐 |
+| 늘 더 있음 | 깨짐 |
+| 첫 문서를 커서로 | 깨짐 |
+| 종류를 안 거름 | 깨짐 |
+
+## 결과
+
+`lib/`는 그대로. `flutter analyze` 깨끗, `flutter test` **3495** 통과(+9; 커밋 안 한 사용자 요청 작업의 테스트 포함).
