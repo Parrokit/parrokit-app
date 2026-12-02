@@ -13,6 +13,8 @@
 // - 남의 기기 캐시는 안 쓴다
 //
 // 실행: flutter test test/core/infrastructure/user_repository_sign_in_test.dart
+import 'dart:io';
+
 import 'package:firebase_auth/firebase_auth.dart' as fb;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parrokit/core/infrastructure/repositories/user_repository.dart';
@@ -29,15 +31,18 @@ import 'package:shared_preferences/shared_preferences.dart';
 final _log = <String>[];
 
 class _User implements fb.User {
-  _User(this.uid, {this.email, this.displayName, this.emailVerified = false});
+  _User(this.uid,
+      {this.email, this.displayName, this.emailVerified = false, this.photo});
   @override
   final String uid;
   @override
   final String? email;
   @override
   final String? displayName;
+  // 반복 307: 소셜 꼬리가 사진을 넘기는지 보려고 받는다.
+  final String? photo;
   @override
-  String? get photoURL => null;
+  String? get photoURL => photo;
   @override
   bool emailVerified;
   @override
@@ -297,6 +302,22 @@ void main() {
         expect(user?.id, 'u1');
         expect(user?.parrots, 0, reason: '전 사람의 패롯이 새면 안 된다');
       });
+
+      // 네 경로의 꼬리를 _finishSocialSignIn 하나로 모았다(반복 307).
+      test('Auth의 이름·메일·사진을 서버 값보다 먼저 쓴다', () async {
+        final p = of();
+        auth.signedIn = _User('u1',
+            email: 'a@b.c', displayName: '앵무', photo: 'https://p/1.jpg');
+        server.loads.add(const AppUser(
+            id: 'u1',
+            email: 'old@b.c',
+            displayName: '옛 이름',
+            photoUrl: 'https://p/old.jpg'));
+        final user = await p.signIn(repo);
+        expect(user?.email, 'a@b.c');
+        expect(user?.displayName, '앵무');
+        expect(user?.photoUrl, 'https://p/1.jpg');
+      });
     });
   });
 
@@ -407,5 +428,19 @@ void main() {
       expect(user?.parrots, 8);
       expect(prefs.loadUser()?.parrots, 8);
     });
+  });
+
+  test('소셜 네 경로는 꼬리를 한 함수에 맡긴다(반복 307)', () {
+    final code = File(
+            'lib/core/infrastructure/repositories/user_repository.dart')
+        .readAsLinesSync()
+        .where((l) => !l.trimLeft().startsWith('//'))
+        .join('\n');
+    expect('return _finishSocialSignIn('.allMatches(code).length, 4);
+    // 기본값 둘을 켜는 합치기는 그 함수 한 곳뿐이다.
+    expect('createdAtDefaultsToNow: true'.allMatches(code).length, 1);
+    expect('emailDefaultsToEmpty: true'.allMatches(code).length, 1);
+    expect('_loadOrInitUserDocument('.allMatches(code).length, 2,
+        reason: '선언 하나와 꼬리 함수의 부름 하나');
   });
 }

@@ -10518,3 +10518,37 @@ provider의 처음 값은 옛 숫자로 남는다.
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **3610** 통과(+7; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 307 — 소셜 로그인 네 경로의 꼬리를 하나로
+
+반복 306에서 적은 후보. 반복 117에서 계정 문서 만들기(`_loadOrInitUserDocument`)를 모았는데, 그 뒤 **열두 줄**(문서 읽기/만들기
+→ 이 기기 캐시 → `mergeAppUser(…, createdAtDefaultsToNow: true, emailDefaultsToEmpty: true)` → 적기)이 구글·카카오·네이버·애플에
+여전히 글자까지 같게 있었다. 한 경로만 기본값을 빠뜨리면 그 제공자로 처음 들어온 사람만 만든 날이 비거나 메일이 null이 된다.
+
+## 고친 것(동작 같음)
+
+`Future<AppUser> _finishSocialSignIn({uid, displayName, email, photoUrl})`. 네 경로는 `return _finishSocialSignIn(uid: fbUser.uid,
+…)`. 순서(문서 → 캐시 읽기 → 합치기 → 적기)도 그대로다. 애플 경로에 있던 '전에는 Apple만 20·1000' 주석은 함수 설명으로 옮겼다.
+이 파일은 Firebase Auth를 import하지 않으므로 사람 대신 칸 넷을 받는다. 원래 포맷이 아니라 손으로.
+
+## 테스트
+
+- `user_repository_sign_in_test`: 네 경로마다 'Auth의 이름·메일·사진을 서버 값보다 먼저 쓴다'(+4). 가짜 사람(`_User`)이 사진을
+  늘 null로 돌려줘 사진 넘기기는 아무도 안 보고 있었다 — 사진을 받게 했다. 그리고 소스 가드 하나(+1): 꼬리 부름 넷, 기본값 둘을
+  켜는 합치기 한 곳, 공용 길 부름 하나
+- **옛 구조를 못 박은 가드 셋을 새 구조로 고쳤다**(같은 보장을 다시 적은 것): `app_user_merge_test`의 `mergeAppUser(` 7 → 4,
+  `social_signin_user_document_test`의 '넷 다 공용 길'(이제 꼬리가 공용 길을 부르고 네 경로는 꼬리를 부른다)과 '같은 이메일
+  기본값'(경로는 `email: fbUser.email,`, 꼬리가 `email ?? ''`)
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 꼬리가 사진을 안 넘김 | 깨짐(새 테스트) |
+| 만든 날 기본값 빠뜨림 | 깨짐 |
+| 문서 만들 때 메일 기본값이 다름 | 깨짐(동작·가드 둘 다) |
+| 캐시에 안 적음 | 깨짐 |
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **3615** 통과(+5; 커밋 안 한 사용자 요청 작업의 테스트 포함).

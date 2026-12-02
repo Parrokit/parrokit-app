@@ -97,7 +97,9 @@ void main() {
     final code =
         File('lib/core/infrastructure/repositories/user_repository.dart')
             .readAsStringSync();
-    expect('mergeAppUser('.allMatches(code).length, 7);
+    // 일곱이던 것이 넷이 됐다: 지금 사람, 이메일 로그인, 새로 읽기, 소셜 네
+    // 경로의 꼬리(_finishSocialSignIn, 정리 잡 반복 307).
+    expect('mergeAppUser('.allMatches(code).length, 4);
     // 예전처럼 직접 조립하는 자리가 남아 있으면 또 빠뜨리게 된다.
     expect(code.contains('unreadNotificationCount: unreadCount'), isFalse);
   });

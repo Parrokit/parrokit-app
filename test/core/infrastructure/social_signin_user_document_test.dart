@@ -42,10 +42,14 @@ void main() {
       'Future<AppUser?> signInWithApple()',
     ];
 
+    // 반복 307부터는 네 경로가 꼬리(_finishSocialSignIn)에 맡기고, 꼬리가
+    // 공용 길을 부른다.
     test('넷 다 공용 길을 쓴다', () {
+      final tail = body('Future<AppUser> _finishSocialSignIn(');
+      expect(tail, contains('_loadOrInitUserDocument('));
       for (final head in heads) {
         final region = body(head);
-        expect(region, contains('_loadOrInitUserDocument('), reason: head);
+        expect(region, contains('return _finishSocialSignIn('), reason: head);
         // 제 손으로 읽거나 만들면 안 된다.
         expect(region, isNot(contains('loadUserDocument(uid: fbUser.uid)')),
             reason: head);
@@ -56,8 +60,10 @@ void main() {
     // 이름이 없는 계정도 있다. 그때 빈 글을 넘기는 것이 지금 동작이다.
     test('넷 다 같은 이메일 기본값을 넘긴다', () {
       for (final head in heads) {
-        expect(body(head), contains("email: fbUser.email ?? ''"), reason: head);
+        expect(body(head), contains('email: fbUser.email,'), reason: head);
       }
+      expect(body('Future<AppUser> _finishSocialSignIn('),
+          contains("email: email ?? ''"));
     });
   });
 

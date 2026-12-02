@@ -203,27 +203,12 @@ class UserRepository {
       throw StateError('FirebaseAuth: user is null after signInWithGoogle');
     }
 
-    // 3) 서버 문서를 읽고, 없으면 만든다(네 소셜 경로가 같다. 반복 117).
-    final serverUser = await _loadOrInitUserDocument(
+    return _finishSocialSignIn(
       uid: fbUser.uid,
-      email: fbUser.email ?? '',
+      displayName: fbUser.displayName,
+      email: fbUser.email,
+      photoUrl: fbUser.photoURL,
     );
-
-    // 4) 로컬 캐시 조회
-    final existingLocal = _userPrefs.loadUser();
-    final user = mergeAppUser(
-      uid: fbUser.uid,
-      authDisplayName: fbUser.displayName,
-      authEmail: fbUser.email,
-      authPhotoUrl: fbUser.photoURL,
-      server: serverUser,
-      local: existingLocal,
-      createdAtDefaultsToNow: true,
-      emailDefaultsToEmpty: true,
-    );
-
-    await _userPrefs.saveUser(user);
-    return user;
   }
 
   /// Kakao 계정으로 로그인 (또는 회원가입)을 수행합니다.
@@ -243,27 +228,12 @@ class UserRepository {
       throw StateError('FirebaseAuth: user is null after signInWithKakao');
     }
 
-    // 3) 서버 문서를 읽고, 없으면 만든다(네 소셜 경로가 같다. 반복 117).
-    final serverUser = await _loadOrInitUserDocument(
+    return _finishSocialSignIn(
       uid: fbUser.uid,
-      email: fbUser.email ?? '',
+      displayName: fbUser.displayName,
+      email: fbUser.email,
+      photoUrl: fbUser.photoURL,
     );
-
-    // 4) 로컬 캐시 조회
-    final existingLocal = _userPrefs.loadUser();
-    final user = mergeAppUser(
-      uid: fbUser.uid,
-      authDisplayName: fbUser.displayName,
-      authEmail: fbUser.email,
-      authPhotoUrl: fbUser.photoURL,
-      server: serverUser,
-      local: existingLocal,
-      createdAtDefaultsToNow: true,
-      emailDefaultsToEmpty: true,
-    );
-
-    await _userPrefs.saveUser(user);
-    return user;
   }
 
   /// Naver 계정으로 로그인 (또는 회원가입)을 수행합니다.
@@ -280,27 +250,12 @@ class UserRepository {
       throw StateError('FirebaseAuth: user is null after signInWithNaver');
     }
 
-    // 2) 서버 문서를 읽고, 없으면 만든다(네 소셜 경로가 같다. 반복 117).
-    final serverUser = await _loadOrInitUserDocument(
+    return _finishSocialSignIn(
       uid: fbUser.uid,
-      email: fbUser.email ?? '',
+      displayName: fbUser.displayName,
+      email: fbUser.email,
+      photoUrl: fbUser.photoURL,
     );
-
-    // 3) 로컬 캐시 조회
-    final existingLocal = _userPrefs.loadUser();
-    final user = mergeAppUser(
-      uid: fbUser.uid,
-      authDisplayName: fbUser.displayName,
-      authEmail: fbUser.email,
-      authPhotoUrl: fbUser.photoURL,
-      server: serverUser,
-      local: existingLocal,
-      createdAtDefaultsToNow: true,
-      emailDefaultsToEmpty: true,
-    );
-
-    await _userPrefs.saveUser(user);
-    return user;
   }
 
   /// 비밀번호 재설정 이메일을 전송합니다.
@@ -614,20 +569,41 @@ class UserRepository {
       throw StateError('FirebaseAuth: user is null after signInWithApple');
     }
 
-    // 서버 문서를 읽고, 없으면 만든다(네 소셜 경로가 같다. 반복 117).
-    final serverUser = await _loadOrInitUserDocument(
+    return _finishSocialSignIn(
       uid: fbUser.uid,
-      email: fbUser.email ?? '',
+      displayName: fbUser.displayName,
+      email: fbUser.email,
+      photoUrl: fbUser.photoURL,
     );
+  }
 
+  /// 소셜 로그인 네 경로(구글·카카오·네이버·애플)의 꼬리. 서버 문서를 읽고
+  /// (없으면 만들고), 이 기기 캐시와 합쳐 적는다.
+  ///
+  /// 처음 들어온 사람은 문서가 비어 있을 수 있어 만든 날·메일의 기본값을
+  /// 켠다. 숫자는 다른 로그인 경로와 같이 0에서 시작한다 — 전에는 Apple만
+  /// 20·1000이라, 서버 문서는 0인데 첫 화면에 없는 패롯·크래커가 보였다.
+  ///
+  /// 반복 117에서 문서 만들기를 모은 뒤에도 네 경로가 이 열두 줄(읽기 →
+  /// 캐시 → 합치기 → 적기)을 글자까지 같게 따로 적고 있었다(정리 잡 반복
+  /// 307). 한 경로만 기본값을 빠뜨리면 그 제공자로 처음 들어온 사람만
+  /// 만든 날이 비거나 메일이 null이 된다.
+  Future<AppUser> _finishSocialSignIn({
+    required String uid,
+    required String? displayName,
+    required String? email,
+    required String? photoUrl,
+  }) async {
+    final serverUser = await _loadOrInitUserDocument(
+      uid: uid,
+      email: email ?? '',
+    );
     final existingLocal = _userPrefs.loadUser();
-    // 다른 로그인 경로와 같이 0에서 시작한다. 전에는 Apple만 20·1000이라,
-    // 서버 문서는 0인데 첫 화면에 없는 패롯·크래커가 보였다.
     final user = mergeAppUser(
-      uid: fbUser.uid,
-      authDisplayName: fbUser.displayName,
-      authEmail: fbUser.email,
-      authPhotoUrl: fbUser.photoURL,
+      uid: uid,
+      authDisplayName: displayName,
+      authEmail: email,
+      authPhotoUrl: photoUrl,
       server: serverUser,
       local: existingLocal,
       createdAtDefaultsToNow: true,
