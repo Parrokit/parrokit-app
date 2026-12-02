@@ -509,6 +509,9 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
   '옛 이름 찾기'는 앱 폴더에 `app.db`가 없을 때만 돈다. 켜져 있는 앱에는 늘 있으므로 그런 zip은 미디어만 들어오고 '다 됐다'로
   끝난다. 옛 백업은 `app.db`를 목록에 같이 담았다고 적혀 있어 실제로 그런 zip이 있는지는 모른다. `backup_restore_test`에
   지금 동작으로 묶었다. 고치면 동작이 바뀌어 사용자 몫
+- [ ] **소리 모드로 넘기다 파일 경로를 못 찾으면 화면이 소리 모드로 남는다**(반복 331, 결함 후보, 작음) —
+  `AudioModeMixin.enterAudioOnlyMode`가 `isBackground = true`로 바꾸고 영상을 멈춘 뒤 `if (src.isEmpty) return;`으로 돌아온다.
+  예외로 실패하면 되돌리는데 이 갈래만 안 되돌린다. `audio_mode_mixin_test`에 지금 동작으로 묶었다. 고치면 동작이 바뀌어 사용자 몫
 - [ ] **음성 재생기의 'm:ss'도 손으로 짓는다**(반복 326에서 봤다) — `tts_audio_player_widget.dart`의 `_formatDuration`이
   `clipClock`과 같은 글을 만든다(1시간 미만). 다만 콘텐츠 제작 쪽이 보관함 플레이어 폴더의 `clip_time_format.dart`를
   끌어와야 해서 그대로 뒀다 — 묶으려면 그 파일을 `core/shared/utils`로 옮기는 일이 먼저다(파일 옮기기는 이 루프가 안 한다)
@@ -633,8 +636,8 @@ mv coverage/lcov.info <scratchpad>/lcov.info && rmdir coverage
 107/124·`ad_service` 81/114·`firebase_messaging_service` 75/85·`audio_bg` 74/74)과 쓰는 곳 없는 것(`RewardLedger` 45줄)이다. 로직 쪽:
 `clip_player_view_model`(54/220)·`audio_mode_mixin`(50/50)·`backup_service`(30/269 → 반복 329에서 되돌리기 문턱 갈래 묶음)·
 `clip_provider`(28/505)·`clip_migration_repository_impl`(28/329)·`playback_control_mixin`(27/97)·`edit_file_mixin`(26/132)·
-`ui_control_mixin`(16/18 → 반복 330에서 묶음). `audio_mode_mixin`과 `playback_control_mixin`의 남은 줄은 `BgAudio.instance`를 곧바로
-불러 lib를 안 고치고는 못 묶는다(핸들러를 받게 하면 된다 — 동작은 안 바뀌지만 lib 고침이라 따로 한 조각).
+`ui_control_mixin`(16/18 → 반복 330에서 묶음). `audio_mode_mixin`(50/50)과 `playback_control_mixin`의 남은 27줄은 반복 331에서
+핸들러를 받게 고치고(`bgAudioHandlerOf`) 묶었다.
 돈·데이터 쪽 위: `clip_provider`(43/523), `google_drive_storage_service`(26/378),
 `clip_migration_repository_impl`(2/335), `user_provider`(0/209), `user_repository`(0/197 →
 반복 192에서 돈 길 셋 묶음), `backup_service`(77/269), `clip_source_ref_datasource`(17/160),

@@ -49,14 +49,20 @@ class ClipPlayerViewModel extends ChangeNotifier
     this.initialIndex = 0,
     ClipPlayerEngine? engine,
     this.engineAlreadyLoaded = false,
+    BgAudioHandlerOf? audioHandler,
   })  : engine = engine ?? VideoPlayerEngine(),
-        _ownsEngine = engine == null {
+        _ownsEngine = engine == null,
+        bgAudioHandlerOf = audioHandler ?? BgAudio.instance.ensureAudioHandler {
     _init();
   }
 
   /// 영상을 다루는 창구. 지금은 video_player, 나중에 네이티브 플레이어(5차).
   @override
   final ClipPlayerEngine engine;
+
+  /// 백그라운드 소리 핸들러를 얻는 길. 테스트는 가짜를 넘긴다.
+  @override
+  final BgAudioHandlerOf bgAudioHandlerOf;
 
   /// 창구를 우리가 만들었는지. 밖에서 받은 것이면 닫지 않는다 — 화면을
   /// 나가도 계속 돌아야 하기 때문이다(5차 4단계).
@@ -483,7 +489,7 @@ class ClipPlayerViewModel extends ChangeNotifier
     _disposed = true;
     final handedOff = _handOffToBackground();
     if (_isBackground && !handedOff) {
-      BgAudio.instance.ensureAudioHandler().then((h) async {
+      bgAudioHandlerOf().then((h) async {
         try {
           await h.stop();
         } catch (_) {}

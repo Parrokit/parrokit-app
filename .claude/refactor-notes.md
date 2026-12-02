@@ -11342,3 +11342,51 @@ XP 하루치(`parrotXpDay`), 문장 활동 하루치(`sentenceDayKey`), 공유 �
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **3747** 통과(+10; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 331 — 플레이어가 백그라운드 소리 핸들러를 받아 쓴다
+
+반복 330에서 남긴 조각이다. 클립 플레이어의 두 mixin(`playback_control_mixin`·`audio_mode_mixin`)이
+`BgAudio.instance.ensureAudioHandler()`를 **곧바로** 불렀다(각 두 번). 그것은 audio_service·just_audio 플랫폼이 있어야 서므로
+백그라운드 재생·멈춤, 시크, 소리 전용 모드로 넘기기·돌아오기가 테스트에서 한 줄도 돌지 않았다(77줄).
+`BackgroundPlaybackProvider`는 이미 `handler ?? BgAudio.instance.ensureAudioHandler` 꼴로 받는다 — 같은 꼴로 맞췄다.
+
+## 고친 것(동작 같음, lib 넷)
+
+- `audio_bg.dart`: `typedef BgAudioHandlerOf = Future<AudioHandler> Function();`
+- 두 mixin: `BgAudioHandlerOf get bgAudioHandlerOf;`(메인 클래스가 정한다)를 받아 `await bgAudioHandlerOf()`로 부른다
+- `clip_player_view_model.dart`: 생성자 `audioHandler`(안 주면 전처럼 `BgAudio.instance.ensureAudioHandler`). `dispose`의
+  소리 멈추기도 같은 길로 부른다. 화면(`clip_player_screen`)은 아무것도 안 넘기므로 실제 앱은 전과 같은 핸들러를 쓴다
+- mixin은 타입 이름 없이 typedef만 쓰므로 `package:audio_service`를 가져오지 않는다(`audio_focus_guard_test`의 '소리 꾸러미를
+  가져다 쓰는 파일' 목록에 새로 걸리지 않는다)
+넷 다 원래 `dart format` 그대로다.
+
+## 테스트(+22)
+
+- `playback_control_mixin_test.dart`(+8): 백그라운드에서 멈춰 있으면 틀고 영상 창구는 안 건드림 / 틀고 있으면 멈춤 / 초기화
+  전·구간 없음이면 핸들러를 찾지도 않음 / 시크 — 구간 모드에서 다른 구간을 짚으면 그 구간으로, 사이·밖은 지금 구간 안으로 당김,
+  전체 모드는 길이 안으로만 당기고 구간 그대로, **지금 동작**: 소리 핸들러도 같은 자리로 맞춤 / 두 mixin이 싱글톤을 안 부르고
+  뷰모델 한 곳에서만 정함
+- 새 `audio_mode_mixin_test.dart`(14): 넘기기 — 영상을 멈추고 같은 파일·속도·구간·반복·제목·표지를 넘기고 보던 자리에 세움,
+  전체 모드는 구간을 안 넘김, 바로 틀기, 빈 제목은 '클립', 막는 조건 셋, 못 읽으면 영상 모드로 되돌림 / 돌아오기 — 소리를 멈추고
+  듣던 자리에 세우고 속도를 맞춤, 구간 밖·끝까지 들은 자리는 처음으로, 영상이 준비 안 됐으면 소리만 멈춤, 못 멈추면 소리 모드로
+  되돌림 / 바꾸기 단추
+
+## 재면서 본 것(사용자 몫, 고치지 않았다)
+
+- **파일 경로를 못 찾으면 화면이 소리 모드로 남는다.** `enterAudioOnlyMode`가 `mutableIsBackground = true`로 바꾸고 영상을
+  멈춘 뒤 `if (src.isEmpty) return;`으로 그냥 돌아온다. 되돌리지도 다시 알리지도 않아, 소리도 영상도 안 나오는데 화면은 소리
+  모드다(예외로 실패했을 때는 되돌린다). '지금 동작'으로 묶었다
+- 돌아올 때 `bgPlaying = false`를 적은 뒤에는 화면에 알리지 않는다(누르자마자 한 번만 알린다). 지금 동작으로 묶었다
+
+## 일부러 망가뜨려 확인(19가지, 다 깨짐)
+
+재생 제어 7: 틀기·멈춤 뒤바뀜 / 초기화 전에도 핸들러를 찾음 / 시크가 다른 구간으로 안 옮김 / 구간 모드 시크가 안 당김 / 전체
+모드 시크가 안 당김 / 시크가 소리 핸들러를 안 맞춤 / mixin이 다시 싱글톤을 부름.
+소리 모드 11: 넘길 때 영상을 안 멈춤 / 전체 모드에서도 구간을 넘김 / 보던 자리에 안 세움 / 바로 틀기인데 틀었다고 안 적음 /
+넘기다 실패해도 소리 모드로 남음 / 속도를 안 넘김 / 빈 제목을 그대로 넘김 / 돌아올 때 소리를 안 멈춤 / 듣던 자리를 그대로 씀 /
+속도를 안 맞춤 / 못 멈췄는데 영상 모드로 감.
+뷰모델 1: 받은 핸들러를 안 씀.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **3769** 통과(+22; 커밋 안 한 사용자 요청 작업의 테스트 포함).

@@ -3,13 +3,18 @@
 // `playback_control_mixin.dart`는 테스트에서 한 줄도 돌지 않았다. 깨지면 구간
 // 모드에서 엉뚱한 자리부터 틀거나 반복이 안 꺼지는데, 영상은 그대로 나와 조용하다.
 //
-// 가짜 창구로 부른 것만 적어 본다. 백그라운드 소리(`BgAudio`)를 부르는 길 —
-// 백그라운드에서 재생·멈춤, 시크 끝의 소리 핸들러 맞추기 — 은 audio_service가
-// 있어야 해서 이 파일에서 다루지 않는다(시크는 준비 안 됨 막기만 본다).
+// 가짜 창구로 부른 것만 적어 본다. 백그라운드 소리 핸들러를 부르는 길 —
+// 백그라운드에서 재생·멈춤, 시크 끝의 소리 핸들러 맞추기 — 은 처음에는
+// audio_service가 있어야 해서 못 다뤘다. 반복 331에서 핸들러를 받게 고쳐
+// (`bgAudioHandlerOf`) 가짜 핸들러로 돌린다.
 //
 // 실행: flutter test test/features/player/playback_control_mixin_test.dart
+import 'dart:io';
+
+import 'package:audio_service/audio_service.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:parrokit/core/shared/utils/audio_bg.dart';
 import 'package:parrokit/data/local/app_database.dart';
 import 'package:parrokit/features/collection/clip/player/domain/player_state.dart';
 import 'package:parrokit/features/collection/clip/player/presentation/engine/clip_player_engine.dart';
@@ -72,6 +77,19 @@ class _Engine extends ChangeNotifier implements ClipPlayerEngine {
   Future<void> dispose() async => super.dispose();
 }
 
+/// 소리를 내지 않고 부른 것만 적는 가짜 핸들러.
+class _Handler extends BaseAudioHandler {
+  final calls = <String>[];
+
+  @override
+  Future<void> play() async => calls.add('play');
+  @override
+  Future<void> pause() async => calls.add('pause');
+  @override
+  Future<void> seek(Duration position) async =>
+      calls.add('seek ${position.inMilliseconds}');
+}
+
 Segment _seg(int i, int start, int end) => Segment(
     id: i,
     clipId: 1,
@@ -86,6 +104,15 @@ class _Host extends ChangeNotifier with PlaybackControlMixin {
 
   @override
   final _Engine engine;
+  final handler = _Handler();
+
+  /// 핸들러를 달라고 한 횟수.
+  int handlerAsked = 0;
+  @override
+  BgAudioHandlerOf get bgAudioHandlerOf => () async {
+        handlerAsked++;
+        return handler;
+      };
   @override
   List<Segment> segments = [_seg(0, 1000, 2000), _seg(1, 3000, 4000)];
   @override
@@ -240,6 +267,104 @@ void main() {
     engine.ready = false;
     await host.seekTo(const Duration(seconds: 1));
     expect(engine.calls, isEmpty);
+  });
+
+  // 반복 331: 소리 전용 모드(화면 대신 백그라운드 소리 핸들러가 튼다).
+  group('백그라운드에서 재생·멈춤', () {
+    setUp(() => host.isBackground = true);
+
+    test('멈춰 있으면 틀고, 영상 창구는 건드리지 않는다', () async {
+      await host.playPause();
+      expect(host.bgPlaying, isTrue);
+      expect(host.handler.calls, ['play']);
+      expect(engine.calls, isEmpty);
+      expect(host.notified, 1);
+    });
+
+    test('틀고 있으면 멈춘다', () async {
+      host.bgPlaying = true;
+      await host.playPause();
+      expect(host.bgPlaying, isFalse);
+      expect(host.handler.calls, ['pause']);
+      expect(host.notified, 1);
+    });
+
+    test('초기화 전이거나 구간이 없으면 핸들러를 찾지도 않는다', () async {
+      host.isInitialized = false;
+      await host.playPause();
+      host
+        ..isInitialized = true
+        ..segments = [];
+      await host.playPause();
+      expect(host.handlerAsked, 0);
+      expect(host.bgPlaying, isFalse);
+      expect(host.notified, 0);
+    });
+  });
+
+  group('시크', () {
+    test('구간 모드: 다른 구간 안을 짚으면 그 구간으로 옮기고 그 자리로 간다', () async {
+      await host.seekTo(const Duration(milliseconds: 3500));
+      expect(host.segIndex, 1);
+      expect(engine.calls, ['seek 3500']);
+      expect(host.notified, 1);
+    });
+
+    // 구간 사이(2000~3000)는 어느 구간도 아니다. 지금 구간에 머물고, 자리는
+    // 지금 구간 안으로 당긴다.
+    test('구간 모드: 구간 사이나 밖을 짚으면 지금 구간 끝·처음으로 당긴다', () async {
+      await host.seekTo(const Duration(milliseconds: 2500));
+      expect(host.segIndex, 0);
+      expect(engine.calls.last, 'seek 2000');
+
+      await host.seekTo(const Duration(milliseconds: 200));
+      expect(host.segIndex, 0);
+      expect(engine.calls.last, 'seek 1000');
+    });
+
+    test('전체 모드: 영상 길이 안으로만 당기고 구간은 그대로다', () async {
+      host.scope = PlayScope.full;
+      await host.seekTo(const Duration(milliseconds: 3500));
+      expect(host.segIndex, 0, reason: '전체 모드에서는 구간을 따라 옮기지 않는다');
+      expect(engine.calls.last, 'seek 3500');
+
+      await host.seekTo(const Duration(seconds: 12));
+      expect(engine.calls.last, 'seek 10000');
+
+      await host.seekTo(const Duration(seconds: -1));
+      expect(engine.calls.last, 'seek 0');
+    });
+
+    // 지금 동작: 화면으로 보고 있을 때도 소리 핸들러의 자리를 같이 맞춘다.
+    test('지금 동작: 소리 핸들러도 같은 자리로 맞춘다', () async {
+      await host.seekTo(const Duration(milliseconds: 2500));
+      expect(host.handler.calls, ['seek 2000']);
+      expect(host.handlerAsked, 1);
+    });
+  });
+
+  // 플레이어 mixin이 싱글톤을 곧바로 부르면 위 테스트들이 audio_service 없이
+  // 설 수 없다. 정하는 곳은 뷰모델 하나다.
+  test('백그라운드 소리 핸들러는 뷰모델 한 곳에서만 정한다', () {
+    String code(String name) =>
+        File('lib/features/collection/clip/player/presentation/$name')
+            .readAsLinesSync()
+            .where((line) => !line.trimLeft().startsWith('//'))
+            .join('\n');
+    for (final mixin in [
+      'view_model/playback_control_mixin.dart',
+      'view_model/audio_mode_mixin.dart',
+    ]) {
+      expect(code(mixin), isNot(contains('BgAudio.instance')), reason: mixin);
+      expect('await bgAudioHandlerOf()'.allMatches(code(mixin)).length, 2,
+          reason: mixin);
+    }
+    final viewModel = code('clip_player_view_model.dart');
+    expect('BgAudio.instance'.allMatches(viewModel).length, 1);
+    expect(
+        viewModel.replaceAll(RegExp(r'\s+'), ' '),
+        contains('bgAudioHandlerOf = audioHandler ?? '
+            'BgAudio.instance.ensureAudioHandler'));
   });
 
   group('모드', () {

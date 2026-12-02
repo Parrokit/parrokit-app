@@ -4,6 +4,13 @@ import 'dart:async';
 import 'package:audio_service/audio_service.dart';
 import 'package:just_audio/just_audio.dart';
 
+/// 백그라운드 소리 핸들러를 얻는 길(정리 잡 반복 331).
+///
+/// 클립 플레이어는 [BgAudio]를 곧바로 부르지 않고 이것을 받아 쓴다. 그래서
+/// 테스트는 audio_service 없이 가짜 핸들러를 넘겨 백그라운드 재생·멈춤과
+/// 시크를 돌려 볼 수 있다.
+typedef BgAudioHandlerOf = Future<AudioHandler> Function();
+
 /// 백그라운드 오디오를 위한 싱글톤 래퍼
 class BgAudio {
   BgAudio._();

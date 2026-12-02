@@ -22,6 +22,9 @@ mixin PlaybackControlMixin on ChangeNotifier {
 
   ClipPlayerEngine get engine;
 
+  /// 백그라운드 소리 핸들러를 얻는 길(메인 클래스가 정한다).
+  BgAudioHandlerOf get bgAudioHandlerOf;
+
   /// 지금 구간과 반복을 플레이어에 알린다(메인 클래스에서 구현).
   Future<void> syncPlaybackRange();
   List<Segment> get segments;
@@ -80,7 +83,7 @@ mixin PlaybackControlMixin on ChangeNotifier {
     if (!isInitialized || segments.isEmpty) return;
     if (!isBackground) return;
 
-    final h = await BgAudio.instance.ensureAudioHandler();
+    final h = await bgAudioHandlerOf();
 
     if (bgPlaying) {
       mutableBgPlaying = false;
@@ -153,7 +156,7 @@ mixin PlaybackControlMixin on ChangeNotifier {
     await engine.seekTo(finalTarget);
     notifyListeners();
 
-    final h = await BgAudio.instance.ensureAudioHandler();
+    final h = await bgAudioHandlerOf();
     await h.seek(finalTarget);
   }
 

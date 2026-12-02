@@ -22,6 +22,9 @@ mixin AudioModeMixin on ChangeNotifier {
   // ─────────────────────────────────────────────────────────────────
 
   ClipPlayerEngine get engine;
+
+  /// 백그라운드 소리 핸들러를 얻는 길(메인 클래스가 정한다).
+  BgAudioHandlerOf get bgAudioHandlerOf;
   Clip? get clip;
   Segment get currentSegment;
   bool get isBackground;
@@ -79,7 +82,7 @@ mixin AudioModeMixin on ChangeNotifier {
 
       final artUri = await resolvedThumbUri();
 
-      final h = await BgAudio.instance.ensureAudioHandler();
+      final h = await bgAudioHandlerOf();
       await (h as dynamic).loadSourceLocal(
         absolutePath: src,
         speed: playbackRate,
@@ -113,7 +116,7 @@ mixin AudioModeMixin on ChangeNotifier {
     notifyListeners();
 
     try {
-      final h = await BgAudio.instance.ensureAudioHandler();
+      final h = await bgAudioHandlerOf();
       Duration bgPos;
       try {
         bgPos = (h as dynamic).position as Duration? ?? Duration.zero;
