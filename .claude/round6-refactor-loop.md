@@ -499,10 +499,9 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
   `_submitComment`/`_submitReply`가 '다듬기 → 비면 돌아서기 → 로그인 가드 → 입력 비우기·포커스 빼기 → addComment(이름 없으면
   '알 수 없음') → 되면 아래로, 안 되면 글 돌려주기'를 각자 적는다. 질문만 '답글 중이었나'를 안 잡고, `mounted` 검사도 셋이
   조금씩 다르다 — 묶으면 그 차이가 사라지므로 **동작 변경**. 로그인 가드만 반복 311에서 모았다
-- [ ] **클립 주소의 `clipId` 키를 손으로 붙이는 자리가 넷 남았다**(반복 315~317, 다음 조각) — 재생·고치기 주소는
-  `AppRoutes.clipsPlayPathOf`·`clipsEditPathOf`로 열었다. 남은 것: 이름 붙인 이동(`pushNamed(AppRoutes.clipsPlay,
-  queryParameters: {'clipId': …})`) `random_subtitle_section`·`shorts_screen`·`clip_discover_screen` 둘. 키만
-  `AppRoutes.clipIdQuery`로 바꾸면 된다. `collection_shell_screen`은 사용자 파일이라 손대지 않는다
+- [x] ~~클립 주소의 `clipId` 키를 손으로 붙이는 자리~~ → 다 옮겼다(반복 315~318). 재생·고치기 주소는
+  `AppRoutes.clipsPlayPathOf`·`clipsEditPathOf`, 이름 붙인 이동은 `AppRoutes.clipIdQuery`. **남은 하나는
+  `collection_shell_screen.dart`(사용자 파일)** — 사용자가 그 작업을 커밋한 뒤 옮긴다
 - [ ] **폴더 화면의 '새 클립' 주소가 콜렉션 이름을 인코딩하지 않는다**(반복 317, 결함 후보) —
   `library_folder_section.dart`의 `…/${AppRoutes.clipsCreatePath}?collectionName=$colName`. 보관함 홈과 고치기 주소는
   `Uri.encodeComponent`를 거친다. 이름에 `&`·`#`·`+`가 있으면 만들기 화면이 다른 이름(또는 잘린 이름)을 받는다.

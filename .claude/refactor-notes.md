@@ -10886,3 +10886,28 @@ provider의 처음 값은 옛 숫자로 남는다.
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **3654** 통과(+3; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 318 — 이름 붙인 이동 넷의 `clipId` 키를 상수로
+
+반복 315의 마지막 조각. 랜덤 자막(대시보드)·쇼츠·클립 둘러보기 둘이 `pushNamed(AppRoutes.clipsPlay, queryParameters:
+{'clipId': …})`로 키를 손으로 적고 있었다. `{AppRoutes.clipIdQuery: …}`로 바꿨다(같은 값). 랜덤 자막·쇼츠는 원래 `dart format`
+그대로라 그 줄만 포매터대로 세 줄로 폈다.
+
+이제 `lib/`에서 `clipId` 키를 손으로 붙이는 자리는 **`collection_shell_screen.dart` 하나**다 — 사용자 파일이라 손대지 않았다.
+
+## 테스트(`clip_route_query_test.dart`)
+
+- '남은 자리' 표가 사용자 파일 하나만 남았다
+- 새로 1개: 넷이 `pushNamed(AppRoutes.clipsPlay, queryParameters: {AppRoutes.clipIdQuery: …})` 꼴(재생 길과 키를 함께 본다)
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 쇼츠가 키를 손으로 다시 | 깨짐 |
+| 둘러보기가 고치기 길로 | 깨짐 |
+| 둘러보기 키가 'id' | 깨짐 |
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **3655** 통과(+1; 커밋 안 한 사용자 요청 작업의 테스트 포함).

@@ -162,7 +162,7 @@ class _ClipDiscoverScreenState extends State<ClipDiscoverScreen> {
                 items: ui.recent6,
                 onTapItem: (clipId) => context.pushNamed(
                   AppRoutes.clipsPlay,
-                  queryParameters: {'clipId': clipId.toString()},
+                  queryParameters: {AppRoutes.clipIdQuery: clipId.toString()},
                 ),
                 onTapMore: () => context.push(AppRoutes.recentsPath),
                 onTapLibrary: () {
@@ -201,7 +201,7 @@ class _ClipDiscoverScreenState extends State<ClipDiscoverScreen> {
       final (clipId, thumbnail, clipTitle, titleName) = hero;
       context.pushNamed(
         AppRoutes.clipsPlay,
-        queryParameters: {'clipId': clipId.toString()},
+        queryParameters: {AppRoutes.clipIdQuery: clipId.toString()},
       );
     } else {
       CollectionShellScreen.openTab(CollectionShellScreen.clipTab);

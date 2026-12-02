@@ -275,7 +275,9 @@ class _ShortsScreenScreenState extends State<ShortsScreen> {
 
                     context.pushNamed(
                       AppRoutes.clipsPlay,
-                      queryParameters: {'clipId': clipId.toString()},
+                      queryParameters: {
+                        AppRoutes.clipIdQuery: clipId.toString()
+                      },
                     ).then((_) {
                       // 플레이어를 보는 사이 쇼츠 탭을 떠났으면 해제된
                       // notifier에 쓰게 된다(5차, 같은 종류 여러 번 고침).

@@ -120,7 +120,9 @@ class RandomSubtitleSection extends StatelessWidget {
                     tertiaryColor: cs.tertiary,
                     onTap: () => context.pushNamed(
                       AppRoutes.clipsPlay,
-                      queryParameters: {'clipId': seg.clipId.toString()},
+                      queryParameters: {
+                        AppRoutes.clipIdQuery: seg.clipId.toString()
+                      },
                     ),
                   ),
                 );

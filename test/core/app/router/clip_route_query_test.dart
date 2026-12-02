@@ -82,6 +82,32 @@ void main() {
     });
   });
 
+  test('이름 붙인 이동 넷은 키 상수를 쓴다(반복 318)', () {
+    for (final (path, n) in [
+      (
+        'lib/features/home/dashboard/presentation/sections/random_subtitle_section.dart',
+        1
+      ),
+      ('lib/features/collection/clip/shorts/presentation/shorts_screen.dart', 1),
+      (
+        'lib/features/collection/library/presentation/clip_discover_screen.dart',
+        2
+      ),
+    ]) {
+      final code =
+          File(path).readAsStringSync().replaceAll(RegExp(r'\s+'), ' ');
+      expect(
+          'pushNamed( AppRoutes.clipsPlay, queryParameters: { AppRoutes.clipIdQuery:'
+                  .allMatches(code)
+                  .length +
+              'pushNamed( AppRoutes.clipsPlay, queryParameters: {AppRoutes.clipIdQuery:'
+                  .allMatches(code)
+                  .length,
+          n,
+          reason: path);
+    }
+  });
+
   test('라우터는 키를 손으로 적지 않는다', () {
     final code =
         File('lib/core/app/router/app_router.dart').readAsStringSync();
@@ -104,12 +130,8 @@ void main() {
       final n = pattern.allMatches(file.readAsStringSync()).length;
       if (n > 0) left[file.path] = n;
     }
+    // 반복 318에서 이름 붙인 이동 넷까지 옮겨, 남은 것은 사용자 파일 하나다.
     expect(left, {
-      'lib/features/home/dashboard/presentation/sections/random_subtitle_section.dart':
-          1,
-      'lib/features/collection/clip/shorts/presentation/shorts_screen.dart': 1,
-      'lib/features/collection/library/presentation/clip_discover_screen.dart':
-          2,
       // 사용자의 커밋 안 된 작업이 있는 파일이라 이 루프가 건드리지 않는다.
       'lib/features/collection/shell/presentation/collection_shell_screen.dart':
           1,
