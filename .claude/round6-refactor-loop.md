@@ -638,6 +638,8 @@ mv coverage/lcov.info <scratchpad>/lcov.info && rmdir coverage
 `clip_provider`(28/505)·`clip_migration_repository_impl`(28/329)·`playback_control_mixin`(27/97)·`edit_file_mixin`(26/132)·
 `ui_control_mixin`(16/18 → 반복 330에서 묶음). `audio_mode_mixin`(50/50)과 `playback_control_mixin`의 남은 27줄은 반복 331에서
 핸들러를 받게 고치고(`bgAudioHandlerOf`) 묶었다.
+`clip_player_view_model`(54/220)의 앱 내림·돌아옴과 나갈 때 넘기기는 반복 332에서 묶었다. 남은 것은 경로·표지 풀기
+(`path_provider`)다.
 돈·데이터 쪽 위: `clip_provider`(43/523), `google_drive_storage_service`(26/378),
 `clip_migration_repository_impl`(2/335), `user_provider`(0/209), `user_repository`(0/197 →
 반복 192에서 돈 길 셋 묶음), `backup_service`(77/269), `clip_source_ref_datasource`(17/160),
