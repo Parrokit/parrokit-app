@@ -6360,3 +6360,40 @@ return;`이었다 — 같은 일). 두 주석의 결함 번호(5차 506·513)는
 ## 결과
 
 고친 것 없음. 문서만. `flutter analyze`·`flutter test`는 반복 185 그대로(2618).
+
+---
+
+# 반복 188 — 쓰는 곳 없는 코드를 다시 쟀다(보고만, 지우지 않았다)
+
+## 왜
+
+반복 186·187이 빈손이었다. 거리 3번(쓰는 곳 없는 코드)을 마지막으로 잰 것은 오래
+전(이 파일 맨 위 '4. 죽은 코드 후보')이고, 그 뒤 184~185에서 코드가 옮겨졌다.
+
+## 잰 방법
+
+맨 위 '보탠 방법 나'와 같은 꼴: `lib/`의 최상위 선언·클래스·열거형·확장 이름 중
+`lib/`·`test/` 전체에서 **한 번(선언)만** 나오는 것. 스무 개가 걸렸다.
+
+- 이미 적힌 것 넷(`assistCreditBoughtMessage`·`exampleCreditBoughtMessage`·
+  `getLanguageByMlKitCode`·`makeSentenceLabel`) — 지난 보고 그대로
+- **오탐 열셋**: 확장(`AppTextsContext`·`CommunityProvider…` 다섯·`AsrEngineLabel`·
+  `_FirstOrNull` 등 — 이름을 안 불러도 쓰인다), drift 함수 부르기(`leftOuterJoin`),
+  옛 마이그레이션 SQL의 칸 이름(`owner_key`·`owner_scope`)
+
+## 새 후보 셋(grep으로 교차검증 — `lib`·`test`에 선언 한 줄뿐)
+
+| 이름 | 자리 | 마지막으로 바뀐 커밋 |
+| --- | --- | --- |
+| `enum PlayMode { video, audioOnly }` | `lib/features/collection/clip/player/domain/player_state.dart:18` | `22bee20f` 2025-12-26 |
+| `enum EditStep { file, collection, titles, tags, segments }` | `lib/features/content-studio/captioning/presentation/models/edit_state.dart:33` | `edc4e1ea` 2026-06-10 |
+| `initFileDeps()`(믹스인 초기화 도우미) | `lib/features/content-studio/captioning/presentation/providers/mixins/edit_file_mixin.dart:321` | `138cbd2e` 2025-12-26 |
+
+셋 다 **부르는 곳·쓰는 곳이 없다.** 지우면 영향 범위는 그 선언뿐이다(다른 곳에서 이름을
+안 부른다). `initFileDeps`는 지우면 그 안에서만 쓰는 `import`가 남는지 `analyze`로 봐야 한다.
+
+**지우지 않았다**(`dead-code-cleanup` 스킬 규칙, 승인 필요). '남은 결정'에 올린다.
+
+## 결과
+
+고친 것 없음. 문서만. `flutter analyze`·`flutter test`는 반복 185 그대로(2618).
