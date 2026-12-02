@@ -362,7 +362,7 @@ class _ChatBotSheetState extends State<_ChatBotSheet> {
                               ),
                               const SizedBox(width: 4),
                               Text(
-                                provider.selectedModel == 'gemini-2.5-flash'
+                                provider.selectedModel == chatBotFlashModel
                                     ? 'Gemini Flash'
                                     : 'Gemini Pro',
                                 style: theme.textTheme.bodySmall?.copyWith(

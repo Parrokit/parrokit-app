@@ -15,6 +15,7 @@ import 'package:parrokit/features/content-studio/chat-bot/domain/repositories/ai
 import 'package:parrokit/features/content-studio/chat-bot/domain/usecases/send_chat_message_usecase.dart';
 import 'package:parrokit/features/content-studio/chat-bot/presentation/chat_bot_provider.dart';
 import 'package:parrokit/features/content-studio/chat-bot/presentation/widgets/chat_bot_sheet.dart';
+import 'package:parrokit/features/content-studio/chat-bot/presentation/widgets/model_selector_sheet.dart';
 import 'package:parrokit/core/shared/theme/app_theme.dart';
 
 class _Repo implements AiChatRepository {
@@ -107,5 +108,70 @@ void main() {
     final screen = tester.getRect(find.byType(MaterialApp));
     expect(sheet.top, greaterThanOrEqualTo(screen.top),
         reason: '시트 머리가 화면 위로 넘어가면 그 부분은 눌리지 않는다');
+  });
+
+  // 처음 고른 모델의 이름은 한 곳에서 꺼낸다(정리 잡 반복 292). 기본값,
+  // 고르기 시트, 모델 칩이 따로 적다가 한쪽만 바뀌면 체크가 빠진다.
+  group('처음 고른 모델(반복 292)', () {
+    testWidgets('칩은 Flash로 읽히고 고르기 시트에 체크가 붙는다', (tester) async {
+      final provider =
+          ChatBotProvider(useCase: SendChatMessageUseCase(_Repo()));
+      expect(provider.selectedModel, chatBotFlashModel);
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.light,
+        home: ChangeNotifierProvider.value(
+          value: provider,
+          child: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: ElevatedButton(
+                  onPressed: () => showChatBotSheet(context),
+                  child: const Text('열기'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ));
+      await tester.tap(find.text('열기'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Gemini Flash'));
+      await tester.pumpAndSettle();
+
+      ModelOptionCard card(String title) => tester.widget<ModelOptionCard>(
+          find.byWidgetPredicate(
+              (w) => w is ModelOptionCard && w.title == title));
+      expect(card('Gemini 3.1 Flash-Lite').isSelected, isTrue);
+      expect(card('Gemini Pro').isSelected, isFalse);
+
+      // 다른 값으로 바꿨다가 Flash를 누르면 같은 값으로 돌아온다. 열린
+      // 고르기 시트는 provider를 지켜보지 않으므로 체크는 다시 보지 않는다.
+      provider.updateSelectedModel('other');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Gemini 3.1 Flash-Lite'));
+      await tester.pumpAndSettle();
+      expect(provider.selectedModel, chatBotFlashModel);
+      expect(find.text('Gemini Flash'), findsOneWidget);
+    });
+
+    test('챗봇 폴더에서 모델 이름 글자는 선언 한 곳뿐이다', () {
+      final owners = <String>[];
+      for (final file in Directory('lib/features/content-studio/chat-bot')
+          .listSync(recursive: true)
+          .whereType<File>()
+          .where((f) => f.path.endsWith('.dart'))) {
+        final hits = file
+            .readAsLinesSync()
+            .where((l) => !l.trimLeft().startsWith('//'))
+            .where((l) => l.contains("'gemini-2.5-flash'"));
+        for (final line in hits) {
+          owners.add('${file.path}: ${line.trim()}');
+        }
+      }
+      expect(owners, [
+        'lib/features/content-studio/chat-bot/presentation/chat_bot_provider.dart: '
+            "const String chatBotFlashModel = 'gemini-2.5-flash';",
+      ]);
+    });
   });
 }

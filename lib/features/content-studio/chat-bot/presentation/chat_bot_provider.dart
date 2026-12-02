@@ -13,6 +13,14 @@ import 'chat_bot_text.dart';
 /// 전에는 '잘 되지 않았어요'라 무엇이 안 됐는지 알 수 없었다.
 const String chatBotAnswerFailedMessage = '답을 가져오지 못했어요. 다시 해 주세요.';
 
+/// 챗봇이 처음 고르고 있는 모델의 내부 값.
+///
+/// 서버는 Flash-Lite만 쓰고(5차), 이 값은 고른 칸 표시와 서버에 넘기는
+/// 이름으로 남는다. 기본값·고르기 시트·모델 칩 세 곳이 글자를 따로 적고
+/// 있었다(정리 잡 반복 292). 한 곳만 바꾸면 기본 모델에 체크가 안 붙고
+/// 칩은 'Gemini Pro'로 읽힌다.
+const String chatBotFlashModel = 'gemini-2.5-flash';
+
 class ChatBotProvider extends ChangeNotifier {
   late final SendChatMessageUseCase _sendMessageUseCase;
 
@@ -24,7 +32,7 @@ class ChatBotProvider extends ChangeNotifier {
     ),
   ];
 
-  String _selectedModel = 'gemini-2.5-flash';
+  String _selectedModel = chatBotFlashModel;
   String get selectedModel => _selectedModel;
 
   ChatBotProvider({SendChatMessageUseCase? useCase}) {

@@ -53,10 +53,10 @@ void showModelSelectorBottomSheet(
               description: '가볍고 빨라요. 간단한 아이디어를 떠올리거나 빨리 만들어 볼 때 좋아요.',
               speedText: '매우 빠름',
               costText: '가장 저렴함',
-              isSelected: provider.selectedModel == 'gemini-2.5-flash',
+              isSelected: provider.selectedModel == chatBotFlashModel,
               accentColor: context.tokens.primary,
               onTap: () {
-                provider.updateSelectedModel('gemini-2.5-flash');
+                provider.updateSelectedModel(chatBotFlashModel);
                 Navigator.pop(context);
               },
             ),
