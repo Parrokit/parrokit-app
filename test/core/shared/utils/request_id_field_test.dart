@@ -79,15 +79,20 @@ void main() {
     });
   });
 
-  // 지금 사실을 적어 둔다. 레벨 보따리는 서버가 **구간으로** 장부 키를 만든다
-  // (`levelRewardKey`, 5차). 앱은 아직 요청 id를 싣는데 서버는 안 읽는다 -
-  // 쓰는 곳 없는 칸이다. 지우지 않았다(승인 필요). 서버가 다시 읽기 시작하면
-  // 위 목록으로 옮긴다.
-  test('레벨 보따리 서버는 요청 id를 읽지 않는다', () {
+  // 레벨 보따리는 서버가 **구간으로** 장부 키를 만든다(`levelRewardKey`, 5차).
+  // 앱이 요청 id를 실었지만 서버가 안 읽어서, 사용자 승인으로 뺐다
+  // (2026-12-02). 서버가 다시 읽기 시작하면 위 목록으로 옮기고 다시 싣는다.
+  test('레벨 보따리는 요청 id를 싣지 않고, 서버도 읽지 않는다', () {
     final body =
         _serverFunction('functions/src/levelReward.ts', 'claimLevelReward');
     expect(_serverReads(body, requestIdField), isFalse);
     expect(body, contains('levelRewardKey('));
+    final app = _code('lib/core/content/reward_service.dart');
+    final at = app.indexOf("httpsCallable('claimLevelReward')");
+    expect(at, greaterThan(-1));
+    final request = app.substring(at, app.indexOf('.timeout(', at));
+    expect(request, contains("'level': level"));
+    expect(request, isNot(contains(requestIdField)));
   });
 
   // 반복 177에서 넷, 178에서 자막·음성 둘을 옮겼다. 여섯 → 0.

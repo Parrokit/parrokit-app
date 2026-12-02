@@ -71,16 +71,16 @@ class RewardService {
   /// 서버가 처음 보는 사람은 지금 레벨까지 이미 받은 것으로 적고 0을
   /// 돌려준다. 소급해 주면 이미 높은 레벨인 사람이 표 전체를 한꺼번에
   /// 받는다.
-  Future<int> levelReward({
-    required int level,
-    String? requestId,
-  }) async {
+  ///
+  /// 요청 id는 싣지 않는다. 서버가 **레벨 구간으로** 장부 키를 만들어
+  /// (`levelRewardKey`, 5차) 같은 구간을 두 번 주지 않는다. 전에는 실었지만
+  /// 서버가 읽지 않았다(2026-12-02 뺐다).
+  Future<int> levelReward({required int level}) async {
     try {
       final result = await _fn
           .httpsCallable('claimLevelReward')
           .call<Map<Object?, Object?>>({
         'level': level,
-        requestIdField: requestId ?? newRewardRequestId(),
       }).timeout(rewardCallTimeout);
       final data = Map<String, dynamic>.from(result.data);
       return (data['crackers'] as num?)?.toInt() ?? 0;
