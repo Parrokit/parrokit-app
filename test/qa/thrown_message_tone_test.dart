@@ -74,7 +74,9 @@ void main() {
     final visible = _userVisibleThrows();
     // 새로 생기면 이 수가 달라진다. 그때 **'~어요' 말투로** 적고 이 수를
     // 고친다. 줄어드는 것은 좋은 일이니 그때도 고친다.
-    expect(visible.length, 49,
+    // 49 → 48: 차단 usecase의 '자기 자신은 차단할 수 없습니다.'가 두 갈래에
+    // 따로 있던 것을 한 곳으로 모았다(정리 잡 반복 294). 격식체 수도 하나 준다.
+    expect(visible.length, 48,
         reason: '던진 말이 늘거나 줄었다. 새로 적는 말은 화면 글귀와 같은 말투로:\n'
             '${visible.map((e) => '${e.path}:${e.line} ${e.text}').join('\n')}');
   });
