@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:parrokit/core/shared/theme/app_tokens.dart';
 import 'package:parrokit/core/shared/theme/app_radius.dart';
 import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
+import 'package:parrokit/core/content/practice_calendar.dart';
 import 'package:parrokit/core/content/practice_goal_text.dart';
 import 'package:parrokit/core/shared/utils/calendar_date_label.dart';
 
@@ -37,10 +38,9 @@ class StudyTrendDay {
   bool get isEmpty => total <= 0;
 }
 
-String studyTrendDateKey(DateTime date) =>
-    '${date.year.toString().padLeft(4, '0')}-'
-    '${date.month.toString().padLeft(2, '0')}-'
-    '${date.day.toString().padLeft(2, '0')}';
+/// 연습 달력이 기록을 적는 날짜 열쇠 그대로다. 전에는 같은 글을 여기서
+/// 다시 지었다(정리 잡 반복 324) — 어긋나면 그래프가 조용히 빈다.
+String studyTrendDateKey(DateTime date) => PracticeCalendar.dateKey(date);
 
 /// 오늘까지 [days]일치를 과거 → 오늘 순으로 만든다.
 ///

@@ -11081,3 +11081,34 @@ XP 하루치(`parrotXpDay`), 문장 활동 하루치(`sentenceDayKey`), 공유 �
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **3673** 통과(+6; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 324 — 대시보드가 연습 달력 날짜 열쇠를 다시 짓지 않게
+
+반복 323의 날짜 열쇠 옆자리. `lib/`의 날짜 글 짓기를 모두 셌다. 파일 이름 도장(`Parrokit_백업_20260105_…` 넷)은 이름이라
+거리가 아니고, 보상 장부의 열쇠(`rewardDayKey`)는 쓰는 곳 없는 `RewardLedger`에 딸려 있다(이미 적힘). 남은 것:
+
+연습 달력(`PracticeCalendar.dateKey`, `yyyy-MM-dd` 앞 0 채움)이 기록을 적는데, **학습 추이 그래프(`studyTrendDateKey`)와 학습
+정원(`_StudyGardenPreviewState.dateKey`)이 같은 글을 제 손으로 다시 지어** 기록을 찾았다. 한쪽만 바뀌면 기록은 있는데 그래프·
+정원이 조용히 빈다. 셋째(`character_dashboard_screen.dart`)는 사용자 파일이라 손대지 않았다.
+
+## 고친 것(동작 같음)
+
+두 자리가 `PracticeCalendar.dateKey(date)`로 넘긴다(이름은 남김). import 하나씩. 그래프는 원래 포맷이 아니라 손으로, 정원은
+원래 `dart format` 그대로다.
+
+## 테스트(`test/features/home/practice_date_key_test.dart` 새로, 3개)
+
+- 달력 열쇠는 `2026-01-05` 꼴
+- 그래프 열쇠가 달력 열쇠와 같음(네 자리 미만 해 포함)
+- 날짜 열쇠를 손으로 짓는 곳은 달력과 사용자 파일뿐, 정원이 달력 열쇠로 넘김
+
+## 일부러 망가뜨려 확인(`test/features/home/`)
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 그래프가 앞 0 없이 | 깨짐 |
+| 정원이 앞 0 없이 | 깨짐(소스 지킴 + 기존 정원 테스트) |
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **3676** 통과(+3; 커밋 안 한 사용자 요청 작업의 테스트 포함).

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:parrokit/core/shared/theme/app_tokens.dart';
 import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
 import 'package:parrokit/core/shared/theme/app_radius.dart';
+import 'package:parrokit/core/content/practice_calendar.dart';
 import 'package:parrokit/core/content/practice_goal_text.dart';
 
 class StudyGardenPreview extends StatefulWidget {
@@ -52,9 +53,8 @@ class _StudyGardenPreviewState extends State<StudyGardenPreview> {
     month = DateTime(today.year, today.month);
   }
 
-  String dateKey(DateTime date) => '${date.year.toString().padLeft(4, '0')}-'
-      '${date.month.toString().padLeft(2, '0')}-'
-      '${date.day.toString().padLeft(2, '0')}';
+  // 연습 달력이 적는 열쇠 그대로 읽는다(정리 잡 반복 324).
+  String dateKey(DateTime date) => PracticeCalendar.dateKey(date);
 
   int countFor(DateTime date) => widget.practiceCounts[dateKey(date)] ?? 0;
 
