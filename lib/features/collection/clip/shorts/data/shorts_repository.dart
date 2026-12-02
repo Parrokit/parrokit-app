@@ -29,7 +29,13 @@ import 'package:video_thumbnail/video_thumbnail.dart';
 class ShortsRepository {
   final AppDatabase pdb;
 
-  ShortsRepository(this.pdb);
+  /// 지금 로그인한 앱 계정 id. 테스트가 끼울 수 있게 받는다(정리 잡 반복 213).
+  /// 안 주면 전처럼 Firebase 인증에서 읽는다.
+  final String? Function() _currentUid;
+
+  ShortsRepository(this.pdb, {String? Function()? currentUid})
+      : _currentUid =
+            currentUid ?? (() => fb.FirebaseAuth.instance.currentUser?.uid);
 
   /// 무작위 클립 목록을 로드하여 무한 스크롤 피드를 구성합니다.
   ///
@@ -40,7 +46,7 @@ class ShortsRepository {
   /// 3. **세그먼트 로드**: 각 클립의 자막 구간([Segment]) 데이터를 로드합니다.
   /// 4. **썸네일 생성**: 비디오 파일 경로를 확인하고, 미리보기용 썸네일 이미지를 생성합니다.
   Future<List<ClipItem>> getRandomClips({required int limit}) async {
-    final currentAccountId = fb.FirebaseAuth.instance.currentUser?.uid;
+    final currentAccountId = _currentUid();
 
     // 1. 랜덤 클립 조회
     final clips = await (pdb.select(pdb.clips)
