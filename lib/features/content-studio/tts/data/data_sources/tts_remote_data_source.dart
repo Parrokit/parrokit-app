@@ -81,7 +81,7 @@ class TtsRemoteDataSource {
         if (elevenLabsSettings != null)
           'elevenLabsSettings': elevenLabsSettings.toJson(),
         if (serverCharge) serverChargeField: true,
-        if (serverCharge) 'requestId': requestId,
+        if (serverCharge) requestIdField: requestId,
       }).timeout(generateCallTimeout);
       onCharged?.call((response.data[chargedParrotsField] as num?)?.toInt() ?? 0);
       AppLogger.i('[TTS][Repository] generateTts success');

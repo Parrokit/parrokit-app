@@ -3,7 +3,8 @@
 // 서버는 `requestIdOf(request.data?.requestId)`로 장부 키를 만든다. 칸 이름이
 // 틀리면 서버는 **칸이 없다고 보고 새 id를 만든다** - 같은 일을 다시 청해도
 // 알아보지 못해 두 번 깎이거나 두 번 받는다. id의 꼴은 `request_id_test`가
-// 이미 묶었는데 **칸 이름은 묶이지 않았다.** 다섯 파일 여섯 자리가 손으로 적었다.
+// 이미 묶었는데 **칸 이름은 묶이지 않았다.** 다섯 파일 여섯 자리가 손으로 적었다
+// (반복 177·178에서 모두 옮겼다).
 //
 // 실행: flutter test test/core/shared/utils/request_id_field_test.dart
 import 'dart:io';
@@ -31,7 +32,19 @@ const _calls = {
     'functions/src/wallet.ts',
     'lib/core/infrastructure/services/firebase/firebase_user_service.dart'
   ),
+  // 반복 178에서 옮겼다.
+  'generateTts': (
+    'functions/src/contentStudioAi.ts',
+    'lib/features/content-studio/tts/data/data_sources/tts_remote_data_source.dart'
+  ),
+  'generateCaptions': (
+    'functions/src/captioningAi.ts',
+    'lib/features/content-studio/captioning/data/services/remote_caption_draft_service.dart'
+  ),
 };
+
+/// 그 자리에 올 수 있는 칸 이름 글자(틀린 이름까지).
+final _fieldLiteral = RegExp(r"'requestI[dD][A-Za-z]*'");
 
 String _code(String path) => File(path)
     .readAsLinesSync()
@@ -77,21 +90,17 @@ void main() {
     expect(body, contains('levelRewardKey('));
   });
 
-  // 자막·음성 둘(`'requestId'`)은 다음 반복에 옮긴다. 그때까지 늘지 않는다.
-  test('앱에서 칸 이름을 손으로 적은 자리가 늘지 않는다', () {
+  // 반복 177에서 넷, 178에서 자막·음성 둘을 옮겼다. 여섯 → 0.
+  test('앱은 칸 이름을 손으로 적지 않는다', () {
     final offenders = <String>[
       for (final entity in Directory('lib').listSync(recursive: true))
         if (entity is File &&
             entity.path.endsWith('.dart') &&
             entity.path != _declarationFile)
-          for (final m in RegExp(r"'requestI[dD][A-Za-z]*'")
-              .allMatches(_code(entity.path)))
+          for (final m in _fieldLiteral.allMatches(_code(entity.path)))
             '${entity.path}: ${m.group(0)}',
     ];
-    expect(offenders.length, lessThanOrEqualTo(2), reason: '$offenders');
-    for (final file in _calls.values.map((e) => e.$2)) {
-      expect(offenders.where((o) => o.startsWith(file)), isEmpty, reason: file);
-    }
+    expect(offenders, isEmpty);
   });
 
   // 이 검사의 꼴이 살아 있는지(반복 154·155의 교훈).
@@ -106,6 +115,10 @@ void main() {
     expect(_serverReads('x(request.data?.requestIds)', 'requestId'), isFalse);
     expect(_serverReads('const {requestIds} = request.data', 'requestId'),
         isFalse);
+    expect(_fieldLiteral.hasMatch("'requestId': id"), isTrue);
+    expect(_fieldLiteral.hasMatch("'requestID': id"), isTrue);
+    expect(_fieldLiteral.hasMatch('requestIdField: id'), isFalse);
+    expect(_fieldLiteral.hasMatch(_code(_declarationFile)), isTrue);
     // 함수 본문을 다음 export 앞에서 끊는다.
     final buy =
         _serverFunction('functions/src/exampleCredits.ts', 'buyExampleCredits');

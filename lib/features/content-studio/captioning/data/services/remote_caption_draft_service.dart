@@ -118,7 +118,7 @@ class RemoteCaptionDraftService implements CaptionDraftGenerator {
         'durationMs': durationMs,
         // 패롯은 서버가 자막을 만든 뒤 깎는다. 모자라면 가진 만큼만 깎는다.
         serverChargeField: true,
-        'requestId': requestId,
+        requestIdField: requestId,
       });
 
       final segments = _parseSegments(result.data['segments']);

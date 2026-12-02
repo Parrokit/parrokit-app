@@ -34,7 +34,8 @@ void main() {
 
     test('부를 때마다 새로 만들지 않는다', () {
       expect(src.contains('Uuid('), isFalse);
-      expect(src.contains("'requestId': requestId"), isTrue);
+      // 반복 178부터 칸 이름은 상수로 싣는다(`request_id_field_test`).
+      expect(src.contains('requestIdField: requestId'), isTrue);
     });
 
     test('끝나면 지운다', () {
