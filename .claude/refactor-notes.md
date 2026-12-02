@@ -10691,3 +10691,36 @@ provider의 처음 값은 옛 숫자로 남는다.
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **3638** 통과(+3; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 312 — 옮기기 셋의 '빠져나온 콜렉션 치우기'를 하나로
+
+반복 309 되풀이 목록의 `mirrorCollectionForClip` 셋을 쟀다. `clip_migration_repository_impl.dart`의 서버로·드라이브로·기기로
+옮기기가 '콜렉션 비추기 → 클립 줄 바꾸기 → 옛 콜렉션이 있고 새 것과 다르면 비었는지 보고 치우기'를 각자 적는다. 가운데 줄은
+옮기는 방향마다 칸이 달라(주인·경로·크기) 묶지 않았고, **끝의 세 줄만 글자까지 같았다**. 한 자리만 빠뜨리면 그 방향으로 옮긴
+뒤 빈 폴더가 남는다.
+
+다른 두 파일(`clip_repository_impl`·`clip_remote_library_sync_datasource`)의 '옛 콜렉션 치우기'는 `!= newCollectionId` 비교
+없이 null만 본다 — 꼴이 달라 묶지 않았다(같은 콜렉션이면 클립이 남아 있어 치우기가 아무것도 안 하므로 결과는 같지만, 동작을
+따져 보지 않고 묶지는 않는다).
+
+## 고친 것(동작 같음)
+
+`Future<void> _pruneLeftCollection(int? oldCollectionId, int? newCollectionId)`. 세 자리는 한 줄로. 원래 `dart format`
+그대로다.
+
+## 테스트(`collection_pruning_test.dart`에 1개)
+
+- 소스: `_pruneLeftCollection(old, new)` 부름 셋, `old != new` 비교 한 곳, `_pruneCollectionIfEmpty(` 둘(선언+그 안). 동작은
+  이미 `clip_move_to_server/drive/local_test`가 '빈 콜렉션 치운다'·'남아 있으면 안 치운다'로 묶는다
+
+## 일부러 망가뜨려 확인(`test/core/domain/`)
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 함수가 안 치움 | 깨짐(세 방향 테스트) |
+| 같은 콜렉션 비교를 뺌 | 깨짐(소스 지킴 — 동작으로는 같은 콜렉션이면 클립이 남아 어차피 안 치운다) |
+| 서버로 옮기기가 함수를 안 부름 | 깨짐 |
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **3639** 통과(+1; 커밋 안 한 사용자 요청 작업의 테스트 포함).

@@ -143,6 +143,24 @@ void main() {
       }
     });
   });
+
+  // 옮기기 셋(서버·드라이브·기기)이 '옛 콜렉션이 있고 새 것과 다르면 치운다'
+  // 세 줄을 따로 적었다. 한 곳에 모았다(정리 잡 반복 312).
+  test('옮기기 셋은 빠져나온 콜렉션 치우기를 한 곳에 맡긴다', () {
+    final code = File(
+            'lib/core/domain/collection_clip/data/repositories/clip_migration_repository_impl.dart')
+        .readAsLinesSync()
+        .where((l) => !l.trimLeft().startsWith('//'))
+        .join('\n');
+    expect(
+        'await _pruneLeftCollection(oldCollectionId, newCollectionId);'
+            .allMatches(code)
+            .length,
+        3);
+    expect('oldCollectionId != newCollectionId'.allMatches(code).length, 1);
+    expect('_pruneCollectionIfEmpty('.allMatches(code).length, 2,
+        reason: '선언 하나와 그 함수 안의 부름 하나');
+  });
 }
 
 /// 원격을 치우는 동안 로컬이 어떤 상태인지 들여다본다.

@@ -309,9 +309,7 @@ class ClipMigrationRepositoryImpl implements ClipMigrationRepository {
           thumbnailFilePath: Value(thumbnailPath),
         ),
       );
-      if (oldCollectionId != null && oldCollectionId != newCollectionId) {
-        await _pruneCollectionIfEmpty(oldCollectionId);
-      }
+      await _pruneLeftCollection(oldCollectionId, newCollectionId);
 
       await _cleanupPreviousRemoteSource(
         clipId: clipId,
@@ -581,9 +579,7 @@ class ClipMigrationRepositoryImpl implements ClipMigrationRepository {
           thumbnailFilePath: Value(thumbnailPath),
         ),
       );
-      if (oldCollectionId != null && oldCollectionId != newCollectionId) {
-        await _pruneCollectionIfEmpty(oldCollectionId);
-      }
+      await _pruneLeftCollection(oldCollectionId, newCollectionId);
 
       await _cleanupPreviousRemoteSource(
         clipId: clipId,
@@ -695,13 +691,26 @@ class ClipMigrationRepositoryImpl implements ClipMigrationRepository {
         ),
       );
     });
-    if (oldCollectionId != null && oldCollectionId != newCollectionId) {
-      await _pruneCollectionIfEmpty(oldCollectionId);
-    }
+    await _pruneLeftCollection(oldCollectionId, newCollectionId);
 
     AppLogger.i(
       '[Clip][Storage] move-to-local success clipId=$clipId remoteId=${sourceRef.remoteDocId}',
     );
+  }
+
+  /// 클립을 다른 저장 방식으로 옮겨 콜렉션이 [newCollectionId]로 바뀌었으면,
+  /// 빠져나온 [oldCollectionId]가 비었는지 보고 치운다. 콜렉션이 없었거나
+  /// 같은 콜렉션에 남았으면 아무것도 안 한다.
+  ///
+  /// 서버·드라이브·기기로 옮기기 세 자리가 이 세 줄을 따로 적고 있었다(정리
+  /// 잡 반복 312). 한 자리만 빠뜨리면 그 방향으로 옮긴 뒤 빈 폴더가 남는다.
+  Future<void> _pruneLeftCollection(
+    int? oldCollectionId,
+    int? newCollectionId,
+  ) async {
+    if (oldCollectionId != null && oldCollectionId != newCollectionId) {
+      await _pruneCollectionIfEmpty(oldCollectionId);
+    }
   }
 
   /// 클립이 빠져나간 콜렉션에 더 이상 클립이 없으면 콜렉션을 지운다.
