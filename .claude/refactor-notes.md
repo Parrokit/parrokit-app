@@ -10156,3 +10156,37 @@ provider의 처음 값은 옛 숫자로 남는다.
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **3574** 통과(+7; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 296 — '모든 클립' 콜렉션 id `-1`을 한 곳에서
+
+반복 295에서 적어 둔 다음 조각. '모든 클립'(그룹 안이면 '그룹 내 모든 클립') 가상 뷰를 뜻하는 콜렉션 id `-1`이
+`ClipProvider.selectCollection`(하나), 클립 지우기(`clip_action_mixin.dart`, 둘), 폴더 화면(셋) **여섯 자리**에 손으로
+적혀 있었다. 지우기 쪽만 바뀌면 클립을 지운 뒤 '모든 클립'을 없는 콜렉션으로 셈해 그룹 목록으로 튕긴다.
+
+## 고친 것(동작 같음)
+
+`collection_repository.dart`의 `allGroupsId` 옆에 `const int allClipsCollectionId = -1;`. 여섯 자리가 그 이름을 쓴다.
+값이 `allGroupsId`와 같지만 다른 칸의 값이라 하나로 합치지 않았다. 지우기 mixin은 그 파일 import 하나를 더했다.
+폴더 화면의 `canAddClip` 줄은 포매터에 맞춰 줄을 바꿨다.
+
+## 테스트(`collection_repository_impl_test.dart`에 2개)
+
+- 값이 -1(그룹 쪽과 같음)
+- 세 파일에 콜렉션 이름 옆 `-1`·`selectCollection(-1)`·`id == -1`이 없고, 상수를 1·2·3번 씀
+
+동작은 이미 `clip_action_mixin_test`('가상 모든 클립 보기면 그 보기를 다시')와 `clip_provider_library_test`
+(`selectCollection(-1)`)가 지킨다 — 그 테스트들은 `-1`을 그대로 써서, 상수 값이 바뀌면 거기서도 잡힌다.
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 상수를 -3으로 | 깨짐 |
+| 지우기가 `selectCollection(-1)`을 다시 | 깨짐(소스 지킴) |
+| provider가 `id == -1`을 다시 | 깨짐(소스 지킴) |
+| 화면이 `== -1`을 다시 | 깨짐(소스 지킴) |
+| 지우기가 null을 '모든 클립'으로 셈 | 깨짐 |
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **3576** 통과(+2; 커밋 안 한 사용자 요청 작업의 테스트 포함).

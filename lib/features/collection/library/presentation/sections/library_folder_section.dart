@@ -736,7 +736,7 @@ class _LibraryFolderSectionState extends State<LibraryFolderSection> {
     }
 
     if (clipProvider.selectedCollectionId != null) {
-      if (clipProvider.selectedCollectionId == -1) {
+      if (clipProvider.selectedCollectionId == allClipsCollectionId) {
         selectedCollectionName = clipProvider.selectedGroupId == allGroupsId
             ? '모든 클립'
             : '그룹 내 모든 클립';
@@ -838,7 +838,7 @@ class _LibraryFolderSectionState extends State<LibraryFolderSection> {
                   onTap: (idx) {
                     if (idx == 0) {
                       if (!_deleteMode) {
-                        clipProvider.selectCollection(-1);
+                        clipProvider.selectCollection(allClipsCollectionId);
                       }
                       return;
                     }
@@ -953,7 +953,8 @@ class _LibraryFolderSectionState extends State<LibraryFolderSection> {
                       ? () => _showClipFabMenu(
                             fabCtx,
                             selectedCollectionName: selectedCollectionName,
-                            canAddClip: clipProvider.selectedCollectionId != -1,
+                            canAddClip: clipProvider.selectedCollectionId !=
+                                allClipsCollectionId,
                           )
                       : () => _showFabMenu(fabCtx, isAtGroupRoot),
                   backgroundColor: colorScheme.surface,

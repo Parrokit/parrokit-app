@@ -970,7 +970,7 @@ class ClipProvider extends ChangeNotifier with ClipTagMixin, ClipActionMixin {
 
     if (id == null) {
       clips = await _clipRepository.getVisibleClipsForCollection(null);
-    } else if (id == -1) {
+    } else if (id == allClipsCollectionId) {
       clips = (selectedGroupId == null || selectedGroupId == allGroupsId)
           ? await _clipRepository
               .getVisibleClipsForStorageMode(_activeStorageMode)

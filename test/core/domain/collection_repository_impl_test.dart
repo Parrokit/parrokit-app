@@ -109,4 +109,38 @@ void main() {
     expect('getVisibleCollectionsForGroup('.allMatches(provider).length, 2,
         reason: 'selectGroup의 세 갈래가 다시 생겼다');
   });
+
+  // 콜렉션 쪽 '모든 클립'도 같은 꼴로 모았다(정리 잡 반복 296).
+  group('모든 클립(반복 296)', () {
+    test('모든 클립은 -1이고 모든 폴더와 같은 값이다', () {
+      // 둘은 다른 칸(그룹 id·콜렉션 id)의 값이라 같아도 섞이지 않는다.
+      // 폴더 화면은 둘을 함께 봐서 '모든 클립'과 '그룹 내 모든 클립'을 가른다.
+      expect(allClipsCollectionId, -1);
+      expect(allClipsCollectionId, allGroupsId);
+    });
+
+    test('모든 클립을 -1로 손으로 적은 곳이 없다', () {
+      const files = [
+        'lib/core/state/provider/clip_provider.dart',
+        'lib/core/state/provider/mixins/clip_action_mixin.dart',
+        'lib/features/collection/library/presentation/sections/library_folder_section.dart',
+      ];
+      // 콜렉션 쪽 이름 옆, 또는 selectCollection 안의 `id == -1`.
+      final pattern = RegExp(
+          r'(CollectionId|selectCollection\()\s*(==|!=|\()?\s*-1\b|\bid == -1\b');
+      for (final path in files) {
+        final hits = File(path)
+            .readAsLinesSync()
+            .where((l) => !l.trimLeft().startsWith('//'))
+            .where(pattern.hasMatch)
+            .toList();
+        expect(hits, isEmpty, reason: path);
+      }
+      final uses = files
+          .map((f) => 'allClipsCollectionId'.allMatches(File(f).readAsStringSync()).length)
+          .toList();
+      // provider 하나, 지우기 둘, 폴더 화면 셋.
+      expect(uses, [1, 2, 3]);
+    });
+  });
 }

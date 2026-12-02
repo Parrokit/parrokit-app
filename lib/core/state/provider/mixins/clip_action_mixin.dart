@@ -14,6 +14,7 @@ import 'package:parrokit/core/shared/utils/app_logger.dart';
 import '../../../../../data/local/app_database.dart';
 import 'package:parrokit/core/domain/collection_clip/domain/repositories/clip_repository.dart';
 import 'package:parrokit/core/domain/collection_clip/domain/repositories/clip_migration_repository.dart';
+import 'package:parrokit/core/domain/collection_clip/domain/repositories/collection_repository.dart';
 import 'package:parrokit/core/domain/collection_clip/data/datasources/library_entity_sync_coordinator.dart';
 
 mixin ClipActionMixin on ChangeNotifier {
@@ -41,10 +42,10 @@ mixin ClipActionMixin on ChangeNotifier {
     if (!success) return false;
 
     // Refresh current view
-    if (selectedCollectionId == -1) {
+    if (selectedCollectionId == allClipsCollectionId) {
       // "모든 클립"/"그룹 내 모든 클립" 가상 뷰: 실제 콜렉션이 아니므로
       // 존재 여부를 조회할 필요 없이 같은 가상 뷰를 다시 불러온다.
-      await selectCollection(-1);
+      await selectCollection(allClipsCollectionId);
       return true;
     }
 
