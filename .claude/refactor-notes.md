@@ -7687,3 +7687,55 @@ JSON과 내용을 따로 본다. `google_drive_storage_service_test.dart`에 13�
 ## 결과
 
 `lib/`는 그대로. `flutter analyze` 깨끗, `flutter test` **2949** 통과(+29).
+
+# 반복 224 — 보관함 화면 상태: `ClipProvider`가 계정·드라이브를 받게 하고 고르기 길을 묶는다
+
+`clip_provider.dart`는 523줄 중 43줄만 돌았다. 콜렉션을 고르는 길(`selectCollection` → `_buildClipItems`)이
+`FirebaseAuth.instance`를 직접 읽어, 테스트에서 부르면 Firebase가 없어 넘어졌다. 안에서 새로 만드는
+`GoogleDriveStorageService`도 보이는 클립을 셀 때 계정을 물어 같은 꼴이었다.
+
+## 고친 것(동작 그대로)
+
+- `ClipProvider(db, {currentUid, googleDriveStorageService})` — 둘 다 선택. 안 주면 전과 같다
+  (`FirebaseAuth.instance.currentUser?.uid`, 새 `GoogleDriveStorageService()`)
+- `currentUid`를 받으면 계정을 보는 셋(`ClipSourceRefDatasource`·`LibraryEntitySyncCoordinator`·
+  `ClipMigrationRepositoryImpl`)에도 넘긴다. 안 주면 셋 다 null을 받아 **제 기본값(같은 FirebaseAuth)** 을 쓴다
+- `_buildClipItems`의 `FirebaseAuth.instance` 읽기를 `_currentUid()`로
+
+반복 195·196과 같은 방법이다. 앱 안에서 `ClipProvider(db)`를 부르는 자리는 바뀌지 않았다.
+
+## 묶은 것 — `test/core/state/clip_provider_library_test.dart`(18개)
+
+- 탭을 바꾸면 그 탭 그룹만(이름 차례), 고른 것은 모두 비움
+- 그룹 null = 그룹 없는 콜렉션 / -1 = 탭 전체 / id = 그 그룹 것
+- 콜렉션 null = 콜렉션 없는 클립 / id = 그 콜렉션 / -1 = 그룹 루트에서는 탭 전체(만든 차례), 그룹 안에서는 그 그룹 콜렉션들 것
+- 항목: 태그·구간(시작 순), 기기 클립은 원본 경로, 서버 클립은 **지금 계정의** 캐시 경로, 로그아웃이면 서버 클립이 안 보임
+- **지금 동작(결함 후보, 반복 214에 적은 것): 드라이브 클립 캐시를 드라이브 계정이 아니라 앱 uid로 찾는다** —
+  드라이브 계정 키로 적힌 캐시는 못 찾고, 앱 uid로 적힌 것만 찾는다
+- 기기 탭에서 그룹 만들기·이름 바꾸기·지우기(덮개가 성공으로 끝남), 그룹 안에서 만든 콜렉션만 그 그룹에 매임,
+  이름 겹침은 같은 탭 안에서만, 매핑 통째로 바꾸기
+- 메뉴 열고 닫을 때 선택 비움, 모두 고르기, 덮개 시작·진행·끝(0.7초 뒤 닫힘), 전체를 모르면 진행 값을 전체로,
+  계정 전환 초기화
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 목록 항목이 uid를 안 쓴다 | 깨짐 |
+| 출처 datasource에 uid를 안 넘긴다 | 깨짐 |
+| 받은 드라이브 서비스를 무시한다 | 깨짐 |
+| 기기 클립 원본 경로를 무시한다 | 깨짐 |
+| 캐시 범위(앱/클라우드)를 뒤집는다 | 깨짐 |
+| 그룹 -1을 null로 | 깨짐 |
+| 그룹 안 -1도 탭 전체 | 깨짐 |
+| 탭을 안 바꾼다 | 깨짐 |
+| 그룹 안 콜렉션을 안 매단다 | 깨짐 |
+| 이름 겹침이 탭을 무시한다 | 깨짐 |
+| 덮개가 0.5초에 닫힌다 | 깨짐 |
+| 전체를 모를 때 규칙이 빠진다 | 깨짐 |
+| 메뉴 열 때 선택이 남는다 | 깨짐 |
+| 구간이 거꾸로 | 깨짐 |
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **2967** 통과(+18).

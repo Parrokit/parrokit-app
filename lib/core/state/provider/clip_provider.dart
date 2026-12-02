@@ -91,12 +91,29 @@ class ClipProvider extends ChangeNotifier with ClipTagMixin, ClipActionMixin {
   @override
   ClipMigrationRepository get migrationService => _clipMigrationRepository;
 
-  ClipProvider(this.db) {
+  /// 지금 로그인한 앱 계정 uid. 목록 항목의 원격 캐시 경로를 고를 때 쓴다.
+  ///
+  /// 전에는 `_buildClipItems`가 `FirebaseAuth.instance`를 직접 읽어, 콜렉션을
+  /// 고르는 길(`selectCollection`)이 테스트에서 돌 수 없었다(정리 잡 반복 224).
+  /// 기본값은 그대로 FirebaseAuth다. 주면 계정을 보는 아래 셋에도 같이 넘긴다
+  /// (안 주면 셋 다 제 기본값 = 같은 FirebaseAuth).
+  /// 드라이브 서비스도 같은 까닭으로 바꿔 끼울 수 있다(기본값은 새로 만든다).
+  final String? Function() _currentUid;
+
+  ClipProvider(
+    this.db, {
+    String? Function()? currentUid,
+    GoogleDriveStorageService? googleDriveStorageService,
+  }) : _currentUid =
+            currentUid ?? (() => fb.FirebaseAuth.instance.currentUser?.uid) {
     // datasource들은 계정 상태(GoogleSignIn 등)를 공유해야 하므로 단일
     // 인스턴스를 만들어 두 Repository(Clip/ClipMigration)에 함께 주입합니다.
-    final googleDriveStorageService = GoogleDriveStorageService();
-    final sourceRefDatasource =
-        ClipSourceRefDatasource(db, googleDriveStorageService);
+    googleDriveStorageService ??= GoogleDriveStorageService();
+    final sourceRefDatasource = ClipSourceRefDatasource(
+      db,
+      googleDriveStorageService,
+      currentUid: currentUid,
+    );
     final thumbnailDatasource = ClipThumbnailDatasource(
       db,
       sourceRefDatasource,
@@ -127,6 +144,7 @@ class ClipProvider extends ChangeNotifier with ClipTagMixin, ClipActionMixin {
       db,
       libraryEntityRemoteSyncDatasource,
       remoteDocIdResolver,
+      currentUid: currentUid,
     );
     final collectionGroupMirrorDatasource = CollectionGroupMirrorDatasource(
       db,
@@ -162,6 +180,7 @@ class ClipProvider extends ChangeNotifier with ClipTagMixin, ClipActionMixin {
       remoteDocIdResolver: remoteDocIdResolver,
       googleDriveStorageService: googleDriveStorageService,
       libraryEntitySyncCoordinator: _libraryEntitySyncCoordinator,
+      currentUid: currentUid,
     );
     _groupRepository = GroupRepositoryImpl(db);
     _collectionRepository = CollectionRepositoryImpl(db);
@@ -1098,7 +1117,7 @@ class ClipProvider extends ChangeNotifier with ClipTagMixin, ClipActionMixin {
 
     // ClipItem 구성 (segments + thumbnail)
     clipItems = [];
-    final currentAccountId = fb.FirebaseAuth.instance.currentUser?.uid;
+    final currentAccountId = _currentUid();
     for (final c in clips) {
       final segments = await (db.select(db.segments)
             ..where((s) => s.clipId.equals(c.id))
