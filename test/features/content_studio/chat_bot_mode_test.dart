@@ -53,13 +53,15 @@ void main() {
     expect(p.chatbotMode, chatBotGeneralMode);
   });
 
-  test('네 파일은 모드 글자를 손으로 적지 않는다', () {
+  test('챗봇 폴더 다섯 파일은 모드 글자를 손으로 적지 않는다', () {
     const dir = 'lib/features/content-studio/chat-bot/presentation';
     const files = [
       '$dir/chat_bot_provider.dart',
       '$dir/widgets/chat_bot_sheet.dart',
       '$dir/widgets/routing_bottom_sheet.dart',
       '$dir/widgets/gradient_helper.dart',
+      // 반복 298에서 더했다.
+      '$dir/widgets/chat_bubble.dart',
     ];
     final literal = RegExp(r"'(general|tts|video)'");
     for (final path in files) {
@@ -70,5 +72,23 @@ void main() {
           .toList();
       expect(hits, isEmpty, reason: path);
     }
+  });
+
+  // 영상 화면은 챗봇을 영상 모드로 열고, 추천을 받으면 영상 탭으로 온 것만
+  // 받는다(정리 잡 반복 298). 보내는 쪽(말풍선·추천 시트)은 탭 번호를
+  // ContentStudioHubScreen.videoTab으로 적는데 받는 쪽만 `2`였다. 탭 순서를
+  // 바꾸면 받는 쪽만 남아 추천이 조용히 버려진다.
+  test('영상 화면은 모드와 탭 번호를 이름으로 적는다', () {
+    final code = File(
+            'lib/features/content-studio/video/presentation/video_screen.dart')
+        .readAsLinesSync()
+        .map((l) => l.split('//').first)
+        .join('\n');
+    expect(code, contains('updateChatbotMode(chatBotVideoMode)'));
+    expect(code, isNot(contains("updateChatbotMode('")));
+    expect(code, contains('tabIndex != ContentStudioHubScreen.videoTab'));
+    expect(RegExp(r'tabIndex\s*[!=]=\s*\d').hasMatch(code), isFalse);
+    // 작업 확인 키('video')는 뜻이 달라 그대로 둔다.
+    expect(code, contains("setWorkCheck(\n        'video',"));
   });
 }

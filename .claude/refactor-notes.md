@@ -10227,3 +10227,31 @@ provider의 처음 값은 옛 숫자로 남는다.
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **3580** 통과(+4; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 298 — 남은 챗봇 모드 글자 둘, 영상 화면이 받는 탭 번호
+
+반복 297에서 적어 둔 다음 조각. `chat_bubble.dart`의 `?? 'general'`, `video_screen.dart`의 `updateChatbotMode('video')`를
+상수로 바꿨다. 영상 화면을 재다가 하나 더 봤다 — 챗봇 추천을 받는 `onTriggerAction`이 `tabIndex != 2`로 거른다. **보내는
+쪽**(말풍선·영상 추천 시트)은 `ContentStudioHubScreen.videoTab`으로 적는데 **받는 쪽만 숫자**였다. 탭 순서를 바꾸면 보내는
+쪽만 따라가고 받는 쪽은 추천을 조용히 버린다. `ContentStudioHubScreen.videoTab`으로 바꿨다(값 2 그대로).
+
+영상 화면의 `setWorkCheck('video', …)`는 작업 확인 키라 뜻이 달라 그대로 두고, 테스트가 그 사실을 본다.
+
+## 테스트(`chat_bot_mode_test.dart`)
+
+- 모드 글자 가드에 `chat_bubble.dart`를 더했다(이름도 '다섯 파일'로)
+- 새로 1개: 영상 화면이 `updateChatbotMode(chatBotVideoMode)`·`tabIndex != ContentStudioHubScreen.videoTab`을 쓰고,
+  `updateChatbotMode('`나 `tabIndex == 숫자` 꼴이 없으며, 작업 확인 키 `'video'`는 그대로
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 말풍선이 `'general'`을 다시 | 깨짐 |
+| 영상 화면이 `'video'` 모드를 다시 | 깨짐 |
+| 영상 화면이 `tabIndex != 2`를 다시 | 깨짐 |
+| 영상 화면이 음성 탭으로 거름 | 깨짐 |
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **3581** 통과(+1; 커밋 안 한 사용자 요청 작업의 테스트 포함).

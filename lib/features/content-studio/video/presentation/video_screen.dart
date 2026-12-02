@@ -15,7 +15,9 @@ import 'package:parrokit/core/shared/theme/app_spacing.dart';
 import 'package:parrokit/core/shared/utils/app_logger.dart';
 import 'package:parrokit/core/state/provider/user_provider.dart';
 import 'package:parrokit/features/content-studio/hub/presentation/studio_hub_provider.dart';
+import 'package:parrokit/features/content-studio/hub/presentation/content_studio_hub_screen.dart';
 import 'package:parrokit/features/content-studio/chat-bot/presentation/chat_bot_provider.dart';
+import 'package:parrokit/features/content-studio/chat-bot/presentation/chat_bot_text.dart';
 import 'package:parrokit/features/content-studio/chat-bot/presentation/widgets/chat_bot_sheet.dart';
 import 'package:parrokit/features/content-studio/video/domain/models/video_generation_models.dart';
 import 'package:parrokit/features/content-studio/video/presentation/video_provider.dart';
@@ -84,12 +86,12 @@ class _VideoScreenState extends State<VideoScreen> {
 
     final initialMessage = _buildRecommendationPrompt(selection);
 
-    context.read<ChatBotProvider>().updateChatbotMode('video');
+    context.read<ChatBotProvider>().updateChatbotMode(chatBotVideoMode);
     await showChatBotSheet(
       context,
       initialMessage: initialMessage,
       onTriggerAction: (tabIndex, actionData) {
-        if (tabIndex != 2 || actionData == null) {
+        if (tabIndex != ContentStudioHubScreen.videoTab || actionData == null) {
           return;
         }
         final provider = context.read<VideoProvider>();

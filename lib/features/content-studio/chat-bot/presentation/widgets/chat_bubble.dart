@@ -6,6 +6,7 @@ import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:markdown/markdown.dart' as md;
 import 'package:parrokit/core/shared/theme/app_tokens.dart';
 import '../../domain/entities/ai_chat_message.dart';
+import '../chat_bot_text.dart';
 import 'gradient_helper.dart';
 import 'package:parrokit/core/shared/theme/app_radius.dart';
 
@@ -68,7 +69,7 @@ class ChatBubble extends StatelessWidget {
         ),
       );
     } else {
-      final mode = message.chatbotMode ?? 'general';
+      final mode = message.chatbotMode ?? chatBotGeneralMode;
       final currentGradient = getGradientForMode(mode);
 
       return Padding(
