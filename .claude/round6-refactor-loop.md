@@ -518,6 +518,15 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
   `reward_grant_test`에 지금 동작으로 묶었다. 고치면 동작이 바뀌어 사용자 몫
 - [x] ~~글 쓰기·글 고치기·질문 쓰기의 사진 올리기 고리~~ → 모았다(반복 334). 셋이 같은 열여섯 줄이었고 셋 다 테스트에서
   안 돌았다. `uploadPostImages` 하나로 두고 세 길을 실제로 돌려 묶었다
+- [x] ~~클립마다 붙은 태그 읽기~~ → 모았다(반복 335). 보관함 Provider·목록 datasource·쇼츠가 같은 열다섯 줄이었다.
+  `clip_tagging.dart`의 `tagsByClipId` 하나로 뒀다. **자**: 여덟 줄이 글자까지 같은 덩어리가 두 파일 이상에 있는 것(서른 묶음,
+  대부분 위젯 꾸밈)
+- [ ] **캐시에 받아 둔 파일 찾기가 두 곳이다**(반복 335에서 봤다) — `clip_provider.dart`의 `_buildClipItems`와
+  `shorts_repository.dart`가 `clip_cache_entries`를 같은 네 조건(클립·자리·주인 범위·계정)으로 읽는다. 주인 범위를 고르는 식
+  (Drive면 `cloud_account`, 아니면 `app_account`)도 같다. 못 찾았을 때는 다르다(Provider는 원래 경로, 쇼츠는 빈 경로) — 조회만
+  모은다. `ClipSourceRefDatasource.getCurrentClipCacheEntry`가 이미 같은 일을 하는지 먼저 본다
+- [ ] **닉네임 겹침 확인이 온보딩과 가입 화면에 따로 있다**(반복 335에서 봤다) — 28덩어리가 글자까지 같다. 화면 안의 상태
+  로직이라 묶으려면 두 화면을 같이 고치고 기기에서 봐야 한다
 - [ ] **음성 재생기의 'm:ss'도 손으로 짓는다**(반복 326에서 봤다) — `tts_audio_player_widget.dart`의 `_formatDuration`이
   `clipClock`과 같은 글을 만든다(1시간 미만). 다만 콘텐츠 제작 쪽이 보관함 플레이어 폴더의 `clip_time_format.dart`를
   끌어와야 해서 그대로 뒀다 — 묶으려면 그 파일을 `core/shared/utils`로 옮기는 일이 먼저다(파일 옮기기는 이 루프가 안 한다)

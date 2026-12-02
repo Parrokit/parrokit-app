@@ -26,3 +26,33 @@ Future<void> attachTagToClip(AppDatabase db, int clipId, String name) async {
         mode: InsertMode.insertOrIgnore,
       );
 }
+
+/// 클립마다 붙은 태그(정리 잡 반복 335). 태그가 없는 클립은 열쇠가 없다.
+///
+/// 목록에 띄울 클립 묶음을 만드는 세 곳(보관함 Provider, 목록 datasource,
+/// 쇼츠)이 같은 조회를 글자까지 같게 따로 적고 있었다. 한 곳만 어긋나면 그
+/// 화면에서만 클립의 태그가 안 보이거나 남의 클립 태그가 섞인다.
+///
+/// 클립 하나씩 묻지 않고 한 번에 읽는다. [clipIds]가 비면 묻지 않는다.
+Future<Map<int, List<Tag>>> tagsByClipId(
+  AppDatabase db,
+  Iterable<int> clipIds,
+) async {
+  final tagsByClip = <int, List<Tag>>{};
+  final ids = clipIds.toList();
+  if (ids.isEmpty) return tagsByClip;
+
+  final jt = db.clipTags;
+  final rows = await (db.select(db.tags).join([
+    innerJoin(jt, jt.tagId.equalsExp(db.tags.id)),
+  ])
+        ..where(jt.clipId.isIn(ids)))
+      .get();
+
+  for (final row in rows) {
+    final tag = row.readTable(db.tags);
+    final ct = row.readTable(jt);
+    tagsByClip.putIfAbsent(ct.clipId, () => []).add(tag);
+  }
+  return tagsByClip;
+}

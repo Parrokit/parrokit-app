@@ -18,6 +18,7 @@ import 'package:parrokit/data/local/app_database.dart';
 import 'package:parrokit/data/models/clip_item.dart';
 import 'package:parrokit/core/domain/collection_clip/data/constants/clip_storage_constants.dart';
 import 'package:parrokit/core/domain/collection_clip/data/utils/clip_path_utils.dart';
+import 'package:parrokit/core/domain/collection_clip/data/utils/clip_tagging.dart';
 import 'cached_files_on_disk.dart';
 import 'clip_source_ref_datasource.dart';
 import 'clip_thumbnail_datasource.dart';
@@ -62,23 +63,7 @@ class ClipItemQueryDatasource {
   }
 
   Future<List<ClipItem>> buildClipItems(List<Clip> clips) async {
-    final tagsByClip = <int, List<Tag>>{};
-
-    if (clips.isNotEmpty) {
-      final clipIds = clips.map((c) => c.id).toList();
-      final jt = db.clipTags;
-      final rows = await (db.select(db.tags).join([
-        innerJoin(jt, jt.tagId.equalsExp(db.tags.id)),
-      ])
-            ..where(jt.clipId.isIn(clipIds)))
-          .get();
-
-      for (final row in rows) {
-        final tag = row.readTable(db.tags);
-        final ct = row.readTable(jt);
-        tagsByClip.putIfAbsent(ct.clipId, () => []).add(tag);
-      }
-    }
+    final tagsByClip = await tagsByClipId(db, clips.map((c) => c.id));
 
     final items = <ClipItem>[];
     for (final clip in clips) {

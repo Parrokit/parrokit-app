@@ -11507,3 +11507,47 @@ XP 하루치(`parrotXpDay`), 문장 활동 하루치(`sentenceDayKey`), 공유 �
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **3814** 통과(+16; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 335 — 클립마다 붙은 태그 읽기를 한 함수로
+
+**새 자**: `lib/` 전체에서 '여덟 줄이 글자까지 같은 덩어리가 두 파일 이상에 있는 것'을 셌다(주석·import·괄호만 있는 줄은 빼고,
+커밋 안 한 파일도 뺐다). 서른 묶음이 나왔고 대부분은 위젯 꾸밈이었다(고르기 시트의 틀, 인증 화면의 입력 꾸밈 — 앞서 '꾸밈'으로
+적은 것). **데이터를 읽는 것**은 하나였다: '클립 id 묶음으로 태그를 한 번에 읽어 클립별로 묶기'가 보관함 Provider
+(`ClipProvider._buildClipItems`), 목록 datasource(`ClipItemQueryDatasource.buildClipItems`), 쇼츠(`ShortsRepository`) 세 곳에
+같은 열다섯 줄로 있었다. 한 곳만 어긋나면 그 화면에서만 클립의 태그가 안 보이거나 묻지 않은 클립의 태그가 섞인다.
+
+## 고친 것(동작 같음, lib 넷)
+
+- `clip_tagging.dart`(반복 313에서 태그 만들기·붙이기를 모은 곳): `tagsByClipId(db, clipIds)` — 원래 조회 그대로(tags를
+  clip_tags와 묶어 `clipId IN (...)`으로 한 번에), 비면 묻지 않음, 태그 없는 클립은 열쇠 없음
+- 세 곳이 그것을 부른다. Provider는 읽는 동안 `tagsByClip`을 빈 채로 두던 것을 그대로 뒀다(먼저 비우고 받는다)
+- `clip_provider.dart`는 원래 `dart format` 그대로가 아닌 파일이라(72번 줄 근처) 내 줄만 고치고 전체 서식은 돌리지 않았다
+
+## 테스트
+
+`test/core/domain/clip_tagging_test.dart`에 5개(4 → 9): 클립별로 묶음(한 클립에 둘, 두 클립에 같은 태그) / 태그 없는 클립은
+열쇠 없음 / 묻지 않은 클립의 태그는 안 들어옴 / 클립이 없으면 빈 묶음 / 세 곳이 이 함수로 읽고 `jt.clipId.isIn(` 조회는 한 곳뿐.
+세 화면 쪽은 있던 테스트가 이미 태그를 본다(`clip_provider_library_test`·목록 datasource·`shorts_repository_test`).
+
+## 일부러 망가뜨려 확인(`test/core/domain`·`test/core/state`·쇼츠)
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 묻지 않은 클립까지 다 읽음 | 깨짐 |
+| 태그 id로 묶음 | 깨짐 |
+| 클립마다 첫 태그만 | 깨짐 |
+| 보관함 Provider가 태그를 안 읽음 | 깨짐(가드 + 있던 테스트) |
+| 목록 datasource가 태그를 안 읽음 | 깨짐(가드 + 있던 테스트) |
+| 쇼츠가 태그를 안 읽음 | 깨짐(가드 + 있던 테스트) |
+
+## 같은 자로 본 나머지(다음 거리)
+
+- **캐시에 받아 둔 파일 찾기**가 `clip_provider.dart`와 `shorts_repository.dart`에 같은 꼴로 있다(클립·자리·주인 범위·계정으로
+  `clip_cache_entries` 한 줄). 다만 못 찾았을 때가 다르다 — Provider는 원래 경로를 두고 쇼츠는 빈 경로로 둔다. 조회만 모을 수 있다
+- **닉네임 겹침 확인**이 `onboarding_screen.dart`와 `sign_up_screen.dart`에 28덩어리 겹친다(화면 안의 상태 로직). 묶으려면
+  화면 둘을 같이 고쳐야 하고 기기에서 봐야 한다
+- 저장 공간 막대의 조각 만들기(`library_folder_section` ↔ `remote_storage_section`) 5덩어리
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **3819** 통과(+5; 커밋 안 한 사용자 요청 작업의 테스트 포함).

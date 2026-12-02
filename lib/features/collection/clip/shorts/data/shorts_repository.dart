@@ -16,6 +16,7 @@ import 'dart:io';
 import 'package:drift/drift.dart';
 import 'package:firebase_auth/firebase_auth.dart' as fb;
 import 'package:parrokit/core/domain/collection_clip/data/constants/clip_storage_constants.dart';
+import 'package:parrokit/core/domain/collection_clip/data/utils/clip_tagging.dart';
 import 'package:parrokit/data/local/app_database.dart'; // Import AppDatabase and Tag
 import 'package:parrokit/data/models/clip_item.dart';
 import 'package:path_provider/path_provider.dart';
@@ -66,20 +67,7 @@ class ShortsRepository {
     if (clips.isEmpty) return [];
 
     // 2. 태그 정보 로드 (효율적인 Batch 조회)
-    final clipIds = clips.map((c) => c.id).toList();
-    final jt = pdb.clipTags;
-    final tagRows = await (pdb.select(pdb.tags).join([
-      innerJoin(jt, jt.tagId.equalsExp(pdb.tags.id)),
-    ])
-          ..where(jt.clipId.isIn(clipIds)))
-        .get();
-
-    final tagsByClip = <int, List<Tag>>{};
-    for (final row in tagRows) {
-      final tag = row.readTable(pdb.tags);
-      final ct = row.readTable(jt);
-      tagsByClip.putIfAbsent(ct.clipId, () => []).add(tag);
-    }
+    final tagsByClip = await tagsByClipId(pdb, clips.map((c) => c.id));
 
     final result = <ClipItem>[];
 

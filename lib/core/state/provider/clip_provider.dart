@@ -38,6 +38,7 @@ import 'package:parrokit/core/domain/collection_clip/data/datasources/clip_fires
 import 'package:parrokit/core/domain/collection_clip/data/datasources/clip_cloud_metadata_datasource.dart';
 import 'package:parrokit/core/domain/collection_clip/data/datasources/library_entity_remote_sync_datasource.dart';
 import 'package:parrokit/core/domain/collection_clip/data/datasources/library_entity_sync_coordinator.dart';
+import 'package:parrokit/core/domain/collection_clip/data/utils/clip_tagging.dart';
 import 'package:parrokit/core/domain/collection_clip/data/repositories/clip_repository_impl.dart';
 import 'package:parrokit/core/domain/collection_clip/data/repositories/clip_migration_repository_impl.dart';
 import 'package:parrokit/core/domain/collection_clip/data/repositories/group_repository_impl.dart';
@@ -1089,23 +1090,9 @@ class ClipProvider extends ChangeNotifier with ClipTagMixin, ClipActionMixin {
   // ─────────────────────────────────────────────────────────────────
 
   Future<void> _buildClipItems() async {
-    // 태그 매핑
+    // 태그 매핑. 읽는 동안에는 전처럼 빈 채로 둔다.
     tagsByClip = {};
-    if (clips.isNotEmpty) {
-      final clipIds = clips.map((c) => c.id).toList();
-      final jt = db.clipTags;
-      final rows = await (db.select(db.tags).join([
-        innerJoin(jt, jt.tagId.equalsExp(db.tags.id)),
-      ])
-            ..where(jt.clipId.isIn(clipIds)))
-          .get();
-
-      for (final row in rows) {
-        final tag = row.readTable(db.tags);
-        final ct = row.readTable(jt);
-        tagsByClip.putIfAbsent(ct.clipId, () => []).add(tag);
-      }
-    }
+    tagsByClip = await tagsByClipId(db, clips.map((c) => c.id));
 
     // ClipItem 구성 (segments + thumbnail)
     clipItems = [];
