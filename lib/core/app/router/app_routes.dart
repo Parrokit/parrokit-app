@@ -103,6 +103,13 @@ abstract class AppRoutes {
   static const signInPath = 'sign-in';
   static const signUpPath = 'sign-up';
   static const findPwPath = 'find-pw';
+
+  /// 로그인 화면의 전체 길(`/auth/sign-in`).
+  ///
+  /// 라우터의 되돌리기 셋(로그인 안 함, 맨 `/auth`, auth 길 자체)과 로그아웃이
+  /// 이 길을 따로 지어 붙이고 있었다(정리 잡 반복 321). 한 곳만 바뀌면 그
+  /// 길로 나간 사람만 없는 화면에 떨어진다.
+  static const signInFullPath = '$authPath/$signInPath';
   static const onboardingPath = '/onboarding';
   static const paymentPath = '/payment';
   static const paymentSuccessPath = '/payment/success';

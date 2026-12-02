@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parrokit/core/app/router/app_router.dart';
 
@@ -53,5 +55,34 @@ void main() {
   test("'/'는 늘 홈으로", () {
     expect(go('/'), '/dashboard');
     expect(go('/', loggedIn: false), '/dashboard');
+  });
+
+  // 로그인 화면 전체 길을 한 곳에서 꺼낸다(정리 잡 반복 321).
+  group('로그인 화면 길(반복 321)', () {
+    test('전과 같은 /auth/sign-in이다', () {
+      expect(AppRoutes.signInFullPath, '/auth/sign-in');
+    });
+
+    test('길을 따로 지어 붙이는 곳이 없다', () {
+      final owners = <String>[];
+      for (final file in Directory('lib')
+          .listSync(recursive: true)
+          .whereType<File>()
+          .where((f) => f.path.endsWith('.dart'))) {
+        final code = file.readAsStringSync();
+        if (code.contains(r"${AppRoutes.authPath}/${AppRoutes.signInPath}") ||
+            code.contains("'/auth/sign-in'")) {
+          owners.add(file.path);
+        }
+      }
+      expect(owners, isEmpty);
+      final router =
+          File('lib/core/app/router/app_router.dart').readAsStringSync();
+      expect('AppRoutes.signInFullPath'.allMatches(router).length, 3);
+      expect(
+          File('lib/features/settings/more/presentation/sections/logout_section.dart')
+              .readAsStringSync(),
+          contains('context.go(AppRoutes.signInFullPath)'));
+    });
   });
 }

@@ -240,7 +240,7 @@ String? authRedirectFor({
   final isOnIntro = loc.startsWith(AppRoutes.introPath);
 
   if (!loggedIn && !isOnAuth && !isOnIntro) {
-    return '${AppRoutes.authPath}/${AppRoutes.signInPath}';
+    return AppRoutes.signInFullPath;
   }
 
   // 3) 닉네임 체크 방어막 (로그인 상태)
@@ -260,7 +260,7 @@ String? authRedirectFor({
 
   // Handle bare /auth redirect to /auth/sign-in
   if (loc == AppRoutes.authPath) {
-    return '${AppRoutes.authPath}/${AppRoutes.signInPath}';
+    return AppRoutes.signInFullPath;
   }
 
   return null;
@@ -275,7 +275,7 @@ GoRoute get _authRoute => GoRoute(
       name: AppRoutes.auth,
       redirect: (context, state) {
         if (state.uri.toString() == AppRoutes.authPath) {
-          return '${AppRoutes.authPath}/${AppRoutes.signInPath}';
+          return AppRoutes.signInFullPath;
         }
         return null;
       },

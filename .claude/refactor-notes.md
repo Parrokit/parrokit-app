@@ -10982,3 +10982,34 @@ provider의 처음 값은 옛 숫자로 남는다.
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **3662** 통과(+4; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 321 — 로그인 화면 전체 길을 한 곳에서
+
+길 변수 다음으로 **자식 길을 붙여 지은 전체 길**(`'${AppRoutes.X}/${AppRoutes.Y}'`)을 셌다. 로그인 화면
+(`'${AppRoutes.authPath}/${AppRoutes.signInPath}'`)이 넷 — 라우터의 되돌리기 셋(로그인 안 한 사람, 맨 `/auth`, auth 길 자체)과
+로그아웃. 한 곳만 바뀌면 그 길로 나간 사람만 없는 화면에 떨어진다. 나머지(`clipsCreatePath` 셋, `clipsPlayPath` 하나)는
+사용자 파일(`collection_shell_screen`)이거나 인코딩 결함 후보(반복 317)와 엮인 만들기 주소라 그대로 뒀다.
+
+## 고친 것(동작 같음, 파일 셋)
+
+- `app_routes.dart`: `static const signInFullPath = '$authPath/$signInPath';`
+- `app_router.dart` 셋, `logout_section.dart` 하나가 그 상수
+셋 다 원래 `dart format` 그대로다.
+
+## 테스트(`auth_redirect_test.dart`에 2개)
+
+- 값이 `/auth/sign-in`(되돌리기 동작은 기존 테스트가 이 글로 묶는다)
+- `lib/`에서 그 길을 따로 짓거나 `'/auth/sign-in'`으로 적는 곳이 없고, 라우터 셋·로그아웃이 상수를 씀
+- (`app_routes` import가 `app_router`의 export와 겹쳐 analyze가 '필요 없는 import'라 해서 뺐다)
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 상수가 가입 길로 | 깨짐(기존 되돌리기 테스트도) |
+| 라우터 하나가 손으로 다시 | 깨짐 |
+| 로그아웃이 글로 | 깨짐 |
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **3664** 통과(+2; 커밋 안 한 사용자 요청 작업의 테스트 포함).

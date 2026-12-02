@@ -61,7 +61,7 @@ class LogoutSection extends StatelessWidget {
 
       if (context.mounted) {
         showToast('로그아웃했어요.');
-        context.go('${AppRoutes.authPath}/${AppRoutes.signInPath}');
+        context.go(AppRoutes.signInFullPath);
       }
     } catch (e, st) {
       AppLogger.e('로그아웃 실패', error: e, stackTrace: st);
