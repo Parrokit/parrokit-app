@@ -1,3 +1,4 @@
+import 'package:parrokit/features/collection/shell/presentation/widgets/word_example_fill.dart';
 import 'package:parrokit/core/content/assist_error_note.dart';
 import 'package:parrokit/features/collection/shell/presentation/widgets/notice_state.dart';
 import 'package:parrokit/core/content/filtered_count_label.dart';
@@ -1229,10 +1230,7 @@ class _AddWordSheetState extends State<AddWordSheet> {
       setState(() {});
       return;
     }
-    final emptySlots = [
-      for (final (index, c) in _examples.indexed)
-        if (c.text.trim().isEmpty) index,
-    ];
+    final emptySlots = emptyExampleSlots(_examples);
     final cap = _assist.maxExamplesPerWord ?? examplesMaxCount;
     final room = cap - _examples.length;
     if (emptySlots.isEmpty && room <= 0) {
@@ -1241,10 +1239,7 @@ class _AddWordSheetState extends State<AddWordSheet> {
       return;
     }
     // 몇 개를 받을지 고르게 한다. 상한도 여기서 보여 준다(5차 474).
-    final already = [
-      for (final c in _examples)
-        if (c.text.trim().isNotEmpty) c,
-    ].length;
+    final already = filledExampleTexts(_examples).length;
     final count = await askExampleCount(
       context,
       room: emptySlots.length + room < 1 ? 1 : emptySlots.length + room,
@@ -1264,33 +1259,20 @@ class _AddWordSheetState extends State<AddWordSheet> {
       final suggestion = await _assist.suggestWord(
         language: widget.language,
         word: word,
-        existingExamples: [
-          for (final c in _examples)
-            if (c.text.trim().isNotEmpty) c.text.trim(),
-        ],
+        existingExamples: filledExampleTexts(_examples),
         count: count,
       );
       if (!mounted) return;
-      var slot = 0;
-      for (final example in suggestion.examples) {
-        if (slot < emptySlots.length) {
-          final at = emptySlots[slot];
-          _examples[at].text = example.text;
-          _exampleMeanings[at].text = example.translation;
-        } else {
-          if (_examples.length >= examplesMaxCount) break;
-          _examples.add(TextEditingController(text: example.text));
-          _exampleMeanings
-              .add(TextEditingController(text: example.translation));
-        }
-        slot++;
-      }
-      if (suggestion.examples.isEmpty) {
-        note = '예문을 받지 못했어요. 잠시 뒤 다시 해 주세요.';
-      }
+      placeSuggestedExamples(
+        examples: suggestion.examples,
+        emptySlots: emptySlots,
+        texts: _examples,
+        meanings: _exampleMeanings,
+        maxCount: examplesMaxCount,
+      );
+      if (suggestion.examples.isEmpty) note = exampleFillFailedNote;
     } catch (e) {
-      note =
-          assistErrorNote(e, fallback: '예문을 받지 못했어요. 잠시 뒤 다시 해 주세요.');
+      note = assistErrorNote(e, fallback: exampleFillFailedNote);
     } finally {
       if (mounted) {
         setState(() {

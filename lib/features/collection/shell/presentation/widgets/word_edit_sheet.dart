@@ -17,6 +17,7 @@
 // 자동 채우기도 여기 둔다(5차 470, 사용자 지적). 상세에만 있었더니, 예문을
 // 손보러 이 창에 들어온 사람이 자동으로 받으려면 창을 닫고 나가야 했다.
 
+import 'package:parrokit/features/collection/shell/presentation/widgets/word_example_fill.dart';
 import 'package:parrokit/core/content/assist_error_note.dart';
 import 'package:flutter/material.dart';
 import 'package:parrokit/core/shared/widgets/assist_icon.dart';
@@ -385,10 +386,7 @@ class _WordEditSheetState extends State<WordEditSheet> {
     }
     final cap = _assist.maxExamplesPerWord ?? examplesMaxCount;
     final room = cap - _exampleTexts.length;
-    final emptySlots = [
-      for (final (index, c) in _exampleTexts.indexed)
-        if (c.text.trim().isEmpty) index,
-    ];
+    final emptySlots = emptyExampleSlots(_exampleTexts);
     if (room <= 0 && emptySlots.isEmpty) {
       // 까닭은 _examplesBlocked가 단추 바로 아래에 적는다. 시트 맨 아래
       // _notice에만 적으면 눌러도 아무 일 없는 것처럼 보인다(5차 506).
@@ -398,10 +396,7 @@ class _WordEditSheetState extends State<WordEditSheet> {
     final count = await askExampleCount(
       context,
       room: emptySlots.length + room < 1 ? 1 : emptySlots.length + room,
-      already: [
-        for (final c in _exampleTexts)
-          if (c.text.trim().isNotEmpty) c,
-      ].length,
+      already: filledExampleTexts(_exampleTexts).length,
       maxPerWord: _assist.maxExamplesPerWord,
       remainingToday: _assist.examplesRemainingToday,
       exampleCredits: _assist.exampleCredits,
@@ -417,34 +412,22 @@ class _WordEditSheetState extends State<WordEditSheet> {
       final suggestion = await _assist.suggestWord(
         language: _language,
         word: _word.text.trim(),
-        existingExamples: [
-          for (final c in _exampleTexts)
-            if (c.text.trim().isNotEmpty) c.text.trim(),
-        ],
+        existingExamples: filledExampleTexts(_exampleTexts),
         count: count,
       );
       if (!mounted) return;
-      var slot = 0;
-      for (final example in suggestion.examples) {
-        if (slot < emptySlots.length) {
-          final at = emptySlots[slot];
-          _exampleTexts[at].text = example.text;
-          _exampleMeanings[at].text = example.translation;
-        } else {
-          if (_exampleTexts.length >= examplesMaxCount) break;
-          _exampleTexts.add(TextEditingController(text: example.text));
-          _exampleMeanings
-              .add(TextEditingController(text: example.translation));
-          _exampleSources.add('');
-        }
-        slot++;
-      }
-      if (suggestion.examples.isEmpty) {
-        note = '예문을 받지 못했어요. 잠시 뒤 다시 해 주세요.';
-      }
+      placeSuggestedExamples(
+        examples: suggestion.examples,
+        emptySlots: emptySlots,
+        texts: _exampleTexts,
+        meanings: _exampleMeanings,
+        maxCount: examplesMaxCount,
+        // 고치기 창은 예문마다 출처 칸을 함께 든다.
+        onAppend: () => _exampleSources.add(''),
+      );
+      if (suggestion.examples.isEmpty) note = exampleFillFailedNote;
     } catch (e) {
-      note =
-          assistErrorNote(e, fallback: '예문을 받지 못했어요. 잠시 뒤 다시 해 주세요.');
+      note = assistErrorNote(e, fallback: exampleFillFailedNote);
     } finally {
       if (mounted) {
         setState(() {
