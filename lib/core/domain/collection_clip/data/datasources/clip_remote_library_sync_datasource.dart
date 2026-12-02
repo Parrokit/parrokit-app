@@ -13,6 +13,7 @@
 // ============================================================================
 
 import 'package:parrokit/core/domain/collection_clip/data/utils/clip_row_deletion.dart';
+import 'package:parrokit/core/domain/collection_clip/data/utils/clip_tagging.dart';
 import 'package:parrokit/core/domain/collection_clip/data/utils/collection_pruning.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -425,18 +426,7 @@ class ClipRemoteLibrarySyncDatasource {
     if (rawTags is! List) return;
     for (final raw in rawTags) {
       if (raw is! String || raw.isEmpty) continue;
-      final tagId = await _ensureTag(raw);
-      await db.into(db.clipTags).insert(
-            ClipTagsCompanion.insert(clipId: clipId, tagId: tagId),
-            mode: InsertMode.insertOrIgnore,
-          );
+      await attachTagToClip(db, clipId, raw);
     }
-  }
-
-  Future<int> _ensureTag(String name) async {
-    final found = await (db.select(db.tags)..where((t) => t.name.equals(name)))
-        .getSingleOrNull();
-    if (found != null) return found.id;
-    return db.into(db.tags).insert(TagsCompanion.insert(name: name));
   }
 }

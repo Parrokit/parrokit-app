@@ -10724,3 +10724,39 @@ provider의 처음 값은 옛 숫자로 남는다.
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **3639** 통과(+1; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 313 — 클립에 태그 붙이기를 한 곳으로
+
+반복 309 되풀이 목록의 나머지를 쟀다. 광고 콜백 셋(`ad_service.dart`)은 광고 SDK에 매여 테스트를 붙일 수 없고(커버리지 29%)
+보상과 닿는 자리라 건드리지 않았다. 이주 저장소의 썸네일 확보 셋은 인자가 조금씩 달라 거리가 아니다.
+
+남은 것: '이름으로 태그를 찾고 없으면 만들기'(`_ensureTag`)가 `clip_repository_impl.dart`와
+`clip_remote_library_sync_datasource.dart`에 **똑같이**, '클립에 붙이기(이미 붙었으면 그대로, `insertOrIgnore`)'가 **세
+자리**에(클립 만들기·고치기, 원격 목록 받기) 똑같이 있었다. 한 길만 겹침 무시를 빠뜨리면 같은 태그가 두 번 든 목록을 그 길로
+저장할 때만 넘어진다.
+
+## 고친 것(동작 같음)
+
+새 파일 `lib/core/domain/collection_clip/data/utils/clip_tagging.dart`(옆의 `clip_row_deletion`·`collection_pruning`과 같은
+자리): `ensureTagId(db, name)`, `attachTagToClip(db, clipId, name)`. 세 자리는 `await attachTagToClip(db, clipId, name);`.
+두 파일의 `_ensureTag`는 옮겨 갔으니 뺐다(**지운 기능은 없다** — 같은 몸통이 새 파일에 있다). 고치기의 '먼저 다 떼고 다시
+붙이기', 원격의 '글이 아니면 건너뛰기'는 부르는 쪽에 그대로다. 셋 다 원래 `dart format` 그대로다.
+
+## 테스트(`test/core/domain/clip_tagging_test.dart` 새로, 4개)
+
+- 같은 이름이면 같은 태그, 처음이면 만든다
+- 같은 태그를 또 붙여도 한 줄, 다른 태그는 따로
+- 다른 클립은 같은 태그를 함께 쓴다
+- `lib/`에서 태그를 만들고 붙이는(`TagsCompanion.insert(name`·`ClipTagsCompanion.insert(`) 파일은 이것뿐
+
+## 일부러 망가뜨려 확인(`test/core/domain/`)
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 겹침 무시를 뺌 | 깨짐 |
+| 늘 새 태그를 만듦 | 깨짐 |
+| 고치기가 태그를 안 붙임 | 깨짐(`clip_repository_media_test`) |
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **3643** 통과(+4; 커밋 안 한 사용자 요청 작업의 테스트 포함).
