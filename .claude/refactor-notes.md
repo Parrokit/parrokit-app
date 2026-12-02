@@ -7984,3 +7984,39 @@ zip에는 한 번만 담긴다(압축 쪽 `if (filePath == params.dbPath) contin
 ## 결과
 
 `lib/`는 그대로. `flutter analyze` 깨끗, `flutter test` **3033** 통과(+6).
+
+# 반복 231 — 환전 부르기·탈퇴·닉네임으로 찾기(테스트만)
+
+`firebase_user_service.dart`에서 환전(`exchangeCurrency`)은 돈이 오가는데 한 줄도 안 돌았다. 서버가 환율로 정하고
+장부 키(`exchange_{requestId}`)로 두 번 깎지 않으므로, 앱이 보내는 값이 틀리면 두 번 환전되거나 거꾸로 바뀐다.
+새 파일 `test/core/infrastructure/services/firebase/firebase_user_service_exchange_test.dart`(9개).
+
+## 묶은 것
+
+- 환전: 방향 이름(`parrotsToCrackers`/`crackersToParrots`)·수량·**받은 요청 id 그대로** 보냄, 같은 id로 다시 부르면
+  같은 id / 서버가 돌려준 두 잔액을 정수로(1250.0도 1250) / 거절이면 서버 문구 그대로 던짐
+- 탈퇴: 빈 값으로 `deleteAccount`
+- 닉네임으로 찾기: 빈 글·없는 닉네임·uid가 빈 문서·사람 문서가 없으면 null, 있으면 그 사람
+- 닉네임 가능 여부: 빈 글 불가, 누가 쓰면 불가 / 사람 문서 메타 읽기·지우기 / 지켜보기는 uid가 비면 null 하나
+
+거절 문구가 없을 때의 기본 문구(`exchangeFailedMessage`) 갈래는 못 만든다 — `FirebaseFunctionsException` 생성자가
+message를 꼭 받는다. 결함 후보는 없다.
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 환전 방향을 뒤집는다 | 깨짐 |
+| 요청 id를 안 보낸다 | 깨짐 |
+| 수량을 1로 | 깨짐 |
+| 크래커 자리에 패롯 | 깨짐 |
+| 서버 문구를 버린다 | 깨짐 |
+| 환전 함수 이름이 틀린다 | 깨짐 |
+| 탈퇴 함수 이름이 틀린다 | 깨짐 |
+| 빈 닉네임을 가능으로 | 깨짐 |
+| 지켜보기 빈 uid 문턱을 뺀다 | 깨짐 |
+| 닉네임 문서의 빈 uid를 통과시킨다 | **살았다** — 가짜 Firestore는 빈 경로(`users/`)에도 '없음'을 돌려줘 결과가 같다. 실제 Firestore는 빈 문서 경로에 던지므로 이 문턱은 실기기에서만 의미가 있다. 테스트로 못 잡는다고 적어 둔다 |
+
+## 결과
+
+`lib/`는 그대로. `flutter analyze` 깨끗, `flutter test` **3042** 통과(+9).
