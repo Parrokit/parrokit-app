@@ -61,12 +61,13 @@ void main() {
   // 날짜 문서 id가 어긋나면 앱은 어제 칸을 올리고 규칙은 오늘 칸을 보므로,
   // 한도를 하나도 안 썼는데 거절된다. 둘 다 한국 시간(UTC+9)이고 0을 채우지
   // 않는 'y-m-d'다.
+  // 반복 323부터 날짜 글은 kst_day.dart 한 곳에서 만든다(XP·문장 활동 하루치와
+  // 같은 함수). 저장소는 그 함수를 부른다.
   test('날짜 칸을 같은 식으로 만든다', () {
-    expect(repo, contains("const Duration(hours: 9)"));
-    expect(
-        repo,
-        contains(
-            r"doc('${kst.year}-${kst.month}-${kst.day}')"));
+    final day = squish('lib/core/content/kst_day.dart');
+    expect(repo, contains('.doc(kstDayKey(now))'));
+    expect(day, contains("const Duration(hours: 9)"));
+    expect(day, contains(r"'${kst.year}-${kst.month}-${kst.day}'"));
 
     expect(rules, contains("duration.value(9, 'h')"));
     expect(
@@ -75,6 +76,7 @@ void main() {
             "string(t.year()) + '-' + string(t.month()) + '-' + string(t.day())"));
     // 둘 중 한쪽만 0을 채우면 '2026-1-5'와 '2026-01-05'로 갈린다.
     expect(repo, isNot(contains('padLeft')));
+    expect(day, isNot(contains('padLeft')));
     expect(rules.contains('padStart'), isFalse);
   });
 

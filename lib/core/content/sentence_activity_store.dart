@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'sentence_mastery.dart';
+import 'package:parrokit/core/content/kst_day.dart';
 
 class SentenceActivity {
   const SentenceActivity({
@@ -219,10 +220,7 @@ int sentenceListenRoomToday(SentenceActivity activity, {DateTime? now}) {
 }
 
 /// 하루를 가르는 열쇠. 한국 자정 기준으로 앱의 다른 하루치와 같다.
-String sentenceDayKey(DateTime now) {
-  final kst = now.toUtc().add(const Duration(hours: 9));
-  return '${kst.year}-${kst.month}-${kst.day}';
-}
+String sentenceDayKey(DateTime now) => kstDayKey(now);
 
 /// 따라 말하기 한 번의 결과. 화면이 이것으로 안내와 XP를 정한다.
 class SentencePracticeResult {

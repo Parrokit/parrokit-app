@@ -11045,3 +11045,39 @@ provider의 처음 값은 옛 숫자로 남는다.
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **3667** 통과(+3; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 323 — 한국 자정 기준 '하루' 열쇠를 한 곳에서
+
+길 쪽 자를 다 쓴 뒤(`go('/')` 둘만 남았는데 라우터가 홈으로 보내는 뜻이라 거리가 약하다) 기기 저장 키 글자를 셌다 — 두 파일
+넘게 같은 키를 적은 곳은 **없었다**(47개 다 한 곳씩). 다음으로 같은 `Duration` 값을 셌고, **`Duration(hours: 9)`(한국 시각)**이
+네 파일에 있었다.
+
+XP 하루치(`parrotXpDay`), 문장 활동 하루치(`sentenceDayKey`), 공유 한도 문서 id(`shared_sentence_repository._quota`)가 같은 두 줄
+(`now.toUtc().add(9시간)` → `'y-m-d'`, 앞 0 없음)을 따로 적고 있었다. 공유 한도 id는 `firestore.rules`의 `shareDayKey()`가 같은
+글을 만들어 검사한다. 넷째(`cloud_sentence_assist._todayKst`, 서버 `todayKst`와 짝)는 사용자 파일이라 손대지 않았다.
+
+## 고친 것(동작 같음)
+
+새 파일 `lib/core/content/kst_day.dart`: `String kstDayKey(DateTime now)`(몸통은 원래 두 줄). `parrotXpDay`·`sentenceDayKey`는
+이름을 남기고 `=> kstDayKey(now)`, 공유 한도는 `.doc(kstDayKey(now))`. 셋 다 원래 포맷이 아니라 손으로.
+
+## 테스트
+
+- 새 `kst_day_test.dart`(6개): UTC 15시에 날이 바뀜 / 앞 0 없음 / 기기 시간대와 상관없음 / XP·문장 활동이 같은 열쇠 /
+  공유 한도 id와 규칙 `shareDayKey()`가 같은 꼴 / 9시간을 따로 더하는 곳은 이 파일과 사용자 파일뿐
+- **옛 구조를 못 박은 가드 하나를 고쳤다**: `share_quota_parity_test`의 '날짜 칸을 같은 식으로 만든다'가 저장소 안에서
+  9시간·날짜 글을 찾았다. 이제 저장소는 `kstDayKey(now)`를 부르는지, 그 글은 `kst_day.dart`에 있는지 본다(앞 0 금지도 함께)
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 달에 앞 0 | 깨짐 |
+| 시차 8시간 | 깨짐 |
+| UTC로 안 바꿈 | 깨짐(시간대 테스트) |
+| XP 하루치가 제 식으로 | 깨짐 |
+| 날에 앞 0 | 깨짐(규칙 짝 가드) |
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **3673** 통과(+6; 커밋 안 한 사용자 요청 작업의 테스트 포함).

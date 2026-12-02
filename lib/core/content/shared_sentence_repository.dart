@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 
 import 'sentence_cloud_store.dart';
 import 'package:parrokit/core/content/cloud_owner_field.dart';
+import 'package:parrokit/core/content/kst_day.dart';
 
 /// 하루 공유 한도를 넘겨서 공개하지 못했을 때 던진다.
 class ShareLimitReachedException implements Exception {
@@ -281,12 +282,11 @@ class FirestoreSharedSentenceRepository implements SharedSentenceRepository {
 
   /// 오늘 공유 횟수를 세는 문서. 문서 id는 한국 시간 기준 날짜이고 firestore.rules가 같은 값을 검사한다.
   DocumentReference<Map<String, dynamic>> _quota(String ownerId, DateTime now) {
-    final kst = now.toUtc().add(const Duration(hours: 9));
     return _firestore
         .collection('users')
         .doc(ownerId)
         .collection('share_quota')
-        .doc('${kst.year}-${kst.month}-${kst.day}');
+        .doc(kstDayKey(now));
   }
 
   @override

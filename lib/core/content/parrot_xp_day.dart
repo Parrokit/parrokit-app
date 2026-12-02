@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'speaking_xp.dart';
+import 'package:parrokit/core/content/kst_day.dart';
 
 /// 하루 첫 따라 말하기.
 ///
@@ -26,10 +27,7 @@ const int firstWordsXp = 3;
 const int wordReviewXpCount = 10;
 
 /// 하루를 가르는 열쇠. 한국 자정 기준으로 앱의 다른 하루치와 같다.
-String parrotXpDay(DateTime now) {
-  final kst = now.toUtc().add(const Duration(hours: 9));
-  return '${kst.year}-${kst.month}-${kst.day}';
-}
+String parrotXpDay(DateTime now) => kstDayKey(now);
 
 /// 오늘 이미 준 성취들.
 class ParrotXpDay {
