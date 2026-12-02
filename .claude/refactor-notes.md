@@ -10447,3 +10447,39 @@ provider의 처음 값은 옛 숫자로 남는다.
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **3601** 통과(+2; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 305 — '옮기기 덮개를 실패로 내리기' 일곱 벌을 하나로
+
+커버리지를 다시 쟀다(반복 299 것은 줄 번호가 밀려 있었다). `ClipProvider`(93%)의 안 도는 줄 중 둘이 지우기 `catch`였는데,
+열어 보니 **실패로 내리기 네 줄**(`_isStorageTransferRunning = false; _storageTransferSucceeded = false; _storageTransferError =
+…; notifyListeners();`)이 **일곱 자리**에 까닭 글만 바꿔 적혀 있었다 — 클립 하나 옮기기, 여러 개 옮기기, 클립 지우기 둘
+(저장소 false·던짐), 여러 개 지우기, 폴더 지우기, 그룹 지우기. 시작·진행·끝은 이미 함수(`startStorageTransfer`·
+`updateStorageTransfer`·`endStorageTransfer`)인데 실패만 손으로였다. 한 자리만 `notifyListeners`를 빠뜨리면 그 일이 넘어졌을 때
+덮개가 영영 돈다.
+
+중복 거리를 먼저 훑었다 — 확인 창(`showDialog<bool>`) 열다섯 자리는 글·단추가 저마다 달라 묶으면 화면이 바뀐다. 거리가
+아니다.
+
+## 고친 것(동작 같음)
+
+`void _failStorageTransfer(String error)`를 `endStorageTransfer` 옆에 두고 일곱 자리가 부른다. 진행 수는 원래처럼 건드리지
+않는다. 원래 포맷이 아니라 손으로(여러 개 옮기기의 여러 줄 인자는 괄호만 감쌌다).
+
+## 테스트(`clip_provider_delete_overlay_test.dart`에 2개)
+
+- 여러 개 지우기가 끝(용량 다시 읽기)에서 넘어지면 '중간에 멈췄다'는 글, 덮개 내림, 성공 표시 꺼짐 — 커버리지 0이던 갈래.
+  고치기 전 코드에서도 통과한다(같은 동작을 묶는 것)
+- 소스: `_failStorageTransfer(` 여덟(선언+일곱), 까닭을 적는 곳은 그 함수뿐(나머지는 `null`로 지우기)
+
+## 일부러 망가뜨려 확인(`test/core/state/` 전체로)
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 함수가 덮개를 안 내림 | 깨짐 |
+| 함수가 까닭을 안 적음 | 깨짐 |
+| 여러 개 지우기 글이 다름 | 깨짐 |
+| 그룹 지우기가 손으로 다시 | 깨짐(소스 지킴) |
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **3603** 통과(+2; 커밋 안 한 사용자 요청 작업의 테스트 포함).

@@ -421,10 +421,7 @@ class ClipProvider extends ChangeNotifier with ClipTagMixin, ClipActionMixin {
         error: e,
         stackTrace: st,
       );
-      _isStorageTransferRunning = false;
-      _storageTransferSucceeded = false;
-      _storageTransferError = clipTransferErrorText(e, failureMessage);
-      notifyListeners();
+      _failStorageTransfer(clipTransferErrorText(e, failureMessage));
       return false;
     }
   }
@@ -458,10 +455,7 @@ class ClipProvider extends ChangeNotifier with ClipTagMixin, ClipActionMixin {
     try {
       final success = await super.deleteClipById(clipId);
       if (!success) {
-        _isStorageTransferRunning = false;
-        _storageTransferSucceeded = false;
-        _storageTransferError = deleteFailedShortMessage;
-        notifyListeners();
+        _failStorageTransfer(deleteFailedShortMessage);
         return false;
       }
       endStorageTransfer(message: '지웠어요');
@@ -472,10 +466,7 @@ class ClipProvider extends ChangeNotifier with ClipTagMixin, ClipActionMixin {
         error: e,
         stackTrace: st,
       );
-      _isStorageTransferRunning = false;
-      _storageTransferSucceeded = false;
-      _storageTransferError = deleteFailedShortMessage;
-      notifyListeners();
+      _failStorageTransfer(deleteFailedShortMessage);
       return false;
     }
   }
@@ -498,10 +489,7 @@ class ClipProvider extends ChangeNotifier with ClipTagMixin, ClipActionMixin {
         error: e,
         stackTrace: st,
       );
-      _isStorageTransferRunning = false;
-      _storageTransferSucceeded = false;
-      _storageTransferError = deleteFailedMessageFor('폴더');
-      notifyListeners();
+      _failStorageTransfer(deleteFailedMessageFor('폴더'));
       return false;
     }
   }
@@ -536,10 +524,7 @@ class ClipProvider extends ChangeNotifier with ClipTagMixin, ClipActionMixin {
         error: e,
         stackTrace: st,
       );
-      _isStorageTransferRunning = false;
-      _storageTransferSucceeded = false;
-      _storageTransferError = deleteInterruptedMessage;
-      notifyListeners();
+      _failStorageTransfer(deleteInterruptedMessage);
     }
   }
 
@@ -702,6 +687,20 @@ class ClipProvider extends ChangeNotifier with ClipTagMixin, ClipActionMixin {
     notifyListeners();
   }
 
+  /// 덮개를 실패로 내리고 [error]를 까닭으로 둔다. 진행 수는 그대로 둬서
+  /// 어디까지 했는지 남는다.
+  ///
+  /// 시작·끝은 함수인데 실패만 일곱 자리(옮기기 하나·여럿, 클립 지우기 둘,
+  /// 여러 개·폴더·그룹 지우기)가 네 줄을 손으로 적고 있었다(정리 잡 반복
+  /// 305). 한 자리만 `notifyListeners`를 빠뜨리면 그 일이 넘어졌을 때 덮개가
+  /// 영영 돈다.
+  void _failStorageTransfer(String error) {
+    _isStorageTransferRunning = false;
+    _storageTransferSucceeded = false;
+    _storageTransferError = error;
+    notifyListeners();
+  }
+
   /// 성공적으로 끝난 뒤, 사용자가 결과를 인지할 수 있도록 잠깐 완료 상태를
   /// 보여준 다음 오버레이를 닫습니다.
   void endStorageTransfer({String message = '전환을 마쳤어요'}) {
@@ -774,14 +773,11 @@ class ClipProvider extends ChangeNotifier with ClipTagMixin, ClipActionMixin {
         error: e,
         stackTrace: st,
       );
-      _isStorageTransferRunning = false;
-      _storageTransferSucceeded = false;
-      _storageTransferError = bulkTransferErrorText(
+      _failStorageTransfer(bulkTransferErrorText(
         clipTransferErrorText(e, moveInterruptedMessage),
         done: progress,
         total: total,
-      );
-      notifyListeners();
+      ));
     } finally {
       closeCollectionMenu();
     }
@@ -942,10 +938,7 @@ class ClipProvider extends ChangeNotifier with ClipTagMixin, ClipActionMixin {
         error: e,
         stackTrace: st,
       );
-      _isStorageTransferRunning = false;
-      _storageTransferSucceeded = false;
-      _storageTransferError = deleteFailedMessageFor('그룹');
-      notifyListeners();
+      _failStorageTransfer(deleteFailedMessageFor('그룹'));
     }
   }
 

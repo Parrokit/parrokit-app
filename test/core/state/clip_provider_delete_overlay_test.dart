@@ -11,6 +11,8 @@
 //   닿는다 — 여기서는 만들지 못했다
 //
 // 실행: flutter test test/core/state/clip_provider_delete_overlay_test.dart
+import 'dart:io';
+
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -103,6 +105,35 @@ void main() {
       provider.startStorageTransfer(1, '다른 일');
       expect(await provider.deleteClipById(c), isFalse);
       expect(await db.select(db.clips).get(), hasLength(1));
+    });
+  });
+
+  // 덮개를 실패로 내리는 네 줄을 _failStorageTransfer 하나로 모았다(정리 잡
+  // 반복 305). 일곱 자리가 손으로 적고 있었다.
+  group('실패로 내리기(반복 305)', () {
+    test('여러 개 지우기가 끝에서 넘어지면 중간에 멈췄다고·덮개 내림', () async {
+      final c = await clipIn(null);
+      // 지운 뒤 용량을 다시 읽는데, 이 테스트의 이전 저장소는 그때 던진다.
+      await provider.deleteClipsById([c]);
+      expect(await db.select(db.clips).get(), isEmpty);
+      expect(provider.storageTransferError, deleteInterruptedMessage);
+      expect(provider.isStorageTransferRunning, isFalse);
+      expect(provider.storageTransferSucceeded, isFalse);
+    });
+
+    test('실패로 내리기는 한 함수에서 한다', () {
+      final code = File('lib/core/state/provider/clip_provider.dart')
+          .readAsLinesSync()
+          .where((l) => !l.trimLeft().startsWith('//'))
+          .join('\n');
+      expect('_failStorageTransfer('.allMatches(code).length, 8,
+          reason: '선언 하나와 일곱 자리');
+      // 까닭을 적는 곳은 그 함수뿐이다. 나머지는 지우기(null)다.
+      final writes = RegExp(r'_storageTransferError = (\S+);')
+          .allMatches(code)
+          .map((m) => m.group(1))
+          .toList();
+      expect(writes.where((w) => w != 'null'), ['error']);
     });
   });
 }
