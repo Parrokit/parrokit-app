@@ -9780,3 +9780,31 @@ Provider `deleteClipById`의 `catch` 갈래는 저장소가 예외를 삼키므�
 ## 결과
 
 `lib/`는 그대로. `flutter analyze` 깨끗, `flutter test` **3520** 통과(+2; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 284 — 구독 화면 열기(진짜 Paywall)를 실제로 돌린다(테스트만)
+
+`RevenueCatPaywallPresenter.show`는 출시 빌드에서 '구독'을 누르면 도는 유일한 길인데, 지금까지는 소스 글자만 봤다
+(`paywall_not_ready_test`·`paywall_upgrade_test`). RevenueCat 두 채널(`purchases_flutter`의 `getOfferings`,
+`purchases_ui_flutter`의 `presentPaywall`)을 가짜로 두고 새 테스트 `test/features/settings/paywall_show_test.dart`(7개):
+
+- 가장 높은 단계(max)면 '이미 가장 높은 단계예요'·스토어를 안 부름 / 아래 단계(plus)는 막지 않고 띄움(올리기)
+- 구독 offering(`parrokit_subscription`)이 없으면(기본은 광고 제거) '아직 구독 상품이 없어요'·Paywall 안 부름
+- 있으면 그 offering id를 짚어 Paywall을 띄움 / 안 떴으면(NOT_PRESENTED) '아직 상품이 없어요' / 샀거나 닫았으면 말 없음
+- 스토어·Paywall이 넘어지면 '구독 화면을 열지 못했어요'
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 구독 중이면 다 막음(올리기 불가) | 깨짐 |
+| 가장 높은 단계 막기를 뺌 | 깨짐 |
+| 기본 offering을 씀(광고 제거가 뜸) | 깨짐 |
+| offering이 없을 때 말 없음 | 깨짐 |
+| offering을 안 짚고 띄움 | 깨짐 |
+| 안 떴을 때 말 없음 | 깨짐 |
+| 샀어도 '아직 없어요' | 깨짐 |
+| 넘어졌을 때 엉뚱한 말 | 깨짐 |
+
+## 결과
+
+`lib/`는 그대로. `flutter analyze` 깨끗, `flutter test` **3527** 통과(+7; 커밋 안 한 사용자 요청 작업의 테스트 포함).
