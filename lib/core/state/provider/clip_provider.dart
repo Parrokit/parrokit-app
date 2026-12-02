@@ -98,12 +98,16 @@ class ClipProvider extends ChangeNotifier with ClipTagMixin, ClipActionMixin {
   /// 기본값은 그대로 FirebaseAuth다. 주면 계정을 보는 아래 셋에도 같이 넘긴다
   /// (안 주면 셋 다 제 기본값 = 같은 FirebaseAuth).
   /// 드라이브 서비스도 같은 까닭으로 바꿔 끼울 수 있다(기본값은 새로 만든다).
+  /// 옮기기·당겨 오기 저장소도 바꿔 끼울 수 있다(정리 잡 반복 256). 안 주면
+  /// 아래에서 전처럼 만든다. 당겨 오기는 서버·드라이브를 부르므로, 주지 않으면
+  /// '로그인 때 한 번만'·'겹치지 않게'를 테스트에서 돌릴 수 없었다.
   final String? Function() _currentUid;
 
   ClipProvider(
     this.db, {
     String? Function()? currentUid,
     GoogleDriveStorageService? googleDriveStorageService,
+    ClipMigrationRepository? clipMigrationRepository,
   }) : _currentUid =
             currentUid ?? (() => fb.FirebaseAuth.instance.currentUser?.uid) {
     // datasource들은 계정 상태(GoogleSignIn 등)를 공유해야 하므로 단일
@@ -167,21 +171,22 @@ class ClipProvider extends ChangeNotifier with ClipTagMixin, ClipActionMixin {
       firestoreMetadataDatasource: firestoreMetadataDatasource,
       libraryEntitySyncCoordinator: _libraryEntitySyncCoordinator,
     );
-    _clipMigrationRepository = ClipMigrationRepositoryImpl(
-      db: db,
-      sourceRefDatasource: sourceRefDatasource,
-      thumbnailDatasource: thumbnailDatasource,
-      fileSyncDatasource: fileSyncDatasource,
-      collectionGroupMirrorDatasource: collectionGroupMirrorDatasource,
-      remoteLibrarySyncDatasource: remoteLibrarySyncDatasource,
-      firestoreMetadataDatasource: firestoreMetadataDatasource,
-      cloudMetadataDatasource: cloudMetadataDatasource,
-      detailQueryDatasource: detailQueryDatasource,
-      remoteDocIdResolver: remoteDocIdResolver,
-      googleDriveStorageService: googleDriveStorageService,
-      libraryEntitySyncCoordinator: _libraryEntitySyncCoordinator,
-      currentUid: currentUid,
-    );
+    _clipMigrationRepository = clipMigrationRepository ??
+        ClipMigrationRepositoryImpl(
+          db: db,
+          sourceRefDatasource: sourceRefDatasource,
+          thumbnailDatasource: thumbnailDatasource,
+          fileSyncDatasource: fileSyncDatasource,
+          collectionGroupMirrorDatasource: collectionGroupMirrorDatasource,
+          remoteLibrarySyncDatasource: remoteLibrarySyncDatasource,
+          firestoreMetadataDatasource: firestoreMetadataDatasource,
+          cloudMetadataDatasource: cloudMetadataDatasource,
+          detailQueryDatasource: detailQueryDatasource,
+          remoteDocIdResolver: remoteDocIdResolver,
+          googleDriveStorageService: googleDriveStorageService,
+          libraryEntitySyncCoordinator: _libraryEntitySyncCoordinator,
+          currentUid: currentUid,
+        );
     _groupRepository = GroupRepositoryImpl(db);
     _collectionRepository = CollectionRepositoryImpl(db);
   }
