@@ -421,7 +421,7 @@ class ClipMigrationRepositoryImpl implements ClipMigrationRepository {
     final previousStorageMode = target.storageMode;
     final previousSourceRef =
         await sourceRefDatasource.getCurrentClipSourceRef(target);
-    if (previousStorageMode == ClipStorageConstants.providerGoogleDrive &&
+    if (previousStorageMode == ClipStorageConstants.storageModeGoogleDrive &&
         previousSourceRef != null) {
       AppLogger.i(
         '[Clip][Storage] move-to-gdrive skip already-gdrive clipId=$clipId',
@@ -527,7 +527,7 @@ class ClipMigrationRepositoryImpl implements ClipMigrationRepository {
         appProperties: {
           'clipId': target.id.toString(),
           'remoteDocId': remoteDocId,
-          'storageMode': ClipStorageConstants.providerGoogleDrive,
+          'storageMode': ClipStorageConstants.storageModeGoogleDrive,
           'provider': ClipStorageConstants.providerGoogleDrive,
           'ownerScope': ClipStorageConstants.ownerScopeCloudAccount,
           'ownerKey': result.accountKey,
@@ -576,7 +576,7 @@ class ClipMigrationRepositoryImpl implements ClipMigrationRepository {
           sourceFilePath: const Value.absent(),
           ownerScope: const Value(ClipStorageConstants.ownerScopeCloudAccount),
           ownerKey: Value(result.accountKey),
-          storageMode: const Value(ClipStorageConstants.providerGoogleDrive),
+          storageMode: const Value(ClipStorageConstants.storageModeGoogleDrive),
           storageBytes: Value(fileSize),
           thumbnailFilePath: Value(thumbnailPath),
         ),

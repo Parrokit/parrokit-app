@@ -47,7 +47,7 @@ class ClipCloudMetadataDatasource {
       'title': clip.title,
       'durationMs': clip.durationMs,
       'storageBytes': storageBytes,
-      'storageMode': ClipStorageConstants.providerGoogleDrive,
+      'storageMode': ClipStorageConstants.storageModeGoogleDrive,
       'provider': ClipStorageConstants.providerGoogleDrive,
       'ownerScope': ClipStorageConstants.ownerScopeCloudAccount,
       'ownerKey': ownerKey,
