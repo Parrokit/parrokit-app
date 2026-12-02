@@ -9752,3 +9752,31 @@ Provider `deleteClipById`의 `catch` 갈래는 저장소가 예외를 삼키므�
 ## 결과
 
 `lib/`는 그대로. `flutter analyze` 깨끗, `flutter test` **3518** 통과(+4; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 283 — 구독 상태: 서버 문서를 못 읽을 때와 '돈 낸 사람이 잠겼다' 기록(테스트만)
+
+`subscription_provider.dart`의 서버 값·바뀜·RevenueCat 대체는 묶여 있었다. 남은 두 갈래를 새 테스트
+`test/features/settings/subscription_provider_edges_test.dart`(2개)로 묶었다:
+
+- 구독 문서 지켜보기가 넘어지면 서버 값을 버리고 RevenueCat 값(pro)으로 봄 — 돈 낸 사람이 잠기지 않게
+- 서버는 '구독 아님'·스토어는 구독이면 `[ERROR]` 단계로 한 번만 기록, 그대로면 또 안 남김, 풀렸다가 다시 생기면 또 남김.
+  화면은 서버 값을 먼저 봄(5차 결정) — 기록은 `print`를 존(zone)으로 잡아 셌다
+
+지켜보기가 넘어지는 문서는 가짜 Firestore로 만들 수 없어 `CollectionReference`·`DocumentReference`를 직접 흉내 냈다(봉인된
+클래스라 `// ignore: subtype_of_sealed_class`, 까닭을 적었다).
+
+(연습 알림 `practice_reminder.dart`도 재 봤다 — 남은 안 도는 줄은 저장 도우미·`copyWith`의 두 칸 정도로, 기존 테스트가 촘촘해 건너뛰었다.)
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 읽기 실패에도 서버 값을 씀 | 깨짐 |
+| 읽기 실패를 안 알림 | 깨짐 |
+| 잠김을 매번 기록 | 깨짐 |
+| 풀려도 기록 표시를 안 지움 | 깨짐 |
+| 기록 단계를 debug로 | 처음엔 **통과**(글만 봤다) → `[ERROR]`로 시작하는지 보게 조여 깨짐 |
+
+## 결과
+
+`lib/`는 그대로. `flutter analyze` 깨끗, `flutter test` **3520** 통과(+2; 커밋 안 한 사용자 요청 작업의 테스트 포함).
