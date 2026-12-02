@@ -5705,3 +5705,51 @@ Gemini 쪽은 이미 `defaultGeminiTtsModelId` 하나로 묶였고 서버와 맞
 
 `flutter analyze` 깨끗, `flutter test` **2575** 통과(+5, 작업 트리에 커밋 안 된 진도
 동기화 테스트 포함).
+
+---
+
+# 반복 173 — 클립 저장 위치 값을 상수에서만 꺼낸다
+
+## 잰 것
+
+반복 170 목록의 `storageMode`·`'local'` 줄을 이어 봤다. `ClipStorageConstants` 머리말은
+"반드시 이 상수를 통해서만"이라 적었는데, 값 글자(`'gdrive'`·`'server'`·`'local'`·
+`'device'`·`'app_account'`·`'cloud_account'`)를 `lib/` 전체에서 세니 **세 파일 네
+자리**가 손으로 적고 있었다.
+
+| 자리 | 하는 일 |
+| --- | --- |
+| `missing_video_text.dart` `== 'server'` | **안내 말을 가른다**. 서버 값 이름이 바뀌면 서버에만 둔 클립에도 '지웠거나 옮긴 것 같아요'가 뜬다 |
+| `clip_player_screen.dart` `?? 'local'` | 값이 없을 때 |
+| `google_drive_storage_service.dart` `'gdrive'` 둘 | 드라이브 파일 속성 |
+
+그 밖은 **일부러 둔다**: 생성 파일, drift 표 기본값(`Constant('local')` — 바꾸려면
+생성을 다시 돌려야 한다), **옛 마이그레이션 SQL**(그때의 값이다. 고치면 옛 DB를
+올릴 때 다른 일을 한다).
+
+## 고친 것
+
+네 자리를 상수로. 값 그대로 — 동작 같다.
+
+## 테스트 — `clip_storage_value_test.dart` 넷
+
+1. 상수 파일 밖(위 예외 뺀) `lib/` 전체에 값 글자가 없다
+2. **표 기본값이 상수와 같다**(clips·collections·groups의 `'local'`, clips의
+   `'device'`) — 예외로 뺀 자리를 대신 묶는다
+3. 영상 없음 안내가 상수로 서버 클립을 가린다
+4. 꼴 확인
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 안내가 다시 `'server'`를 손으로 | 깨짐(1) |
+| 안내가 틀린 이름 `'servers'` | 깨짐(3 — 꼴 검사엔 안 걸린다) |
+| 드라이브가 다시 `'gdrive'`를 손으로 | 깨짐(1) |
+| 상수 `storageModeLocal` 값을 바꾼다 | 깨짐(2 — 표 기본값과 어긋남) |
+| 플레이어가 다시 `'local'`을 손으로 | 깨짐(1) |
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **2579** 통과(+4, 작업 트리에 커밋 안 된 진도
+동기화 테스트 포함).

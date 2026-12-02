@@ -10,6 +10,7 @@ import 'package:mime/mime.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:parrokit/core/shared/utils/app_logger.dart';
+import 'package:parrokit/core/domain/collection_clip/data/constants/clip_storage_constants.dart';
 
 typedef GoogleDriveProgressCallback = void Function(
   int current,
@@ -181,8 +182,8 @@ class GoogleDriveStorageService {
         'clipId': clipId,
         'remoteDocId': remoteDocId,
         'title': title,
-        'storageMode': 'gdrive',
-        'provider': 'gdrive',
+        'storageMode': ClipStorageConstants.storageModeGoogleDrive,
+        'provider': ClipStorageConstants.providerGoogleDrive,
         'ownerScope': ownerScope,
         'ownerKey': accountKey,
         'storageBytes': storageBytes.toString(),

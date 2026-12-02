@@ -41,6 +41,7 @@ import 'widgets/segment_list.dart';
 import 'widgets/speed_menu.dart';
 import 'widgets/subtitle_overlay.dart';
 import 'package:parrokit/features/collection/clip/missing_video_text.dart';
+import 'package:parrokit/core/domain/collection_clip/data/constants/clip_storage_constants.dart';
 
 /// 클립 플레이어 화면.
 ///
@@ -215,7 +216,9 @@ class _ClipPlayerViewState extends State<_ClipPlayerView>
                         if (!context.mounted) return;
                         // 서버에만 있고 아직 안 받은 클립이면 그렇게 알린다.
                         showToast(
-                            missingVideoHint(vm.clip?.storageMode ?? 'local'));
+                            missingVideoHint(
+                                vm.clip?.storageMode ??
+                                    ClipStorageConstants.storageModeLocal));
                         return;
                       }
                       if (!context.mounted) return;
