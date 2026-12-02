@@ -78,6 +78,26 @@ Map<String, Object?>? encodeProgressValue(Object? value) {
   return null;
 }
 
+/// [value]를 그 종류의 칸에 적는다. 모르는 종류면 적지 않고 false.
+///
+/// [encodeProgressValue]가 담는 다섯 종류와 짝이다. 백업 되돌리기
+/// ([importProgress])와 서버에서 받기(`ProgressCloudSync.pull`)가 같이 쓴다 -
+/// 전에는 두 곳이 저마다 적어서, 종류를 하나 더하면 한쪽만 고칠 수 있었다
+/// (정리 잡 반복 179).
+Future<bool> writeProgressValue(
+  SharedPreferences prefs,
+  String key,
+  Object? value,
+) async =>
+    switch (value) {
+      final bool v => await prefs.setBool(key, v),
+      final int v => await prefs.setInt(key, v),
+      final double v => await prefs.setDouble(key, v),
+      final String v => await prefs.setString(key, v),
+      final List<String> v => await prefs.setStringList(key, v),
+      _ => false,
+    };
+
 /// [encodeProgressValue]가 적은 것을 되돌린다. 못 읽으면 null.
 Object? decodeProgressValue(Object? entry) {
   if (entry is! Map) return null;
@@ -160,15 +180,7 @@ Future<int> importProgress(
     final value = decodeProgressValue(entry.value);
     if (value == null) continue;
     try {
-      final ok = switch (value) {
-        final bool v => await store.setBool(entry.key, v),
-        final int v => await store.setInt(entry.key, v),
-        final double v => await store.setDouble(entry.key, v),
-        final String v => await store.setString(entry.key, v),
-        final List<String> v => await store.setStringList(entry.key, v),
-        _ => false,
-      };
-      if (ok) written++;
+      if (await writeProgressValue(store, entry.key, value)) written++;
     } catch (_) {
       // 한 칸을 못 적어도 나머지는 되돌린다.
     }

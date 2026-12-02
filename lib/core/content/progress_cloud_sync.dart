@@ -217,15 +217,7 @@ class ProgressCloudSync with WidgetsBindingObserver {
         _lastSynced[docId] = mergedText;
       }
       if (_same(local, merged)) continue;
-      final ok = switch (merged) {
-        final bool v => await prefs.setBool(key, v),
-        final int v => await prefs.setInt(key, v),
-        final double v => await prefs.setDouble(key, v),
-        final String v => await prefs.setString(key, v),
-        final List<String> v => await prefs.setStringList(key, v),
-        _ => false,
-      };
-      if (ok) written++;
+      if (await writeProgressValue(prefs, key, merged)) written++;
     }
     if (written > 0) {
       // 화면이 다시 읽게 알린다.
