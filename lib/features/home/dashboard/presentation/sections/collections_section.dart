@@ -101,7 +101,7 @@ class CollectionsSection extends StatelessWidget {
                 textSecondary: textSecondary,
                 onTap: () => context.replaceNamed(
                   AppRoutes.collectionClip,
-                  queryParameters: {'collectionId': id.toString()},
+                  queryParameters: {AppRoutes.collectionIdQuery: id.toString()},
                 ),
               );
             }).toList(),

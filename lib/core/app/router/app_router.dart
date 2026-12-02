@@ -151,9 +151,11 @@ GoRouter buildAppRouter({
         path: AppRoutes.communityActivityPath,
         name: AppRoutes.communityActivity,
         builder: (context, state) {
-          final boardType = state.uri.queryParameters['boardType'] ?? 'unknown';
+          final boardType =
+              state.uri.queryParameters[AppRoutes.boardTypeQuery] ?? 'unknown';
           final activityType =
-              state.uri.queryParameters['activityType'] ?? 'unknown';
+              state.uri.queryParameters[AppRoutes.activityTypeQuery] ??
+                  'unknown';
           return CommunityActivityScreen(
             boardType: boardType,
             activityType: activityType,
@@ -365,7 +367,8 @@ ShellRoute get _shellRoute => ShellRoute(
               name: AppRoutes.collectionClip,
               builder: (context, state) => LibraryScreen(
                 initialCollectionId: int.tryParse(
-                    state.uri.queryParameters['collectionId'] ?? ''),
+                    state.uri.queryParameters[AppRoutes.collectionIdQuery] ??
+                        ''),
                 initialTab:
                     int.tryParse(state.uri.queryParameters['tab'] ?? ''),
                 initialStorageMode: state.uri.queryParameters['storage'],

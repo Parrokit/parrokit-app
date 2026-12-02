@@ -10911,3 +10911,41 @@ provider의 처음 값은 옛 숫자로 남는다.
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **3655** 통과(+1; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 319 — 내 활동·보관함 클립 화면의 질의 키를 상수로
+
+`clipId`를 마친 뒤 같은 자로 남은 키를 쟀다. 라우터가 읽는 키 일곱 가지 중 손으로 짝지어 적힌 것이 둘 더 있었다.
+
+- **내 활동 목록**: 주소를 짓는 `AppRoutes.communityActivityPathOf`가 `'/community/activity?boardType=…&activityType=…'`를 글로
+  적고(길은 바로 위 `communityActivityPath` 상수와 같은 글인데도), 라우터가 `queryParameters['boardType']`·`['activityType']`로
+  읽었다. 한쪽만 바뀌면 메뉴에서 연 활동 목록이 'unknown'으로 빈다
+- **보관함 클립 화면**: 대시보드 콜렉션 카드가 `{'collectionId': …}`, 라우터가 `['collectionId']`
+
+`tab`(라우터 둘)은 쓰는 쪽이 사용자 파일(`collection_shell_screen`)뿐이고, `storage`는 쓰는 쪽이 없다(읽기만 — 쓰는 곳
+없는 갈래일 수 있다, 지우지 않음). `collectionName`의 만들기 주소는 인코딩 결함 후보(반복 317)와 엮여 그대로 뒀다.
+
+## 고친 것(동작 같음, 파일 셋)
+
+- `app_routes.dart`: `boardTypeQuery`·`activityTypeQuery`·`collectionIdQuery`. 활동 주소는 `'$communityActivityPath?…'`로
+- `app_router.dart`: 세 키를 상수로 읽음
+- `collections_section.dart`: `{AppRoutes.collectionIdQuery: …}`
+셋 다 원래 `dart format` 그대로다.
+
+## 테스트(`test/core/app/router/route_query_keys_test.dart` 새로, 3개)
+
+- 키 값이 전과 같음
+- 활동 주소가 전과 같은 글이고 길·두 키로 되읽힘
+- `lib/`에서 세 키를 손으로 적는 곳이 없고, 라우터·콜렉션 카드가 상수를 씀
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 활동 키를 바꿈 | 깨짐 |
+| 활동 길을 다른 글로 | 깨짐 |
+| 라우터가 'collectionId'를 손으로 | 깨짐 |
+| 콜렉션 카드가 손으로 | 깨짐 |
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **3658** 통과(+3; 커밋 안 한 사용자 요청 작업의 테스트 포함).

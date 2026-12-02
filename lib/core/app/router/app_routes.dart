@@ -150,7 +150,18 @@ abstract class AppRoutes {
       '$clipsPath/$clipsEditPath?$clipIdQuery=$clipId'
       '${collectionName != null ? '&$collectionNameQuery=${Uri.encodeComponent(collectionName)}' : ''}';
 
+  /// 내 활동 목록이 받는 질의 키(게시판 종류·활동 종류).
+  ///
+  /// 주소를 짓는 아래 함수와 라우터가 키와 길을 따로 손으로 적고 있었다(정리
+  /// 잡 반복 319). 한쪽만 바뀌면 메뉴에서 연 활동 목록이 'unknown'으로 빈다.
+  static const boardTypeQuery = 'boardType';
+  static const activityTypeQuery = 'activityType';
+
   static String communityActivityPathOf(
           {required String boardType, required String activityType}) =>
-      '/community/activity?boardType=$boardType&activityType=$activityType';
+      '$communityActivityPath?$boardTypeQuery=$boardType'
+      '&$activityTypeQuery=$activityType';
+
+  /// 보관함 클립 화면이 처음 열 콜렉션의 질의 키(대시보드 콜렉션 카드).
+  static const collectionIdQuery = 'collectionId';
 }
