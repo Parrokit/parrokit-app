@@ -482,6 +482,11 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
   `subParrots`·`lastNicknameChangedAt`이 없다. 지금 lib에서 사람끼리 견주는 자리는 못 찾아 드러나지 않지만,
   누가 "같으면 알리지 않기"를 붙이면 구독 패롯만 바뀐 소식이 묻힌다. 넣으면 **같음이 바뀌어 사용자 몫**(테스트 기대도 함께 바뀜)
 
+- [ ] **`OpenAIApiException`을 만드는 곳이 없다**(반복 269, 쓰는 곳 없음 — 지우려면 승인) —
+  `captioning/data/adapters/openai_api_exception.dart`. 자동 자막이 서버(`RemoteCaptionDraftService`)로 옮겨 간 뒤
+  아무도 던지지 않는다(lib grep: 생성자·`fromResponse` 부르는 곳 0). `captioning_provider._sttFailureMessage`의
+  `if (error is OpenAIApiException)` 갈래도 닿지 않는다
+
 - [ ] **내 활동 모델의 JSON 읽기·쓰기를 부르는 곳이 없다**(반복 265, 쓰는 곳 없음 — 지우려면 승인) —
   `ActivityModel.fromJson`·`toJson`(`activity_repository_impl.dart`는 생성자만 쓴다, lib·test grep 0곳)
 
@@ -556,6 +561,9 @@ mv coverage/lcov.info <scratchpad>/lcov.info && rmdir coverage
 `local_notification_service`(107/124)·`captioning_provider`(77/222)·`chat_bot_provider`(76/153 → 반복 248에서 할 일·실패 말 묶음)·
 `firebase_messaging_service`(75/85)·`audio_bg`(74/74)·`audio_mode_mixin`(50/50)·`clip_migration_repository_impl`(49/329)·
 `community_provider_vote`(37/48)·`block_provider`(31/87).
+반복 269에서 다시 잰 값: **55.2%(22,189 / 40,167줄)**. 위(위젯 아닌 것)는 이제 대부분 플랫폼에 묶인 것(알림·광고·푸시·
+백그라운드 소리·네이티브 플레이어·SSO·DI)이다. 남은 로직 쪽: `clip_provider`(96/526)·`captioning_provider`(39/222)·
+`library_search`(26/199)·`edit_file_mixin`(26/132)·`subtitle_burn_service`(21/62)·`community_provider`(20/81 → 반복 269에서 묶음).
 돈·데이터 쪽 위: `clip_provider`(43/523), `google_drive_storage_service`(26/378),
 `clip_migration_repository_impl`(2/335), `user_provider`(0/209), `user_repository`(0/197 →
 반복 192에서 돈 길 셋 묶음), `backup_service`(77/269), `clip_source_ref_datasource`(17/160),
