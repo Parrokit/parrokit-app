@@ -482,6 +482,11 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
   `subParrots`·`lastNicknameChangedAt`이 없다. 지금 lib에서 사람끼리 견주는 자리는 못 찾아 드러나지 않지만,
   누가 "같으면 알리지 않기"를 붙이면 구독 패롯만 바뀐 소식이 묻힌다. 넣으면 **같음이 바뀌어 사용자 몫**(테스트 기대도 함께 바뀜)
 
+- [ ] **구독 상태가 시작할 때 옛 정보로 덮일 수 있다**(반복 258, 결함 후보) — `IapProvider.init`은 구매 정보를
+  새로 읽은 **뒤에** `Purchases.addCustomerInfoUpdateListener`를 붙이는데, RevenueCat은 마지막으로 밀려 온 정보를
+  새 듣는 이에게 곧바로 다시 준다. 밀려 온 것이 새로 읽은 것보다 오래됐으면 옛 상태가 된다. 앱은 시작 때 한 번만 `init`해서
+  드물다(재 보지 않음). 테스트에 '지금 동작'으로 못 박았다. 듣는 이를 먼저 붙이거나 읽은 뒤 무시하면 **동작 변경**이라 사용자 몫
+
 - [ ] **드라이브 새로 연결하는 길이 끝까지 남아 있다**(반복 252, 쓰는 곳 없음 — 지우려면 승인) —
   `ClipProvider.connectGoogleDrive()`를 부르는 곳이 lib에 없다(grep 0곳. `drive_disconnect.dart` 머리말: '새로 연동하는
   길은 뺐고'). 그 아래 `ClipMigrationRepository.connectGoogleDrive`(인터페이스·구현)도 이것만 부른다. 해제·용량 길은 쓴다
