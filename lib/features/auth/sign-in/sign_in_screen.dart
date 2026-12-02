@@ -67,81 +67,51 @@ class _SignInScreenState extends State<SignInScreen> {
     }
   }
 
-  Future<void> _onGoogleSignIn() async {
+  /// 소셜 로그인 단추 넷의 손잡이. [signIn]으로 로그인하고, 사람이 걸리면
+  /// '[name]로 로그인했어요', 취소면(사람 없음) 아무 말도 하지 않는다.
+  ///
+  /// Firebase 오류는 영어 원문 대신 코드에 맞는 안내로(5차), 그 밖은 '[name]
+  /// 로그인을 마치지 못했어요'로 알린다. 같은 메일로 다른 길에 가입돼
+  /// 있다는 [NaverEmailInUseException]은 네이버만 던지므로 다른 셋에는 닿지
+  /// 않는다.
+  ///
+  /// 네 손잡이가 이 열다섯 줄을 이름만 바꿔 따로 적고 있었다(정리 잡 반복
+  /// 310). 한 길만 어긋나면 그 단추로 실패했을 때 영어 원문이 뜨거나 아무
+  /// 말도 없다.
+  Future<void> _runSocialSignIn(
+    String name,
+    Future<void> Function(UserProvider users) signIn,
+  ) async {
     final userProvider = context.read<UserProvider>();
     try {
-      await userProvider.signInWithGoogle();
-      if (!mounted) return;
-      // If userProvider.currentUser is set, sign in was successful
-      if (userProvider.currentUser != null) {
-        showToast(signedInMessage('구글'));
-      }
-    } on FirebaseAuthException catch (e) {
-      if (!mounted) return;
-      // Firebase 영어 원문을 그대로 보였다(5차). 코드에 맞는 안내로.
-      showToast(userErrorMessage(e, fallback: signInFailedMessage('구글')));
-    } catch (e) {
-      if (!mounted) return;
-      showToast(signInFailedMessage('구글'));
-    }
-  }
-
-  Future<void> _onKakaoSignIn() async {
-    final userProvider = context.read<UserProvider>();
-    try {
-      await userProvider.signInWithKakao();
+      await signIn(userProvider);
       if (!mounted) return;
       if (userProvider.currentUser != null) {
-        showToast(signedInMessage('카카오'));
-      }
-    } on FirebaseAuthException catch (e) {
-      if (!mounted) return;
-      // Firebase 영어 원문을 그대로 보였다(5차). 코드에 맞는 안내로.
-      showToast(userErrorMessage(e, fallback: signInFailedMessage('카카오')));
-    } catch (e) {
-      if (!mounted) return;
-      showToast(signInFailedMessage('카카오'));
-    }
-  }
-
-  Future<void> _onNaverSignIn() async {
-    final userProvider = context.read<UserProvider>();
-    try {
-      await userProvider.signInWithNaver();
-      if (!mounted) return;
-      if (userProvider.currentUser != null) {
-        showToast(signedInMessage('네이버'));
+        showToast(signedInMessage(name));
       }
     } on NaverEmailInUseException catch (e) {
       if (!mounted) return;
       showToast(e.message);
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
-      // Firebase 영어 원문을 그대로 보였다(5차). 코드에 맞는 안내로.
-      showToast(userErrorMessage(e, fallback: signInFailedMessage('네이버')));
+      showToast(userErrorMessage(e, fallback: signInFailedMessage(name)));
     } catch (e) {
       if (!mounted) return;
-      showToast(signInFailedMessage('네이버'));
+      showToast(signInFailedMessage(name));
     }
   }
 
-  Future<void> _onAppleSignIn() async {
-    final userProvider = context.read<UserProvider>();
-    try {
-      await userProvider.signInWithApple();
-      if (!mounted) return;
-      if (userProvider.currentUser != null) {
-        showToast(signedInMessage('애플'));
-      }
-    } on FirebaseAuthException catch (e) {
-      if (!mounted) return;
-      // Firebase 영어 원문을 그대로 보였다(5차). 코드에 맞는 안내로.
-      showToast(userErrorMessage(e, fallback: signInFailedMessage('애플')));
-    } catch (e) {
-      if (!mounted) return;
-      showToast(signInFailedMessage('애플'));
-    }
-  }
+  Future<void> _onGoogleSignIn() =>
+      _runSocialSignIn('구글', (users) => users.signInWithGoogle());
+
+  Future<void> _onKakaoSignIn() =>
+      _runSocialSignIn('카카오', (users) => users.signInWithKakao());
+
+  Future<void> _onNaverSignIn() =>
+      _runSocialSignIn('네이버', (users) => users.signInWithNaver());
+
+  Future<void> _onAppleSignIn() =>
+      _runSocialSignIn('애플', (users) => users.signInWithApple());
 
   @override
   Widget build(BuildContext context) {

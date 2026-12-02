@@ -10625,3 +10625,37 @@ provider의 처음 값은 옛 숫자로 남는다.
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **3617** 통과(+1; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 310 — 로그인 화면 소셜 단추 손잡이 넷을 하나로, 그 손잡이에 테스트
+
+반복 309의 되풀이 목록에서 남은 것 중 로직을 골랐다. `sign_in_screen.dart`의 `_onGoogleSignIn`·`_onKakaoSignIn`·
+`_onNaverSignIn`·`_onAppleSignIn`이 '로그인 → 사람이 걸리면 "○○로 로그인했어요" → Firebase 오류면 코드에 맞는 안내 → 그 밖이면
+"○○ 로그인을 마치지 못했어요"' **열다섯 줄을 이름만 바꿔** 적고 있었다. 네이버만 `NaverEmailInUseException` 갈래가 하나 더
+있었다. 이 손잡이들은 테스트가 없었다(화면 테스트는 단추 이름만 봤다).
+
+## 고친 것(동작 같음)
+
+`_runSocialSignIn(String name, Future<void> Function(UserProvider) signIn)`. 넷은 한 줄씩. 네이버 예외 갈래는 공용으로
+옮겼다 — 그 예외는 `naver_sso_service.dart`만 던지므로(lib grep) 다른 셋에는 닿지 않는다. 원래 `dart format` 그대로다.
+
+**테스트를 먼저 썼다**: 고치기 전 코드에서 동작 테스트 17개가 모두 통과하고 소스 가드 하나만 깨지는 것을 본 뒤 고쳤다.
+
+## 테스트(`sign_in_social_toast_test.dart` 새로, 18개)
+
+- 단추 넷마다: 되면 그 이름으로 로그인했다고 / 취소면 토스트 없음 / Firebase 오류(`user-disabled`)면 코드에 맞는 글 / 그 밖이면
+  그 이름으로 못 했다고(16)
+- 네이버가 이미 쓰는 메일이라 하면 그 말을 그대로(1)
+- 소스: `_runSocialSignIn(` 다섯, `signedInMessage(` 둘(이메일·소셜)(1)
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 카카오 단추가 네이버를 부름 | 깨짐 |
+| Firebase 오류에 원문을 띄움 | 깨짐 |
+| 취소에도 토스트 | 깨짐 |
+| 애플 이름이 'Apple' | 깨짐 |
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **3635** 통과(+18; 커밋 안 한 사용자 요청 작업의 테스트 포함).
