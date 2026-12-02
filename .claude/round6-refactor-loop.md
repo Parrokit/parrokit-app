@@ -444,6 +444,10 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
   `_startUserSubscription`이 `subParrots`를 안 합친다. 지갑이 그 값을 보여 준다. 한 줄 고침이지만
   **보이는 값이 바뀌어 사용자 몫**
 
+- [ ] **'태그로 보기'만 썸네일 경로를 제 손으로 푼다**(반복 205) — `tag_filter_provider`의
+  `_absolutePathFor`가 `ClipPathUtils.absolutePathFor`의 iOS 앱 폴더 바뀜 고침(5차)을 안 한다.
+  공용으로 바꾸면 읽는 경로가 달라져 **사용자 몫**
+
 ## 끝 없는 거리: 테스트가 하나도 없는 `lib/` 파일 (2026-12-02~, 거리 5번)
 
 `test/`가 한 번도 `import`하지 않는 `lib/` 파일이 **178개, 1만 3천 줄**이다. 중복 자가
