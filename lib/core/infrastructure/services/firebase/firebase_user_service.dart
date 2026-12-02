@@ -1,3 +1,4 @@
+import 'package:parrokit/core/shared/utils/request_id.dart';
 import 'package:parrokit/core/shared/utils/remote_call_timeout.dart';
 import 'package:parrokit/core/shared/utils/action_failed_text.dart';
 // lib/services/firebase_user_service.dart
@@ -128,7 +129,7 @@ class FirebaseUserService {
         'direction':
             isParrotsToCrackers ? 'parrotsToCrackers' : 'crackersToParrots',
         'amount': amount,
-        'requestId': requestId,
+        requestIdField: requestId,
       }).timeout(shortCallTimeout);
       final data = Map<String, dynamic>.from(result.data as Map);
       return (

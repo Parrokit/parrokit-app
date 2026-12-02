@@ -5912,3 +5912,55 @@ Gemini 쪽은 이미 `defaultGeminiTtsModelId` 하나로 묶였고 서버와 맞
 
 `flutter analyze` 깨끗, `flutter test` **2591** 통과(+4, 작업 트리에 커밋 안 된 진도
 동기화 테스트 포함).
+
+---
+
+# 반복 177 — 요청 id 칸 이름을 서버와 맞춘다 (1/2)
+
+## 잰 것
+
+반복 176이 남긴 `'requestId'`. 서버는 `requestIdOf(request.data?.requestId)`로 장부
+키를 만들고, **칸이 없으면 새 id를 만든다**(`wallet.ts`). 그래서 이름이 틀리면 꼴이
+틀린 것과 같은 일이 난다 — 다시 청해도 알아보지 못해 **두 번 깎이거나 두 번 받는다.**
+id의 꼴은 `request_id_test`가 묶었지만 **칸 이름은 안 묶였다.** 다섯 파일 여섯 자리.
+
+| 앱이 부르는 함수 | 서버가 읽는 꼴 |
+| --- | --- |
+| `grantPracticeReward` | `request.data?.requestId` |
+| `buyExampleCredits`·`buyAssistCredits` | `request.data?.requestId` |
+| `exchangeCurrency` | `const {direction, amount, requestId} = request.data` |
+| `generateTts`·`generateCaptions` | `request.data?.requestId`(다음 반복) |
+| `claimLevelReward` | **안 읽는다** |
+
+## 찾은 것 — 쓰는 곳 없는 칸 하나
+
+`claimLevelReward`는 5차부터 **구간으로** 장부 키를 만든다(`levelRewardKey`). 앱은
+아직 요청 id를 실어 보내는데 서버는 안 읽는다. **지우지 않았다**(승인 필요) — 테스트로
+지금 사실을 못 박았다. 지울지는 사용자 몫.
+
+## 고친 것
+
+`request_id.dart`에 `requestIdField`(값 그대로). 보상·몫 사기·환전 세 파일 네 자리가
+쓴다. 자막·음성 둘은 파일 넷 규칙으로 다음 반복.
+
+## 테스트 — `request_id_field_test.dart` 넷
+
+1. 부르는 서버 함수 **본문**이 같은 이름으로 읽는다(두 꼴 다 알아본다)
+2. 레벨 보따리 서버는 안 읽는다(지금 사실)
+3. 손으로 적은 자리가 2를 넘지 않고, 옮긴 세 파일엔 없다
+4. 꼴 확인 — 처음 짠 꼴은 `request.data?.requestIds`(다른 이름)도 '읽는다'로 쳤다.
+   **단어 끝(`\b`)을 붙여** 막았다
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 보상이 다시 `'requestId'`를 손으로 | 깨짐(3) |
+| 상수 값을 `'requestID'`로 | 깨짐(1) |
+| 몫 사기가 요청 id를 안 싣는다 | 깨짐(1) |
+| 자막에 손으로 적은 자리를 하나 더 | 깨짐(3) |
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **2595** 통과(+4, 작업 트리에 커밋 안 된 진도
+동기화 테스트 포함).

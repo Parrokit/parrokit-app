@@ -153,7 +153,7 @@ class ExampleCreditsService {
           .httpsCallable(assist ? 'buyAssistCredits' : 'buyExampleCredits')
           .call<Map<Object?, Object?>>({
         'packs': packs,
-        'requestId': requestId ?? newRequestId(),
+        requestIdField: requestId ?? newRequestId(),
       }).timeout(buyCallTimeout);
       final data = Map<String, dynamic>.from(result.data);
       return ExampleCreditsResult(

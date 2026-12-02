@@ -52,7 +52,7 @@ class RewardService {
           .httpsCallable('grantPracticeReward')
           .call<Map<Object?, Object?>>({
         'level': level,
-        'requestId': requestId ?? newRewardRequestId(),
+        requestIdField: requestId ?? newRewardRequestId(),
       }).timeout(rewardCallTimeout);
       final data = Map<String, dynamic>.from(result.data);
       return RewardGrant(
@@ -80,7 +80,7 @@ class RewardService {
           .httpsCallable('claimLevelReward')
           .call<Map<Object?, Object?>>({
         'level': level,
-        'requestId': requestId ?? newRewardRequestId(),
+        requestIdField: requestId ?? newRewardRequestId(),
       }).timeout(rewardCallTimeout);
       final data = Map<String, dynamic>.from(result.data);
       return (data['crackers'] as num?)?.toInt() ?? 0;
