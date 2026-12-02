@@ -427,8 +427,48 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
 - [ ] **폴더·그룹 이름 바꾸기에 40자 한도가 없다**(반복 189) — 만들기만 막는다. 맞추면
   이름 바꾸기가 막히므로 **동작 변경, 사용자 몫**
 - [x] ~~몸이 같은 비공개 함수~~ → 쟀다(반복 190). 거리 없음(모두 이미 본 것)
-- [ ] **다음에 들 자** — 정하지 않았다. 반복 186~190 다섯 번 고친 것 없음. 기다리는
-  사용자 결정(쓰는 곳 없는 셋 지우기, 폴더 이름 한도, 색인 파일)이 풀리면 그것부터
+- [x] ~~반복 186~190 + 그 뒤 빈 반복들~~ — 중복 자를 다 써서 빈손이었다. **사용자 지적
+  (2026-12-02): "토큰 좀 팍팍 써야 된다"** — 빈손으로 멈추지 말고 아래 끝 없는 거리를 판다
+- [ ] 기다리는 사용자 결정(쓰는 곳 없는 셋 지우기, 폴더 이름 한도, 색인 파일)은 그대로 둔다
+
+## 끝 없는 거리: 테스트가 하나도 없는 `lib/` 파일 (2026-12-02~, 거리 5번)
+
+`test/`가 한 번도 `import`하지 않는 `lib/` 파일이 **178개, 1만 3천 줄**이다. 중복 자가
+빈 날에는 **여기서 한 파일을 골라 그 동작을 묶는 테스트를 쓴다.** 끝이 있는 목록이 아니라
+매 반복 다시 센다(쓴 파일은 빠진다).
+
+### 고르는 차례 — 위에서부터
+1. **돈·데이터가 걸린 것**: 잔액·패롯·크래커, DB 표·마이그레이션, Firestore 쓰기, 지우기
+2. 로직이 든 provider·mixin·dao·repository(위젯만 있는 파일은 뒤로)
+3. 위젯 — 눌러서 무슨 일이 나는 것만
+
+다시 세는 법(이 줄을 그대로 돌린다):
+
+```bash
+python3 - <<'PY'
+import re,glob,os
+tests=' '.join(open(f).read() for f in glob.glob('test/**/*.dart',recursive=True))
+rows=[]
+for f in glob.glob('lib/**/*.dart',recursive=True):
+    if f.endswith(('.g.dart','.freezed.dart')): continue
+    if f'package:parrokit/{f[4:]}' in tests or f"'{f}'" in tests: continue
+    s=open(f).read(); risk=0
+    for kw,w in [('FirebaseFirestore',3),('.collection(',3),('httpsCallable',3),('SharedPreferences',2),('cracker',2),('Purchase',3),('db.',2),('parrot',1),('delete',1),('File(',1),('await ',1)]:
+        if kw in s: risk+=w
+    if 'extends StatelessWidget' in s or 'extends StatefulWidget' in s: risk-=2
+    rows.append((risk,s.count('\n'),f))
+for r in sorted(rows,key=lambda r:(-r[0],-r[1]))[:15]: print(*r)
+PY
+```
+
+### 한 반복에 하는 일
+- 파일 하나(크면 그 안의 한 덩어리). **lib는 고치지 않는다** — 테스트만 더한다
+- 지금 동작을 **있는 그대로** 묶는다. 테스트를 쓰다 **결함을 찾으면 고치지 말고**
+  `refactor-notes.md`에 적고 사용자 몫으로 올린다(동작 변경). 테스트는 지금 동작을
+  못 박되 이름에 '지금 동작'이라 적는다
+- 늘 하던 대로 일부러 망가뜨려 잡히는지 본다(lib 변이 → 사본으로 되돌리기)
+- 외부(Firebase·플랫폼 채널)가 꼭 필요하면 `fake_cloud_firestore`·mock을 쓰고, 그래도
+  못 하면 '못 묶는 까닭'을 적고 다음 파일로 넘어간다 — **빈손 반복은 만들지 않는다**
 - [ ] **가드를 고친 뒤에는 그 가드가 원래 잡던 것도 다시 걸어 본다** — 반복
   154에서 넓히려다 원래 잡던 다섯 이름을 전부 못 잡게 됐다. 새로 넓힌 쪽만
   변이로 확인하면 **원래 쪽이 꺼진 것**을 못 본다
