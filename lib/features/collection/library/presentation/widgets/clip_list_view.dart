@@ -332,8 +332,8 @@ class ClipListView extends StatelessWidget {
                             final collectionName =
                                 currentCollection?.name as String?;
                             final ok = await context.push<bool>(
-                              '${AppRoutes.clipsPath}/${AppRoutes.clipsEditPath}?clipId=${clip.id}'
-                              '${collectionName != null ? '&collectionName=${Uri.encodeComponent(collectionName)}' : ''}',
+                              AppRoutes.clipsEditPathOf(clip.id,
+                                  collectionName: collectionName),
                             );
                             if (ok == true && context.mounted) {
                               clipProvider.backToCollections();

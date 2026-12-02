@@ -240,8 +240,7 @@ class _ClipPlayerViewState extends State<_ClipPlayerView>
                     onPressed: () async {
                       vm.engine.pause();
                       final changed = await context.push<bool>(
-                          '${AppRoutes.clipsPath}/${AppRoutes.clipsEditPath}'
-                          '?clipId=${widget.clipId}');
+                          AppRoutes.clipsEditPathOf(widget.clipId));
                       if (changed == true && context.mounted) {
                         await vm.reloadAfterEdit();
                       }

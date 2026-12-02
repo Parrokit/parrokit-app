@@ -42,6 +42,46 @@ void main() {
     }
   });
 
+  // 반복 317: 고치기 주소도 한 함수로 짓는다.
+  group('고치기 주소(반복 317)', () {
+    test('콜렉션 이름이 없으면 clipId만', () {
+      expect(AppRoutes.clipsEditPathOf(7), '/clips/edit?clipId=7');
+    });
+
+    test('콜렉션 이름은 인코딩해 붙이고, 라우터 키로 되읽으면 그대로', () {
+      final path = AppRoutes.clipsEditPathOf(7, collectionName: '여행 & 일본#1');
+      expect(path, startsWith('/clips/edit?clipId=7&collectionName='));
+      final uri = Uri.parse(path);
+      expect(uri.queryParameters[AppRoutes.clipIdQuery], '7');
+      expect(uri.queryParameters[AppRoutes.collectionNameQuery], '여행 & 일본#1');
+    });
+
+    test('클립 목록·플레이어가 함수를 쓰고 라우터가 이름 키를 상수로 읽는다', () {
+      for (final path in [
+        'lib/features/collection/library/presentation/widgets/clip_list_view.dart',
+        'lib/features/collection/clip/player/presentation/clip_player_screen.dart',
+      ]) {
+        final code = File(path).readAsStringSync();
+        expect(code, contains('AppRoutes.clipsEditPathOf('), reason: path);
+        expect(code, isNot(contains('AppRoutes.clipsEditPath}')), reason: path);
+      }
+      // 클립 목록은 보던 콜렉션을 고치기 화면에 넘긴다(전부터 그랬다).
+      expect(
+          File('lib/features/collection/library/presentation/widgets/clip_list_view.dart')
+              .readAsStringSync()
+              .replaceAll(RegExp(r'\s+'), ' '),
+          contains('AppRoutes.clipsEditPathOf(clip.id, collectionName: collectionName)'));
+      final router =
+          File('lib/core/app/router/app_router.dart').readAsStringSync();
+      expect(router, isNot(contains("queryParameters['collectionName']")));
+      expect(
+          'queryParameters[AppRoutes.collectionNameQuery]'
+              .allMatches(router)
+              .length,
+          2);
+    });
+  });
+
   test('라우터는 키를 손으로 적지 않는다', () {
     final code =
         File('lib/core/app/router/app_router.dart').readAsStringSync();
@@ -65,15 +105,11 @@ void main() {
       if (n > 0) left[file.path] = n;
     }
     expect(left, {
-      'lib/features/collection/library/presentation/widgets/clip_list_view.dart':
-          1,
       'lib/features/home/dashboard/presentation/sections/random_subtitle_section.dart':
           1,
       'lib/features/collection/clip/shorts/presentation/shorts_screen.dart': 1,
       'lib/features/collection/library/presentation/clip_discover_screen.dart':
           2,
-      'lib/features/collection/clip/player/presentation/clip_player_screen.dart':
-          1,
       // 사용자의 커밋 안 된 작업이 있는 파일이라 이 루프가 건드리지 않는다.
       'lib/features/collection/shell/presentation/collection_shell_screen.dart':
           1,

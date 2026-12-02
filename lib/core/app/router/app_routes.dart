@@ -141,6 +141,15 @@ abstract class AppRoutes {
   static String clipsPlayPathOf(int clipId) =>
       '$clipsPath/$clipsPlayPath?$clipIdQuery=$clipId';
 
+  /// 만들기·고치기 화면이 처음 고를 콜렉션 이름의 질의 키.
+  static const collectionNameQuery = 'collectionName';
+
+  /// 클립 고치기 화면 주소. [collectionName]을 주면 인코딩해 붙인다
+  /// (`/clips/edit?clipId=7&collectionName=…`).
+  static String clipsEditPathOf(int clipId, {String? collectionName}) =>
+      '$clipsPath/$clipsEditPath?$clipIdQuery=$clipId'
+      '${collectionName != null ? '&$collectionNameQuery=${Uri.encodeComponent(collectionName)}' : ''}';
+
   static String communityActivityPathOf(
           {required String boardType, required String activityType}) =>
       '/community/activity?boardType=$boardType&activityType=$activityType';

@@ -486,7 +486,7 @@ ShellRoute get _shellRoute => ShellRoute(
               name: AppRoutes.clipsCreate,
               builder: (context, state) => CaptioningScreen(
                 initialCollectionName:
-                    state.uri.queryParameters['collectionName'],
+                    state.uri.queryParameters[AppRoutes.collectionNameQuery],
               ),
             ),
             GoRoute(
@@ -499,7 +499,7 @@ ShellRoute get _shellRoute => ShellRoute(
                 return CaptioningScreen(
                   clipId: clipId,
                   initialCollectionName:
-                      state.uri.queryParameters['collectionName'],
+                      state.uri.queryParameters[AppRoutes.collectionNameQuery],
                 );
               },
             ),
