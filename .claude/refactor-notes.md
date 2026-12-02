@@ -8741,3 +8741,45 @@ Firestore 위의 진짜 `FirebaseUserService`·`BlockRepositoryImpl`로 새 테�
 ## 결과
 
 `lib/`는 그대로. `flutter analyze` 깨끗, `flutter test` **3300** 통과(+12; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 251 — 질문 올리기·답변 채택: 크래커가 오가는 서버 부르기(테스트만)
+
+저장소의 `createQuestion`·`acceptAnswer` 부르기(`community_repository_question.dart` 16줄)와 Provider 손잡이
+(`community_provider_question.dart` 28줄)가 한 줄도 돌지 않았다. 크래커는 서버가 깎고 준다. 앱이 보내는 값이 어긋나면
+마감이 9시간 밀리거나 엉뚱한 보상이 걸린다. 가짜 `FirebaseFunctions`로 진짜 저장소 코드를 돌려 새 테스트
+`test/features/community/question/community_question_crackers_test.dart`(11개):
+
+- 질문: `createQuestion`에 글을 `post`로, 보상은 넘긴 크래커로 덮고, 마감은 UTC(`Z`)로 / 마감이 없으면 안 실음 /
+  거절되면 서버 말을 담은 Exception
+- 채택: `acceptAnswer`에 글 id·댓글 id만(답변자·보상은 서버가 읽음) / 거절되면 서버 말
+- Provider: 질문은 준 id·보상·'waiting'으로 싣고 목록을 처음부터 다시 읽음 / 거절되면 '올리지 못했어요…'·목록 안 읽음 /
+  채택하면 글은 '해결됨'·채택 댓글, 댓글은 채택됨 / 거절되면 그대로·'답변을 채택하지 못했어요…' / 가짜 글은 안 씀
+
+## 적어 둘 것(바꾸지 않았다)
+
+`FirebaseFunctionsException`은 만들 때 `message`를 늘 글로 받는다. 서버 말이 비면 빈 글이 와서 저장소의
+`e.message ?? '질문 등록에 실패했습니다.'`(채택도 같은 꼴)에 닿지 않고 `Exception('')`을 던진다. Provider가
+`communityErrorText`로 정해 둔 말로 바꿔 보이므로 사람에게는 드러나지 않는다. 테스트에 '지금 동작'으로 못 박았다.
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것(파일) | 결과 |
+| --- | --- |
+| 보상을 넘긴 값으로 안 덮음(저장소) | 깨짐 |
+| 마감을 현지 시각으로(저장소) | 깨짐 |
+| 마감이 없어도 실음(저장소) | 깨짐 |
+| 함수 이름을 바꿈(저장소) | 깨짐 |
+| 채택에 답변자도 실음(저장소) | 깨짐 |
+| 서버 말을 버림(저장소) | 깨짐 |
+| 올린 뒤 목록을 안 읽음(Provider) | 깨짐 |
+| 실패에 원문을 보임(Provider) | 처음엔 **통과**(빈 Exception이라 원문도 비었다) → 정확한 문구로 조여 깨짐 |
+| 채택 실패에 올리기 문구(Provider) | 깨짐 |
+| 해결됨으로 안 바꿈(Provider) | 깨짐 |
+| 채택 댓글 id를 안 적음(Provider) | 깨짐 |
+| 댓글을 채택됨으로 안 바꿈(Provider) | 깨짐 |
+| 가짜 글도 서버에 씀(Provider) | 깨짐 |
+| 채택 뒤 로딩이 남음(Provider) | 깨짐 |
+
+## 결과
+
+`lib/`는 그대로. `flutter analyze` 깨끗, `flutter test` **3311** 통과(+11; 커밋 안 한 사용자 요청 작업의 테스트 포함).
