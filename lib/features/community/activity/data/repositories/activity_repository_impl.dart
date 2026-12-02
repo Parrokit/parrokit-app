@@ -1,3 +1,4 @@
+import 'package:parrokit/features/community/activity/domain/entities/activity_item.dart';
 import 'package:parrokit/features/community/shell/data/community_collections.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:parrokit/core/shared/utils/app_logger.dart';
@@ -32,8 +33,9 @@ class ActivityRepositoryImpl implements ActivityRepository {
     var hasMore = false;
 
     try {
-      if (activityType == 'written' || activityType == 'written_posted') {
-        if (boardType == votePostType && activityType == 'written') {
+      if (activityType == writtenActivity ||
+          activityType == writtenPostedActivity) {
+        if (boardType == votePostType && activityType == writtenActivity) {
           final query = _firestore
               .collection('users')
               .doc(userId)
@@ -114,8 +116,8 @@ class ActivityRepositoryImpl implements ActivityRepository {
               ? snap.docs.length == limit
               : fallbackPage.hasMore;
         }
-      } else if (activityType == 'commented' ||
-          activityType == 'commented_reply') {
+      } else if (activityType == commentedActivity ||
+          activityType == commentedReplyActivity) {
         final query = _firestore
             .collectionGroup(commentsCollection)
             .where(authorIdField, isEqualTo: userId)
@@ -141,17 +143,18 @@ class ActivityRepositoryImpl implements ActivityRepository {
           final isQuestionReply =
               boardType == questionPostType && comment.parentId != null;
 
-          if (activityType == 'commented' &&
+          if (activityType == commentedActivity &&
               boardType == questionPostType &&
               !isQuestionAnswer) {
             continue;
           }
-          if (activityType == 'commented_reply' &&
+          if (activityType == commentedReplyActivity &&
               boardType == questionPostType &&
               !isQuestionReply) {
             continue;
           }
-          if (activityType == 'commented_reply' && boardType != questionPostType) {
+          if (activityType == commentedReplyActivity &&
+              boardType != questionPostType) {
             continue;
           }
 
@@ -165,7 +168,7 @@ class ActivityRepositoryImpl implements ActivityRepository {
           );
         }
         hasMore = snap.docs.length == limit;
-      } else if (activityType == 'liked') {
+      } else if (activityType == likedActivity) {
         final query = _firestore
             .collection('users')
             .doc(userId)
@@ -197,7 +200,7 @@ class ActivityRepositoryImpl implements ActivityRepository {
           );
         }
         hasMore = snap.docs.length == limit;
-      } else if (activityType == 'liked_comment') {
+      } else if (activityType == likedCommentActivity) {
         final query = _firestore
             .collection('users')
             .doc(userId)
@@ -247,7 +250,7 @@ class ActivityRepositoryImpl implements ActivityRepository {
           );
         }
         hasMore = snap.docs.length == limit;
-      } else if (activityType == 'scraped') {
+      } else if (activityType == scrapedActivity) {
         final query = _firestore
             .collection('users')
             .doc(userId)
@@ -349,7 +352,7 @@ class ActivityRepositoryImpl implements ActivityRepository {
     return ActivityModel(
       id: comment.id,
       sourcePostId: comment.postId,
-      title: activityType == 'liked_comment' ? '좋아요한 댓글' : '댓글 작성',
+      title: activityType == likedCommentActivity ? '좋아요한 댓글' : '댓글 작성',
       content: comment.content,
       createdAt: createdAtOverride ?? comment.createdAt ?? DateTime.now(),
       boardType: comment.postType,

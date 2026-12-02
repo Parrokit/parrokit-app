@@ -1,8 +1,8 @@
+import 'package:parrokit/features/community/activity/domain/entities/activity_item.dart';
 import 'package:parrokit/features/community/shared/presentation/community_block_text.dart';
 import 'package:parrokit/core/app/router/app_routes.dart';
 import 'package:parrokit/features/community/menu/domain/entities/community_menu_entry.dart';
 import 'package:parrokit/data/models/post.dart';
-
 
 // `boardType`은 **게시판 종류 값**이다 - 경로(`/community/activity?boardType=`)로
 // 넘어가 활동 목록의 **조회**(`where(postTypeField, isEqualTo: ...)`)에 그대로
@@ -69,31 +69,31 @@ class CommunityMenuSectionFactory {
           iconKey: 'article',
           colorKey: menuColorBoard,
           boardType: boardPostType,
-          activityType: 'written'),
+          activityType: writtenActivity),
       CommunityMenuEntry(
           title: '작성한 댓글',
           iconKey: 'chat_bubble',
           colorKey: menuColorBoard,
           boardType: boardPostType,
-          activityType: 'commented'),
+          activityType: commentedActivity),
       CommunityMenuEntry(
           title: '공감한 글',
           iconKey: 'thumb_up',
           colorKey: menuColorBoard,
           boardType: boardPostType,
-          activityType: 'liked'),
+          activityType: likedActivity),
       CommunityMenuEntry(
           title: '좋아요한 댓글',
           iconKey: 'favorite',
           colorKey: menuColorBoard,
           boardType: boardPostType,
-          activityType: 'liked_comment'),
+          activityType: likedCommentActivity),
       CommunityMenuEntry(
           title: '스크랩',
           iconKey: 'bookmark',
           colorKey: menuColorBoard,
           boardType: boardPostType,
-          activityType: 'scraped'),
+          activityType: scrapedActivity),
     ];
   }
 
@@ -104,13 +104,13 @@ class CommunityMenuSectionFactory {
           iconKey: 'help',
           colorKey: menuColorQuestion,
           boardType: questionPostType,
-          activityType: 'written'),
+          activityType: writtenActivity),
       CommunityMenuEntry(
           title: '작성한 답변',
           iconKey: 'forum',
           colorKey: menuColorQuestion,
           boardType: questionPostType,
-          activityType: 'commented'),
+          activityType: commentedActivity),
       // 내가 답변 아래에 단 답글이다. 예전 '답변에 달린 댓글'은 남이 내 답변에 단 댓글처럼
       // 읽혔다(5차). 질문 상세의 '답글 쓰기'와 같은 말.
       CommunityMenuEntry(
@@ -118,25 +118,25 @@ class CommunityMenuSectionFactory {
           iconKey: 'chat',
           colorKey: menuColorQuestion,
           boardType: questionPostType,
-          activityType: 'commented_reply'),
+          activityType: commentedReplyActivity),
       CommunityMenuEntry(
           title: '공감한 질문',
           iconKey: 'thumb_up',
           colorKey: menuColorQuestion,
           boardType: questionPostType,
-          activityType: 'liked'),
+          activityType: likedActivity),
       CommunityMenuEntry(
           title: '좋아요한 답변·답글',
           iconKey: 'favorite',
           colorKey: menuColorQuestion,
           boardType: questionPostType,
-          activityType: 'liked_comment'),
+          activityType: likedCommentActivity),
       CommunityMenuEntry(
           title: '스크랩',
           iconKey: 'bookmark',
           colorKey: menuColorQuestion,
           boardType: questionPostType,
-          activityType: 'scraped'),
+          activityType: scrapedActivity),
     ];
   }
 
@@ -147,37 +147,37 @@ class CommunityMenuSectionFactory {
           iconKey: 'how_to_vote',
           colorKey: menuColorVote,
           boardType: votePostType,
-          activityType: 'written'),
+          activityType: writtenActivity),
       CommunityMenuEntry(
           title: '게시한 투표',
           iconKey: 'campaign',
           colorKey: menuColorVote,
           boardType: votePostType,
-          activityType: 'written_posted'),
+          activityType: writtenPostedActivity),
       CommunityMenuEntry(
           title: '작성한 댓글',
           iconKey: 'chat',
           colorKey: menuColorVote,
           boardType: votePostType,
-          activityType: 'commented'),
+          activityType: commentedActivity),
       CommunityMenuEntry(
           title: '공감한 투표',
           iconKey: 'thumb_up',
           colorKey: menuColorVote,
           boardType: votePostType,
-          activityType: 'liked'),
+          activityType: likedActivity),
       CommunityMenuEntry(
           title: '좋아요한 댓글',
           iconKey: 'favorite',
           colorKey: menuColorVote,
           boardType: votePostType,
-          activityType: 'liked_comment'),
+          activityType: likedCommentActivity),
       CommunityMenuEntry(
           title: '스크랩',
           iconKey: 'bookmark',
           colorKey: menuColorVote,
           boardType: votePostType,
-          activityType: 'scraped'),
+          activityType: scrapedActivity),
     ];
   }
 }
