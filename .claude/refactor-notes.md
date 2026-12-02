@@ -9861,3 +9861,36 @@ Provider `deleteClipById`의 `catch` 갈래는 저장소가 예외를 삼키므�
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **3535** 통과(+3; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 287 — 커뮤니티 거르는 줄을 탭 이름으로 고르기
+
+커뮤니티 거르는 줄(`community_shell_filters_section.dart`)이 탭 번호를 따로 셈하고(게시판 0·질문 1·그 밖 투표), 화면
+(`community_shell_screen.dart`)이 '문장 탭이 가운데 끼었으니 1을 뺀다'(`_tabController.index - 1`)로 맞춰 넘겼다. 같은 차례를
+두 곳에서 손으로 맞춘 것이라(루프 거리 2번 꼴) 탭을 하나 더 끼우면 엉뚱한 줄이 뜬다.
+
+## 고친 것(동작 같음)
+
+- 거르는 줄 파일에 `enum CommunityFilterRow { board, question, vote }`와 `filterRowForTab(int tab)`(질문 탭 → 질문, 투표 탭 → 투표,
+  그 밖 → 게시판. 문장 탭은 거르는 줄이 화면 안에 있어 오지 않지만 전처럼 게시판)
+- 거르는 줄은 `int tabIndex` 대신 `CommunityFilterRow row`를 받는다. 화면은 `row: filterRowForTab(_tabController.index)`
+- 두 파일 모두 원래 `dart format`이 아니라 고친 자리만 손으로 맞췄다
+- 예전 계산(`- 1`)을 글자로 지키던 `community_sentence_tab_test`의 한 줄을 새 꼴로 바꿨다
+
+## 새 테스트 `test/features/community/shell/community_filter_row_test.dart`(6개)
+
+- 탭마다 고르는 줄 / 네 탭 모두 바꾸기 전 계산식과 같음
+- 게시판 줄은 게시판 칩, 질문 줄은 상태 세그먼트, 투표 줄은 투표 세그먼트(앱 테마로 그려 봄)
+- 화면이 다시 '1을 뺀다'로 맞추지 않음
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 질문 탭을 투표 줄로 | 깨짐 |
+| 그 밖(문장)을 투표 줄로 | 깨짐 |
+| 게시판 줄 자리에 질문 줄 | 깨짐 |
+| 화면이 다시 1을 뺌 | 깨짐 |
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **3541** 통과(+6; 커밋 안 한 사용자 요청 작업의 테스트 포함).

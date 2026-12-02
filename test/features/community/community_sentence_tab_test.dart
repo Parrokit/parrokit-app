@@ -28,8 +28,9 @@ void main() {
         code,
         contains(
             "Tab(text: '게시판'), // 공유된 문장 둘러보기가 여기로 들어왔다(5차 340, 사용자 요청). Tab(text: '문장'), Tab(text: '질문'), Tab(text: '투표'),"));
-    // 거르는 줄은 셋만 알아서 차례를 맞춰 넘긴다.
-    expect(code, contains('_tabController.index - 1'));
+    // 거르는 줄은 셋만 알아서, 탭 이름으로 고른 줄을 넘긴다(정리 잡 반복 287 —
+    // 전에는 '1을 뺀다'로 차례를 맞췄다. 자세한 것은 community_filter_row_test).
+    expect(code, contains('row: filterRowForTab(_tabController.index)'));
   });
 
   test('보관함·홈 전체 보기는 커뮤니티 문장 탭으로 간다', () {

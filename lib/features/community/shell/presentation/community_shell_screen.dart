@@ -343,11 +343,9 @@ class _CommunityShellScreenState extends State<CommunityShellScreen>
       children: [
         const SizedBox(height: 12),
         CommunityShellFiltersSection(
-          // 거르는 줄은 게시판·질문·투표 셋만 안다. 문장 탭이 가운데
-          // 끼어들었으니 차례를 맞춰 넘긴다(5차 340).
-          tabIndex: _tabController.index == CommunityShellScreen.boardTab
-              ? 0
-              : _tabController.index - 1,
+          // 거르는 줄은 게시판·질문·투표 셋만 안다(5차 340). 탭 이름으로
+          // 고른다(정리 잡 반복 287) — 전에는 '1을 뺀다'로 차례를 맞췄다.
+          row: filterRowForTab(_tabController.index),
           selectedBoardFilter: _selectedBoardFilter,
           selectedQuestionStatus: _selectedQuestionStatus,
           selectedQuestionSort: _selectedQuestionSort,

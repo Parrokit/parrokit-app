@@ -4,6 +4,23 @@ import 'package:parrokit/features/community/shell/domain/data/community_filters.
 import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
 import 'package:parrokit/core/shared/theme/app_radius.dart';
 import 'package:parrokit/core/shared/widgets/app_segmented_tabs.dart';
+import 'package:parrokit/features/community/shell/presentation/community_shell_screen.dart';
+
+/// 거르는 줄의 종류. 게시판(칩)·질문(상태+정렬)·투표(세그먼트) 셋이다.
+enum CommunityFilterRow { board, question, vote }
+
+/// 커뮤니티 탭에 맞는 거르는 줄(정리 잡 반복 287).
+///
+/// 전에는 이 줄이 탭 번호를 따로 셈했다(게시판 0·질문 1·그 밖 투표). 화면은
+/// '문장 탭이 가운데 끼었으니 1을 뺀다'로 맞춰 넘겼다 — 같은 차례를 두 곳에서
+/// 손으로 맞춘 것이라, 탭을 하나 더 끼우면 엉뚱한 줄이 뜬다. 이제 탭 이름으로
+/// 고른다. 문장 탭은 거르는 줄이 화면 안에 있어 여기까지 오지 않지만, 전처럼
+/// 게시판 줄로 둔다.
+CommunityFilterRow filterRowForTab(int tab) => switch (tab) {
+      CommunityShellScreen.questionTab => CommunityFilterRow.question,
+      CommunityShellScreen.voteTab => CommunityFilterRow.vote,
+      _ => CommunityFilterRow.board,
+    };
 
 /// 게시판 칩 줄 높이. 가로 스크롤이라 바깥에서 높이를 정해 줘야 한다.
 ///
@@ -15,7 +32,7 @@ const double _boardChipHeight = 44;
 class CommunityShellFiltersSection extends StatelessWidget {
   const CommunityShellFiltersSection({
     super.key,
-    required this.tabIndex,
+    required this.row,
     required this.selectedBoardFilter,
     required this.selectedQuestionStatus,
     required this.selectedQuestionSort,
@@ -26,7 +43,7 @@ class CommunityShellFiltersSection extends StatelessWidget {
     required this.onVoteFilterSelected,
   });
 
-  final int tabIndex;
+  final CommunityFilterRow row;
   final String selectedBoardFilter;
   final String selectedQuestionStatus;
   final String selectedQuestionSort;
@@ -38,7 +55,7 @@ class CommunityShellFiltersSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (tabIndex == 0) {
+    if (row == CommunityFilterRow.board) {
       // 가로 스크롤 목록이라 높이를 정해 줘야 한다. 세그먼트는 내용에 맞춰 늘어난다.
       return SizedBox(
         height: _boardChipHeight,
@@ -61,7 +78,7 @@ class CommunityShellFiltersSection extends StatelessWidget {
       );
     }
 
-    if (tabIndex == 1) {
+    if (row == CommunityFilterRow.question) {
       // 거르기와 정렬을 한 줄에 같이 두되 따로 고른다. 전에는 다섯 칸을
       // 한 세그먼트에 넣어 '답변 대기'를 보면서 '공감 순'으로 볼 수 없었다
       // (5차).
