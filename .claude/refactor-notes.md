@@ -9502,3 +9502,30 @@ Provider `deleteClipById`의 `catch` 갈래는 저장소가 예외를 삼키므�
 ## 결과
 
 `lib/`는 그대로. `flutter analyze` 깨끗, `flutter test` **3473** 통과(+9; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 274 — 서버 저장 자리 묻기: 무엇을 보내고 어떻게 읽는가(테스트만)
+
+`StorageQuotaService.check`(20줄 중 15줄 안 돎)는 옮기기 테스트가 모두 가짜로 바꿔서 한 번도 돌지 않았다. 구독 한도의 문턱이다.
+틀리면 자리가 없는데 올리거나 자리가 있는데 막는다. 가짜 `FirebaseFunctions`로 새 테스트
+`test/core/domain/collection_clip/storage_quota_check_test.dart`(5개):
+
+- `checkStorageQuota`에 `{'bytes': n}`만 보냄, 서버(`functions/src/storageUsage.ts`)에 그 이름이 있음(읽기만)
+- 답 읽기: 소수도 정수로 / 허락은 정확히 `true`일 때만(`'true'` 글은 아님), 없는 칸 0, 단계 없으면 'free' → '구독하면' 말
+- 서버가 넘어지거나 대답이 없으면(15초) 막지 않음 — 허락·단계 'unknown'
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| false만 아니면 허락 | 깨짐 |
+| 쓴 양도 보냄 | 깨짐 |
+| 함수 이름을 바꿈 | 깨짐 |
+| 단계 기본을 'unknown'으로 | 깨짐 |
+| 쓴 양을 버림 | 깨짐 |
+| 넘어지면 막음 | 깨짐 |
+| 기다림 끝을 뺌 | 깨짐 |
+| 모름을 막음으로 | 깨짐 |
+
+## 결과
+
+`lib/`는 그대로. `flutter analyze` 깨끗, `flutter test` **3478** 통과(+5; 커밋 안 한 사용자 요청 작업의 테스트 포함).
