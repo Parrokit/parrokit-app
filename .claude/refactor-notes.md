@@ -8669,3 +8669,38 @@ fake_cloud_firestore는 문서 없는 `update`를 통과시킨다. 가짜로는 
 ## 결과
 
 `lib/`는 그대로. `flutter analyze` 깨끗, `flutter test` **3278** 통과(+16; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 249 — 차단 Provider: 차단·해제가 되는 길(테스트만)
+
+`block_provider.dart`(87줄 중 31줄 안 돎)는 `block_guard_test.dart`가 막히는 길만 봤다. 되는 길 — 서버 문서에 적고,
+내 사람 정보에 맞춰 넣고, 목록을 다시 읽는 것 — 이 비어 있었다. 깨지면 차단했는데 그 사람 글이 계속 보인다. 가짜
+Firestore 위의 진짜 `FirebaseUserService`·`BlockRepositoryImpl`로 새 테스트
+`test/features/community/block/block_provider_success_test.dart`(10개):
+
+- 닉네임으로 차단: 공백을 떼고 찾아 서버·내 정보에 넣고 목록(이름·사진)을 다시 읽음 / 못 찾으면 '찾지 못했어요'·아무것도
+  안 바꿈
+- uid로 차단: 서버·내 정보·목록 / 이미 차단했으면 서버에 또 안 쓰고 내 정보에 두 번 안 넣음 / 없는 사람 / 나 자신은
+  '자기 자신은 차단할 수 없습니다.'로 막음
+- 해제: 서버·내 정보·목록에서 뺌
+- 목록: 지워진 사람은 뺌 / 로그인 안 했으면 비움 / 밖에서 못 고침
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것(파일) | 결과 |
+| --- | --- |
+| 닉네임 공백을 안 뗌(provider) | 깨짐 |
+| 내 정보에 안 맞춤(provider) | 깨짐 |
+| 차단 뒤 목록을 안 읽음(provider) | 깨짐 |
+| 같은 사람을 두 번 넣음(provider) | 깨짐 |
+| 해제가 안 뺌(provider) | 깨짐 |
+| 못 찾음 문구 없음(provider) | 깨짐 |
+| 로그인 안 했는데 목록을 남김(provider) | 깨짐 |
+| 목록을 밖에서 고칠 수 있음(provider) | 깨짐 |
+| 이미 차단했어도 서버에 씀(use case) | 깨짐 |
+| 나 자신도 차단(use case) | 깨짐 |
+| 지워진 사람을 남김(repository) | 깨짐 |
+| 사진을 버림(repository) | 깨짐 |
+
+## 결과
+
+`lib/`는 그대로. `flutter analyze` 깨끗, `flutter test` **3288** 통과(+10; 커밋 안 한 사용자 요청 작업의 테스트 포함).
