@@ -52,7 +52,14 @@ const _legacyReadOnly = {
   'parrokit.speaking.phrases.v1.',
 };
 
+/// 목록에 앞머리만 적은 줄(`  'parrokit.….vN.',`). 백업 목록처럼 **키를 고르는
+/// 목록**이지 그 키를 쓰는 자리가 아니다.
+final _listEntry = RegExp(r"^\s*'parrokit\.[a-z_.0-9]+',\s*$");
+
 /// `lib/`에서 쓰는 저장 키 앞머리(`parrokit.….vN.`).
+///
+/// 목록에 적힌 줄은 세지 않는다. 세면 백업 목록 자신이 '쓰는 곳'이 되어, 아무도
+/// 안 쓰는 앞머리도 쓰이는 것처럼 지나간다(반복 168에서 알았다).
 Set<String> _storedKeyPrefixes() {
   final found = <String>{};
   final pattern = RegExp(r"'(parrokit\.[a-z_]+(?:\.[a-z_]+)*\.v\d+)");
@@ -61,6 +68,7 @@ Set<String> _storedKeyPrefixes() {
     final code = entity
         .readAsLinesSync()
         .where((line) => !line.trimLeft().startsWith('//'))
+        .where((line) => !_listEntry.hasMatch(line))
         .join('\n');
     for (final m in pattern.allMatches(code)) {
       found.add('${m.group(1)}.');
@@ -147,5 +155,12 @@ void main() {
     expect(used, contains('parrokit.practice_reminder.hour.v1.'));
     // 알림 채널 이름(`parrokit.audio`)은 저장 키가 아니라 세지 않는다.
     expect(used.any((p) => p.startsWith('parrokit.audio')), isFalse);
+    // 백업 목록에만 있고 아무도 안 쓰는 앞머리는 '쓰는 곳'에 안 든다.
+    expect(used, isNot(contains('parrokit.parrot.level_rewards.v1.')));
+    expect(_listEntry.hasMatch("  'parrokit.word_reviews.v1.',"), isTrue);
+    expect(
+        _listEntry.hasMatch(
+            "  static const String keyPrefix = 'parrokit.word_reviews.v1.';"),
+        isFalse);
   });
 }
