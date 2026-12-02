@@ -5,11 +5,15 @@
 // 갈래에도 안 걸려 **목록이 조용히 빈다.** 제목은 메뉴에서 꺼내므로
 // (`activity_title_test`) 화면은 멀쩡해 보인다.
 //
+// 반복 171에서 화면 쪽 둘까지 옮겨 커뮤니티 코드에 손으로 적은 자리가 없다.
+//
 // 실행: flutter test test/features/community/activity_type_value_test.dart
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:parrokit/data/models/post.dart';
 import 'package:parrokit/features/community/activity/domain/entities/activity_item.dart';
+import 'package:parrokit/features/community/activity/presentation/activity_empty_text.dart';
 import 'package:parrokit/features/community/menu/data/factories/community_menu_section_factory.dart';
 
 /// 선언 이름 → 값. 새 종류를 더하면 여기에도 적어야 아래가 지나간다.
@@ -46,15 +50,22 @@ Set<String> _menuActivityTypes() => {
             if (item.activityType != null) item.activityType!,
     };
 
-/// 커뮤니티 코드에서 값을 손으로 적은 자리 수(선언 파일은 뺀다).
+/// 커뮤니티 코드 파일(선언 파일은 뺀다).
+List<String> _communityFiles() => [
+      for (final entity
+          in Directory('lib/features/community').listSync(recursive: true))
+        if (entity is File &&
+            entity.path.endsWith('.dart') &&
+            entity.path != _declarationFile)
+          entity.path,
+    ];
+
+/// 커뮤니티 코드에서 값을 손으로 적은 자리 수.
 Map<String, int> _handWritten() {
   final counts = <String, int>{};
-  for (final entity
-      in Directory('lib/features/community').listSync(recursive: true)) {
-    if (entity is! File || !entity.path.endsWith('.dart')) continue;
-    if (entity.path == _declarationFile) continue;
-    final n = _literal.allMatches(_code(entity.path)).length;
-    if (n > 0) counts[entity.path] = n;
+  for (final path in _communityFiles()) {
+    final n = _literal.allMatches(_code(path)).length;
+    if (n > 0) counts[path] = n;
   }
   return counts;
 }
@@ -78,17 +89,26 @@ void main() {
     }
   });
 
-  test('메뉴와 저장소는 값을 손으로 적지 않는다', () {
-    final counts = _handWritten();
-    expect(counts[_menuFile], isNull);
-    expect(counts[_repositoryFile], isNull);
+  // 반복 170에서 메뉴·저장소, 171에서 화면 쪽 둘(빈 목록 글귀·활동 화면)을
+  // 옮겼다. 54자리 → 0.
+  test('커뮤니티 코드는 값을 손으로 적지 않는다', () {
+    expect(_handWritten(), isEmpty);
   });
 
-  // 화면 쪽 두 파일(빈 목록 글귀·활동 화면)은 다음 반복에 옮긴다. 그때까지
-  // 손으로 적은 자리가 **늘지 않는다**.
-  test('커뮤니티 코드에서 손으로 적은 자리가 늘지 않는다', () {
-    final total = _handWritten().values.fold<int>(0, (a, b) => a + b);
-    expect(total, lessThanOrEqualTo(25), reason: '${_handWritten()}');
+  // 화면 쪽 글귀가 종류마다 제 갈래를 둔다. 값이 어긋나면 `default`로 떨어져
+  // '커뮤니티에서 한 일이…'·'총 활동 N개'가 뜬다 - 깨지지 않으니 조용하다.
+  test('빈 목록 글귀와 개수 이름이 종류마다 제 갈래를 쓴다', () {
+    final fallbackDescription = activityEmptyDescription(boardPostType, 'x');
+    final fallbackCount = activityCountLabel(boardPostType, 'x', 1);
+    for (final board in [boardPostType, questionPostType, votePostType]) {
+      for (final type in activityTypes) {
+        expect(activityEmptyDescription(board, type),
+            isNot(fallbackDescription),
+            reason: '$board/$type');
+        expect(activityCountLabel(board, type, 1), isNot(fallbackCount),
+            reason: '$board/$type');
+      }
+    }
   });
 
   // 이 검사의 꼴이 살아 있는지(반복 154·155의 교훈).
@@ -98,7 +118,15 @@ void main() {
     expect(_literal.allMatches("x == 'written_posted'").single.group(1),
         'written_posted');
     expect(_literal.hasMatch('likedActivity'), isFalse);
-    expect(_handWritten(), isNotEmpty, reason: '화면 쪽 두 파일이 아직 남아 있다');
+    // 훑는 범위가 실제로 화면 쪽 둘과 저장소를 담는다.
+    final files = _communityFiles();
+    expect(files, contains(_menuFile));
+    expect(files, contains(_repositoryFile));
+    expect(
+        files,
+        contains(
+            'lib/features/community/activity/presentation/activity_screen.dart'));
+    expect(files, isNot(contains(_declarationFile)));
     expect(_code(_repositoryFile), contains('activityType =='));
   });
 }

@@ -11,6 +11,7 @@ import 'package:parrokit/core/state/provider/user_provider.dart';
 import 'providers/activity_provider.dart';
 import 'widgets/activity_card.dart';
 import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
+import 'package:parrokit/features/community/activity/domain/entities/activity_item.dart';
 import 'package:parrokit/data/models/post.dart';
 
 class CommunityActivityScreen extends StatefulWidget {
@@ -57,8 +58,8 @@ class _CommunityActivityScreenState extends State<CommunityActivityScreen> {
 
   /// 쓰기 활동이면 글쓰기 화면 경로. 그 밖에는 null(버튼을 두지 않는다).
   String? _writePath() {
-    if (widget.activityType != 'written' &&
-        widget.activityType != 'written_posted') {
+    if (widget.activityType != writtenActivity &&
+        widget.activityType != writtenPostedActivity) {
       return null;
     }
     switch (widget.boardType) {
@@ -68,7 +69,7 @@ class _CommunityActivityScreenState extends State<CommunityActivityScreen> {
         return AppRoutes.communityQuestionWritePath;
       case votePostType:
         // '참여한 투표'는 내가 쓴 투표가 아니라 참여한 것이라 버튼을 뺀다.
-        return widget.activityType == 'written_posted'
+        return widget.activityType == writtenPostedActivity
             ? AppRoutes.communityVoteWritePath
             : null;
       default:
@@ -107,31 +108,31 @@ class _CommunityActivityScreenState extends State<CommunityActivityScreen> {
 
     String activityName = '';
     switch (widget.activityType) {
-      case 'written':
+      case writtenActivity:
         activityName = '작성한 글';
         break;
-      case 'written_posted':
+      case writtenPostedActivity:
         activityName = '게시한 투표';
         break;
-      case 'commented':
+      case commentedActivity:
         activityName = '작성한 댓글';
         break;
-      case 'liked':
+      case likedActivity:
         activityName = '공감한 글';
         break;
-      case 'liked_comment':
+      case likedCommentActivity:
         // 글·질문은 엄지 '공감', 댓글·답변은 하트 '좋아요'다(89d57b67).
         // 메뉴와 화면이 '공감한 댓글'이라고 불러 버튼 이름과 어긋났다(5차).
         activityName = '좋아요한 댓글';
         break;
-      case 'scraped':
+      case scrapedActivity:
         activityName = '스크랩';
         break;
       default:
         activityName = '활동';
     }
 
-    if (widget.boardType == votePostType && widget.activityType == 'written') {
+    if (widget.boardType == votePostType && widget.activityType == writtenActivity) {
       activityName = '참여한 투표';
     }
     // 메뉴에서 누른 줄과 같은 이름을 쓴다(5차).
