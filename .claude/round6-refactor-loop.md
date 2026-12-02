@@ -491,6 +491,9 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
 
 - [x] ~~'모든 클립'을 뜻하는 콜렉션 `-1`~~ → `allClipsCollectionId`로 모았다(반복 296). 여섯 자리, 세 파일
 - [x] ~~챗봇 모드 글자 두 자리~~ → 모았다(반복 298). 영상 화면이 받는 탭 번호 `2`도 `videoTab`으로
+- [ ] **'파일이 있고 비어 있지 않다' 손으로 적은 자리가 세 곳 남았다**(반복 302, 다음 조각) — 쇼츠 화면
+  `shorts_page.dart` 둘, `tts_remote_data_source.dart` 하나. `fileHasContent`로 옮기고
+  `file_has_content_test`의 '남은 자리' 표를 비운다
 - [ ] **`pickReminderLines`는 테스트만 쓴다**(반복 301, 쓰는 곳 없음 — 지우려면 승인) — 알림을 거는
   `local_notification_service`는 후보판 `pickReminderCandidates`로 옮겨 갔다(5차 508). 글판은 `lib/`에서 부르는 곳이
   없고 `practice_reminder_test`만 부른다. 지금은 두 판이 같은 차례로 고르는지 테스트가 묶는다

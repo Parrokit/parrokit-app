@@ -23,6 +23,7 @@ import 'package:parrokit/core/infrastructure/services/cloud/user_file_storage.da
 import 'package:parrokit/core/domain/collection_clip/data/constants/clip_storage_constants.dart';
 import 'package:parrokit/core/domain/collection_clip/data/utils/clip_path_utils.dart';
 import 'clip_source_ref_datasource.dart';
+import 'package:parrokit/core/shared/utils/file_has_content.dart';
 
 class ClipFileSyncDatasource {
   final AppDatabase db;
@@ -40,7 +41,7 @@ class ClipFileSyncDatasource {
       final sourcePath = clip.sourceFilePath ?? clip.filePath;
       final absPath = await ClipPathUtils.absolutePathFor(sourcePath);
       final file = File(absPath);
-      if (await file.exists() && await file.length() > 0) {
+      if (await fileHasContent(file)) {
         return absPath;
       }
       throw StateError('로컬 파일을 찾을 수 없습니다.');
@@ -53,7 +54,7 @@ class ClipFileSyncDatasource {
     if (cacheEntry != null) {
       final absPath = await ClipPathUtils.absolutePathFor(cacheEntry.filePath);
       final file = File(absPath);
-      if (await file.exists() && await file.length() > 0) {
+      if (await fileHasContent(file)) {
         return absPath;
       }
     }
@@ -103,7 +104,7 @@ class ClipFileSyncDatasource {
     if (cacheEntry != null) {
       final absPath = await ClipPathUtils.absolutePathFor(cacheEntry.filePath);
       final file = File(absPath);
-      if (await file.exists() && await file.length() > 0) {
+      if (await fileHasContent(file)) {
         return cacheEntry.filePath;
       }
     }
@@ -124,7 +125,7 @@ class ClipFileSyncDatasource {
     if (existingSource != null && existingSource.isNotEmpty) {
       final absPath = await ClipPathUtils.absolutePathFor(existingSource);
       final file = File(absPath);
-      if (await file.exists() && await file.length() > 0) {
+      if (await fileHasContent(file)) {
         return existingSource;
       }
     }
@@ -134,7 +135,7 @@ class ClipFileSyncDatasource {
     if (cacheEntry != null) {
       final absPath = await ClipPathUtils.absolutePathFor(cacheEntry.filePath);
       final file = File(absPath);
-      if (await file.exists() && await file.length() > 0) {
+      if (await fileHasContent(file)) {
         return cacheEntry.filePath;
       }
     }

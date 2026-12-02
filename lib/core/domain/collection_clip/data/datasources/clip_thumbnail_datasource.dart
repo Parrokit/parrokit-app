@@ -30,6 +30,7 @@ import 'package:parrokit/core/infrastructure/services/cloud/user_file_storage.da
 import 'package:parrokit/core/domain/collection_clip/data/constants/clip_storage_constants.dart';
 import 'package:parrokit/core/domain/collection_clip/data/utils/clip_path_utils.dart';
 import 'clip_source_ref_datasource.dart';
+import 'package:parrokit/core/shared/utils/file_has_content.dart';
 
 class ClipThumbnailDatasource {
   final AppDatabase db;
@@ -51,7 +52,7 @@ class ClipThumbnailDatasource {
     if (existingThumbnailPath != null && existingThumbnailPath.isNotEmpty) {
       final existing =
           File(await ClipPathUtils.absolutePathFor(existingThumbnailPath));
-      if (await existing.exists() && await existing.length() > 0) {
+      if (await fileHasContent(existing)) {
         return existingThumbnailPath;
       }
     }
@@ -95,7 +96,7 @@ class ClipThumbnailDatasource {
       if (thumbnailPath == null || thumbnailPath.isEmpty) return null;
 
       final file = File(await ClipPathUtils.absolutePathFor(thumbnailPath));
-      if (await file.exists() && await file.length() > 0) {
+      if (await fileHasContent(file)) {
         return file.readAsBytes();
       }
     } catch (e, st) {
@@ -112,7 +113,7 @@ class ClipThumbnailDatasource {
     final thumbnailPath = clip.thumbnailFilePath;
     if (thumbnailPath != null && thumbnailPath.isNotEmpty) {
       final file = File(await ClipPathUtils.absolutePathFor(thumbnailPath));
-      if (await file.exists() && await file.length() > 0) {
+      if (await fileHasContent(file)) {
         return thumbnailPath;
       }
     }
@@ -169,7 +170,7 @@ class ClipThumbnailDatasource {
         return null;
       }
 
-      if (await destination.exists() && await destination.length() > 0) {
+      if (await fileHasContent(destination)) {
         final bytes = await destination.length();
         AppLogger.i(
           '[Clip][Thumbnail] remote-download-success clipId=${sourceRef.clipId} provider=${sourceRef.provider} bytes=$bytes path=$thumbnailPath',

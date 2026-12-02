@@ -23,6 +23,7 @@ import 'package:parrokit/core/domain/collection_clip/data/utils/clip_path_utils.
 import 'cached_files_on_disk.dart';
 import 'clip_source_ref_datasource.dart';
 import 'clip_thumbnail_datasource.dart';
+import 'package:parrokit/core/shared/utils/file_has_content.dart';
 
 class ClipItemQueryDatasource {
   final AppDatabase db;
@@ -130,7 +131,7 @@ class ClipItemQueryDatasource {
       if (sourcePath.isEmpty) return null;
       final absPath = await ClipPathUtils.absolutePathFor(sourcePath);
       final file = File(absPath);
-      return await file.exists() && await file.length() > 0 ? sourcePath : null;
+      return await fileHasContent(file) ? sourcePath : null;
     }
 
     final cacheEntry = await sourceRefDatasource.getCurrentClipCacheEntry(clip);
@@ -138,8 +139,6 @@ class ClipItemQueryDatasource {
 
     final absPath = await ClipPathUtils.absolutePathFor(cacheEntry.filePath);
     final file = File(absPath);
-    return await file.exists() && await file.length() > 0
-        ? cacheEntry.filePath
-        : null;
+    return await fileHasContent(file) ? cacheEntry.filePath : null;
   }
 }
