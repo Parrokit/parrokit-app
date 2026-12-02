@@ -1224,25 +1224,22 @@ class _AddWordSheetState extends State<AddWordSheet> {
       if (!mounted) return;
       setState(() => fillingExamples = false);
     }
-    if (_assist.examplesRemainingToday == 0) {
-      // 까닭은 _examplesBlocked가 단추 바로 아래에 적는다. fillNote에도
-      // 넣으면 시트 아래에 똑같은 말이 한 번 더 나온다(5차 513).
+    final askRoom = exampleAskRoom(
+      remainingToday: _assist.examplesRemainingToday,
+      maxPerWord: _assist.maxExamplesPerWord,
+      texts: _examples,
+    );
+    if (askRoom == null) {
+      // 까닭은 _examplesBlocked가 단추 바로 아래에 적는다(5차 513).
       setState(() {});
       return;
     }
     final emptySlots = emptyExampleSlots(_examples);
-    final cap = _assist.maxExamplesPerWord ?? examplesMaxCount;
-    final room = cap - _examples.length;
-    if (emptySlots.isEmpty && room <= 0) {
-      // 위와 같다. 낱말당 상한도 _examplesBlocked가 이미 적는다(5차 513).
-      setState(() {});
-      return;
-    }
     // 몇 개를 받을지 고르게 한다. 상한도 여기서 보여 준다(5차 474).
     final already = filledExampleTexts(_examples).length;
     final count = await askExampleCount(
       context,
-      room: emptySlots.length + room < 1 ? 1 : emptySlots.length + room,
+      room: askRoom,
       already: already,
       maxPerWord: _assist.maxExamplesPerWord,
       remainingToday: _assist.examplesRemainingToday,
@@ -1331,19 +1328,11 @@ class _AddWordSheetState extends State<AddWordSheet> {
   bool get _examplesExhausted => _assist.examplesRemainingToday == 0;
 
   /// 예문 단추가 막힌 까닭. 없으면 null.
-  String? get _examplesBlocked {
-    if (_examplesExhausted) return exampleQuotaExhaustedText;
-    final cap = _assist.maxExamplesPerWord;
-    if (cap == null) return null;
-    final filled = [
-      for (final c in _examples)
-        if (c.text.trim().isNotEmpty) c,
-    ].length;
-    if (filled >= cap && _examples.length >= cap) {
-      return exampleFillCapText(cap);
-    }
-    return null;
-  }
+  String? get _examplesBlocked => examplesBlockedText(
+        exhausted: _examplesExhausted,
+        maxPerWord: _assist.maxExamplesPerWord,
+        texts: _examples,
+      );
 
   /// 단추 아래에 적을 말. 막혀 있으면 까닭부터 말한다(5차 474).
   /// 채울 자리가 하나도 없는지(5차 558).

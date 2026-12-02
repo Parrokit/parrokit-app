@@ -9,6 +9,7 @@ import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:parrokit/core/content/my_word_store.dart';
 import 'package:parrokit/core/content/sentence_assist.dart';
 import 'package:parrokit/features/collection/shell/presentation/widgets/word_example_fill.dart';
 
@@ -77,6 +78,68 @@ void main() {
     });
   });
 
+  // 반복 185: 예문 단추가 막혔는지·몇 개까지 물을지도 두 벌이었다.
+  group('막힘과 물을 개수', () {
+    test('막힌 까닭: 바닥, 상한 모름, 다 참, 안 참', () {
+      expect(
+          examplesBlockedText(
+              exhausted: true, maxPerWord: 3, texts: _controllers([])),
+          exampleQuotaExhaustedText);
+      expect(
+          examplesBlockedText(
+              exhausted: false,
+              maxPerWord: null,
+              texts: _controllers(['a', 'b', 'c'])),
+          isNull,
+          reason: '상한을 모르면 상한으로 막지 않는다');
+      expect(
+          examplesBlockedText(
+              exhausted: false,
+              maxPerWord: 3,
+              texts: _controllers(['a', 'b', 'c'])),
+          exampleFillCapText(3));
+      expect(
+          examplesBlockedText(
+              exhausted: false,
+              maxPerWord: 3,
+              texts: _controllers(['a', 'b', ' '])),
+          isNull,
+          reason: '빈 칸이 있으면 채울 수 있다');
+    });
+
+    test('물을 개수: 막히면 null, 아니면 빈 칸과 남은 자리', () {
+      expect(
+          exampleAskRoom(
+              remainingToday: 0, maxPerWord: 5, texts: _controllers([''])),
+          isNull);
+      expect(
+          exampleAskRoom(
+              remainingToday: 9,
+              maxPerWord: 2,
+              texts: _controllers(['a', 'b'])),
+          isNull);
+      expect(
+          exampleAskRoom(
+              remainingToday: 9,
+              maxPerWord: 5,
+              texts: _controllers(['a', '', ''])),
+          4,
+          reason: '빈 칸 둘 + 더 둘 자리 둘');
+      expect(
+          exampleAskRoom(
+              remainingToday: 9,
+              maxPerWord: 2,
+              texts: _controllers(['a', 'b', 'c', ''])),
+          1,
+          reason: '상한을 넘게 들고 있어도 빈 칸이 있으면 적어도 하나');
+      expect(
+          exampleAskRoom(
+              remainingToday: null, maxPerWord: null, texts: _controllers([])),
+          examplesMaxCount,
+          reason: '상한을 모르면 앱 상한까지');
+    });
+  });
+
   group('두 시트가 같은 길을 쓴다', () {
     test('둘 다 공용 함수를 부르고 제 반복문이 없다', () {
       for (final path in [_addSheet, _editSheet]) {
@@ -87,6 +150,10 @@ void main() {
             contains('assistErrorNote(e, fallback: exampleFillFailedNote)'),
             reason: path);
         expect(code, isNot(contains('var slot = 0;')), reason: path);
+        expect(code, contains('exampleAskRoom('), reason: path);
+        expect(code, contains('examplesBlockedText('), reason: path);
+        // 반복 185 전의 손계산이 남지 않았다.
+        expect(code, isNot(contains('emptySlots.length + room')), reason: path);
       }
     });
 

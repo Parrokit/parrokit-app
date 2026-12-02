@@ -9,6 +9,7 @@
 // (반복 104와 같은 까닭: 공용 함수는 위젯이 살아 있는지 모른다).
 
 import 'package:flutter/widgets.dart';
+import 'package:parrokit/core/content/my_word_store.dart';
 import 'package:parrokit/core/content/sentence_assist.dart';
 
 /// 예문을 못 받았을 때 시트에 적는 말.
@@ -52,4 +53,41 @@ void placeSuggestedExamples({
     }
     slot++;
   }
+}
+
+/// 예문 단추가 막힌 까닭. 막히지 않았으면 null(반복 185에서 두 시트의 것을 모았다).
+///
+/// [exhausted]는 오늘 몫이 바닥났는지 - 시트마다 언제부터 믿을지가 달라서
+/// (고치기 창은 사용량을 한 번 읽은 뒤부터) 받아 쓴다. [maxPerWord]를 모르면
+/// 낱말당 상한으로는 막지 않는다.
+String? examplesBlockedText({
+  required bool exhausted,
+  required int? maxPerWord,
+  required List<TextEditingController> texts,
+}) {
+  if (exhausted) return exampleQuotaExhaustedText;
+  if (maxPerWord == null) return null;
+  final filled = filledExampleTexts(texts).length;
+  if (filled >= maxPerWord && texts.length >= maxPerWord) {
+    return exampleFillCapText(maxPerWord);
+  }
+  return null;
+}
+
+/// 몇 개를 받을지 물을 때 고를 수 있는 개수의 위. 물을 수 없으면 null.
+///
+/// 오늘 몫이 0이거나 빈 칸도 더 둘 자리도 없으면 null - 그 까닭은
+/// [examplesBlockedText]가 단추 바로 아래에 적는다. 시트 아래 알림에도 넣으면
+/// 같은 말이 두 번 나오고(5차 513), 알림에만 넣으면 눌러도 아무 일 없는 것처럼
+/// 보인다(5차 506). 그래서 부르는 쪽은 null이면 다시 그리기만 한다.
+int? exampleAskRoom({
+  required int? remainingToday,
+  required int? maxPerWord,
+  required List<TextEditingController> texts,
+}) {
+  if (remainingToday == 0) return null;
+  final empty = emptyExampleSlots(texts).length;
+  final room = (maxPerWord ?? examplesMaxCount) - texts.length;
+  if (empty == 0 && room <= 0) return null;
+  return empty + room < 1 ? 1 : empty + room;
 }

@@ -169,19 +169,11 @@ class _WordEditSheetState extends State<WordEditSheet> {
   ///
   /// 전에는 _notice에만 적었는데 그 줄은 예문 칸을 다 지나 시트 맨 아래에
   /// 있어서, 단추를 눌러도 아무 일도 안 일어난 것처럼 보였다(5차 506).
-  String? get _examplesBlocked {
-    if (_examplesExhausted) return exampleQuotaExhaustedText;
-    final cap = _assist.maxExamplesPerWord;
-    if (cap == null) return null;
-    final filled = [
-      for (final c in _exampleTexts)
-        if (c.text.trim().isNotEmpty) c,
-    ].length;
-    if (filled >= cap && _exampleTexts.length >= cap) {
-      return exampleFillCapText(cap);
-    }
-    return null;
-  }
+  String? get _examplesBlocked => examplesBlockedText(
+        exhausted: _examplesExhausted,
+        maxPerWord: _assist.maxExamplesPerWord,
+        texts: _exampleTexts,
+      );
 
   @override
   void initState() {
@@ -376,26 +368,22 @@ class _WordEditSheetState extends State<WordEditSheet> {
       if (!mounted) return;
       setState(() => _fillingExamples = false);
     }
-    if (_assist.examplesRemainingToday == 0) {
-      // 까닭은 _examplesBlocked가 단추 바로 아래에 적는다. 여기서 _notice에도
-      // 같은 문장을 넣으면 시트 맨 아래에 똑같은 말이 한 번 더 나온다.
-      // 누르기 전에는 한도를 몰라 단추가 열려 있으므로, 눌러서 여기까지
-      // 오는 길이 실제로 있다(5차 513).
+    final askRoom = exampleAskRoom(
+      remainingToday: _assist.examplesRemainingToday,
+      maxPerWord: _assist.maxExamplesPerWord,
+      texts: _exampleTexts,
+    );
+    if (askRoom == null) {
+      // 까닭은 _examplesBlocked가 단추 바로 아래에 적는다. 누르기 전에는
+      // 한도를 몰라 단추가 열려 있으므로, 눌러서 여기까지 오는 길이 실제로
+      // 있다(5차 506·513).
       setState(() {});
       return;
     }
-    final cap = _assist.maxExamplesPerWord ?? examplesMaxCount;
-    final room = cap - _exampleTexts.length;
     final emptySlots = emptyExampleSlots(_exampleTexts);
-    if (room <= 0 && emptySlots.isEmpty) {
-      // 까닭은 _examplesBlocked가 단추 바로 아래에 적는다. 시트 맨 아래
-      // _notice에만 적으면 눌러도 아무 일 없는 것처럼 보인다(5차 506).
-      setState(() {});
-      return;
-    }
     final count = await askExampleCount(
       context,
-      room: emptySlots.length + room < 1 ? 1 : emptySlots.length + room,
+      room: askRoom,
       already: filledExampleTexts(_exampleTexts).length,
       maxPerWord: _assist.maxExamplesPerWord,
       remainingToday: _assist.examplesRemainingToday,
