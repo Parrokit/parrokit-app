@@ -74,7 +74,15 @@ class ClipMigrationRepositoryImpl implements ClipMigrationRepository {
     required this.googleDriveStorageService,
     required this.libraryEntitySyncCoordinator,
     StorageQuotaService? storageQuotaService,
-  }) : storageQuotaService = storageQuotaService ?? StorageQuotaService();
+    String? Function()? currentUid,
+  })  : storageQuotaService = storageQuotaService ?? StorageQuotaService(),
+        _currentUid =
+            currentUid ?? (() => fb.FirebaseAuth.instance.currentUser?.uid);
+
+  /// 지금 로그인한 앱 계정 id. 테스트가 끼울 수 있게 받는다(정리 잡 반복 196).
+  /// 안 주면 전처럼 Firebase 인증에서 읽는다. 전에는 여섯 자리가
+  /// `FirebaseAuth.instance`를 직접 읽어 이 파일은 테스트에서 한 줄도 안 돌았다.
+  final String? Function() _currentUid;
 
   @override
   Future<void> moveClipToServer(
@@ -86,8 +94,8 @@ class ClipMigrationRepositoryImpl implements ClipMigrationRepository {
     // 집는 일은 clip_lookup.dart 한 곳에 있다(반복 120).
     final target = await requireClipById(db, clipId);
 
-    final user = fb.FirebaseAuth.instance.currentUser;
-    if (user == null) {
+    final uid = _currentUid();
+    if (uid == null) {
       throw StateError('서버 저장하려면 로그인이 필요합니다.');
     }
 
@@ -130,7 +138,7 @@ class ClipMigrationRepositoryImpl implements ClipMigrationRepository {
       throw ClipTransferBlocked(storageQuotaMessage(quota));
     }
     final storagePath =
-        'users/${user.uid}/clips/$remoteDocId/video$normalizedExtension';
+        'users/$uid/clips/$remoteDocId/video$normalizedExtension';
     final thumbnailPath = await thumbnailDatasource.ensureThumbnailFile(
       clipId: clipId,
       videoPath: sourcePath,
@@ -140,8 +148,7 @@ class ClipMigrationRepositoryImpl implements ClipMigrationRepository {
     final thumbnailFile = thumbnailPath == null
         ? null
         : File(await ClipPathUtils.absolutePathFor(thumbnailPath));
-    final thumbnailStoragePath =
-        'users/${user.uid}/clips/$remoteDocId/thumbnail.jpg';
+    final thumbnailStoragePath = 'users/$uid/clips/$remoteDocId/thumbnail.jpg';
 
     // 영상과 썸네일을 각각 0%부터 올리면 진행률이 두 번 리셋되는 것처럼
     // 보인다. 두 파일 크기를 합친 하나의 진행률로 통일한다.
@@ -213,9 +220,9 @@ class ClipMigrationRepositoryImpl implements ClipMigrationRepository {
           .groupNamesForCollection(target.collectionId);
 
       final docRef =
-          firestoreMetadataDatasource.libraryClipDocRef(user.uid, remoteDocId);
+          firestoreMetadataDatasource.libraryClipDocRef(uid, remoteDocId);
       await firestoreMetadataDatasource.cleanupLegacyLibraryClipDocs(
-        uid: user.uid,
+        uid: uid,
         clipId: clipId,
         keepDocId: remoteDocId,
       );
@@ -225,7 +232,7 @@ class ClipMigrationRepositoryImpl implements ClipMigrationRepository {
         'storageMode': ClipStorageConstants.storageModeServer,
         'provider': ClipStorageConstants.providerServer,
         'ownerScope': ClipStorageConstants.ownerScopeAppAccount,
-        'ownerKey': user.uid,
+        'ownerKey': uid,
         'remoteDocId': remoteDocId,
         'storageBytes': fileSize,
         'durationMs': target.durationMs,
@@ -266,7 +273,7 @@ class ClipMigrationRepositoryImpl implements ClipMigrationRepository {
         clipId: clipId,
         provider: ClipStorageConstants.providerServer,
         ownerScope: ClipStorageConstants.ownerScopeAppAccount,
-        ownerKey: user.uid,
+        ownerKey: uid,
         remoteDocId: remoteDocId,
         storagePath: uploadResult.storagePath,
         downloadUrl: uploadResult.downloadUrl,
@@ -278,7 +285,7 @@ class ClipMigrationRepositoryImpl implements ClipMigrationRepository {
         clipId: clipId,
         provider: ClipStorageConstants.providerServer,
         ownerScope: ClipStorageConstants.ownerScopeAppAccount,
-        ownerKey: user.uid,
+        ownerKey: uid,
         filePath: sourcePath,
         storageBytes: fileSize,
       );
@@ -296,7 +303,7 @@ class ClipMigrationRepositoryImpl implements ClipMigrationRepository {
           filePath: const Value(''),
           sourceFilePath: const Value.absent(),
           ownerScope: const Value(ClipStorageConstants.ownerScopeAppAccount),
-          ownerKey: Value(user.uid),
+          ownerKey: Value(uid),
           storageMode: const Value(ClipStorageConstants.storageModeServer),
           storageBytes: Value(fileSize),
           thumbnailFilePath: Value(thumbnailPath),
@@ -312,13 +319,13 @@ class ClipMigrationRepositoryImpl implements ClipMigrationRepository {
         previousSourceRef: previousSourceRef,
         currentProvider: ClipStorageConstants.providerServer,
         currentOwnerScope: ClipStorageConstants.ownerScopeAppAccount,
-        currentOwnerKey: user.uid,
+        currentOwnerKey: uid,
       );
       await sourceRefDatasource.retainOnlyCurrentRemoteRows(
         clipId: clipId,
         provider: ClipStorageConstants.providerServer,
         ownerScope: ClipStorageConstants.ownerScopeAppAccount,
-        ownerKey: user.uid,
+        ownerKey: uid,
       );
 
       AppLogger.i(
@@ -634,8 +641,8 @@ class ClipMigrationRepositoryImpl implements ClipMigrationRepository {
       return;
     }
 
-    final user = fb.FirebaseAuth.instance.currentUser;
-    if (user == null) {
+    final uid = _currentUid();
+    if (uid == null) {
       throw StateError('이 기기로 옮기려면 로그인 정보가 필요해요.');
     }
 
@@ -715,19 +722,19 @@ class ClipMigrationRepositoryImpl implements ClipMigrationRepository {
 
   @override
   Future<void> clearCachedFilesForCurrentAccount() async {
-    final user = fb.FirebaseAuth.instance.currentUser;
-    if (user == null) return;
+    final uid = _currentUid();
+    if (uid == null) return;
     await fileSyncDatasource.clearCacheForOwner(
       ownerScope: ClipStorageConstants.ownerScopeAppAccount,
-      ownerKey: user.uid,
+      ownerKey: uid,
     );
   }
 
   @override
   Future<int> pullServerClipsForCurrentAccount() async {
-    final user = fb.FirebaseAuth.instance.currentUser;
-    if (user == null) return 0;
-    return remoteLibrarySyncDatasource.pullServerClips(user.uid);
+    final uid = _currentUid();
+    if (uid == null) return 0;
+    return remoteLibrarySyncDatasource.pullServerClips(uid);
   }
 
   @override
@@ -739,9 +746,9 @@ class ClipMigrationRepositoryImpl implements ClipMigrationRepository {
 
   @override
   Future<int> pullServerLibraryStructureForCurrentAccount() async {
-    final user = fb.FirebaseAuth.instance.currentUser;
-    if (user == null) return 0;
-    return libraryEntitySyncCoordinator.pullServer(user.uid);
+    final uid = _currentUid();
+    if (uid == null) return 0;
+    return libraryEntitySyncCoordinator.pullServer(uid);
   }
 
   @override
@@ -753,9 +760,9 @@ class ClipMigrationRepositoryImpl implements ClipMigrationRepository {
 
   @override
   Future<int> reconcileServerLibraryStructureForCurrentAccount() async {
-    final user = fb.FirebaseAuth.instance.currentUser;
-    if (user == null) return 0;
-    return libraryEntitySyncCoordinator.reconcileServerAfterClips(user.uid);
+    final uid = _currentUid();
+    if (uid == null) return 0;
+    return libraryEntitySyncCoordinator.reconcileServerAfterClips(uid);
   }
 
   @override
