@@ -442,24 +442,24 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
 2. 로직이 든 provider·mixin·dao·repository(위젯만 있는 파일은 뒤로)
 3. 위젯 — 눌러서 무슨 일이 나는 것만
 
-다시 세는 법(이 줄을 그대로 돌린다):
+다시 세는 법 — **실제 커버리지로 잰다**(반복 192에서 바꿨다. `import`로 세던 처음 꼴은
+DAO처럼 `db.collectionsDao`로 닿는 파일을 '테스트 없음'으로 잘못 셌다):
 
 ```bash
-python3 - <<'PY'
-import re,glob,os
-tests=' '.join(open(f).read() for f in glob.glob('test/**/*.dart',recursive=True))
-rows=[]
-for f in glob.glob('lib/**/*.dart',recursive=True):
-    if f.endswith(('.g.dart','.freezed.dart')): continue
-    if f'package:parrokit/{f[4:]}' in tests or f"'{f}'" in tests: continue
-    s=open(f).read(); risk=0
-    for kw,w in [('FirebaseFirestore',3),('.collection(',3),('httpsCallable',3),('SharedPreferences',2),('cracker',2),('Purchase',3),('db.',2),('parrot',1),('delete',1),('File(',1),('await ',1)]:
-        if kw in s: risk+=w
-    if 'extends StatelessWidget' in s or 'extends StatefulWidget' in s: risk-=2
-    rows.append((risk,s.count('\n'),f))
-for r in sorted(rows,key=lambda r:(-r[0],-r[1]))[:15]: print(*r)
-PY
+flutter test --coverage   # 3분쯤. coverage/는 git이 안 거른다 - 끝나면 scratchpad로 옮기고 지운다
+mv coverage/lcov.info <scratchpad>/lcov.info && rmdir coverage
 ```
+
+그다음 `lcov.info`의 `SF:`/`LF:`/`LH:`로 파일마다 안 돈 줄을 세고, 돈·데이터 낱말
+(`FirebaseFirestore`·`.collection(`·`httpsCallable`·`SharedPreferences`·`cracker`·
+`Purchase`·`db.`·`parrot`·`delete`)이 든 파일부터 안 돈 줄이 많은 차례로 본다. 커버리지는
+매 반복 다시 잴 필요는 없다 — 몇 반복에 한 번.
+
+2026-12-02 처음 잰 값: **전체 43.8%(16,318 / 37,244줄)**, 한 줄도 안 도는 파일 189개.
+돈·데이터 쪽 위: `clip_provider`(43/523), `google_drive_storage_service`(26/378),
+`clip_migration_repository_impl`(2/335), `user_provider`(0/209), `user_repository`(0/197 →
+반복 192에서 돈 길 셋 묶음), `backup_service`(77/269), `clip_source_ref_datasource`(17/160),
+`clip_file_sync_datasource`(8/125), `firebase_user_service`(64/163), `r2_storage_service`(0/80).
 
 ### 한 반복에 하는 일
 - 파일 하나(크면 그 안의 한 덩어리). **lib는 고치지 않는다** — 테스트만 더한다
