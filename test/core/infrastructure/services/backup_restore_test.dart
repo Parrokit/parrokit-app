@@ -210,4 +210,40 @@ void main() {
     await expectLater(service.restoreBackup(), throwsA(isA<BackupCancelled>()));
     expect(service.lastStudyRestore, (sentences: 0, words: 0));
   });
+
+  // 되돌리다 **중간에** 엎어지면 떠 둔 DB 사본으로 제자리에 돌려놓는다(5차 387).
+  // 반복 203: 미디어를 놓을 자리에 비지 않은 폴더를 두어 옮기기·복사 둘 다 실패시킨다.
+  // DB는 미디어보다 먼저 옮겨지므로, 돌려놓지 않으면 **반쯤 섞인 자료**가 남는다.
+  test('중간에 엎어지면 DB를 지금 것으로 돌려놓고 앱을 다시 켜지 않는다', () async {
+    picker.path = makeBackup();
+    Directory(p.join(app.path, 'media', 'clip.mp4', 'blocker'))
+        .createSync(recursive: true);
+
+    await expectLater(service.restoreBackup(), throwsA(anything));
+
+    expect(read('app.db'), 'now-db', reason: '백업 DB가 먼저 놓였다가 돌려놓아졌다');
+    expect(restarts, 0);
+    expect(
+        app
+            .listSync()
+            .where((e) => p.basename(e.path).startsWith('.restore_tmp_')),
+        isEmpty,
+        reason: '임시 폴더는 치운다');
+    // 지금 동작: 실패하면 DB 사본은 남긴다(다음 되돌리기 시작 때 치운다 - 5차 388).
+    expect(
+        app
+            .listSync()
+            .where((e) => p.basename(e.path).startsWith('app.db.bak_')),
+        hasLength(1));
+  });
+
+  test('다음 되돌리기를 시작하면 지난번 사본·임시 폴더를 치운다', () async {
+    File(p.join(app.path, 'app.db.bak_1')).writeAsStringSync('old copy');
+    File(p.join(app.path, 'paro.db.bak_1')).writeAsStringSync('older copy');
+    Directory(p.join(app.path, '.restore_tmp_1')).createSync();
+    picker.path = makeBackup();
+    await service.restoreBackup();
+    expect(leftovers(), isEmpty);
+    expect(read('app.db'), 'backup-db');
+  });
 }
