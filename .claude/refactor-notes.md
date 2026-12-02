@@ -6184,3 +6184,35 @@ id의 꼴은 `request_id_test`가 묶었지만 **칸 이름은 안 묶였다.** 
 ## 결과
 
 `lib/`는 그대로. `flutter analyze` 깨끗, `flutter test` **2610** 통과(+3).
+
+---
+
+# 반복 183 — 거리 없음: 앱 ↔ 서버 짝을 세 자로 더 쟀다
+
+반복 181(함수 이름)·182(컬렉션 ↔ 규칙)의 이웃 셋을 쟀다. **셋 다 거리가 아니다.**
+
+## Storage 경로 ↔ `storage.rules`
+
+규칙이 **모든 경로를 막는다**(`allow read, write: if false`). 앱은 Firebase Storage를
+**아예 안 쓴다** — `firebase_storage` 의존도, `lib/`의 `.ref(`·`FirebaseStorage`도
+없다(파일은 R2로 옮겼다, 2026-11-18). 맞출 짝이 없다.
+
+## 서버 오류 코드 ↔ 앱이 가르는 코드
+
+앱이 함수 오류를 코드로 가르는 곳은 넷이다: `already-exists`(네이버 로그인,
+`emailInUseError`), `failed-precondition`(몫 사기·자막, `wallet.ts`의 '모자라요'),
+`resource-exhausted`(문장 도우미). 서버가 **실제로 그 코드로 던진다.** 코드는 정해진
+목록의 글자이고 자리가 넷뿐이라 묶을 만한 중복이 아니다.
+
+## 복합 색인 ↔ 앱 조회
+
+`firestore.indexes.json`이 **저장소에 없다** — 색인은 콘솔에서만 관리된다. 그래서 앱의
+`where`+`orderBy` 조회(266자리 중 일부)를 저장소 안에서 색인과 맞출 수 없다. 색인이
+없으면 조회가 `failed-precondition`으로 넘어지는데, 그 대비(다른 조회로 물러나기)는
+반복 158에서 이미 묶었다. 색인 파일을 저장소에 들일지는 **배포 설정 변경**이라 이
+잡이 하지 않는다 — 사용자 몫으로 적는다.
+
+## 결과
+
+**고친 것 없음.** 문서만 적는다. `flutter analyze`·`flutter test`는 반복 182 그대로
+(코드 변경 없음, 2610).
