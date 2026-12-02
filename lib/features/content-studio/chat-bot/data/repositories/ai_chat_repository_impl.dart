@@ -3,6 +3,11 @@ import '../../domain/entities/ai_chat_message.dart';
 import '../../domain/repositories/ai_chat_repository.dart';
 import '../data_sources/ai_chat_remote_data_source.dart';
 
+/// 사용량을 못 읽었을 때 보여 줄 하루 한도. 서버 `CHATBOT_DAILY_LIMIT`
+/// (`functions/src/contentStudioAi.ts`)와 같아야 한다 - 두 자리에 손으로 적혀
+/// 있었다(정리 잡 반복 180, `usage_response_field_test`).
+const int chatbotDailyLimitFallback = 30;
+
 class AiChatRepositoryImpl implements AiChatRepository {
   final AiChatRemoteDataSource remoteDataSource;
 
@@ -47,8 +52,10 @@ class AiChatRepositoryImpl implements AiChatRepository {
     final response = await remoteDataSource.fetchUsage();
     return (
       usedToday: (response['usedToday'] as num?)?.toInt() ?? 0,
-      dailyLimit: (response['dailyLimit'] as num?)?.toInt() ?? 30,
-      remainingToday: (response['remainingToday'] as num?)?.toInt() ?? 30,
+      dailyLimit: (response['dailyLimit'] as num?)?.toInt() ??
+          chatbotDailyLimitFallback,
+      remainingToday: (response['remainingToday'] as num?)?.toInt() ??
+          chatbotDailyLimitFallback,
     );
   }
 }

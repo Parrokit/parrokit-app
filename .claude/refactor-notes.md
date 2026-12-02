@@ -6051,3 +6051,54 @@ id의 꼴은 `request_id_test`가 묶었지만 **칸 이름은 안 묶였다.** 
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **2599** 통과(+4).
+
+---
+
+# 반복 180 — 하루 사용량 응답 칸을 서버와 맞춘다
+
+## 잰 것
+
+반복 176이 남긴 `remainingToday`. 사용량을 싣는 응답이 셋이다.
+
+| 앱이 부르는 함수 | 앱이 읽는 칸 |
+| --- | --- |
+| `suggestSentenceInfo`(문장 도우미) | `remainingToday`·`dailyLimit`·`examplesRemainingToday`·`exampleDailyLimit`·`maxExamplesPerWord`·`exampleCredits`·`assistCredits` |
+| `generateChatbotResponse` | `reply`·`actionType`·`actionData`(모델 출력) + `remainingToday`·`dailyLimit` |
+| `getChatbotUsage` | `usedToday`·`dailyLimit`·`remainingToday` |
+
+앱은 칸 이름을 손으로 적어 읽고, **못 읽으면 지난 값이나 기본값을 그대로 둔다** —
+이름이 어긋나면 남은 횟수가 줄지 않는 것처럼 보이는데 아무도 안 깨진다. **서버와
+맞추는 테스트가 없었다.** 지금은 모두 맞는다.
+
+그리고 챗봇 저장소가 사용량을 못 읽을 때 쓰는 **`?? 30`이 두 자리**에 손으로 —
+서버 `CHATBOT_DAILY_LIMIT = 30`과 따로였다.
+
+## 고친 것
+
+`ai_chat_repository_impl.dart`에 `chatbotDailyLimitFallback = 30`(값 그대로)을 두고 두
+자리가 쓴다. 칸 이름은 **묶지 않았다** — 세 응답·두 파일·열 칸이라 상수로 바꾸면
+파일 넷을 넘고, 반복 174처럼 **짝 테스트**가 더 알맞다.
+
+## 테스트 — `usage_response_field_test.dart` 다섯
+
+1. 문장 도우미: 앱이 읽는 사용량 칸 일곱을 서버 함수가 돌려준다
+2. 챗봇 보내기: 모델 출력 칸은 **출력 스키마**(`ChatbotOutputSchema`)에, 사용량 칸은
+   함수가 덧붙이는 객체에 있다(처음엔 함수 본문에서만 찾아 `reply`를 못 찾았다 —
+   `...result`로 들어오는 것이었다)
+3. 챗봇 사용량만 묻기: 세 칸
+4. 기본 한도 = 서버 상수, `?? 30`이 안 남았다
+5. 꼴 확인(줄인 꼴 `key,`도 알아보고, 앞부분만 같은 이름은 안 친다)
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 문장 도우미가 `'remaining_today'`로 읽는다 | 깨짐(1) |
+| 챗봇 사용량이 `'used'`로 읽는다 | 깨짐(3) |
+| 기본 한도를 31로 | 깨짐(4) |
+| 한 자리가 다시 `?? 30` | 깨짐(4) |
+| 챗봇 보내기가 `'remainingCount'`로 읽는다 | 깨짐(2) |
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **2604** 통과(+5).
