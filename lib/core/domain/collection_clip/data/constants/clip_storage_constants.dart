@@ -28,6 +28,18 @@ class ClipStorageConstants {
   static const String storageModeServer = 'server';
   static const String storageModeGoogleDrive = 'gdrive';
 
+  /// 클립을 둘 수 있는 자리 전부(정리 잡 반복 328).
+  ///
+  /// 전에는 보관함 화면(받은 자리가 아는 자리인지)과 클립 만들기(폴더 이름
+  /// 모으기)가 저마다 셋을 늘어놓았다. 자리가 늘 때 한 곳만 고치면 그 자리로
+  /// 가라는 주소가 조용히 기기 탭으로 열리거나, 그 자리의 폴더가 고르기 창에
+  /// 안 뜬다.
+  static const List<String> allStorageModes = [
+    storageModeLocal,
+    storageModeServer,
+    storageModeGoogleDrive,
+  ];
+
   /// 서버 메타 문서에 적는 **이 기기 클립의 id** 칸(정리 잡 반복 160).
   ///
   /// 쓰는 쪽이 둘이고(클라우드 메타 저장, 서버로 옮기기) 읽는 쪽이 하나다

@@ -38,11 +38,7 @@ mixin EditAutocompleteMixin on ChangeNotifier {
       // 모든 위치의 폴더 이름을 보여준다. 고르면 로컬 컬렉션이 같은 이름으로
       // 생겨 보관함에서 한 폴더로 합쳐진다.
       final names = <String>{
-        for (final mode in const [
-          ClipStorageConstants.storageModeLocal,
-          ClipStorageConstants.storageModeServer,
-          ClipStorageConstants.storageModeGoogleDrive,
-        ])
+        for (final mode in ClipStorageConstants.allStorageModes)
           ...await collectionsDao.fetchAllNames(mode),
       };
       allCollectionNames = names.toList()..sort();

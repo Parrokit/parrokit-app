@@ -502,6 +502,9 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
 - [x] ~~클립 주소의 `clipId` 키를 손으로 붙이는 자리~~ → 다 옮겼다(반복 315~318). 재생·고치기 주소는
   `AppRoutes.clipsPlayPathOf`·`clipsEditPathOf`, 이름 붙인 이동은 `AppRoutes.clipIdQuery`. **남은 하나는
   `collection_shell_screen.dart`(사용자 파일)** — 사용자가 그 작업을 커밋한 뒤 옮긴다
+- [x] ~~클립을 두는 자리 셋을 손으로 늘어놓는 자리~~ → 모았다(반복 328). `ClipStorageConstants.allStorageModes`를 보관함
+  화면과 폴더 이름 모으기가 쓴다. `clip_library_home.dart`의 `_fetchModes`는 서버 잠금 때문에 '전부'가 아니라 그대로 뒀다.
+  폴더 이름 모으기(`loadCollectionNames`)에 없던 테스트도 이때 붙였다
 - [ ] **음성 재생기의 'm:ss'도 손으로 짓는다**(반복 326에서 봤다) — `tts_audio_player_widget.dart`의 `_formatDuration`이
   `clipClock`과 같은 글을 만든다(1시간 미만). 다만 콘텐츠 제작 쪽이 보관함 플레이어 폴더의 `clip_time_format.dart`를
   끌어와야 해서 그대로 뒀다 — 묶으려면 그 파일을 `core/shared/utils`로 옮기는 일이 먼저다(파일 옮기기는 이 루프가 안 한다)

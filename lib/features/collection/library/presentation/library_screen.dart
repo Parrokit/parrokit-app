@@ -58,19 +58,14 @@ class _LibraryScreenState extends State<LibraryScreen> {
   LibraryTab tab = LibraryTab.folder;
   late String _storageMode;
 
-  static const _validStorageModes = {
-    ClipStorageConstants.storageModeLocal,
-    ClipStorageConstants.storageModeServer,
-    ClipStorageConstants.storageModeGoogleDrive,
-  };
-
   @override
   void initState() {
     super.initState();
     tab = widget.initialTab == 1 ? LibraryTab.tag : LibraryTab.folder;
-    _storageMode = _validStorageModes.contains(widget.initialStorageMode)
-        ? widget.initialStorageMode!
-        : ClipStorageConstants.storageModeLocal;
+    _storageMode =
+        ClipStorageConstants.allStorageModes.contains(widget.initialStorageMode)
+            ? widget.initialStorageMode!
+            : ClipStorageConstants.storageModeLocal;
     // 딥링크 등으로 곧장 서버 탭이 지정돼도 잠금 중(운영자 제외)에는
     // 로컬로 대체한다.
     if (_storageMode == ClipStorageConstants.storageModeServer &&
