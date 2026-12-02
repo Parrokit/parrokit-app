@@ -8505,3 +8505,41 @@ fake_cloud_firestore는 문서 없는 `update`를 통과시킨다. 가짜로는 
 ## 결과
 
 `lib/`는 그대로. `flutter analyze` 깨끗, `flutter test` **3211** 통과(+21; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 245 — ElevenLabs 목소리: JSON 읽기·설명·출신 표시(테스트만) + 결함 후보 하나
+
+`tts_elevenlabs_models.dart`의 `TtsElevenLabsVoice`는 목소리 고르는 시트가 거르기(`originLabel`)·국기(`originFlag`)·
+한 줄 설명(`friendlyDescription`)에 쓰는데 테스트가 없었다(114줄 중 113줄 안 돎). 새 테스트
+`test/features/content_studio/tts_elevenlabs_voice_test.dart`(14개):
+
+- JSON: 모든 칸 / `voice_id`가 `voiceId`보다 먼저 / 없는 칸은 빈 글·null, 라벨 없어도 넘어지지 않음
+- 설명: 나이·성별 한 덩이 + 톤 + 용도를 가운뎃점으로 / 하나만 있어도 / 모르는 값·빈 톤 건너뜀 / 없으면 category /
+  같은 말 별칭(`non_binary`, `characters`)
+- 출신: 억양이 먼저(이름·국기) / 없으면 언어 / 모르는 억양이면 언어로 / 둘 다 없으면 null / 이름 있는 언어 코드 17개는
+  국기도 있음
+- **지금 동작(결함 후보)**: `african` 억양은 이름은 있고 국기가 없어, 언어 `en`이 붙으면 '아프리카식'에 🇺🇸
+
+## 결함 후보(고치지 않았다 — 사용자 몫)
+
+이름표와 국기가 두 switch에 따로 적혀 억양 `african`만 어긋난다. 루프 파일 거리에 적었다.
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| `voiceId`를 먼저 읽음 | 깨짐 |
+| 톤을 `tone` 라벨에서 | 깨짐 |
+| 용도를 `useCase` 라벨에서 | 깨짐 |
+| 성별·나이 차례 바꿈 | 깨짐 |
+| 빈 톤도 붙임 | 깨짐 |
+| 없으면 빈 글 | 깨짐 |
+| 출신 이름이 언어 먼저 | 깨짐 |
+| 국기가 언어 먼저 | 깨짐 |
+| `id` 국기 뺌 | 깨짐 |
+| `non_binary` 별칭 뺌 | 깨짐 |
+| `characters` 별칭 뺌 | 깨짐 |
+| 가운뎃점 → 쉼표 | 깨짐 |
+
+## 결과
+
+`lib/`는 그대로. `flutter analyze` 깨끗, `flutter test` **3225** 통과(+14; 커밋 안 한 사용자 요청 작업의 테스트 포함).

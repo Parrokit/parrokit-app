@@ -482,6 +482,11 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
   `subParrots`·`lastNicknameChangedAt`이 없다. 지금 lib에서 사람끼리 견주는 자리는 못 찾아 드러나지 않지만,
   누가 "같으면 알리지 않기"를 붙이면 구독 패롯만 바뀐 소식이 묻힌다. 넣으면 **같음이 바뀌어 사용자 몫**(테스트 기대도 함께 바뀜)
 
+- [ ] **ElevenLabs 목소리의 '아프리카식'에 미국 국기가 붙는다**(반복 245, 결함 후보) — `tts_elevenlabs_models.dart`의
+  `_translateAccent`에는 `african`이 있는데 `_flagForAccent`에는 없다. 억양 라벨이 있으면 이름은 억양을 쓰지만 국기는
+  억양에서 못 찾아 언어(`en` → 🇺🇸)로 내려간다. 이름표와 국기가 두 switch에 따로 적힌 탓이다. 국기를 더하거나 빼면
+  **보이는 것이 바뀌어 사용자 몫**. 테스트에 '지금 동작'으로 못 박았다
+
 - [ ] **자막 구간 mixin에 쓰기만 하고 읽지 않는 것 둘**(반복 244, 쓰는 곳 없음 — 지우려면 승인) —
   `edit_segment_mixin.dart`의 `_segmentSnapshots`(`_SegmentRangeSnapshot`)는 더하기·빼기·맞추기마다 고쳐 쓰지만
   어디서도 읽지 않는다(lib 전체 grep: 이 파일 밖 0곳). `validateSegmentAt`의 `startMs < 0 || endMs < 0` 갈래는
