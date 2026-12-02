@@ -5753,3 +5753,60 @@ Gemini 쪽은 이미 `defaultGeminiTtsModelId` 하나로 묶였고 서버와 맞
 
 `flutter analyze` 깨끗, `flutter test` **2579** 통과(+4, 작업 트리에 커밋 안 된 진도
 동기화 테스트 포함).
+
+---
+
+# 반복 174 — 클립 메타 칸 이름: 쓰는 쪽과 받는 쪽을 묶는다(테스트만)
+
+## 잰 것
+
+반복 173이 남긴 자: 클립 메타 칸 이름(`remoteDocId`·`storagePath`·`storageBytes`…).
+먼저 **같은 이름이 같은 자리인지** 쟀다.
+
+| 쓰는 곳 | 무엇에 | 받는 곳 |
+| --- | --- | --- |
+| `clip_migration_repository_impl` `docRef.set({...})` | **서버 Firestore 문서** | `pullServerClips` |
+| `clip_cloud_metadata_datasource.buildCloudClipMetadata` | **드라이브 `metadata.json`** | `pullCloudClips` |
+| 드라이브 올리기의 `appProperties` 둘 | 드라이브 **파일 속성** | 읽는 곳 없음(`appProperties[` 0) |
+
+받는 쪽(`clip_remote_library_sync_datasource`)이 읽는 칸 열둘과 구간 칸 다섯을 두
+쓰는 쪽과 맞춰 봤다. **지금은 다 맞는다**(드라이브는 내려받기 주소 둘이 없는데,
+받는 쪽도 드라이브 갈래에서는 안 읽는다).
+
+## 거리였던 것 — 서버 쪽 왕복에 테스트가 없었다
+
+드라이브 쪽은 `drive_pull_folder_test`가 **실제로 적고 받아 본다**. 서버 쪽은 받는
+테스트(`nested_folder_sync_test`)가 문서를 **손으로** 만들어 넣는다 — 서버로 옮기는
+쪽이 이름을 하나 틀려도 아무도 안 깨진다. 다른 기기에서 그 칸만 조용히 빈다
+(썸네일 없음, '제목 없음', 구간 없음).
+
+## 왜 상수로 안 묶었나
+
+칸이 열일곱이고 세 파일에 걸친다. 쓰는 쪽은 큰 함수 안의 맵이다. 이름을 다 상수로
+바꾸면 **파일 넷 규칙을 넘고 큰 맵을 통째로 다시 쓴다.** 대신 **소스에서 그 맵을
+잘라 읽는 짝 테스트**를 뒀다(lib 그대로).
+
+## 테스트 — `clip_meta_field_parity_test.dart` 넷
+
+1. 서버로 옮길 때 받는 쪽이 읽는 칸을 모두 적는다
+2. 드라이브로 옮길 때도(내려받기 주소 둘은 까닭을 적어 뺀다)
+3. 구간 칸 다섯도 양쪽이 적는다
+4. 꼴 확인: 받는 쪽 세 갈래가 잡히고, 쓰는 쪽 맵을 **끝까지** 자르고, 서버 맵이
+   **다음 맵(파일 속성)까지 넘어가지 않고**, 글 안 괄호(`'${…}'`)를 세지 않는다
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 서버 쪽 `'thumbnailStoragepath'`(틀린 이름) | 깨짐(1) |
+| 드라이브 쪽 `'title'` → `'name'` | 깨짐(2) |
+| 서버 쪽 구간 `'pron'` → `'pronunciation'` | 깨짐(3) |
+| 받는 쪽이 안 적힌 `'clipTitle'`을 읽는다 | 깨짐(1·2·4) |
+
+처음 돌렸을 때 **`main` 몸통에서 `expect`를 불러** 불러오기부터 넘어졌다 — 맵 자르기의
+'못 찾았다'를 `StateError`로 바꿨다.
+
+## 결과
+
+`lib/`는 그대로. `flutter analyze` 깨끗, `flutter test` **2583** 통과(+4, 작업 트리에
+커밋 안 된 진도 동기화 테스트 포함).
