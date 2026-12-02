@@ -482,6 +482,11 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
   `subParrots`·`lastNicknameChangedAt`이 없다. 지금 lib에서 사람끼리 견주는 자리는 못 찾아 드러나지 않지만,
   누가 "같으면 알리지 않기"를 붙이면 구독 패롯만 바뀐 소식이 묻힌다. 넣으면 **같음이 바뀌어 사용자 몫**(테스트 기대도 함께 바뀜)
 
+- [ ] **자막 구간 mixin에 쓰기만 하고 읽지 않는 것 둘**(반복 244, 쓰는 곳 없음 — 지우려면 승인) —
+  `edit_segment_mixin.dart`의 `_segmentSnapshots`(`_SegmentRangeSnapshot`)는 더하기·빼기·맞추기마다 고쳐 쓰지만
+  어디서도 읽지 않는다(lib 전체 grep: 이 파일 밖 0곳). `validateSegmentAt`의 `startMs < 0 || endMs < 0` 갈래는
+  `tryParseToMs`가 숫자만 받아(`^\d{2}:\d{2}\.\d{3}$`) 음수가 나올 수 없어 닿지 않는다
+
 - [ ] **내 활동의 공감·스크랩 글이 누른 때가 아니라 글 쓴 때로 보인다**(반복 242) — `activity_repository_impl.dart`의
   공감·스크랩 갈래는 쪽을 누른 때(`createdAt` of like/scrap 문서)로 자르지만 `_postToActivity(post, activityType)`에
   `createdAtOverride`를 안 줘서, 끝의 정렬이 **글 쓴 날**로 다시 줄 세우고 보이는 날짜도 글 쓴 날이다. 공감한 댓글 갈래는
