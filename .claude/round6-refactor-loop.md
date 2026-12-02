@@ -482,6 +482,12 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
   `subParrots`·`lastNicknameChangedAt`이 없다. 지금 lib에서 사람끼리 견주는 자리는 못 찾아 드러나지 않지만,
   누가 "같으면 알리지 않기"를 붙이면 구독 패롯만 바뀐 소식이 묻힌다. 넣으면 **같음이 바뀌어 사용자 몫**(테스트 기대도 함께 바뀜)
 
+- [ ] **내 활동의 공감·스크랩 글이 누른 때가 아니라 글 쓴 때로 보인다**(반복 242) — `activity_repository_impl.dart`의
+  공감·스크랩 갈래는 쪽을 누른 때(`createdAt` of like/scrap 문서)로 자르지만 `_postToActivity(post, activityType)`에
+  `createdAtOverride`를 안 줘서, 끝의 정렬이 **글 쓴 날**로 다시 줄 세우고 보이는 날짜도 글 쓴 날이다. 공감한 댓글 갈래는
+  누른 때를 넘긴다. 오래된 글을 오늘 스크랩하면 목록 아래로 가고 날짜도 옛날. 테스트에 '지금 동작'으로 못 박았다.
+  고치면 **보이는 것이 바뀌어 사용자 몫**
+
 - [ ] **보관함 + 시트의 콘텐츠 허브 탭이 아직 숫자다**(반복 233) — `collection_shell_screen.dart`의 `?tab=1`·`?tab=2`(음성·영상).
   그 파일에 커밋 안 한 탭 고침(단어 추가 → 클립 탭 결함)이 있어 이번에 같이 못 바꿨다. 그 고침이 커밋되면
   `ContentStudioHubScreen.voiceTab`·`videoTab`으로 바꾸고 `studio_tab_order_test.dart`에 그 파일도 넣는다
