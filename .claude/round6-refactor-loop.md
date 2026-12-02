@@ -486,7 +486,7 @@ mv coverage/lcov.info <scratchpad>/lcov.info && rmdir coverage
 2026-12-02 처음 잰 값: **전체 43.8%(16,318 / 37,244줄)**, 한 줄도 안 도는 파일 189개.
 반복 206에서 다시 잰 값: **45.8%(18,130 / 39,588줄)**.
 반복 219에서 다시 잰 값: **47.3%(18,745 / 39,593줄)**. 위: `clip_provider`(43/523)·`google_drive_storage_service`(27/378)·
-`video_provider`(0/166 → 반복 219에서 묶음)·`user_repository`(70/197, 로그인 길이 남음)·`user_provider`(98/209).
+`video_provider`(0/166 → 반복 219에서 묶음)·`user_repository`(70/197 → 반복 220에서 로그인 길 묶음)·`user_provider`(98/209).
 돈·데이터 쪽 위: `clip_provider`(43/523), `google_drive_storage_service`(26/378),
 `clip_migration_repository_impl`(2/335), `user_provider`(0/209), `user_repository`(0/197 →
 반복 192에서 돈 길 셋 묶음), `backup_service`(77/269), `clip_source_ref_datasource`(17/160),
