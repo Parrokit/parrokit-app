@@ -12,6 +12,14 @@ import 'package:parrokit/core/shared/utils/app_logger.dart';
 import '../../domain/repositories/tts_generation_repository.dart';
 
 class TtsRemoteDataSource {
+  /// 테스트가 서버 함수를 끼울 수 있게 받는다(정리 잡 반복 207). 안 주면 전처럼
+  /// `FirebaseFunctions.instance`를 쓴다 - 부를 때 처음 열어서, 이 객체를 만들기만
+  /// 해서는 Firebase를 건드리지 않는다.
+  TtsRemoteDataSource({FirebaseFunctions? functions}) : _functions = functions;
+
+  final FirebaseFunctions? _functions;
+  FirebaseFunctions get _callables => _functions ?? FirebaseFunctions.instance;
+
   /// 아직 끝나지 않은 TTS 청에 붙은 요청 id. 서버가 장부 키(`tts_{id}`)로 쓴다.
   ///
   /// 왜 들고 있나(6차 반복 56): 서버는 **만들기 전에** 패롯을 깎고, 같은 키가 또
@@ -67,7 +75,7 @@ class TtsRemoteDataSource {
         : null;
     AppLogger.i(
         '[TTS][Repository] Calling generateTts text_length=${text.length} provider=${provider.name} voiceId=$voiceId modelId=$modelId');
-    final callable = FirebaseFunctions.instance.httpsCallable('generateTts');
+    final callable = _callables.httpsCallable('generateTts');
 
     try {
       final response = await callable.call({
@@ -107,7 +115,7 @@ class TtsRemoteDataSource {
   }
 
   Future<List<Map<String, dynamic>>> listVoices(String languageCode) async {
-    final callable = FirebaseFunctions.instance.httpsCallable('listTtsVoices');
+    final callable = _callables.httpsCallable('listTtsVoices');
     final response = await callable
         .call({'languageCode': languageCode}).timeout(shortCallTimeout);
 
@@ -116,8 +124,7 @@ class TtsRemoteDataSource {
   }
 
   Future<List<Map<String, dynamic>>> listElevenLabsVoices() async {
-    final callable =
-        FirebaseFunctions.instance.httpsCallable('listElevenLabsVoices');
+    final callable = _callables.httpsCallable('listElevenLabsVoices');
     final response = await callable.call().timeout(shortCallTimeout);
 
     final List<dynamic> voices = response.data['voices'];

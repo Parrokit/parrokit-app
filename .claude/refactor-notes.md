@@ -7063,3 +7063,43 @@ UserProvider**를 끼워 진짜는 한 줄도 안 돌았다. 저장소만 가짜
 ## 결과
 
 `lib/`는 그대로. `flutter analyze` 깨끗, `flutter test` **2755** 통과(+7).
+
+---
+
+# 반복 207 — 음성 만들기 요청 길(서버 함수를 받게)
+
+`tts_remote_data_source.dart`(커버리지 0 / 47줄). 패롯이 깎이는 길인데 `FirebaseFunctions.instance`를
+세 자리에서 **직접** 불러 테스트를 못 했다.
+
+## 고친 것(동작 같다)
+
+생성자에 `functions`(선택). 안 주면 전처럼 `FirebaseFunctions.instance` — **부를 때 처음 연다**
+(`firebase_user_service`의 `_callables`와 같은 꼴, 만들기만 해서는 Firebase를 안 건드린다). 부르는
+곳 둘(`TtsRemoteDataSource()`)은 그대로. `dart format`이 손 안 댄 줄 하나(`onCharged`)까지
+늘어놓아 그 파일은 고친 자리만 남겼다.
+
+## 테스트 — `tts_remote_data_source_test.dart` 여덟
+
+- 받아 둔 것이 없으면 부르고 파일로(구글은 mp3), 깎인 패롯 알림, 없는 칸은 안 싣고, serverCharge·
+  요청 id(서버 꼴)
+- **같은 청은 받아 둔 파일을 쓰고 다시 안 부른다**(안 깎인다)
+- 설정이 하나라도 다르면 다른 파일(일레븐랩스는 wav)
+- 서버가 안 깎으면 serverCharge·요청 id를 안 싣는다
+- **실패한 뒤 같은 청을 다시 누르면 같은 요청 id** / 끝난 뒤 다시 만들어야 하면 새 id
+- 비어 있는 받아 둔 파일은 없는 것으로 보고 다시 만든다
+- 목소리 목록 둘
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 부를 때마다 새 요청 id | 깨짐 |
+| 끝나도 id를 안 버린다 | 깨짐 |
+| 받아 둔 파일을 안 본다(늘 부른다) | 깨짐 |
+| 캐시 키에서 pitch를 뺀다(다른 음성을 돌려준다) | 깨짐 |
+| 안 깎는 요청에도 serverCharge를 싣는다 | 깨짐 |
+| 빈 파일도 받아 둔 것으로 본다 | 깨짐 |
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **2763** 통과(+8).
