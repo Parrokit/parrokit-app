@@ -10115,3 +10115,44 @@ provider의 처음 값은 옛 숫자로 남는다.
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **3567** 통과(+11; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 295 — '모든 폴더' 그룹 id `-1`을 한 곳에서, 테스트 없던 콜렉션 저장소에 테스트
+
+테스트가 import하지 않던 `collection_repository_impl.dart`를 재다가, 그 안의 `groupId == -1`('모든 폴더')이 저장소·
+`ClipProvider`·폴더 화면 **세 파일 아홉 자리**에 손으로 적혀 있는 것을 봤다. 한 자리만 바뀌면 '모든 폴더'를 눌러도 빈
+목록이 뜨거나 경로 줄이 그룹 이름을 찾다 빈다.
+
+## 고친 것(동작 같음)
+
+- `collection_repository.dart`(저장소 계약)에 `const int allGroupsId = -1;`. 저장소 하나, `ClipProvider` 둘, 폴더 화면
+  다섯이 그 이름을 쓴다
+- `ClipProvider.selectGroup`의 세 갈래(`null`/`-1`/그 밖)는 **받은 값을 그대로** 저장소에 넘기기만 했다 — 한 줄로 모았다.
+  가르는 일은 저장소가 한다
+- `library_folder_section.dart`는 원래 `dart format` 그대로라 바뀐 두 줄의 줄바꿈을 포매터에 맞췄다. `clip_provider.dart`는
+  원래 포맷이 아니라 손으로
+
+콜렉션 쪽 `-1`('모든 클립')은 뜻이 따로라 이번에 건드리지 않고 거리에 적었다(다음 조각).
+
+## 테스트(`test/core/domain/collection_repository_impl_test.dart` 새로, 7개)
+
+- `allGroupsId`는 -1
+- null은 그룹에 없는 것만 / 모든 폴더는 그 저장 방식 전부 이름순 / 그룹 id면 그 안만 이름순 / 전부 보기도 저장 방식만
+  가름(기기·서버 둘 다)
+- 갓 만든 빈 콜렉션도 보임(파일 머리 주석의 예전 결함)
+- 세 파일에 그룹 이름 옆 `-1`이 없고(꼴로 봄, 콜렉션 쪽은 안 잡음), provider의 저장소 부름이 둘(selectGroup 하나 +
+  뒤에서 다시 읽기 하나)
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 상수를 -2로 | 깨짐 |
+| 저장소가 `-1`을 다시 | 깨짐(소스 지킴) |
+| 화면이 `selectGroup(-1)`을 다시 | 깨짐(소스 지킴) |
+| provider가 `!= -1`을 다시 | 깨짐(소스 지킴) |
+| selectGroup이 모든 폴더를 null로 넘김 | 깨짐(`clip_provider_library_test`) |
+| 저장소가 이름순 정렬을 빠뜨림 | 깨짐 |
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **3574** 통과(+7; 커밋 안 한 사용자 요청 작업의 테스트 포함).

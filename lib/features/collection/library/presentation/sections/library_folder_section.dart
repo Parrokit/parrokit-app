@@ -24,6 +24,7 @@ import 'package:provider/provider.dart';
 import 'package:parrokit/core/app/router/app_router.dart';
 import 'package:parrokit/core/domain/collection_clip/data/constants/clip_storage_constants.dart';
 import 'package:parrokit/core/state/provider/clip_provider.dart';
+import 'package:parrokit/core/domain/collection_clip/domain/repositories/collection_repository.dart';
 import 'package:parrokit/core/shared/utils/show_toast.dart';
 import 'package:parrokit/core/shared/widgets/expandable_action_fab.dart';
 import '../widgets/breadcrumb_bar.dart';
@@ -418,7 +419,7 @@ class _LibraryFolderSectionState extends State<LibraryFolderSection> {
         showAppSheet(
           context: context,
           builder: (_) => GroupCollectionManagerModal(
-            initialGroupId: clipProvider.selectedGroupId == -1
+            initialGroupId: clipProvider.selectedGroupId == allGroupsId
                 ? null
                 : clipProvider.selectedGroupId,
           ),
@@ -713,7 +714,7 @@ class _LibraryFolderSectionState extends State<LibraryFolderSection> {
     String? selectedCollectionName;
 
     if (clipProvider.selectedGroupId != null) {
-      if (clipProvider.selectedGroupId == -1) {
+      if (clipProvider.selectedGroupId == allGroupsId) {
         selectedGroupName = '모든 폴더';
         crumbs.add(selectedGroupName);
       } else {
@@ -736,8 +737,9 @@ class _LibraryFolderSectionState extends State<LibraryFolderSection> {
 
     if (clipProvider.selectedCollectionId != null) {
       if (clipProvider.selectedCollectionId == -1) {
-        selectedCollectionName =
-            clipProvider.selectedGroupId == -1 ? '모든 클립' : '그룹 내 모든 클립';
+        selectedCollectionName = clipProvider.selectedGroupId == allGroupsId
+            ? '모든 클립'
+            : '그룹 내 모든 클립';
         crumbs.add(selectedCollectionName);
       } else {
         final col = clipProvider.collections.cast<dynamic>().firstWhere(
@@ -798,7 +800,7 @@ class _LibraryFolderSectionState extends State<LibraryFolderSection> {
                   onTap: (idx) {
                     if (idx == 0) {
                       if (!_deleteMode) {
-                        clipProvider.selectGroup(-1);
+                        clipProvider.selectGroup(allGroupsId);
                       }
                       return;
                     }
@@ -818,7 +820,9 @@ class _LibraryFolderSectionState extends State<LibraryFolderSection> {
                 ).buildSlivers(context);
               } else if (isAtCollectionList) {
                 final allClipsLabel =
-                    clipProvider.selectedGroupId == -1 ? '모든 클립' : '그룹 내 모든 클립';
+                    clipProvider.selectedGroupId == allGroupsId
+                        ? '모든 클립'
+                        : '그룹 내 모든 클립';
                 final gridItems = [
                   allClipsLabel,
                   ...clipProvider.collections

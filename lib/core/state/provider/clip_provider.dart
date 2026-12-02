@@ -899,16 +899,10 @@ class ClipProvider extends ChangeNotifier with ClipTagMixin, ClipActionMixin {
     clipItems = [];
     tagsByClip = {};
 
-    if (id == null) {
-      collections = await _collectionRepository.getVisibleCollectionsForGroup(
-          null, _activeStorageMode);
-    } else if (id == -1) {
-      collections = await _collectionRepository.getVisibleCollectionsForGroup(
-          -1, _activeStorageMode);
-    } else {
-      collections = await _collectionRepository.getVisibleCollectionsForGroup(
-          id, _activeStorageMode);
-    }
+    // null(그룹 없는 것)·allGroupsId(모든 폴더)·그룹 id를 저장소가 가른다.
+    // 전에는 세 갈래가 받은 값을 그대로 넘기기만 했다(정리 잡 반복 295).
+    collections = await _collectionRepository.getVisibleCollectionsForGroup(
+        id, _activeStorageMode);
 
     notifyListeners();
     _refreshStorageUsageInBackground();
@@ -977,7 +971,7 @@ class ClipProvider extends ChangeNotifier with ClipTagMixin, ClipActionMixin {
     if (id == null) {
       clips = await _clipRepository.getVisibleClipsForCollection(null);
     } else if (id == -1) {
-      clips = (selectedGroupId == null || selectedGroupId == -1)
+      clips = (selectedGroupId == null || selectedGroupId == allGroupsId)
           ? await _clipRepository
               .getVisibleClipsForStorageMode(_activeStorageMode)
           : await _clipRepository.getVisibleClipsForCollections(
@@ -1013,7 +1007,7 @@ class ClipProvider extends ChangeNotifier with ClipTagMixin, ClipActionMixin {
 
   /// 새 컬렉션 생성 후 목록 갱신. 서버/클라우드 탭이면 원격에도 독립 저장.
   Future<void> createCollection(String name) async {
-    final groupIds = selectedGroupId != null && selectedGroupId != -1
+    final groupIds = selectedGroupId != null && selectedGroupId != allGroupsId
         ? [selectedGroupId!]
         : const <int>[];
     final collection = await _libraryEntitySyncCoordinator.createCollection(

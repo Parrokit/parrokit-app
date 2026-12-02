@@ -42,7 +42,7 @@ class CollectionRepositoryImpl implements CollectionRepository {
         );
       final joined = await query.get();
       rows = joined.map((r) => r.readTable(db.collections)).toList();
-    } else if (groupId == -1) {
+    } else if (groupId == allGroupsId) {
       rows = await (db.select(db.collections)
             ..where((c) => c.storageMode.equals(storageMode)))
           .get();
