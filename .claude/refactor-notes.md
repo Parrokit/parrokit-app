@@ -7953,3 +7953,34 @@ zip에는 한 번만 담긴다(압축 쪽 `if (filePath == params.dbPath) contin
 ## 결과
 
 `lib/`는 그대로. `flutter analyze` 깨끗, `flutter test` **3027** 통과(+9).
+
+# 반복 230 — 커뮤니티 알림 목록 읽기와 실패 말(테스트만)
+
+`community_notification_repository_impl.dart`는 쓰기(읽음·삭제)만 묶여 111줄 중 38줄이 안 돌았다. 새 파일
+`test/features/community/notification/data/repositories/community_notification_read_test.dart`(6개).
+넘어지는 길은 무엇을 부르든 던지고 부른 수를 세는 가짜 Firestore(`_Broken`)로 본다.
+
+## 묶은 것
+
+- 한 번 읽기·지켜보기 모두 새 알림부터, 지켜보기는 새 알림이 오면 다시 알림
+- 사용자 id가 비면 읽기·지켜보기는 빈 것, 쓰기 넷은 조용히 끝(알림 id가 비어도) — **Firestore에 한 번도 닿지 않는다**
+- 한 번 읽기가 넘어지면 빈 목록 / 쓰기 넷은 무엇을 못 했는지 사람 말로 던짐
+
+결함 후보는 없다.
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 지켜보기가 오래된 것부터 | 깨짐 |
+| 한 번 읽기가 오래된 것부터 | 깨짐 |
+| 지켜보기 빈 id 문턱을 뺀다 | 깨짐 |
+| 한 번 읽기 빈 id 문턱을 뺀다 | 깨짐 |
+| 읽음 처리가 빈 알림 id를 통과시킨다 | 깨짐 |
+| 전체 지우기 빈 id 문턱을 뺀다 | 깨짐 |
+| 한 번 읽기 실패를 던진다 | 깨짐 |
+| 전체 읽음 실패 말이 틀린다 | 깨짐 |
+
+## 결과
+
+`lib/`는 그대로. `flutter analyze` 깨끗, `flutter test` **3033** 통과(+6).
