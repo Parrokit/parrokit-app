@@ -17,6 +17,13 @@ import 'package:parrokit/core/shared/utils/show_toast.dart';
 import '../../../domain/utils/timecode_service.dart';
 import '../../models/edit_state.dart';
 
+/// 구간끼리, 그리고 구간의 A·B 사이에 두는 가장 짧은 틈(ms).
+///
+/// 시작 끌기·끝 끌기·검사 세 곳이 `const gapMs = 50;`을 따로 적고 있었다
+/// (정리 잡 반복 291). 한 곳만 바꾸면 끌기는 막는데 검사는 다시 옮기는 식으로
+/// 어긋난다.
+const int minSegmentGapMs = 50;
+
 /// 세그먼트 관리 mixin.
 mixin EditSegmentMixin on ChangeNotifier {
   // 의존성 (추상 getter)
@@ -155,7 +162,7 @@ mixin EditSegmentMixin on ChangeNotifier {
     if (startMs == null || endMs == null) return;
 
     var newStartMs = startMs + deltaMs;
-    const gapMs = 50;
+    const gapMs = minSegmentGapMs;
     var lowerBound = 0;
 
     if (index > 0) {
@@ -189,7 +196,7 @@ mixin EditSegmentMixin on ChangeNotifier {
     if (startMs == null || endMs == null) return;
 
     var newEndMs = endMs + deltaMs;
-    const gapMs = 50;
+    const gapMs = minSegmentGapMs;
     var upperBound = _maxDurationMs;
 
     if (index < segmentForms.length - 1) {
@@ -243,7 +250,7 @@ mixin EditSegmentMixin on ChangeNotifier {
       return false;
     }
 
-    const gapMs = 50;
+    const gapMs = minSegmentGapMs;
     var adjustedStart = startMs;
     var adjustedEnd = endMs;
     var lowerBound = 0;

@@ -489,6 +489,11 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
   못 박았다. 고치려면 `setExamples`가 예전 칸도 함께 맞추거나 비워야 한다 — **보이는 것이 바뀌어 사용자 몫**
   (예전 칸을 읽는 옛 앱·규칙이 있는지도 같이 볼 일)
 
+- [ ] **'로그인이 필요해요.'가 세 곳에 남았다**(반복 291, 글 맞추기 — 사용자 몫) — 5차 312에서 커뮤니티는
+  '로그인하고 다시 해 주세요.'(`communityLoginRequiredText`)로 맞췄는데, R2 저장(`r2_storage_service.dart`의
+  `unauthenticated`)과 자동 자막(`remote_caption_draft_service.dart`의 로그인 없음·`unauthenticated`)은 옛 글
+  '로그인이 필요해요.'를 쓴다. 한 상수로 묶으면 옛 글이 굳고, 새 글로 바꾸면 **화면 글이 바뀌어** 사용자 몫
+
 - [ ] **모델 두 곳에 부르는 곳 없는 메서드**(반복 282, 쓰는 곳 없음 — 지우려면 승인) — `VoteOption.copyWith`
   (`lib/data/models/vote_option.dart`), `CommunityNotificationModel.toJson`(알림은 서버가 만든다). lib grep 0곳
 

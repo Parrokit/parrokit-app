@@ -11,6 +11,8 @@
 // - 검사: 겹치면 옮기고 이유를 알린다. 안 바뀌면 알리지 않는다. 못 읽는 글은 그대로 둔다
 //
 // 실행: flutter test test/features/content_studio/edit_segment_mixin_test.dart
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parrokit/core/shared/utils/show_toast.dart';
@@ -221,6 +223,35 @@ void main() {
       host.validateSegmentAt(1);
       await tester.pump();
       expect(find.text('앞뒤 구간과 겹치지 않게 시각을 옮겼어요.'), findsOneWidget);
+    });
+  });
+
+  group('가장 짧은 틈(반복 291)', () {
+    test('50ms이고, 세 곳(시작 끌기·끝 끌기·검사)이 같은 값을 쓴다', () {
+      expect(minSegmentGapMs, 50);
+      final code = File(
+              'lib/features/content-studio/captioning/presentation/providers/mixins/edit_segment_mixin.dart')
+          .readAsLinesSync()
+          .where((l) => !l.trimLeft().startsWith('//'))
+          .join('\n');
+      expect(RegExp(r'gapMs\s*=\s*\d').hasMatch(code), isFalse,
+          reason: '틈을 숫자로 따로 적지 않는다');
+      expect('const gapMs = minSegmentGapMs;'.allMatches(code), hasLength(3));
+    });
+
+    test('끌기와 검사가 같은 틈에서 멈춘다', () {
+      host.ensureSegmentFormsLength(2);
+      put(0, 1000, 2000);
+      put(1, 3000, 4000);
+      host.adjustSegmentStartConstrained(1, -5000);
+      final dragged =
+          TimecodeService.tryParseToMs(host.segmentForms[1].startCtl.text)!;
+      put(1, 1500, 4000);
+      host.validateSegmentAt(1);
+      final validated =
+          TimecodeService.tryParseToMs(host.segmentForms[1].startCtl.text)!;
+      expect(dragged, 2000 + minSegmentGapMs);
+      expect(validated, dragged);
     });
   });
 
