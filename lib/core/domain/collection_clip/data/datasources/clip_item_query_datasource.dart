@@ -11,8 +11,6 @@
 // Core > Collection Media > Data > Datasources
 // ============================================================================
 
-import 'dart:io';
-
 import 'package:drift/drift.dart';
 import 'package:video_thumbnail/video_thumbnail.dart';
 
@@ -23,7 +21,6 @@ import 'package:parrokit/core/domain/collection_clip/data/utils/clip_path_utils.
 import 'cached_files_on_disk.dart';
 import 'clip_source_ref_datasource.dart';
 import 'clip_thumbnail_datasource.dart';
-import 'package:parrokit/core/shared/utils/file_has_content.dart';
 
 class ClipItemQueryDatasource {
   final AppDatabase db;
@@ -129,16 +126,14 @@ class ClipItemQueryDatasource {
     if (clip.storageMode == ClipStorageConstants.storageModeLocal) {
       final sourcePath = clip.sourceFilePath ?? clip.filePath;
       if (sourcePath.isEmpty) return null;
-      final absPath = await ClipPathUtils.absolutePathFor(sourcePath);
-      final file = File(absPath);
-      return await fileHasContent(file) ? sourcePath : null;
+      return await ClipPathUtils.hasContentAt(sourcePath) ? sourcePath : null;
     }
 
     final cacheEntry = await sourceRefDatasource.getCurrentClipCacheEntry(clip);
     if (cacheEntry == null) return null;
 
-    final absPath = await ClipPathUtils.absolutePathFor(cacheEntry.filePath);
-    final file = File(absPath);
-    return await fileHasContent(file) ? cacheEntry.filePath : null;
+    return await ClipPathUtils.hasContentAt(cacheEntry.filePath)
+        ? cacheEntry.filePath
+        : null;
   }
 }

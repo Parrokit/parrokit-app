@@ -11183,3 +11183,39 @@ XP 하루치(`parrotXpDay`), 문장 활동 하루치(`sentenceDayKey`), 공유 �
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **3697** 통과(+3; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 327 — '저장해 둔 경로의 파일이 쓸 만한가'를 한 함수로
+
+반복 302에서 '파일이 있고 비어 있지 않다'(`fileHasContent`)를 모았는데, 그 앞의 **'저장해 둔 경로를 절대 경로로 풀기 → 파일
+열기'까지 붙은 세 줄**이 클립 데이터소스 세 파일 일곱 자리에 여전히 같게 있었다 — 파일 동기화 셋(올릴 원본의 캐시, 기기로
+옮길 원본, 그 캐시), 목록 항목 둘(기기 원본, 캐시), 썸네일 둘(이미 있는 썸네일 둘). 받아 둔 영상·썸네일을 다시 쓸지 정하는
+자리라, 한 곳만 경로를 안 풀고 보면 앱을 다시 깔아 폴더 주소가 바뀐 뒤 그 길로만 파일을 못 찾는다.
+
+## 고친 것(동작 같음, 파일 넷)
+
+- `clip_path_utils.dart`: `static Future<bool> hasContentAt(String storedPath)` = `fileHasContent(File(await
+  absolutePathFor(storedPath)))`(원래 세 줄 그대로)
+- 일곱 자리가 그것을 부른다. `&&`로 이어 붙여 짧게 끊기(앞 조건이 거짓이면 파일을 안 본다)도 그대로다
+- 목록 항목은 파일을 직접 들지 않게 돼 `dart:io`·`file_has_content` import가 빠졌다
+- 절대 경로를 돌려줘야 하는 둘(재생 파일 확보)과 썸네일을 읽거나 받은 뒤 보는 둘은 파일을 직접 들므로 그대로 뒀다
+넷 다 원래 `dart format` 그대로다.
+
+## 테스트
+
+- 새 `test/core/domain/clip_path_has_content_test.dart`(4개): 상대 경로는 앱 폴더에서 찾음 / 없거나 0바이트면 거짓 / 절대
+  경로도 봄 / 세 파일이 그 함수를 3·2·2번 쓰고 목록 항목은 `fileHasContent`를 직접 안 씀
+- **옛 개수를 못 박은 가드 하나를 고쳤다**: `file_has_content_test`의 파일별 `fileHasContent(` 수 5·4·2 → 2·2·0(직접 든
+  자리만 남았다)
+
+## 일부러 망가뜨려 확인(`test/core/domain/`·`test/core/state/`)
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 함수가 경로를 안 풂 | 깨짐 |
+| 함수가 `exists()`만 봄 | 깨짐 |
+| 썸네일이 저장된 경로를 그냥 믿음 | 깨짐 |
+| 기기로 옮길 원본을 안 보고 믿음 | 깨짐 |
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **3701** 통과(+4; 커밋 안 한 사용자 요청 작업의 테스트 포함).

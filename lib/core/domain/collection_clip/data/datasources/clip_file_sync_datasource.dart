@@ -101,12 +101,9 @@ class ClipFileSyncDatasource {
     }
 
     final cacheEntry = await sourceRefDatasource.getCurrentClipCacheEntry(clip);
-    if (cacheEntry != null) {
-      final absPath = await ClipPathUtils.absolutePathFor(cacheEntry.filePath);
-      final file = File(absPath);
-      if (await fileHasContent(file)) {
-        return cacheEntry.filePath;
-      }
+    if (cacheEntry != null &&
+        await ClipPathUtils.hasContentAt(cacheEntry.filePath)) {
+      return cacheEntry.filePath;
     }
 
     await ensurePlayableClipFile(clip);
@@ -122,22 +119,17 @@ class ClipFileSyncDatasource {
     required ClipSourceRef sourceRef,
   }) async {
     final existingSource = target.sourceFilePath;
-    if (existingSource != null && existingSource.isNotEmpty) {
-      final absPath = await ClipPathUtils.absolutePathFor(existingSource);
-      final file = File(absPath);
-      if (await fileHasContent(file)) {
-        return existingSource;
-      }
+    if (existingSource != null &&
+        existingSource.isNotEmpty &&
+        await ClipPathUtils.hasContentAt(existingSource)) {
+      return existingSource;
     }
 
     final cacheEntry =
         await sourceRefDatasource.getClipCacheEntryForSourceRef(sourceRef);
-    if (cacheEntry != null) {
-      final absPath = await ClipPathUtils.absolutePathFor(cacheEntry.filePath);
-      final file = File(absPath);
-      if (await fileHasContent(file)) {
-        return cacheEntry.filePath;
-      }
+    if (cacheEntry != null &&
+        await ClipPathUtils.hasContentAt(cacheEntry.filePath)) {
+      return cacheEntry.filePath;
     }
 
     final sourcePath = await ClipPathUtils.defaultSourcePathForClip(

@@ -39,10 +39,13 @@ void main() {
     const dataDir = 'lib/core/domain/collection_clip/data/datasources';
 
     test('옮긴 다섯 파일은 모두 이 함수를 쓴다', () {
+      // 클립 데이터소스 셋은 반복 327에서 '저장해 둔 경로로 보기'를
+      // ClipPathUtils.hasContentAt으로 옮겼다. 여기 수는 파일을 직접 든 자리만
+      // 센다(절대 경로를 돌려주는 둘, 썸네일을 읽거나 받은 뒤 보는 둘).
       const uses = {
-        '$dataDir/clip_file_sync_datasource.dart': 5,
-        '$dataDir/clip_thumbnail_datasource.dart': 4,
-        '$dataDir/clip_item_query_datasource.dart': 2,
+        '$dataDir/clip_file_sync_datasource.dart': 2,
+        '$dataDir/clip_thumbnail_datasource.dart': 2,
+        '$dataDir/clip_item_query_datasource.dart': 0,
         // 반복 303
         'lib/features/collection/clip/shorts/presentation/widgets/shorts_page.dart':
             2,

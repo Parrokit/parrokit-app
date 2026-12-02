@@ -15,12 +15,23 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import 'package:parrokit/core/shared/utils/file_has_content.dart';
+
 class ClipPathUtils {
   ClipPathUtils._();
 
   /// clip.filePath가 상대경로라면 App Documents와 합쳐 절대경로로 변환.
   /// 절대경로인데 그 파일이 없으면, 예전 앱 폴더 경로로 저장된 것으로 보고
   /// 지금 Documents 아래 같은 자리에서 찾는다([resolveAgainstDocuments]).
+  /// 저장해 둔 경로([storedPath])의 파일이 있고 비어 있지 않은지.
+  ///
+  /// '절대 경로로 풀기 → 파일 열기 → 있고 비어 있지 않은지 보기' 세 줄이
+  /// 파일 동기화·목록 항목·썸네일 일곱 자리에 따로 있었다(정리 잡 반복 327).
+  /// 받아 둔 영상·썸네일을 다시 쓸지 정하는 자리라, 한 곳만 경로를 안 풀고
+  /// 보면 앱을 다시 깔아 폴더 주소가 바뀐 뒤 그 길로만 파일을 못 찾는다.
+  static Future<bool> hasContentAt(String storedPath) async =>
+      fileHasContent(File(await absolutePathFor(storedPath)));
+
   static Future<String> absolutePathFor(String pathFromClip) async {
     if (pathFromClip.startsWith('/') &&
         (documentsRelativePart(pathFromClip) == null ||

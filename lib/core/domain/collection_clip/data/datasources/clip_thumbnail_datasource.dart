@@ -49,12 +49,10 @@ class ClipThumbnailDatasource {
     String? existingThumbnailPath,
     String? remoteDocId,
   }) async {
-    if (existingThumbnailPath != null && existingThumbnailPath.isNotEmpty) {
-      final existing =
-          File(await ClipPathUtils.absolutePathFor(existingThumbnailPath));
-      if (await fileHasContent(existing)) {
-        return existingThumbnailPath;
-      }
+    if (existingThumbnailPath != null &&
+        existingThumbnailPath.isNotEmpty &&
+        await ClipPathUtils.hasContentAt(existingThumbnailPath)) {
+      return existingThumbnailPath;
     }
 
     final videoFile = File(await ClipPathUtils.absolutePathFor(videoPath));
@@ -111,11 +109,10 @@ class ClipThumbnailDatasource {
 
   Future<String?> _ensureStoredThumbnailPath(Clip clip) async {
     final thumbnailPath = clip.thumbnailFilePath;
-    if (thumbnailPath != null && thumbnailPath.isNotEmpty) {
-      final file = File(await ClipPathUtils.absolutePathFor(thumbnailPath));
-      if (await fileHasContent(file)) {
-        return thumbnailPath;
-      }
+    if (thumbnailPath != null &&
+        thumbnailPath.isNotEmpty &&
+        await ClipPathUtils.hasContentAt(thumbnailPath)) {
+      return thumbnailPath;
     }
 
     if (clip.storageMode == ClipStorageConstants.storageModeLocal) {
