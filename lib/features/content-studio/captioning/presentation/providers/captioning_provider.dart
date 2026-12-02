@@ -60,9 +60,15 @@ class CaptioningProvider extends ChangeNotifier
     required this.collectionsDao,
     this.clipId,
     this.initialCollectionName,
-  }) {
+    Map<AsrEngine, GenerateDraftUseCase>? generateDraftByEngine,
+  }) : _injectedDraftByEngine = generateDraftByEngine {
     _init();
   }
+
+  /// 자동 자막 초안 만들기를 바꿔 끼울 자리(정리 잡 반복 227). 안 주면 아래
+  /// 기본값(서버 Whisper)을 처음 쓸 때 만든다. 전에는 바꿀 수 없어서, 패롯이
+  /// 걸린 [startStt]가 테스트에서 한 줄도 안 돌았다.
+  final Map<AsrEngine, GenerateDraftUseCase>? _injectedDraftByEngine;
 
   final String? initialCollectionName;
 
@@ -90,11 +96,13 @@ class CaptioningProvider extends ChangeNotifier
   late final LoadClipForEditUseCase _loadClipForEdit;
   // 처음 쓸 때 만든다(자동 자막을 누를 때). 만들 때 Firebase 인스턴스를 잡아서,
   // 화면을 여는 것만으로는 필요 없다.
-  late final Map<AsrEngine, GenerateDraftUseCase> _generateDraftByEngine = {
-    AsrEngine.whisper: GenerateDraftUseCase(
-      service: RemoteCaptionDraftService(engine: AsrEngine.whisper),
-    ),
-  };
+  late final Map<AsrEngine, GenerateDraftUseCase> _generateDraftByEngine =
+      _injectedDraftByEngine ??
+          {
+            AsrEngine.whisper: GenerateDraftUseCase(
+              service: RemoteCaptionDraftService(engine: AsrEngine.whisper),
+            ),
+          };
   final ClipValidator _validator = ClipValidator();
 
   // ─────────────────────────────────────────────────────────────────
