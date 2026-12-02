@@ -5,6 +5,22 @@ import 'package:video_player/video_player.dart';
 import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
 import 'package:parrokit/core/shared/theme/app_radius.dart';
 
+/// 파형 창이 아무리 확대해도 줄어들지 않는 길이(ms). 영상이 더 짧으면 영상
+/// 길이가 아래 끝이다.
+const double minWaveformWindowMs = 3000.0;
+
+/// 영상 길이 [durMs]를 [zoomFactor]로 확대했을 때 한 화면에 보이는 길이(ms).
+///
+/// 아래는 [minWaveformWindowMs](영상이 더 짧으면 영상 길이), 위는 영상
+/// 길이로 막는다. 재생 따라가기·처음 자리·막대 그리기·끌기·누르기 여섯
+/// 자리가 이 두 줄을 따로 적고 있었다(정리 잡 반복 306). 한 자리만
+/// 바뀌면 끌 때와 그릴 때 창 길이가 달라 누른 자리와 옮겨 가는 자리가
+/// 어긋난다.
+int waveformWindowMs(int durMs, double zoomFactor) {
+  final minDur = math.min(minWaveformWindowMs, durMs.toDouble());
+  return (durMs / zoomFactor).clamp(minDur, durMs.toDouble()).toInt();
+}
+
 /// 오디오 파형 그래프 위젯.
 ///
 /// [waveformData]가 null이면 로딩 상태를 표시한다.
@@ -121,9 +137,7 @@ class _AudioWaveformBarState extends State<AudioWaveformBar> {
       if (_isDragging) return;
       final posMs = c.value.position.inMilliseconds;
       final durMs = c.value.duration.inMilliseconds;
-      final minDur = math.min(3000.0, durMs.toDouble());
-      final windowDurMs =
-          (durMs / widget.zoomFactor).clamp(minDur, durMs.toDouble()).toInt();
+      final windowDurMs = waveformWindowMs(durMs, widget.zoomFactor);
 
       final oldStart = _windowStartMs;
 
@@ -147,9 +161,7 @@ class _AudioWaveformBarState extends State<AudioWaveformBar> {
     if (c == null || !c.value.isInitialized) return;
     final posMs = c.value.position.inMilliseconds;
     final durMs = c.value.duration.inMilliseconds;
-    final minDur = math.min(3000.0, durMs.toDouble());
-    final windowDurMs =
-        (durMs / widget.zoomFactor).clamp(minDur, durMs.toDouble()).toInt();
+    final windowDurMs = waveformWindowMs(durMs, widget.zoomFactor);
 
     // 현재 재생 위치를 화면의 playheadRatio 위치에 고정하도록 윈도우 이동
     _windowStartMs = posMs - (windowDurMs * widget.playheadRatio).toInt();
@@ -181,9 +193,7 @@ class _AudioWaveformBarState extends State<AudioWaveformBar> {
       return;
     }
 
-    final minDur = math.min(3000.0, durMs.toDouble());
-    final windowDurMs =
-        (durMs / widget.zoomFactor).clamp(minDur, durMs.toDouble()).toInt();
+    final windowDurMs = waveformWindowMs(durMs, widget.zoomFactor);
     final actualWindowDurMs = math.min(windowDurMs, durMs);
 
     final totalBars = ((durMs / actualWindowDurMs) * widget.barCount).ceil();
@@ -251,9 +261,7 @@ class _AudioWaveformBarState extends State<AudioWaveformBar> {
 
     if (c != null && c.value.isInitialized) {
       final durMs = c.value.duration.inMilliseconds;
-      final minDur = math.min(3000.0, durMs.toDouble());
-      final windowDurMs =
-          (durMs / widget.zoomFactor).clamp(minDur, durMs.toDouble()).toInt();
+      final windowDurMs = waveformWindowMs(durMs, widget.zoomFactor);
       actualWindowDurMs = math.min(windowDurMs, durMs);
 
       if (durMs > 0 && _bars.isNotEmpty) {
@@ -466,9 +474,7 @@ class _AudioWaveformBarState extends State<AudioWaveformBar> {
     if (box == null) return;
 
     final durMs = c.value.duration.inMilliseconds;
-    final minDur = math.min(3000.0, durMs.toDouble());
-    final windowDurMs =
-        (durMs / widget.zoomFactor).clamp(minDur, durMs.toDouble()).toInt();
+    final windowDurMs = waveformWindowMs(durMs, widget.zoomFactor);
     final actualWindowDurMs = math.min(windowDurMs, durMs);
 
     final msPerPixel = actualWindowDurMs / box.size.width;
@@ -494,9 +500,7 @@ class _AudioWaveformBarState extends State<AudioWaveformBar> {
     if (box == null) return;
 
     final durMs = c.value.duration.inMilliseconds;
-    final minDur = math.min(3000.0, durMs.toDouble());
-    final windowDurMs =
-        (durMs / widget.zoomFactor).clamp(minDur, durMs.toDouble()).toInt();
+    final windowDurMs = waveformWindowMs(durMs, widget.zoomFactor);
     final actualWindowDurMs = math.min(windowDurMs, durMs);
 
     final msPerPixel = actualWindowDurMs / box.size.width;

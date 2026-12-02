@@ -10483,3 +10483,38 @@ provider의 처음 값은 옛 숫자로 남는다.
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **3603** 통과(+2; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 306 — 자막 파형 막대의 '한 화면에 보이는 길이' 여섯 벌을 하나로
+
+새 자를 들었다: **한 파일 안에서 같은 네 줄(글은 지우고 비교)이 셋 이상 되풀이되는 자리**를 `lib/` 전체에서 셌다. 대부분은
+화면 꾸밈(Column·TextStyle·AppBar)이라 거리가 아니다. 로직은 셋이 나왔다 — 파형 막대 창 길이, `user_repository`의
+`mergeAppUser` 부름, `user_provider`의 로그인 뒤 처리. 앞의 것을 골랐고 뒤 둘은 루프 파일 거리에 적었다.
+
+`audio_waveform_bar.dart`에서 '확대 배율로 본 창 길이'(3초 아래로 안 줄이고 영상 길이 위로 안 늘이기) 두 줄이 **여섯
+자리**에 똑같이 있었다 — 재생 따라가기, 처음 자리, 막대 고르기, 그리기, 끌기, 누르기. 한 자리만 바뀌면 끌 때와 그릴 때
+창 길이가 달라 누른 자리와 옮겨 가는 자리가 어긋난다.
+
+## 고친 것(동작 같음)
+
+파일 위에 `const double minWaveformWindowMs = 3000.0;`와 `int waveformWindowMs(int durMs, double zoomFactor)`. 몸통은 원래
+두 줄 그대로다. 여섯 자리는 `final windowDurMs = waveformWindowMs(durMs, widget.zoomFactor);`. 뒤따르는
+`math.min(windowDurMs, durMs)`(창이 이미 영상 길이로 막혀 늘 같다)는 손대지 않았다. 원래 `dart format` 그대로다.
+
+## 테스트(`waveform_window_test.dart` 새로, 7개)
+
+- 확대 안 함 = 영상 전체 / 4배 = 4분의 1, 나머지는 버림 / 100배여도 3초 / 3초보다 짧은 영상은 영상 길이 / 축소해도 영상 길이
+  / 길이 0이면 0
+- 소스: 함수 부름 여섯, `/ widget.zoomFactor`·`math.min(3000` 없음
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 아래 끝을 2초로 | 깨짐 |
+| 위 끝을 없앰 | 깨짐 |
+| 버림 대신 반올림 | 깨짐 |
+| 누르기 자리가 제 식으로 | 깨짐(소스 지킴) |
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **3610** 통과(+7; 커밋 안 한 사용자 요청 작업의 테스트 포함).

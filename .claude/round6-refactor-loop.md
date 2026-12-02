@@ -492,6 +492,10 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
 - [x] ~~'모든 클립'을 뜻하는 콜렉션 `-1`~~ → `allClipsCollectionId`로 모았다(반복 296). 여섯 자리, 세 파일
 - [x] ~~챗봇 모드 글자 두 자리~~ → 모았다(반복 298). 영상 화면이 받는 탭 번호 `2`도 `videoTab`으로
 - [x] ~~'파일이 있고 비어 있지 않다' 남은 세 곳~~ → 옮겼다(반복 303). `lib/`에 손으로 적은 자리가 없다
+- [ ] **같은 네 줄이 한 파일에 셋 이상 되풀이되는 자리**(반복 306에서 셌다, 다음 조각 후보) —
+  `user_repository.dart`의 `mergeAppUser(uid: fbUser.uid, authDisplayName: …, server: serverUser, local: existingLocal, …)`
+  네 벌(반복 b9329d01에서 소셜 넷을 모은 뒤에도 남았다), `user_provider.dart`의 로그인 뒤 처리(`_currentUser = user;
+  _startUserSubscription(); Purchases.logIn…`) 네 벌. 화면 꾸밈(Column·TextStyle) 되풀이는 거리가 아니다
 - [ ] **`pickReminderLines`는 테스트만 쓴다**(반복 301, 쓰는 곳 없음 — 지우려면 승인) — 알림을 거는
   `local_notification_service`는 후보판 `pickReminderCandidates`로 옮겨 갔다(5차 508). 글판은 `lib/`에서 부르는 곳이
   없고 `practice_reminder_test`만 부른다. 지금은 두 판이 같은 차례로 고르는지 테스트가 묶는다
