@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:parrokit/data/models/post.dart';
 import 'package:parrokit/features/community/shell/data/repositories/community_repository.dart';
 import 'package:parrokit/features/community/shell/data/services/community_image_service.dart';
+import 'package:parrokit/features/community/shell/domain/usecases/post/upload_post_images.dart';
 import 'package:parrokit/features/community/shell/domain/validators/post_validator.dart';
 
 class EditPostUseCase {
@@ -32,23 +33,13 @@ class EditPostUseCase {
         .where((url) => !existingImageUrls.contains(url))
         .toList();
 
-    List<String> newUploadedUrls = [];
-    for (int i = 0; i < newImageFiles.length; i++) {
-      final file = newImageFiles[i];
-      final url = await _imageService.uploadImageToStorage(
-        file,
-        userId: authorId,
-        postId: existingPost.id,
-        onProgress: (progress) {
-          if (onImageProgress != null) {
-            onImageProgress(i + 1, newImageFiles.length, progress);
-          }
-        },
-      );
-      if (url != null) {
-        newUploadedUrls.add(url);
-      }
-    }
+    final newUploadedUrls = await uploadPostImages(
+      _imageService,
+      newImageFiles,
+      userId: authorId,
+      postId: existingPost.id,
+      onProgress: onImageProgress,
+    );
 
     final finalImageUrls = [...existingImageUrls, ...newUploadedUrls];
 

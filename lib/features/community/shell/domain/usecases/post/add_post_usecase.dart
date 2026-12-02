@@ -3,6 +3,7 @@ import 'package:parrokit/data/models/post.dart';
 import 'package:parrokit/data/models/vote_option.dart';
 import 'package:parrokit/features/community/shell/data/repositories/community_repository.dart';
 import 'package:parrokit/features/community/shell/data/services/community_image_service.dart';
+import 'package:parrokit/features/community/shell/domain/usecases/post/upload_post_images.dart';
 import 'package:parrokit/features/community/shell/domain/validators/post_validator.dart';
 
 class AddPostUseCase {
@@ -34,23 +35,13 @@ class AddPostUseCase {
 
     final String postId = _repository.generatePostId();
 
-    List<String> uploadedUrls = [];
-    for (int i = 0; i < imageFiles.length; i++) {
-      final file = imageFiles[i];
-      final url = await _imageService.uploadImageToStorage(
-        file,
-        userId: authorId,
-        postId: postId,
-        onProgress: (progress) {
-          if (onImageProgress != null) {
-            onImageProgress(i + 1, imageFiles.length, progress);
-          }
-        },
-      );
-      if (url != null) {
-        uploadedUrls.add(url);
-      }
-    }
+    final uploadedUrls = await uploadPostImages(
+      _imageService,
+      imageFiles,
+      userId: authorId,
+      postId: postId,
+      onProgress: onImageProgress,
+    );
 
     final newPost = Post(
       id: postId,
