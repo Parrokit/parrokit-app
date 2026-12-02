@@ -482,6 +482,9 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
   `subParrots`·`lastNicknameChangedAt`이 없다. 지금 lib에서 사람끼리 견주는 자리는 못 찾아 드러나지 않지만,
   누가 "같으면 알리지 않기"를 붙이면 구독 패롯만 바뀐 소식이 묻힌다. 넣으면 **같음이 바뀌어 사용자 몫**(테스트 기대도 함께 바뀜)
 
+- [ ] **내 활동 모델의 JSON 읽기·쓰기를 부르는 곳이 없다**(반복 265, 쓰는 곳 없음 — 지우려면 승인) —
+  `ActivityModel.fromJson`·`toJson`(`activity_repository_impl.dart`는 생성자만 쓴다, lib·test grep 0곳)
+
 - [ ] **태그 지켜보기의 '쓰는 태그만' 갈래를 부르는 곳이 없다**(반복 263, 쓰는 곳 없음 — 지우려면 승인) —
   `ClipTagMixin.startWatchingDistinctTags(onlyUsed: true)`. 부르는 두 곳(보관함 화면·보관함 껍데기)이 모두 기본값
   (`false`)이다. 테스트는 묶어 두었다
