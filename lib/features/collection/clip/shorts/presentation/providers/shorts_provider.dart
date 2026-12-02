@@ -84,12 +84,10 @@ class ShortsProvider extends ChangeNotifier {
   /// 목록 새로고침.
   ///
   /// 사용자가 당겨서 새로고침(Pull-to-refresh)을 수행할 때 사용됩니다.
-  /// [loadInitial]과 유사하게 목록을 비우고 다시 로드합니다.
-  Future<void> refresh() async {
-    _resetWarmupState();
-    _shorts.clear();
-    await _loadRandomClips(limit: pageSize);
-  }
+  /// [loadInitial]과 같은 일이다 — 전에는 세 줄을 글자까지 같게 따로 적어,
+  /// 한쪽만 '미리 받기 상태 비우기'를 빠뜨리면 새로고침 뒤 다음 배치를
+  /// 못 당겨왔다(정리 잡 반복 299).
+  Future<void> refresh() => loadInitial();
 
   /// 추가 데이터 로드 (무한 스크롤).
   ///

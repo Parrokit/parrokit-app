@@ -10255,3 +10255,37 @@ provider의 처음 값은 옛 숫자로 남는다.
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **3581** 통과(+1; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 299 — 쇼츠 새로고침을 처음 불러오기에 넘긴다
+
+중복 거리부터 훑었다. 라이브러리 화면의 `initialTab == 1`(태그 보기)은 한 자리뿐이고 넘기는 곳도 없어 거리가 아니다.
+커버리지를 다시 쟀다(`flutter test --coverage`). 안 도는 줄이 많은 로직 파일 위 둘 — `practice_reward.dart`의
+`RewardLedger`, `CommunityNotificationModel.toJson` — 은 **이미 '쓰는 곳 없음'으로 적힌 것**이라 건너뛰었다.
+
+그다음 `shorts_provider.dart`(79%)를 열었다. `refresh()`와 `loadInitial()`이 '미리 받기 상태 비우기 → 목록 비우기 → 한
+배치 불러오기' 세 줄을 **글자까지 같게** 따로 적고 있었다. 한쪽만 비우기를 빠뜨리면 그 길로 들어온 뒤 '이 길이에서는 이미
+당겨왔다'는 기억이 남아 다음 배치가 막힌다(`shorts_cycle_test` 머리에 적힌 예전 결함과 같은 꼴).
+
+## 고친 것(동작 같음)
+
+`Future<void> refresh() => loadInitial();`. 원래 `dart format` 그대로다.
+
+`toggleAutoNext`는 부르는 곳이 없다 — **이미 적혀 있다**(이 파일 235줄). 지우지 않았다.
+
+## 테스트(`shorts_cycle_test.dart`에 3개)
+
+- 두 배치를 당겨온 뒤 새로고침하면 새 배치 하나로 채워지고, 그 뒤에도 다음 배치를 당겨옴
+- `setAutoNext`는 값이 바뀔 때만 알림
+- 소스: `refresh`가 `loadInitial`에 넘기고, `_resetWarmupState();` 부름은 한 곳, 배치 불러오기는 두 곳(처음·이어 붙이기)
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 새로고침이 제 몸통으로, 비우기 빠뜨림 | 깨짐(소스 지킴 — 동작 테스트만으로는 안 잡힌다. 그 테스트에서는 길이가 20 → 10으로 바뀌어 기억과 어긋나 당겨온다) |
+| 새로고침이 이어 붙이기로 | 깨짐 |
+| `setAutoNext`가 늘 알림 | 깨짐 |
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **3584** 통과(+3; 커밋 안 한 사용자 요청 작업의 테스트 포함).

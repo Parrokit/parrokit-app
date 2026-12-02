@@ -5,6 +5,8 @@
 // removeItems에서 지우지 않아, 앞 10개를 버려 길이가 기억된 값과 같아지면
 // 그 뒤로 무한 스크롤이 멈추고 같은 10개만 돌았다.
 
+import 'dart:io';
+
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parrokit/data/local/app_database.dart';
@@ -127,5 +129,58 @@ void main() {
 
     provider.removeItems(10);
     expect(provider.shorts, isEmpty);
+  });
+
+  // 새로고침은 처음 불러오기와 같은 일이다(정리 잡 반복 299).
+  group('새로고침(반복 299)', () {
+    test('목록을 비우고 새 배치로 채우며, 그 뒤에도 다음 배치를 당겨온다',
+        () async {
+      final repo = _FakeShortsRepository(db, [
+        await batch('a', 10),
+        await batch('b', 10),
+        await batch('c', 10),
+        await batch('d', 10),
+      ]);
+      final provider = ShortsProvider(repo, clipProvider);
+
+      await provider.loadInitial();
+      await provider.prefetchNextBatch(5); // a + b, 기억은 20
+      expect(provider.shorts.length, 20);
+
+      await provider.refresh();
+      expect(provider.shorts.map((c) => c.clip.title).first, 'c0');
+      expect(provider.shorts.length, 10);
+
+      // 기억이 남아 있으면 길이 20이 될 때까지 막힌다. 비웠으니 당겨온다.
+      await provider.prefetchNextBatch(5);
+      expect(provider.shorts.length, 20);
+      expect(repo.calls, 4);
+    });
+
+    test('자동 다음은 바뀔 때만 알린다', () {
+      final provider =
+          ShortsProvider(_FakeShortsRepository(db, []), clipProvider);
+      var notified = 0;
+      provider.addListener(() => notified++);
+      expect(provider.autoNext, isTrue);
+      provider.setAutoNext(true);
+      expect(notified, 0);
+      provider.setAutoNext(false);
+      expect(provider.autoNext, isFalse);
+      expect(notified, 1);
+    });
+
+    test('새로고침은 처음 불러오기에 넘긴다', () {
+      final code = File(
+              'lib/features/collection/clip/shorts/presentation/providers/shorts_provider.dart')
+          .readAsLinesSync()
+          .where((l) => !l.trimLeft().startsWith('//'))
+          .join('\n');
+      expect(code, contains('Future<void> refresh() => loadInitial();'));
+      // 처음 불러오기 하나와 이어 붙이기(loadMore) 하나.
+      expect('_loadRandomClips(limit: pageSize)'.allMatches(code).length, 2);
+      expect('_resetWarmupState();'.allMatches(code).length, 1,
+          reason: '비우기는 처음 불러오기 한 곳에서만');
+    });
   });
 }
