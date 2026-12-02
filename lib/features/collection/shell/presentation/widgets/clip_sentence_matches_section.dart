@@ -146,8 +146,7 @@ class _ClipMatchTile extends StatelessWidget {
       onTap: () {
         final router = GoRouter.of(context);
         Navigator.of(context).pop();
-        router.push('${AppRoutes.clipsPath}/${AppRoutes.clipsPlayPath}'
-            '?clipId=${match.segment.clipId}');
+        router.push(AppRoutes.clipsPlayPathOf(match.segment.clipId));
       },
       title: Text(match.segment.original,
           maxLines: 2, overflow: TextOverflow.ellipsis),

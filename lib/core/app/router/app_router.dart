@@ -493,7 +493,8 @@ ShellRoute get _shellRoute => ShellRoute(
               path: AppRoutes.clipsEditPath,
               name: AppRoutes.clipsEdit,
               builder: (context, state) {
-                final clipIdStr = state.uri.queryParameters['clipId'];
+                final clipIdStr =
+                    state.uri.queryParameters[AppRoutes.clipIdQuery];
                 final clipId = int.tryParse(clipIdStr ?? '');
                 return CaptioningScreen(
                   clipId: clipId,
@@ -506,7 +507,8 @@ ShellRoute get _shellRoute => ShellRoute(
               path: AppRoutes.clipsPlayPath,
               name: AppRoutes.clipsPlay,
               builder: (context, state) {
-                final clipIdStr = state.uri.queryParameters['clipId'];
+                final clipIdStr =
+                    state.uri.queryParameters[AppRoutes.clipIdQuery];
                 final clipId = int.tryParse(clipIdStr ?? '');
                 if (clipId == null) {
                   return const BrokenLinkScreen();

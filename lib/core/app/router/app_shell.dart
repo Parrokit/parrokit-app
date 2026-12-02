@@ -135,9 +135,7 @@ class AppShell extends StatelessWidget {
       bottom: false,
       child: ListeningBar(
         playback: current,
-        onOpen: () =>
-            context.push('${AppRoutes.clipsPath}/${AppRoutes.clipsPlayPath}'
-                '?clipId=${current.clipId}'),
+        onOpen: () => context.push(AppRoutes.clipsPlayPathOf(current.clipId)),
         onTogglePlay: onTogglePlay,
         onClose: onClose,
       ),

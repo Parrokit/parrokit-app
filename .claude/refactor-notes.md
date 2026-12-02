@@ -10792,3 +10792,39 @@ provider의 처음 값은 옛 숫자로 남는다.
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **3646** 통과(+3; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 315 — 클립 재생 주소의 질의 키를 한 곳에서(첫 조각)
+
+새 자: **경로 질의 키**를 쓰는 쪽·읽는 쪽으로 셌다. `clipId`가 가장 컸다 — 라우터(`app_router.dart`)가 재생·고치기에서
+`queryParameters['clipId']`로 읽고, 화면들이 `?clipId=`나 `{'clipId': …}`를 **열두 자리**에서 저마다 붙였다. 한쪽만 바뀌면 그
+길로 연 플레이어가 '잘못된 주소' 화면이 된다 — 조용하다. (처음 셀 때 grep 출력을 `head`로 잘라 넷을 놓쳤다. 가드 테스트를
+돌려 보고 알았다 — 표는 실제 값으로 적었다.)
+
+## 고친 것(동작 같음, 파일 넷)
+
+- `app_routes.dart`: `static const clipIdQuery = 'clipId';`, `static String clipsPlayPathOf(int clipId)`(`/clips/play?clipId=7`)
+- `app_router.dart`: 재생·고치기 둘이 `queryParameters[AppRoutes.clipIdQuery]`
+- `app_shell.dart`(듣는 중 줄)·`clip_sentence_matches_section.dart`(문장 찾기): `AppRoutes.clipsPlayPathOf(id)`
+넷 다 원래 `dart format` 그대로다(듣는 중 줄은 포매터대로 한 줄).
+
+남은 아홉 자리는 파일 넷 한도라 루프 파일 거리에 적었다. `collection_shell_screen.dart`는 사용자 파일이라 손대지 않는다.
+
+## 테스트(`test/core/app/router/clip_route_query_test.dart` 새로, 4개)
+
+- 재생 주소가 `/clips/play?clipId=7` 꼴
+- 만든 주소를 라우터가 읽는 키로 되읽으면 같은 id, 길도 재생
+- 라우터가 키를 손으로 적지 않고 상수를 두 번 씀
+- `lib/`에서 키를 손으로 붙이는 자리가 남은 아홉 파일뿐(다음 조각에서 이 표를 줄인다)
+
+## 일부러 망가뜨려 확인
+
+| 망가뜨린 것 | 결과 |
+| --- | --- |
+| 키를 'id'로 | 깨짐 |
+| 재생 주소가 고치기 길로 | 깨짐 |
+| 라우터가 손으로 다시 | 깨짐 |
+| 듣는 중 줄이 손으로 다시 | 깨짐(표에 새 파일이 생긴다) |
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **3650** 통과(+4; 커밋 안 한 사용자 요청 작업의 테스트 포함).

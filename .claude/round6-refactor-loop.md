@@ -499,6 +499,11 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
   `_submitComment`/`_submitReply`가 '다듬기 → 비면 돌아서기 → 로그인 가드 → 입력 비우기·포커스 빼기 → addComment(이름 없으면
   '알 수 없음') → 되면 아래로, 안 되면 글 돌려주기'를 각자 적는다. 질문만 '답글 중이었나'를 안 잡고, `mounted` 검사도 셋이
   조금씩 다르다 — 묶으면 그 차이가 사라지므로 **동작 변경**. 로그인 가드만 반복 311에서 모았다
+- [ ] **클립 재생 주소의 `clipId` 키를 손으로 붙이는 자리가 아홉 남았다**(반복 315, 다음 조각들) — 키·재생 주소는
+  `AppRoutes.clipIdQuery`·`clipsPlayPathOf`로 열었고 라우터·듣는 중 줄·문장 찾기는 옮겼다. 남은 것: 문자열로 짓기
+  `clip_library_home`·`library_tag_section`·`library_folder_section`, 고치기 `clip_list_view`·`clip_player_screen`
+  (`clipsEditPathOf`가 필요하다), 이름 붙인 이동 `random_subtitle_section`·`shorts_screen`·`clip_discover_screen` 둘.
+  `collection_shell_screen`은 사용자 파일이라 손대지 않는다. `clip_route_query_test`의 표를 줄여 가며 옮긴다
 - [ ] **`pickReminderLines`는 테스트만 쓴다**(반복 301, 쓰는 곳 없음 — 지우려면 승인) — 알림을 거는
   `local_notification_service`는 후보판 `pickReminderCandidates`로 옮겨 갔다(5차 508). 글판은 `lib/`에서 부르는 곳이
   없고 `practice_reminder_test`만 부른다. 지금은 두 판이 같은 차례로 고르는지 테스트가 묶는다

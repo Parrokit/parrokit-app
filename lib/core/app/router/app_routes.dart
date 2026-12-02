@@ -131,6 +131,16 @@ abstract class AppRoutes {
         _ => communityBoardViewPathOf(postId),
       };
 
+  /// 클립 재생·고치기 화면이 받는 질의 키(`?clipId=7`).
+  ///
+  /// 라우터가 읽는 키와 화면들이 붙이는 키가 따로 적혀 있었다(정리 잡 반복
+  /// 315). 한쪽만 바뀌면 그 길로 연 플레이어가 '잘못된 주소' 화면이 된다.
+  static const clipIdQuery = 'clipId';
+
+  /// 클립 재생 화면 주소. `/clips/play?clipId=7`.
+  static String clipsPlayPathOf(int clipId) =>
+      '$clipsPath/$clipsPlayPath?$clipIdQuery=$clipId';
+
   static String communityActivityPathOf(
           {required String boardType, required String activityType}) =>
       '/community/activity?boardType=$boardType&activityType=$activityType';
