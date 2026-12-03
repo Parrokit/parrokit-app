@@ -542,7 +542,8 @@ class _BoardWriteScreenState extends State<BoardWriteScreen> {
                               return;
                             }
                             if (_tags.length >= PostValidator.maxTags) {
-                              showToast('태그는 20개까지 붙일 수 있어요.');
+                              showToast(
+                                  '태그는 ${PostValidator.maxTags}개까지 붙일 수 있어요.');
                               return;
                             }
 
