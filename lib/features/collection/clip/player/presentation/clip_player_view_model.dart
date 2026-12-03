@@ -37,6 +37,12 @@ import 'view_model/playback_control_mixin.dart';
 import 'view_model/audio_mode_mixin.dart';
 import 'view_model/ui_control_mixin.dart';
 
+/// 열려는 클립이 없을 때 플레이어가 하는 말(정리 잡 반복 397).
+///
+/// 뷰모델(못 찾았을 때)과 화면(클립이나 구간이 비었을 때) 두 곳에 같은 글이
+/// 따로 적혀 있었다. 한쪽만 고치면 같은 일을 두 말로 하게 된다.
+const String clipNotFoundMessage = '클립을 찾을 수 없어요.';
+
 /// 클립 플레이어 ViewModel.
 ///
 /// 비디오/오디오 재생 상태, 세그먼트 탐색, UI 상태를 관리.
@@ -254,7 +260,7 @@ class ClipPlayerViewModel extends ChangeNotifier
       if (_disposed) return;
 
       if (payload == null) {
-        _errorMessage = '클립을 찾을 수 없어요.';
+        _errorMessage = clipNotFoundMessage;
         _isLoading = false;
         _clip = null;
         _segments = const [];

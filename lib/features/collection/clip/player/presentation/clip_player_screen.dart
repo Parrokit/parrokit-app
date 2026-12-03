@@ -186,7 +186,7 @@ class _ClipPlayerViewState extends State<_ClipPlayerView>
           foregroundColor: fg,
           title: const Text('재생'),
         ),
-        body: const Center(child: Text('클립을 찾을 수 없어요.')),
+        body: const Center(child: Text(clipNotFoundMessage)),
       );
     }
 
