@@ -11588,3 +11588,38 @@ Provider(`ClipProvider._buildClipItems`)와 쇼츠(`ShortsRepository`)가 손으
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **3826** 통과(+7; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 337 — Google Drive 사용량을 나누는 셈을 한 곳으로
+
+반복 335의 자(여덟 줄이 같은 덩어리)로 본 것 가운데 남은 **셈**이다. 더보기의 저장 용량(`remote_storage_section.dart`)과
+보관함 폴더 화면(`library_folder_section.dart`)이 Drive 사용량을 같은 식으로 나누고(다른 파일 = Drive 전체 − Parrokit, 남은
+공간 = 한도 − Drive 전체, 둘 다 0 아래로 안 감) 같은 조각 목록(한도를 알면 셋, 모르면 둘)을 따로 적고 있었다. 한쪽만 고치면
+같은 Drive를 두 화면이 다른 숫자로 보여 준다.
+
+## 고친 것(동작·색 같음, lib 셋)
+
+- `storage_segment_bar.dart`(5차에 막대 자체를 모은 곳): `class DriveUsage` — `hasQuota`·`otherBytes`·`remainingBytes`·
+  `segments(ColorScheme)`. 색은 전과 같은 칸(`surfaceContainerHigh`·`primary`·`surfaceContainerHighest`)이다
+- 두 화면이 그것으로 `otherUsed`·`remaining`·`segments`를 받는다. 범례 글('기타 파일 …', '남은 공간 …')은 그 값을 그대로 쓴다
+- 화면의 `hasQuota`(`quota != null && quota > 0`)는 그대로 뒀다 — 그 지역 변수가 뒤에서 `quota`를 null 아님으로 좁혀 준다
+- 두 화면에서 안 쓰게 된 `dart:math` import가 빠졌다
+셋 다 `dart format` 그대로다.
+
+## 테스트
+
+새 `test/features/collection/drive_usage_test.dart`(6개): 다른 파일·남은 공간 셈 / 숫자가 어긋나도 0 아래로 안 감(Parrokit이
+Drive 전체보다 크거나 Drive 전체가 한도를 넘을 때) / 한도를 모르면(없음·0·음수) 남은 공간 0 / 한도를 알면 조각 셋(차례와 색) /
+모르면 둘 / 두 화면이 이 셈을 쓰고 어느 숫자가 어느 자리인지까지 맞음, 손으로 나누는 곳 없음.
+
+## 일부러 망가뜨려 확인(`test/features/collection`·`test/features/settings`, 8가지 다 깨짐)
+
+다른 파일이 음수가 됨 / 남은 공간이 음수가 됨 / 남은 공간을 Parrokit 기준으로 셈 / 한도 0도 아는 것으로 봄 / 한도를 몰라도 남은
+공간 칸을 둠 / 조각 차례가 바뀜 / 더보기가 두 숫자를 바꿔 넣음 / 보관함이 다시 손으로 셈.
+
+## 확인하지 못한 것
+
+기기에서 두 화면을 보지 않았다. 셈과 조각은 테스트로 같음을 봤지만 그려진 막대는 눈으로 보지 않았다.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **3832** 통과(+6; 커밋 안 한 사용자 요청 작업의 테스트 포함).

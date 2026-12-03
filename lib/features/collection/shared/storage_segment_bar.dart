@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import 'package:parrokit/core/shared/theme/app_radius.dart';
@@ -9,6 +11,47 @@ class StorageSegment {
   /// 바이트 수. 0이면 그리지 않는다.
   final int value;
   final Color color;
+}
+
+/// Google Drive 사용량을 막대와 범례에 쓸 세 몫으로 나눈 것(정리 잡 반복 337).
+///
+/// 더보기의 저장 용량과 보관함 폴더 화면이 같은 셈과 같은 조각 목록을 따로
+/// 적고 있었다. 한쪽만 고치면 같은 Drive를 두 화면이 다른 숫자로 보여 준다.
+class DriveUsage {
+  const DriveUsage({
+    required this.driveUsedBytes,
+    required this.parrokitUsedBytes,
+    required this.quotaBytes,
+  });
+
+  /// Drive 전체에서 쓴 크기.
+  final int driveUsedBytes;
+
+  /// 그 가운데 Parrokit이 올린 크기.
+  final int parrokitUsedBytes;
+
+  /// Drive 한도. 모르면 null(0 이하도 모르는 것으로 본다).
+  final int? quotaBytes;
+
+  bool get hasQuota => quotaBytes != null && quotaBytes! > 0;
+
+  /// Parrokit 말고 다른 파일이 쓴 크기. 숫자가 어긋나도 0 아래로 가지 않는다.
+  int get otherBytes => math.max(driveUsedBytes - parrokitUsedBytes, 0);
+
+  /// 남은 공간. 한도를 모르면 0이다.
+  int get remainingBytes =>
+      hasQuota ? math.max(quotaBytes! - driveUsedBytes, 0) : 0;
+
+  /// 막대의 조각: 다른 파일, Parrokit, (한도를 알 때만) 남은 공간.
+  List<StorageSegment> segments(ColorScheme colors) => [
+        StorageSegment(value: otherBytes, color: colors.surfaceContainerHigh),
+        StorageSegment(value: parrokitUsedBytes, color: colors.primary),
+        if (hasQuota)
+          StorageSegment(
+            value: remainingBytes,
+            color: colors.surfaceContainerHighest,
+          ),
+      ];
 }
 
 /// 저장 용량 막대의 높이.

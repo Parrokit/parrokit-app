@@ -13,8 +13,6 @@ import 'package:parrokit/features/collection/shared/drive_disconnect.dart';
 //
 // ============================================================================
 
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:parrokit/features/settings/subscription/presentation/providers/subscription_provider.dart';
 import 'package:parrokit/features/settings/subscription/domain/subscription_quota.dart';
@@ -235,34 +233,15 @@ class _LibraryFolderSectionState extends State<LibraryFolderSection> {
     final hasQuota = quota != null && quota > 0;
     final isLinked = clipProvider.hasGoogleDriveLinked;
     final isBusy = clipProvider.isGoogleDriveLinking;
-    final otherUsed = math.max(used - parrokitUsed, 0);
-    final remaining = hasQuota ? math.max(quota - used, 0) : 0;
-    final segments = hasQuota
-        ? <StorageSegment>[
-            StorageSegment(
-              value: otherUsed,
-              color: Theme.of(context).colorScheme.surfaceContainerHigh,
-            ),
-            StorageSegment(
-              value: parrokitUsed,
-              color: Theme.of(context).colorScheme.primary,
-            ),
-            StorageSegment(
-              value: remaining,
-              color: Theme.of(context).colorScheme.surfaceContainerHighest,
-            ),
-          ]
-        : <StorageSegment>[
-            StorageSegment(
-              value: otherUsed,
-              color: Theme.of(context).colorScheme.surfaceContainerHigh,
-            ),
-            StorageSegment(
-              value: parrokitUsed,
-              color: Theme.of(context).colorScheme.primary,
-            ),
-          ];
+    final usage = DriveUsage(
+      driveUsedBytes: used,
+      parrokitUsedBytes: parrokitUsed,
+      quotaBytes: quota,
+    );
+    final otherUsed = usage.otherBytes;
+    final remaining = usage.remainingBytes;
     final cs = Theme.of(context).colorScheme;
+    final segments = usage.segments(cs);
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),

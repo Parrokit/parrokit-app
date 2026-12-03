@@ -524,6 +524,9 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
 - [x] ~~캐시에 받아 둔 파일 찾기~~ → 모았다(반복 336). 재 보니 두 곳이 아니라 **셋**이었다(datasource의 `getClipCacheEntry`도
   같은 네 조건). `clip_cache_lookup.dart`의 `findClipCacheEntry`·`clipCacheEntryForAccount`로 뒀다. Drive 캐시를 앱 계정 id로
   묻는 것(반복 214의 결함 후보)은 그대로 옮겼다
+- [x] ~~Drive 사용량 나누기~~ → 모았다(반복 337). 더보기의 저장 용량과 보관함 폴더 화면이 같은 셈·같은 조각 목록이었다.
+  `storage_segment_bar.dart`의 `DriveUsage`로 뒀다. 같은 자로 본 것 가운데 남은 것은 위젯 꾸밈(고르기 시트의 틀, 카드 꾸밈)과
+  아래 닉네임 확인뿐이다
 - [ ] **닉네임 겹침 확인이 온보딩과 가입 화면에 따로 있다**(반복 335에서 봤다) — 28덩어리가 글자까지 같다. 화면 안의 상태
   로직이라 묶으려면 두 화면을 같이 고치고 기기에서 봐야 한다
 - [ ] **음성 재생기의 'm:ss'도 손으로 짓는다**(반복 326에서 봤다) — `tts_audio_player_widget.dart`의 `_formatDuration`이

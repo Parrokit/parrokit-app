@@ -10,7 +10,6 @@ import 'package:parrokit/features/collection/shared/drive_disconnect.dart';
 
 import 'package:parrokit/core/infrastructure/services/cache_service.dart';
 import 'package:parrokit/core/shared/utils/format_bytes.dart';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -81,36 +80,16 @@ class _RemoteStorageDetailsState extends State<RemoteStorageDetails> {
     final cloudQuota = clipProvider.cloudStorageQuotaBytes;
     final hasQuota = cloudQuota != null && cloudQuota > 0;
     final isBusy = clipProvider.isGoogleDriveLinking;
-    final otherUsed = math.max(driveUsed - parrokitUsed, 0);
-    final remaining = hasQuota ? math.max(cloudQuota - driveUsed, 0) : 0;
-
-    final segments = hasQuota
-        ? <StorageSegment>[
-            StorageSegment(
-              value: otherUsed,
-              color: Theme.of(context).colorScheme.surfaceContainerHigh,
-            ),
-            StorageSegment(
-              value: parrokitUsed,
-              color: Theme.of(context).colorScheme.primary,
-            ),
-            StorageSegment(
-              value: remaining,
-              color: Theme.of(context).colorScheme.surfaceContainerHighest,
-            ),
-          ]
-        : <StorageSegment>[
-            StorageSegment(
-              value: otherUsed,
-              color: Theme.of(context).colorScheme.surfaceContainerHigh,
-            ),
-            StorageSegment(
-              value: parrokitUsed,
-              color: Theme.of(context).colorScheme.primary,
-            ),
-          ];
+    final usage = DriveUsage(
+      driveUsedBytes: driveUsed,
+      parrokitUsedBytes: parrokitUsed,
+      quotaBytes: cloudQuota,
+    );
+    final otherUsed = usage.otherBytes;
+    final remaining = usage.remainingBytes;
 
     final cs = Theme.of(context).colorScheme;
+    final segments = usage.segments(cs);
 
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
