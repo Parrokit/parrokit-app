@@ -765,7 +765,8 @@ SSO 셋)과 쓰는 곳 없는 것(`RewardLedger` 44줄, `activity_model` 24줄, 
 반복 390에서 다시 잰 값: **71.7%(28,687 / 40,001줄)**. 끊긴 길의 파일 27개·깃발로 꺼진 영상 쪽·사용자 작업이 걸린 파일을 빼면
 남은 큰 것은 거의 다 영상·소리 플레이어나 네이티브 탭 바에 묶인 화면이다(`picked_state` 455·`audio_waveform_bar` 401·
 `clip_player_screen` 322·`tts_screen` 281·`content_studio_hub_screen` 204·`tts_audio_player_widget` 185·`shorts_page` 162).
-가짜 없이 띄울 수 있는 작은 것: `segment_list`(36 → 반복 390에서 묶음)·`chat_bot_fab`(37)·`captioning/empty_state`(39)·
+가짜 없이 띄울 수 있는 작은 것: `segment_list`(36 → 반복 390에서 묶음)·`chat_bot_fab`(37)·`captioning/empty_state`(39 → 반복 391에서
+`video_picker_sheet`와 함께 묶음)·
 `editable_avatar`(42/72)·`more_screen`(40/42).
 반복 375에서 다시 잰 값: **66.6%(26,688 / 40,079줄)**. `library_folder_section`(417/418)은 반복 375에서 보기·지우기를 진짜 DB로 묶었다
 (클립 목록·클립 메뉴는 반복 376에서 묶음. 밀어서 백업·저장 공간 카드·관리 시트는 남음).
