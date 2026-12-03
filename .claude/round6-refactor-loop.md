@@ -548,6 +548,9 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
 - [ ] **보관함 클립 탭: 위치 칩으로 거르면 개수는 전체 그대로다**(반복 377, 결함 후보) — 태그는 'n / 전체'로 적는데 위치는
   `filtered: _tag != null`에 안 들어간다(5차 483과 같은 꼴). `clip_library_home_test`가 '지금 동작'으로 못 박았다. 또 읽다 실패하면
   아무 말 없이 빈 보관함이 된다(`_load`의 `catch (_)`)
+- [ ] **자동 자막이 구간 수를 줄이면 자막 카드가 사라진다**(반복 379, 결함 후보) — `segments_section`의 `_currentPage`가 줄어든
+  구간 수를 넘으면 `if (_currentPage < total)`에 걸려 카드가 안 뜨고 칩을 눌러야 돌아온다. `segments_section_test`가 '지금 동작'으로
+  못 박았다. 또 '하나 남은 구간'을 막는 말이 화면과 Provider에 다르게 둘 있다(Provider 것은 뜰 일이 없다)
 - [ ] **`today_practice_summary.dart`는 lib 어디서도 쓰지 않는다**(반복 377, 지울 후보 — 승인 필요) — 테스트 둘
   (`home_tokens_test`·`practice_count_unit_test`)만 본다
 - [ ] **광고 보고 패롯 받기(`ad_reward_button`, 62/103)는 틈이 없어 못 묶는다**(반복 374) — `AdService`가 싱글턴이고 서버 지급 갈래는
@@ -743,6 +746,8 @@ SSO 셋)과 쓰는 곳 없는 것(`RewardLedger` 44줄, `activity_model` 24줄, 
 `vote_write_screen`(77/233)은 반복 358에서 묶었다. `blocked_users_screen`(47/86)의 차단·풀기는 반복 365에서 묶었다.
 반복 375에서 다시 잰 값: **66.6%(26,688 / 40,079줄)**. `library_folder_section`(417/418)은 반복 375에서 보기·지우기를 진짜 DB로 묶었다
 (클립 목록·클립 메뉴는 반복 376에서 묶음. 밀어서 백업·저장 공간 카드·관리 시트는 남음).
+`segments_section`(127)·`segment_card`(99)는 반복 379에서 묶었다. 제작 화면에 남은 것: `metadata_inputs_section`(103)·`file_section`(101)·
+`captioning_screen`(104)·`content_studio_hub_screen`(204)·챗봇 시트들. `account_section`(79)은 `FirebaseAuth.instance`를 직접 읽어 틈이 없다.
 **그런데 `library_folder_section`은 앱에서 갈 수 없는 화면이었다(반복 377에서 잼).** 사람이 보는 `clip_library_home`(369/370)은 반복 377에서
 묶었다(당겨서 새로 고침·실패 알림은 남음).
 반복 366에서 다시 잰 값: **64.5%(25,868 / 40,079줄)**. 커뮤니티 쪽 큰 화면은 다 묶였다(글쓰기 셋 356–358, 글 보기 셋 360–362,
