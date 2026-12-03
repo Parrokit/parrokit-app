@@ -531,6 +531,9 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
   (`board_write_screen_test`·`question_write_screen_test`·`vote_write_screen_test`). 로그인 확인은 반복 359에서 `writerOrExplain`으로
   모았다. 남은 차이는 동작이라 사용자 몫: 두 번 눌림 막는 곳(질문은 화면, 둘은 Provider), 실패 글이 없을 때 게시판만 아무 말도
   안 함, 게시판만 올리는 창, 이름이 없을 때 게시판은 '알 수 없음'·둘은 '익명'
+- [ ] **보관함의 그룹·폴더 이름 창이 닫힐 때 디버그에서 예외가 난다**(반복 375, 결함 후보) — `library_folder_section._showNameEntryDialog`가
+  닫히는 움직임이 끝나기 전에 입력 컨트롤러를 버린다(`A TextEditingController was used after being disposed`). 릴리스에서는 검사가 빠져
+  아무 일도 없을 것이다. 이 때문에 이름 창을 닫는 길은 테스트로 못 묶었다. 고치는 길은 `refactor-notes.md` 반복 375
 - [ ] **광고 보고 패롯 받기(`ad_reward_button`, 62/103)는 틈이 없어 못 묶는다**(반복 374) — `AdService`가 싱글턴이고 서버 지급 갈래는
   `kReleaseMode` 상수다. lib에 틈(광고·지급 방식을 넘겨받기)을 내면 묶을 수 있지만 기기에서만 확인되는 자리라 사용자 몫
 - [ ] **지키는 테스트는 lib 파일을 이름으로 적지 말고 범위로 본다**(반복 370) — `test/qa/guard_scope_test.dart`가 '목록만 보는 가드'를
@@ -722,6 +725,8 @@ SSO 셋)과 쓰는 곳 없는 것(`RewardLedger` 44줄, `activity_model` 24줄, 
 `tts_voice_selection_sheet`(150/233). 위젯 아닌 것: `practice_reward`(44/133)·`video_provider`(18/166)·`app_router`(79/138).
 **`context.pop()`(go_router)을 쓰는 화면은 진짜 `GoRouter`를 세워 `MaterialApp.router`로 띄운다**(반복 354).
 `vote_write_screen`(77/233)은 반복 358에서 묶었다. `blocked_users_screen`(47/86)의 차단·풀기는 반복 365에서 묶었다.
+반복 375에서 다시 잰 값: **66.6%(26,688 / 40,079줄)**. `library_folder_section`(417/418)은 반복 375에서 보기·지우기를 진짜 DB로 묶었다
+(클립 목록·클립 메뉴·저장 공간 카드·관리 시트는 남음).
 반복 366에서 다시 잰 값: **64.5%(25,868 / 40,079줄)**. 커뮤니티 쪽 큰 화면은 다 묶였다(글쓰기 셋 356–358, 글 보기 셋 360–362,
 투표 목록 366). 남은 큰 것은 플랫폼에 묶인 화면이다: `video_screen`(542)·`picked_state`(455)·`library_folder_section`(417)·
 `clip_library_home`(369)·`clip_player_screen`(322)·`tts_screen`(281). 작은 것: `question_screen`(141 → 반복 368에서 묶음)·
