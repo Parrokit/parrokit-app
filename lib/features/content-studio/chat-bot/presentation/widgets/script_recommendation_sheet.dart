@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:parrokit/core/shared/theme/app_tokens.dart';
 import 'package:parrokit/core/shared/theme/app_radius.dart';
 import 'package:parrokit/core/shared/widgets/app_bottom_sheet.dart';
+import 'package:parrokit/features/content-studio/hub/presentation/content_studio_hub_screen.dart';
 
 Future<void> showScriptRecommendationSheet(
   BuildContext context,
@@ -141,10 +142,10 @@ Future<void> showScriptRecommendationSheet(
                           // 2. 챗봇 패널 닫기 (이전 라우트 팝)
                           Navigator.of(context).pop();
 
-                          // 3. TTS 탭(인덱스 1)으로 이동 및 텍스트 전달
+                          // 3. 음성 탭으로 이동 및 텍스트 전달
                           if (onTriggerAction != null) {
-                            onTriggerAction(
-                                1, {'text': scripts[selectedIndex]});
+                            onTriggerAction(ContentStudioHubScreen.voiceTab,
+                                {'text': scripts[selectedIndex]});
                           }
                         },
                         child: const Text('추가하기'),
