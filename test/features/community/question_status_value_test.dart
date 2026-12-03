@@ -5,8 +5,8 @@
 // 일곱 파일 열다섯 곳에 손으로 적혀 있었다. 오타 하나면 그 화면만 조용히
 // 틀린다 - 필터가 비거나, 채택한 질문에 답변 단추가 다시 뜬다.
 //
-// 이번에 모델·질문 목록·필터·질문 보기를 옮겼다. 남은 셋(Provider·UseCase·
-// 가짜 데이터)은 다음 조각이다. 그동안 **새로 생기는 것은 막는다**.
+// 반복 406에 모델·질문 목록·필터·질문 보기를, 반복 407에 남은 셋(채택하는
+// Provider·새 질문 UseCase·가짜 데이터)을 옮겼다. 이제 **모델만** 글자를 갖는다.
 //
 // 실행: flutter test test/features/community/question_status_value_test.dart
 import 'dart:io';
@@ -15,13 +15,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:parrokit/data/models/post.dart';
 import 'package:parrokit/features/community/question/presentation/question_filter.dart';
 import 'package:parrokit/features/community/shell/domain/data/community_filters.dart';
-
-/// 아직 옮기지 못한 곳. 옮기면 여기서 뺀다.
-const _notYetMoved = {
-  'lib/features/community/question/presentation/provider/community_provider_question.dart',
-  'lib/features/community/shell/domain/usecases/question/add_question_usecase.dart',
-  'lib/features/community/shell/data/debug_fake_community.dart',
-};
 
 Post _question(String id, String status) => Post(
       id: id,
@@ -92,7 +85,7 @@ void main() {
   });
 
   // 범위로 본다(반복 101). 모델만 글자를 갖는다.
-  test('lib에서 상태 글자를 손으로 적는 곳은 아직 못 옮긴 셋뿐이다', () {
+  test('lib에서 상태 글자를 손으로 적는 곳이 모델 말고 없다', () {
     final literal = RegExp(r"""['"](waiting|resolved|expired)['"]""");
     final offenders = <String>{};
     for (final file in Directory('lib')
@@ -103,7 +96,7 @@ void main() {
       if (file.path == 'lib/data/models/post.dart') continue;
       if (literal.hasMatch(code(file.path))) offenders.add(file.path);
     }
-    expect(offenders, _notYetMoved);
+    expect(offenders, isEmpty);
   });
 
   test('모델은 글자를 한 번씩만 적는다', () {

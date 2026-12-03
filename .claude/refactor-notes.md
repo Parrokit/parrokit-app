@@ -14043,3 +14043,28 @@ ClipProvider), 새 묶음 '아무도 안 쓰는 다른 Provider 멤버'에 셋�
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **4589** 통과(+6; 커밋 안 한 작업의 테스트 포함).
+
+# 반복 407 — 질문 상태 글자 남은 셋을 옮긴다(406의 나머지)
+
+반복 406이 남긴 셋을 옮겼다. 이제 lib에서 `'waiting'`·`'resolved'`·`'expired'`를 적는 곳은 **모델(`post.dart`) 하나**다.
+
+## 고친 것(동작 같음, 값은 그대로)
+
+- `community_provider_question`: 채택한 뒤 목록의 그 질문을 `questionResolved`로 바꾼다
+- `add_question_usecase`: 새 질문은 `questionWaiting`
+- `debug_fake_community`: 가짜 질문의 기본값과 해결된 질문 하나
+
+세 파일 다 `post.dart`를 이미 읽고 있었다(Provider 조각은 `community_provider.dart`의 part다).
+
+## 테스트
+
+`question_status_value_test`의 래칫을 조였다: '못 옮긴 셋뿐이다'(`_notYetMoved`) → **'모델 말고 없다'(`isEmpty`)**. 테스트 수는 그대로(6).
+
+## 일부러 망가뜨려 확인(4가지 다 깨짐)
+
+채택해도 답변 대기로 남음·채택 자리에 글자를 다시 손으로(래칫)·새 질문이 만료로 시작·가짜 해결 질문이 대기로. 셋은 기존 커뮤니티
+테스트(채택·새 질문·가짜 데이터)가 이미 봤다.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **4589** 통과(같음; 커밋 안 한 작업의 테스트 포함).

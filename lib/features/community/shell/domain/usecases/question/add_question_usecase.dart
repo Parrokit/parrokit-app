@@ -64,7 +64,7 @@ class AddQuestionUseCase {
       snippet: PostValidator.postSnippet(content),
       rewardCrackers: rewardCrackers,
       expireAt: expireAt,
-      questionStatus: 'waiting',
+      questionStatus: questionWaiting,
     );
 
     // 글 저장이 엎어지면 방금 올린 이미지는 아무도 가리키지 않는다.

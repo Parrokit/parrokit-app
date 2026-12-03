@@ -585,9 +585,8 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
   `ClipActivityProvider.refreshRandomSegments`·`refreshRandomHeroClip`(지운 둘러보기만 불렀다, 그 뒤 필드 넷도 따라 죽었다),
   `TagFilterProvider.activeTagNames`·`setTags`·`clearTags`(지운 `library_screen`만), 값 넷(`recentClipsSubtitle`·
   `recentClipPlayLabel`·`thumbGradientStart`·`End`). `route_reachability_test`가 잰다. **ClipProvider만 잰 것이 놓친 자리다**
-- [ ] **질문 상태 글자(`'waiting'`·`'resolved'`·`'expired'`) 남은 셋**(반복 406에서 반을 옮겼다) — 모델에 `questionWaiting`·
-  `questionResolved`·`questionExpired`를 두고 질문 목록·필터·보기를 옮겼다. 남은 것: `community_provider_question`(채택),
-  `add_question_usecase`(새 질문), `debug_fake_community`. `question_status_value_test`의 `_notYetMoved`에서 하나씩 뺀다
+- [x] ~~질문 상태 글자(`'waiting'`·`'resolved'`·`'expired'`)가 일곱 파일에 손으로~~ → 반복 406·407에서 모델의
+  `questionWaiting`·`questionResolved`·`questionExpired`로 다 옮겼다. `question_status_value_test`가 lib 전체에서 모델 말고 없음을 본다
 - [ ] **광고 보고 패롯 받기(`ad_reward_button`, 62/103)는 틈이 없어 못 묶는다**(반복 374) — `AdService`가 싱글턴이고 서버 지급 갈래는
   `kReleaseMode` 상수다. lib에 틈(광고·지급 방식을 넘겨받기)을 내면 묶을 수 있지만 기기에서만 확인되는 자리라 사용자 몫
 - [ ] **지키는 테스트는 lib 파일을 이름으로 적지 말고 범위로 본다**(반복 370) — `test/qa/guard_scope_test.dart`가 '목록만 보는 가드'를

@@ -74,7 +74,7 @@ extension CommunityProviderQuestion on CommunityProvider {
       final postIndex = _posts.indexWhere((p) => p.id == postId);
       if (postIndex != -1) {
         _posts[postIndex] = _posts[postIndex].copyWith(
-          questionStatus: 'resolved',
+          questionStatus: questionResolved,
           acceptedCommentId: commentId,
         );
       }
