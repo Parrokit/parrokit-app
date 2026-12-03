@@ -1,0 +1,416 @@
+// 커뮤니티 셸: 탭마다 '+' 단추가 하는 일, 고른 거르기가 목록에 닿는지,
+// 무엇을 올릴지 고르는 시트(정리 잡 반복 371).
+//
+// 목록 셋(게시판·질문·투표)은 '거르기는 위(셸)가 넘겨 준다'고 보고 따로
+// 묶었다. 그런데 **넘겨 주는 쪽은 한 줄도 돌지 않았다**(셸 163줄, 시트 52줄).
+// 여기서 틀리면
+// - 질문 탭에서 '질문하기'를 눌렀는데 게시판 글쓰기로 간다
+// - 칩을 눌러도 목록이 안 바뀐다
+// - 탭을 옮겼다 오면 고른 것이 풀린다
+//
+// 문장 탭은 열지 않는다(그 화면은 제 테스트가 따로 있다).
+//
+// 실행: flutter test test/features/community/shell/community_shell_screen_test.dart
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+
+import 'package:parrokit/core/app/router/app_routes.dart';
+import 'package:parrokit/core/infrastructure/services/firebase/firebase_user_service.dart';
+import 'package:parrokit/core/shared/theme/app_theme.dart';
+import 'package:parrokit/core/shared/widgets/expandable_action_fab.dart';
+import 'package:parrokit/core/state/provider/user_provider.dart';
+import 'package:parrokit/data/models/post.dart';
+import 'package:parrokit/data/models/user.dart';
+import 'package:parrokit/data/models/vote_option.dart';
+import 'package:parrokit/features/community/board/presentation/board_screen.dart';
+import 'package:parrokit/features/community/question/presentation/question_screen.dart';
+import 'package:parrokit/features/community/shell/data/repositories/community_repository.dart';
+import 'package:parrokit/features/community/shell/presentation/community_shell_screen.dart';
+import 'package:parrokit/features/community/shell/presentation/providers/community_provider.dart';
+import 'package:parrokit/features/community/shell/presentation/sections/community_shell_filters_section.dart';
+import 'package:parrokit/features/community/vote/presentation/vote_screen.dart';
+
+class _User extends ChangeNotifier implements UserProvider {
+  int unread = 0;
+
+  @override
+  AppUser? get currentUser => const AppUser(id: 'me', displayName: '앵무');
+
+  @override
+  int get unreadNotificationCount => unread;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// 글 종류마다 정해 둔 글을 내주고, 무엇을 읽었는지 적는다.
+class _Repo extends CommunityRepository {
+  _Repo() : super(firestore: FakeFirebaseFirestore());
+
+  final reads = <String>[];
+
+  @override
+  Future<PostPage> getPosts({
+    String postType = 'board',
+    int limit = 10,
+    DocumentSnapshot? startAfter,
+  }) async {
+    reads.add(postType);
+    return PostPage(
+      posts: [
+        for (final post in _all)
+          if (post.postType == postType) post,
+      ],
+      lastDocument: null,
+      hasMore: false,
+    );
+  }
+
+  @override
+  Future<List<String>> getVotedPostIds(String userId) async => const [];
+
+  @override
+  Future<Map<String, int>> getMyVotes(
+          String userId, List<String> postIds) async =>
+      const {};
+
+  @override
+  Future<Map<String, bool>> getUserPostActions(
+          String postId, String userId) async =>
+      {'isLiked': false, 'isScrapped': false};
+}
+
+Post _post(String id, String type,
+        {String category = '자유', String status = 'waiting', int likes = 0}) =>
+    Post(
+      id: id,
+      postType: type,
+      category: category,
+      title: '$id 제목',
+      content: '$id 내용',
+      snippet: '$id 내용',
+      authorId: 'writer',
+      authorNickname: '글쓴이',
+      questionStatus: status,
+      likeCount: likes,
+      createdAt: DateTime(2026, 12, 1),
+      voteOptions: type == 'vote'
+          ? const [
+              VoteOption(id: '0', text: '가', count: 1),
+              VoteOption(id: '1', text: '나', count: 0),
+            ]
+          : null,
+      voteEndTime:
+          type == 'vote' ? DateTime.now().add(const Duration(days: 2)) : null,
+    );
+
+final _all = [
+  _post('b1', 'board'),
+  _post('b2', 'board', category: '꿀팁'),
+  _post('q1', 'question'),
+  _post('q2', 'question', status: 'resolved', likes: 5),
+  _post('v1', 'vote'),
+  _post('v2', 'vote'),
+];
+
+void main() {
+  late _User user;
+  late _Repo repo;
+  late CommunityProvider community;
+  late GoRouter router;
+
+  setUp(() {
+    user = _User();
+    repo = _Repo();
+    community = CommunityProvider(
+      repository: repo,
+      userService: FirebaseUserService(firestore: FakeFirebaseFirestore()),
+    );
+    CommunityShellScreen.requestedTab.value = null;
+  });
+
+  Future<void> ready(WidgetTester tester) async {
+    // 탭이 넘어가고 새 탭이 지어진 뒤에야 그 탭이 읽기 시작한다.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(milliseconds: 60));
+      if (find.byType(CircularProgressIndicator).evaluate().isEmpty) break;
+    }
+    await tester.pump(const Duration(milliseconds: 300));
+  }
+
+  GoRoute stub(String path, String label) => GoRoute(
+      path: path, builder: (context, state) => Scaffold(body: Text(label)));
+
+  Future<void> open(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(440, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    router = GoRouter(routes: [
+      GoRoute(
+          path: '/', builder: (context, state) => const CommunityShellScreen()),
+      stub(AppRoutes.communityBoardWritePath, '게시판 글쓰기 화면'),
+      stub(AppRoutes.communityQuestionWritePath, '질문 쓰기 화면'),
+      stub(AppRoutes.communityVoteWritePath, '투표 만들기 화면'),
+      stub(AppRoutes.communityNotificationPath, '알림 화면'),
+      stub(AppRoutes.communityMenuPath, '커뮤니티 메뉴 화면'),
+    ]);
+    addTearDown(router.dispose);
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider<UserProvider>.value(value: user),
+        ChangeNotifierProvider<CommunityProvider>.value(value: community),
+      ],
+      child: MaterialApp.router(theme: AppTheme.light, routerConfig: router),
+    ));
+    await ready(tester);
+  }
+
+  Future<void> goTab(WidgetTester tester, String label) async {
+    await tester.tap(find.widgetWithText(Tab, label));
+    await ready(tester);
+  }
+
+  String fabLabel(WidgetTester tester) => tester
+      .widget<ExpandableActionFab>(find.byType(ExpandableActionFab))
+      .label;
+
+  Future<void> tapFab(WidgetTester tester) async {
+    await tester.tap(find.byType(ExpandableActionFab));
+    await tester.pumpAndSettle();
+  }
+
+  Finder inFilters(String label) => find.descendant(
+      of: find.byType(CommunityShellFiltersSection),
+      matching: find.text(label));
+
+  group("탭마다 '+' 단추가 하는 일", () {
+    testWidgets('게시판 탭에서 시작하고, 누르면 무엇을 올릴지 묻는다', (tester) async {
+      await open(tester);
+
+      expect(find.text('b1 제목'), findsOneWidget);
+      expect(fabLabel(tester), '글쓰기');
+
+      await tapFab(tester);
+      expect(find.text('무엇을 올릴까요?'), findsOneWidget);
+      for (final line in ['글쓰기', '문장 공유하기', '질문하기', '투표 만들기']) {
+        expect(
+            find.descendant(
+                of: find.byType(BottomSheet), matching: find.text(line)),
+            findsOneWidget);
+      }
+    });
+
+    // 질문 탭에 와서 눌렀는데 게시판·질문·투표를 다시 고르게 하지 않는다.
+    testWidgets('질문 탭에서는 묻지 않고 질문 쓰기로 바로 간다', (tester) async {
+      await open(tester);
+      await goTab(tester, '질문');
+      expect(fabLabel(tester), '질문하기');
+
+      await tapFab(tester);
+      expect(find.text('질문 쓰기 화면'), findsOneWidget);
+      expect(find.text('무엇을 올릴까요?'), findsNothing);
+    });
+
+    testWidgets('투표 탭에서는 묻지 않고 투표 만들기로 바로 간다', (tester) async {
+      await open(tester);
+      await goTab(tester, '투표');
+      expect(fabLabel(tester), '투표 만들기');
+
+      await tapFab(tester);
+      expect(find.text('투표 만들기 화면'), findsOneWidget);
+    });
+  });
+
+  group('무엇을 올릴지 고르는 시트', () {
+    Future<void> pick(WidgetTester tester, String line) async {
+      await open(tester);
+      await tapFab(tester);
+      await tester.tap(find.descendant(
+          of: find.byType(BottomSheet), matching: find.text(line)));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('글쓰기를 고르면 시트를 닫고 게시판 글쓰기로 간다', (tester) async {
+      await pick(tester, '글쓰기');
+      expect(find.text('게시판 글쓰기 화면'), findsOneWidget);
+
+      // 돌아오면 시트는 남아 있지 않다.
+      router.pop();
+      await tester.pumpAndSettle();
+      expect(find.text('무엇을 올릴까요?'), findsNothing);
+      expect(find.byType(CommunityShellScreen), findsOneWidget);
+    });
+
+    testWidgets('질문하기를 고르면 질문 쓰기로 간다', (tester) async {
+      await pick(tester, '질문하기');
+      expect(find.text('질문 쓰기 화면'), findsOneWidget);
+    });
+
+    testWidgets('투표 만들기를 고르면 투표 만들기로 간다', (tester) async {
+      await pick(tester, '투표 만들기');
+      expect(find.text('투표 만들기 화면'), findsOneWidget);
+    });
+  });
+
+  group('고른 거르기가 목록에 닿는다', () {
+    testWidgets('게시판 갈래 칩', (tester) async {
+      await open(tester);
+      expect(
+          tester.widget<BoardScreen>(find.byType(BoardScreen)).selectedFilter,
+          '전체');
+
+      await tester.tap(inFilters('꿀팁'));
+      await tester.pump();
+
+      expect(
+          tester.widget<BoardScreen>(find.byType(BoardScreen)).selectedFilter,
+          '꿀팁');
+      expect(find.text('b2 제목'), findsOneWidget);
+      expect(find.text('b1 제목'), findsNothing);
+    });
+
+    testWidgets('질문의 상태와 정렬은 따로 고른다', (tester) async {
+      await open(tester);
+      await goTab(tester, '질문');
+      QuestionScreen screen() =>
+          tester.widget<QuestionScreen>(find.byType(QuestionScreen));
+      expect((screen().selectedStatus, screen().selectedSort), ('전체', '최신 순'));
+
+      await tester.tap(inFilters('채택 완료'));
+      await tester.pumpAndSettle();
+      expect(
+          (screen().selectedStatus, screen().selectedSort), ('채택 완료', '최신 순'));
+      expect(find.text('q2 제목'), findsOneWidget);
+      expect(find.text('q1 제목'), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('question-sort')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('공감 순').last);
+      await tester.pumpAndSettle();
+      expect(
+          (screen().selectedStatus, screen().selectedSort), ('채택 완료', '공감 순'));
+    });
+
+    testWidgets('투표 필터', (tester) async {
+      await open(tester);
+      await goTab(tester, '투표');
+      VoteScreen screen() => tester.widget<VoteScreen>(find.byType(VoteScreen));
+      expect(screen().selectedFilter, '랜덤');
+      // 랜덤은 한 장씩 보인다.
+      expect(find.byType(VoteCard), findsOneWidget);
+
+      await tester.tap(inFilters('전체'));
+      await ready(tester);
+      expect(screen().selectedFilter, '전체');
+      expect(find.byType(VoteCard), findsNWidgets(2));
+    });
+
+    testWidgets('탭을 옮겼다 와도 고른 것이 남는다', (tester) async {
+      await open(tester);
+      await tester.tap(inFilters('꿀팁'));
+      await tester.pump();
+
+      await goTab(tester, '질문');
+      await goTab(tester, '게시판');
+
+      expect(
+          tester.widget<BoardScreen>(find.byType(BoardScreen)).selectedFilter,
+          '꿀팁');
+    });
+  });
+
+  group('머리줄', () {
+    /// 알림 종 위에 얹힌 수.
+    Finder badge() => find.descendant(
+        of: find
+            .ancestor(of: find.byTooltip('알림'), matching: find.byType(Stack))
+            .first,
+        matching: find.byType(Text));
+
+    String badgeText(WidgetTester tester) => tester.widget<Text>(badge()).data!;
+
+    testWidgets('안 읽은 알림이 없으면 수를 달지 않는다', (tester) async {
+      await open(tester);
+      expect(find.byTooltip('알림'), findsOneWidget);
+      expect(badge(), findsNothing);
+    });
+
+    testWidgets('안 읽은 알림 수를 달고, 아흔아홉을 넘으면 99+로 적는다', (tester) async {
+      user.unread = 3;
+      await open(tester);
+      expect(badgeText(tester), '3');
+
+      user
+        ..unread = 120
+        ..notifyListeners();
+      await tester.pump();
+      expect(badgeText(tester), '99+');
+
+      user
+        ..unread = 99
+        ..notifyListeners();
+      await tester.pump();
+      expect(badgeText(tester), '99');
+    });
+
+    testWidgets('알림을 누르면 알림 화면으로, 메뉴를 누르면 커뮤니티 메뉴로 간다', (tester) async {
+      await open(tester);
+      await tester.tap(find.byTooltip('알림'));
+      await tester.pumpAndSettle();
+      expect(find.text('알림 화면'), findsOneWidget);
+
+      router.pop();
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('커뮤니티 메뉴'));
+      await tester.pumpAndSettle();
+      expect(find.text('커뮤니티 메뉴 화면'), findsOneWidget);
+    });
+  });
+
+  // 보관함·홈의 '전체 보기'가 이 길로 커뮤니티의 특정 탭을 연다.
+  testWidgets('다른 화면이 탭을 열어 달라고 하면 그 탭으로 간다', (tester) async {
+    await open(tester);
+    CommunityShellScreen.openTab(CommunityShellScreen.voteTab);
+    await ready(tester);
+
+    expect(fabLabel(tester), '투표 만들기');
+    expect(find.byType(VoteCard), findsOneWidget);
+
+    // 같은 탭을 또 부탁해도 된다(값이 같아도 알린다).
+    await goTab(tester, '게시판');
+    CommunityShellScreen.openTab(CommunityShellScreen.voteTab);
+    await ready(tester);
+    expect(fabLabel(tester), '투표 만들기');
+  });
+
+  // 결함 후보(refactor-notes 반복 371). 탭 넷은 살려 두는데(5차 466) 글 목록은
+  // Provider의 **한 목록**을 탭들이 같이 쓴다. 다른 탭이 제 글을 읽으면 그
+  // 목록이 갈리고, 살아 있던 탭은 다시 읽지 않는다 - 돌아오면 비어 보인다.
+  // 고치면 이 테스트를 바꾼다.
+  testWidgets('다른 탭에 다녀오면 그 목록이 비어 보이고 다시 읽지 않는다(지금 동작)', (tester) async {
+    await open(tester);
+    expect(find.text('b1 제목'), findsOneWidget);
+
+    await goTab(tester, '질문');
+    expect(find.text('q1 제목'), findsOneWidget);
+
+    await goTab(tester, '게시판');
+    expect(find.text('b1 제목'), findsNothing);
+    expect(find.text('아직 올라온 글이 없어요.'), findsOneWidget);
+    expect(repo.reads, ['board', 'question']);
+    expect([for (final post in community.posts) post.id], ['q1', 'q2']);
+
+    // 질문 탭도 마찬가지다 - 투표에 다녀오면 빈다.
+    await goTab(tester, '투표');
+    await goTab(tester, '질문');
+    expect(find.text('q1 제목'), findsNothing);
+    expect(find.text('아직 질문이 없어요.'), findsOneWidget);
+    expect(repo.reads, ['board', 'question', 'vote']);
+  });
+}

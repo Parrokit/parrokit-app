@@ -543,6 +543,10 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
 - [x] ~~글 보기 셋의 댓글 엮는 줄(답글을 제 댓글 밑에)~~ → 반복 364에서 `threadComments`(`comment_threads.dart`)로 모았다.
   글 보기 셋에 남은 겹침은 **처음 읽기**(`initState`의 글·댓글·내 행동 읽기와 조회수 올리기)다. 반복 365에서 쟀다 — **모으지 않는다.**
   같은 것은 게시판·질문 둘뿐이고 투표는 읽는 차례가 다르다(글 먼저). 맞추면 차례가 바뀐다
+- [ ] **커뮤니티에서 다른 탭에 다녀오면 그 목록이 비어 보이고 다시 읽지 않는다**(반복 371, 결함 후보, **큼**) — 탭은 살려 두는데
+  (`TabKeepAlive`, 2026-11-17 `e4d597a7`) 글 목록은 `CommunityProvider.posts` 한 목록을 세 탭이 같이 쓴다. 게시판 → 질문 → 게시판이면
+  '아직 올라온 글이 없어요.'가 뜬다. `community_shell_screen_test`가 지금 동작을 못 박았다. 기기에서는 안 봤다. 고치는 길 둘은
+  `refactor-notes.md` 반복 371
 - [ ] **질문 목록의 '다른 탭이 읽는 중이면 기다린다'는 겹치는 보장이다**(반복 368, 지울 후보 — 승인 필요) —
   `question_screen._loadInitialQuestions`의 `while (provider.isLoading)` 기다림. `fetchPosts`가 5차부터 스스로 기다린다. 빼도 테스트가 통과한다
 - [ ] **투표 목록에서 로그인 없이 누르면 아무 말이 없다**(반복 366, 결함 후보) — 투표는 확인 창까지 지나고도 아무 일이 없고
@@ -719,7 +723,7 @@ SSO 셋)과 쓰는 곳 없는 것(`RewardLedger` 44줄, `activity_model` 24줄, 
 반복 366에서 다시 잰 값: **64.5%(25,868 / 40,079줄)**. 커뮤니티 쪽 큰 화면은 다 묶였다(글쓰기 셋 356–358, 글 보기 셋 360–362,
 투표 목록 366). 남은 큰 것은 플랫폼에 묶인 화면이다: `video_screen`(542)·`picked_state`(455)·`library_folder_section`(417)·
 `clip_library_home`(369)·`clip_player_screen`(322)·`tts_screen`(281). 작은 것: `question_screen`(141 → 반복 368에서 묶음)·
-`board_screen`(34)과 `post_list_paging`(23)은 반복 369에서 묶었다. 세 목록의 빈 화면은 반복 370에서 `PostListEmptyState`로 모았다. 커뮤니티에 남은 것: `community_shell_screen`(162)·`activity_screen`(52/114)·
+`board_screen`(34)과 `post_list_paging`(23)은 반복 369에서 묶었다. 세 목록의 빈 화면은 반복 370에서 `PostListEmptyState`로 모았다. 커뮤니티에 남은 것: `community_shell_screen`(162 → 반복 371에서 묶음)·`activity_screen`(52/114)·
 `community_shell_write_sheet`(52)·`tts_voice_selection_sheet`(150/233)·`account_section`(79/80)·`ad_reward_button`(62/103).
 돈 쪽: `practice_reward_grant`(11/14)·`parrot_level_grant`(7/7)는 반복 333에서 묶었다.
 `clip_player_view_model`(54/220)의 앱 내림·돌아옴과 나갈 때 넘기기는 반복 332에서 묶었다. 남은 것은 경로·표지 풀기
