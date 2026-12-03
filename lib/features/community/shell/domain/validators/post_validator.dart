@@ -4,6 +4,12 @@ class PostValidator {
   static const int maxTags = 20;
   static const int maxTagLength = 10;
 
+  /// 게시판 글에 넣을 수 있는 사진 수(정리 잡 반복 419).
+  ///
+  /// 전에는 글쓰기 화면에 `5`가 세 번(남은 칸 계산·안내 글·'사진 (n/5)')
+  /// 따로 적혀 있었다. 하나만 바꾸면 보이는 한도와 실제 한도가 어긋난다.
+  static const int maxBoardImages = 5;
+
   /// 목록에 보여 줄 요약의 길이(정리 잡 반복 123).
   ///
   /// **서버도 같은 값을 쓴다** — `functions/src/questionInput.ts`의

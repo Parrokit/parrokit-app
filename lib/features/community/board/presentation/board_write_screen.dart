@@ -643,9 +643,11 @@ class _BoardWriteScreenState extends State<BoardWriteScreen> {
                           onTap: () async {
                             final int currentCount = _existingImageUrls.length +
                                 _selectedImages.length;
-                            final int remainingSlot = 5 - currentCount;
+                            final int remainingSlot =
+                                PostValidator.maxBoardImages - currentCount;
                             if (remainingSlot <= 0) {
-                              showToast('사진은 5장까지 넣을 수 있어요.');
+                              showToast(
+                                  '사진은 ${PostValidator.maxBoardImages}장까지 넣을 수 있어요.');
                               return;
                             }
 
@@ -670,7 +672,7 @@ class _BoardWriteScreenState extends State<BoardWriteScreen> {
                           child: _BottomTool(
                               icon: Icons.image_outlined,
                               label:
-                                  '사진 (${_existingImageUrls.length + _selectedImages.length}/5)'),
+                                  '사진 (${_existingImageUrls.length + _selectedImages.length}/${PostValidator.maxBoardImages})'),
                         ),
                         const SizedBox(width: 28),
                         GestureDetector(

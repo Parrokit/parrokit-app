@@ -11,10 +11,12 @@
 //
 // 실행: flutter test test/features/community/board_write_screen_test.dart
 import 'dart:async';
+import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
@@ -548,6 +550,94 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('draft-keep')));
       await tester.pumpAndSettle();
       expect(find.byType(BoardWriteScreen), findsOneWidget);
+    });
+  });
+
+  // 사진 한도(정리 잡 반복 419). 한도는 `PostValidator.maxBoardImages` 한 곳이고
+  // 남은 칸 계산·안내·'사진 (n/한도)'가 그것을 쓴다.
+  group('사진 한도', () {
+    const pickerChannel = MethodChannel('plugins.flutter.io/image_picker');
+    late Directory dir;
+    late List<MethodCall> pickerCalls;
+    late List<String> nextPick;
+
+    /// 가로세로 1점짜리 PNG.
+    const png = <int>[
+      0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, //
+      0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+      0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00,
+      0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
+      0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49,
+      0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+    ];
+
+    setUp(() {
+      dir = Directory.systemTemp.createTempSync('board_images');
+      pickerCalls = [];
+      nextPick = [];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(pickerChannel, (call) async {
+        pickerCalls.add(call);
+        return nextPick;
+      });
+    });
+
+    tearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(pickerChannel, null);
+      dir.deleteSync(recursive: true);
+    });
+
+    List<String> photos(int count) => [
+          for (var i = 0; i < count; i++)
+            (File('${dir.path}/p$i.png')..writeAsBytesSync(png)).path,
+        ];
+
+    Future<void> tapPhotos(WidgetTester tester) async {
+      await tester.tap(find.textContaining('사진 ('));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('처음엔 0/한도로 보이고, 사진첩에 남은 칸만큼만 고르게 한다', (tester) async {
+      await open(tester);
+      expect(find.text('사진 (0/${PostValidator.maxBoardImages})'),
+          findsOneWidget);
+
+      nextPick = photos(2);
+      await tapPhotos(tester);
+      expect(pickerCalls, hasLength(1));
+      int limitOf(MethodCall call) => (call.arguments as Map)['limit'] as int;
+      expect(limitOf(pickerCalls.single), PostValidator.maxBoardImages);
+      expect(find.text('사진 (2/${PostValidator.maxBoardImages})'),
+          findsOneWidget);
+
+      nextPick = photos(1);
+      await tapPhotos(tester);
+      expect(limitOf(pickerCalls.last), PostValidator.maxBoardImages - 2);
+    });
+
+    testWidgets('한도를 채우면 사진첩을 열지 않고 알린다', (tester) async {
+      await open(tester);
+      nextPick = photos(PostValidator.maxBoardImages);
+      await tapPhotos(tester);
+      expect(find.text('사진 (5/5)'), findsOneWidget,
+          reason: '한도가 바뀌면 이 글도 같이 고친다');
+
+      pickerCalls.clear();
+      await tapPhotos(tester);
+      expect(pickerCalls, isEmpty);
+      expect(find.text('사진은 ${PostValidator.maxBoardImages}장까지 넣을 수 있어요.'),
+          findsOneWidget);
+    });
+
+    test('글쓰기 화면은 한도를 손으로 적지 않는다', () {
+      final code = File(
+              'lib/features/community/board/presentation/board_write_screen.dart')
+          .readAsStringSync();
+      expect(code, isNot(contains('5 - currentCount')));
+      expect(code, isNot(contains('사진은 5장')));
+      expect(code, isNot(contains('}/5)')));
+      expect('PostValidator.maxBoardImages'.allMatches(code), hasLength(3));
     });
   });
 }

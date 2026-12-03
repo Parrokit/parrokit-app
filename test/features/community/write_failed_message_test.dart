@@ -101,7 +101,9 @@ void main() {
   test('가벼운 안내는 토스트 그대로 쓴다', () {
     // 창을 띄우면 태그 하나 넣을 때마다 확인을 눌러야 한다.
     final board = _flat(File(writeScreens[0]).readAsStringSync());
-    expect(board, contains("showToast('사진은 5장까지 넣을 수 있어요.')"));
+    // 반복 419부터 한도는 PostValidator.maxBoardImages에서 꺼낸다.
+    expect(board,
+        contains("showToast( '사진은 \${PostValidator.maxBoardImages}장까지 넣을 수 있어요.')"));
     expect(board, contains("showToast('태그는 20개까지 붙일 수 있어요.')"));
   });
 
