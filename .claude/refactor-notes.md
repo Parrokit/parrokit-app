@@ -12953,3 +12953,107 @@ mixin 12: 빈 글도 보냄 / 빈칸 안 걷음 / 로그인 확인 전에 칸을
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **4333** 통과(+13; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 377 — 사람이 실제로 보는 보관함 클립 탭을 진짜 DB로 묶는다(테스트만) + 예전 보관함은 가는 길이 끊겨 있었다
+
+## 재 본 것: 반복 375·376이 묶은 화면은 앱에서 갈 수 없다
+
+다음 조각을 고르려고 보관함 쪽 화면이 어디서 불리는지 쟀다.
+
+- 보관함의 클립 탭이 그리는 것은 `ClipLibraryHome`이다(`collection_shell_screen.dart:188`).
+- 예전 화면 `LibraryScreen`(→ `LibraryFolderSection`·`LibraryTagSection`)은 `AppRoutes.collectionClip` 길에만 달려 있다.
+  그 길로 보내는 곳은 `CollectionsSection` 하나(`collections_section.dart:103`)이고, `CollectionsSection`은 `ClipDiscoverScreen`만 쓴다.
+- `ClipDiscoverScreen`은 `AppRoutes.clipDiscover` 길에만 달려 있는데, **그 길로 보내는 곳이 lib에 없다.**
+  마지막 하나(`context.pushNamed(AppRoutes.clipDiscover)`)는 2026-11-17 커밋 `2d63121d`("클립 탭을 새 화면으로 고정하고 스위치를
+  없앤다")에서 지워졌다. 그 커밋 글도 "위젯 파일 자체는 남겨 뒀다 — 지울지는 따로 여쭙겠다"고 적었다.
+- 다른 길도 봤다: 글자로 적은 주소(`'/collection/clip…'`) 없음, 푸시 알림의 `routePath`는 서버(`functions/src/communityNotifications.ts`)가
+  커뮤니티 주소만 만든다, 연습 알림은 제 주소만 쓴다. 남는 것은 주소를 직접 여는 것(딥링크)뿐인데 앱이 그런 주소를 내보내지 않는다.
+
+`lib/main.dart`에서 import를 따라가며 닿는 파일을 세고, 라우터의 두 줄(`clip_discover_screen`·`library_screen`)을 끊은 뒤 다시 셌다.
+**그 두 길로만 살아 있는 파일이 22개, 3,676줄이다**(지우지 않았다 — 승인 필요):
+
+| 줄 | 파일 |
+|---:|---|
+| 950 | `features/collection/library/presentation/sections/library_folder_section.dart` |
+| 318 | `…/sections/library_tag_section.dart` |
+| 302 | `…/widgets/group_collection_manager_modal.dart` |
+| 211 | `…/clip_discover_screen.dart` |
+| 179 | `…/library_screen.dart` |
+| 128 | `…/widgets/folder_grid.dart` |
+| 125 | `…/widgets/folder_card.dart` |
+| 65 | `…/widgets/storage_scope_tabs.dart` |
+| 55 | `…/widgets/breadcrumb_bar.dart` |
+| 32 | `…/widgets/bookmark_tabs.dart` |
+| 13 | `features/collection/library/domain/library_mode.dart` |
+| 159 | `features/home/dashboard/presentation/widgets/clip_thumbnail_card.dart` |
+| 157 | `…/widgets/subtitle_tile.dart` |
+| 148 | `…/widgets/collection_card.dart` |
+| 138 | `…/widgets/more_card.dart` |
+| 136 | `…/sections/random_subtitle_section.dart` |
+| 125 | `…/sections/continue_watching_section.dart` |
+| 120 | `…/widgets/hero_card.dart` |
+| 113 | `…/sections/collections_section.dart` |
+| 73 | `…/sections/hero_section.dart` |
+| 68 | `…/widgets/section_header.dart` |
+| 61 | `…/widgets/empty_card.dart` |
+
+한계: 파일 단위로만 쟀다. 이 화면들만 부르는 `ClipProvider`·`ClipActivityProvider`의 메서드(그룹 만들기·지우기, 히어로 클립, 랜덤 자막 등)는
+세지 않았다 — 지우기로 하면 그때 다시 잰다. 이 파일들을 보는 테스트도 함께 정해야 한다(`library_folder_section`을 적은 테스트 12개,
+`group_collection_manager_modal` 3개, `clip_discover_screen`·`folder_card` 2개씩 등). 테스트 수가 줄면 안 된다는 약속과 부딪히므로
+지우기는 사용자 결정이다.
+
+**반복 375(16개)는 갈 수 없는 화면을 묶은 것이다.** 반복 376(13개)의 `ClipListView`(클립 줄·밀어서 지우기·편집)는 새 화면도 쓰므로
+살아 있지만, 그 안의 클립 메뉴·선택 모드·빵부스러기는 예전 화면 것이다. 조각을 고르기 전에 '앱에서 가는 길이 있는가'를 먼저
+재지 않은 탓이다. 거리에 교훈으로 적었다.
+
+같은 셈에서 `today_practice_summary.dart`는 어디서도 import하지 않는다(이것도 적기만 한다).
+
+## 더한 것(lib는 안 고쳤다)
+
+새 `test/features/collection/clip_library_home_test.dart`(27개). 사람이 실제로 보는 화면 `clip_library_home`(747줄, 안 도는 줄 369/370)에
+화면 테스트가 하나도 없었다(있던 다섯은 소스 글자만 보는 가드). 진짜 `ClipProvider`·메모리 DB·`GoRouter`로 돌려 DB에 남은 것을 본다:
+- 보기: 맨 위에는 맨 위 폴더(빈 폴더 포함, 안의 폴더는 수로만)와 모든 클립이 새것부터 / 폴더를 누르면 **그 폴더에 바로 든 클립**과
+  안의 폴더만 / 안의 폴더는 지나온 길을 적고 길을 눌러 그 단계로 / 뒤로 단추는 한 단계씩, 어디로 가는지 적음
+- 거르기: 태그 칩은 그 태그만·'n / 전체'·다시 누르면 풀림 / '전체'가 태그를 풂 / 폴더 안에서는 그 폴더 클립의 태그만 칩으로,
+  폴더를 옮기면 풀림 / 다른 자리의 클립이 있을 때만 위치 칩이 생기고 누르면 그 자리 것만
+- 열기: 클립은 **그 클립의** 재생 화면으로 / 최근 본 클립 줄은 맨 위에만, 누르면 그 클립 / 폴더의 클립 추가는 폴더 길(`여행/일본`)을 실어
+- 새 폴더: 맨 위에서 만들면 기기 폴더가 바로 생김 / 폴더 안에서는 그 아래에 / 이미 있으면 안 만들고 알림 / 빈 이름은 까닭을 적고
+  안 닫음, 취소하면 안 만듦
+- 폴더 관리: **클립이 든 폴더는 지우기가 꺼져 있음**(안의 폴더 클립까지 셈) / 빈 폴더는 묻고 취소하면 안 지움 / 지우면 그 폴더만
+  지우고 위로 / **이름을 바꾸면 안의 폴더도 함께 옮겨지고 그 폴더에 머묾** / 안의 폴더는 부모 아래 그대로 / 이미 있는 이름·그대로인
+  이름은 안 바꿈
+- 다시 읽기: 알림이 세 번 몰려 와도 0.4초 모았다가 **한 번만** 읽음(Drive 계정을 묻는 횟수로 셈) / 열어 둔 폴더가 사라지면 가장 가까운 위로
+- Drive에 남은 클립: 몇 개인지 알리고 먼저 물음, 취소하면 안 옮김 / **Drive 클립만** 옮기고 알림 / 하나가 실패해도 나머지는 옮기고
+  못 옮겼다고 알림
+
+테스트에는 Firebase가 없다. 서버 자리가 잠겼는지는 구독자가 아니면 Firebase 로그인에서 읽으므로(`isServerStorageLockedForCurrentUser`)
+`ClipStorageConstants.isSubscriber = true`로 두고 돌린다(끝나면 되돌린다). 첫 읽기와 다시 읽기는 클립마다 썸네일 파일을 찾아봐서
+길다 — 스피너가 사라질 때까지, 다시 읽기는 40바퀴를 넘긴다.
+
+## 찾은 것(고치지 않았다)
+
+- **위치 칩으로 거르면 개수는 전체 그대로다**(결함 후보). 태그로 거르면 '2 / 4개'라고 적는데, 위치로 거르면 목록은 줄어도 '5개'다
+  (`filtered: _tag != null`만 본다). 5차 483이 태그에서 고친 것과 같은 꼴이다. '지금 동작'으로 못 박았다.
+- **읽다 실패하면 아무 말 없이 빈 보관함이 된다.** `_load`의 `catch (_)`가 스피너만 끈다. 다시 읽으라는 말도 없다(당겨서 새로 고침은 된다).
+  테스트로는 못 묶었다(진짜 DB를 실패시킬 길이 없다).
+
+## 일부러 망가뜨려 확인(40가지 중 39가지 깨짐)
+
+거르기 여덟(폴더·위치·태그 거르개를 뺌, 폴더를 옮겨도 태그가 남음, '전체'가 태그를 안 풂, 칩이 안 풀림 둘, 폴더 밖 태그도 칩으로) /
+보기 일곱(헌것부터, 빈 폴더를 숨김, 위치 칩이 늘 뜸 둘, 폴더 개수를 아래까지 셈, 태그로 걸러도 전체 수만, 폴더 안에도 최근 줄) /
+열기 셋(다른 클립, 최근 줄이 다른 클립, 폴더 길 대신 이름만) / 길 셋(맨 위로 안 감, 제자리, 뒤로가 맨 위로) /
+지우기 셋(클립이 있어도 켜짐, 취소해도 지움, 알림이 없음) / 이름 바꾸기 넷(부모를 뗌, 이미 있어도 바꿈, 바뀐 폴더에 안 머묾, 안의 폴더 안내가 늘 뜸) /
+새 폴더 셋(부모를 뗌, 이미 있어도 만듦, Drive에 만듦) / 다시 읽기 셋(안 모음, 앞 알림을 안 지움, 사라진 폴더에 머묾) /
+Drive 다섯(취소해도 옮김, 모든 클립을 옮김, 알림이 뒤바뀜, 남은 수가 전체 수, 하나 실패하면 멈춤).
+
+살아남은 하나: **지운 뒤 위로 올리는 줄(`_openFolder = folder.parent`)을 뺌** — 바로 뒤의 다시 읽기가 '열어 둔 폴더가 사라지면 가장 가까운
+위로'를 또 한다(이중 보장).
+
+## 안 묶은 것
+
+당겨서 새로 고침(`_refresh` — 서버·Drive에서 당겨 온다), 이름 바꾸기·새 폴더가 실패했을 때의 알림, 서버 자리가 잠긴 갈래(Firebase 로그인),
+최근 줄의 썸네일.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **4360** 통과(+27; 커밋 안 한 사용자 요청 작업의 테스트 포함).

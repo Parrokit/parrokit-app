@@ -534,6 +534,19 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
 - [ ] **보관함의 그룹·폴더 이름 창이 닫힐 때 디버그에서 예외가 난다**(반복 375, 결함 후보) — `library_folder_section._showNameEntryDialog`가
   닫히는 움직임이 끝나기 전에 입력 컨트롤러를 버린다(`A TextEditingController was used after being disposed`). 릴리스에서는 검사가 빠져
   아무 일도 없을 것이다. 이 때문에 이름 창을 닫는 길은 테스트로 못 묶었다. 고치는 길은 `refactor-notes.md` 반복 375
+- [ ] **예전 보관함 화면은 앱에서 가는 길이 끊겨 있다**(반복 377, 지울 후보 — 승인 필요) — `ClipDiscoverScreen`으로 보내는 곳이
+  2026-11-17 커밋 `2d63121d` 뒤로 lib에 없다. 그 길(`clip_discover_screen` → `collections_section` → `library_screen` →
+  `library_folder_section`·`library_tag_section`)로만 살아 있는 파일이 **22개 3,676줄**이다(목록은 `refactor-notes.md` 반복 377).
+  이 파일을 보는 테스트(반복 375의 16개 포함)도 함께 정해야 해서 '테스트 수가 줄면 안 된다'와 부딪힌다. 위 반복 375의 이름 창
+  결함 후보도 이 화면 것이라 사람이 만날 일이 없다
+- [ ] **조각을 고르기 전에 '앱에서 가는 길이 있는가'를 먼저 잰다**(반복 377의 교훈) — 커버리지가 낮다는 것만 보고 골랐더니 반복 375가
+  갈 수 없는 화면을 묶었다. 화면이면 라우터에서 그 길로 보내는 곳(`pushNamed`·`goNamed`·`replaceNamed`·주소 글자)이 있는지,
+  위젯이면 닿는 화면이 쓰는지를 먼저 본다
+- [ ] **보관함 클립 탭: 위치 칩으로 거르면 개수는 전체 그대로다**(반복 377, 결함 후보) — 태그는 'n / 전체'로 적는데 위치는
+  `filtered: _tag != null`에 안 들어간다(5차 483과 같은 꼴). `clip_library_home_test`가 '지금 동작'으로 못 박았다. 또 읽다 실패하면
+  아무 말 없이 빈 보관함이 된다(`_load`의 `catch (_)`)
+- [ ] **`today_practice_summary.dart`는 lib 어디서도 쓰지 않는다**(반복 377, 지울 후보 — 승인 필요) — 테스트 둘
+  (`home_tokens_test`·`practice_count_unit_test`)만 본다
 - [ ] **광고 보고 패롯 받기(`ad_reward_button`, 62/103)는 틈이 없어 못 묶는다**(반복 374) — `AdService`가 싱글턴이고 서버 지급 갈래는
   `kReleaseMode` 상수다. lib에 틈(광고·지급 방식을 넘겨받기)을 내면 묶을 수 있지만 기기에서만 확인되는 자리라 사용자 몫
 - [ ] **지키는 테스트는 lib 파일을 이름으로 적지 말고 범위로 본다**(반복 370) — `test/qa/guard_scope_test.dart`가 '목록만 보는 가드'를
@@ -727,6 +740,8 @@ SSO 셋)과 쓰는 곳 없는 것(`RewardLedger` 44줄, `activity_model` 24줄, 
 `vote_write_screen`(77/233)은 반복 358에서 묶었다. `blocked_users_screen`(47/86)의 차단·풀기는 반복 365에서 묶었다.
 반복 375에서 다시 잰 값: **66.6%(26,688 / 40,079줄)**. `library_folder_section`(417/418)은 반복 375에서 보기·지우기를 진짜 DB로 묶었다
 (클립 목록·클립 메뉴는 반복 376에서 묶음. 밀어서 백업·저장 공간 카드·관리 시트는 남음).
+**그런데 `library_folder_section`은 앱에서 갈 수 없는 화면이었다(반복 377에서 잼).** 사람이 보는 `clip_library_home`(369/370)은 반복 377에서
+묶었다(당겨서 새로 고침·실패 알림은 남음).
 반복 366에서 다시 잰 값: **64.5%(25,868 / 40,079줄)**. 커뮤니티 쪽 큰 화면은 다 묶였다(글쓰기 셋 356–358, 글 보기 셋 360–362,
 투표 목록 366). 남은 큰 것은 플랫폼에 묶인 화면이다: `video_screen`(542)·`picked_state`(455)·`library_folder_section`(417)·
 `clip_library_home`(369)·`clip_player_screen`(322)·`tts_screen`(281). 작은 것: `question_screen`(141 → 반복 368에서 묶음)·
