@@ -676,7 +676,7 @@ SSO 셋)과 쓰는 곳 없는 것(`RewardLedger` 44줄, `activity_model` 24줄, 
 백업·주고받기 들머리는 남음)·`practice_reminder_tile`(239/241 → 반복 348에서 켜고 끄기, 350에서 설정 시트의 간격·차례를 묶음. 시각·문장 고르기 창은 남음)·
 `profile_edit_screen`(165/172 → 반복 347에서 닉네임 길 묶음, 사진 올리기는 남음)·
 `community_notification_screen`(105/106 → 반복 346에서 묶음). 설정 쪽: `delete_account_section`(22/23 → 반복 351에서 묶음)·
-`wallet_section`(71/72, 안의 광고 단추가 그려지자마자 `AdService`를 부른다)·`backup_progress_dialog`(62/179)·`exchange_screen`(37/186 → 반복 352에서 누른 뒤를 묶음)·`account_section`(79/80, 그림 그릴 때
+`wallet_section`(71/72, 안의 광고 단추가 그려지자마자 `AdService`를 부른다)·`backup_progress_dialog`(62/179 → 반복 353에서 도는 동안을 묶음)·`exchange_screen`(37/186 → 반복 352에서 누른 뒤를 묶음)·`account_section`(79/80, 그림 그릴 때
 `FirebaseAuth.instance`를 읽어 lib를 안 고치고는 못 세운다). **가짜 Provider는 확장 메서드에 안 통한다** — `CommunityProvider`의 댓글·글 쓰기는 확장이라
 진짜 Provider에 가짜 저장소를 끼운다.
 돈 쪽: `practice_reward_grant`(11/14)·`parrot_level_grant`(7/7)는 반복 333에서 묶었다.
