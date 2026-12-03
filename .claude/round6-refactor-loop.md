@@ -534,6 +534,9 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
 - [ ] **변이 돌릴 때 zsh 함정**(반복 359) — 변수 이름을 `path`로 짓지 않는다(`PATH`가 덮여 `cp`가 사라진다). 파일 목록은
   배열(`tests=(a b)`, `"${tests[@]}"`)로 넘긴다 — 따옴표 없는 `$VAR`는 zsh에서 안 쪼개져 한 인자로 간다. `+0 -1`이 0초에
   나오면 잡힌 것이 아니라 못 읽은 것이다
+- [ ] **댓글 좋아요를 로그인 없이 누르면 화면마다 다르다**(반복 360, 결함 후보, 작음) — 질문 화면은 '로그인하고 다시 해 주세요.'를
+  띄우고, 게시판(`board_comments_section`)·투표(`vote_view_screen`)는 말없이 아무 일도 없다. 글 공감·스크랩은 셋 다 알린다.
+  `board_view_screen_test`가 게시판의 지금 동작을 못 박았다. 맞추면 동작이 바뀌어 사용자 몫
 - [ ] **자동 자막이 도는 사이 시트를 내려 닫으면, 다 됐을 때 편집 화면이 닫힌다**(반복 355, 결함 후보) — `stt_confirm_dialog`의
   '시작'이 끝난 뒤 부른 화면의 `context`로 `Navigator.pop`을 해, 맨 위가 시트가 아니면 그 아래 화면을 닫는다. 시트는 도는 동안에도
   닫힌다. 테스트(`stt_confirm_dialog_test`)가 지금 동작을 못 박았다. 앱에서 어느 화면이 닫히는지는 기기에서 안 봤다. 고치는 길은
@@ -692,7 +695,7 @@ SSO 셋)과 쓰는 곳 없는 것(`RewardLedger` 44줄, `activity_model` 24줄, 
 진짜 Provider에 가짜 저장소를 끼운다.
 반복 354에서 다시 잰 값: **60.2%(24,160 / 40,102줄)**. 눌러서 무슨 일이 나는데 거의 안 도는 화면(커밋 안 한 사용자 작업 파일 뺌):
 `find_pw_screen`(83/84 → 반복 354에서 묶음)·`question_write_screen`(168/176 → 반복 356에서 묶음)·`board_write_screen`(222/360 → 반복 357에서 올리기·주제·태그를 묶음. 사진 고르기·미리보기는 남음)·`stt_confirm_dialog`(110/110 → 반복 355에서 묶음)·
-`library_tag_section`(118/118)·`question_view_screen`(427/427)·`vote_view_screen`(278/278)·`board_view_screen`(116/116)·
+`library_tag_section`(118/118)·`question_view_screen`(427/427)·`vote_view_screen`(278/278)·`board_view_screen`(116/116 → 반복 360에서 묶음)·
 `tts_voice_selection_sheet`(150/233). 위젯 아닌 것: `practice_reward`(44/133)·`video_provider`(18/166)·`app_router`(79/138).
 **`context.pop()`(go_router)을 쓰는 화면은 진짜 `GoRouter`를 세워 `MaterialApp.router`로 띄운다**(반복 354).
 `vote_write_screen`(77/233)은 반복 358에서 묶었다.
