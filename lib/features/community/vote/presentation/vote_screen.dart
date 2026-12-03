@@ -14,7 +14,6 @@ import 'package:parrokit/data/models/post.dart';
 import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
 import 'package:parrokit/core/shared/theme/app_radius.dart';
 import 'package:parrokit/features/community/vote/presentation/vote_confirm_text.dart';
-import 'package:parrokit/core/shared/widgets/app_empty_state.dart';
 import 'package:parrokit/features/community/shared/presentation/widgets/post_list_paging.dart';
 
 // ─── VoteScreen ────────────────────────────────────────────────────────────────
@@ -84,7 +83,6 @@ class _VoteScreenState extends State<VoteScreen> {
     }
 
     if (posts.isEmpty) {
-      final canLoadMore = provider.hasMorePosts && !provider.isLoading;
       // 필터마다 비어 있는 이유가 다르다. 전에는 '참여함'·'마감'(예전 '완료'·'만료')에서도
       // "진행 중인 투표가 없습니다"가 나왔다.
       final (emptyTitle, emptyDescription) = switch (widget.selectedFilter) {
@@ -106,14 +104,11 @@ class _VoteScreenState extends State<VoteScreen> {
           ),
         _ => ('진행 중인 투표가 없어요.', '새 투표를 만들면 여기에 올라와요.'),
       };
-      return AppEmptyState(
+      return PostListEmptyState(
         icon: Icons.how_to_vote_outlined,
         title: emptyTitle,
         description: emptyDescription,
-        actionLabel: canLoadMore ? loadOlderPostsLabel : null,
-        onAction: canLoadMore
-            ? () => loadMorePostsFrom(context, after: _syncAfterLoadMore)
-            : null,
+        onLoadedMore: _syncAfterLoadMore,
       );
     }
 

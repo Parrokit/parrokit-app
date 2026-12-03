@@ -56,9 +56,16 @@ void main() {
       'lib/features/community/board/presentation/board_screen.dart',
       'lib/features/community/question/presentation/question_screen.dart',
     ];
+    // 빈 화면의 단추는 PostListEmptyState가, 목록 끝의 단추는 PostListFooter가
+    // 단다. 둘 다 post_list_paging.dart에 있고 같은 이름을 쓴다(정리 잡 반복 370).
+    final paging = _code(
+        'lib/features/community/shared/presentation/widgets/post_list_paging.dart');
+    expect('loadOlderPostsLabel'.allMatches(paging).length, 3,
+        reason: '정의 하나, 빈 화면 하나, 목록 끝 하나');
+    expect("'이전 글 더 보기'".allMatches(paging).length, 1);
     for (final path in paths) {
       final code = _code(path);
-      expect(code, contains('loadOlderPostsLabel'), reason: path);
+      expect(code, contains('PostListEmptyState('), reason: path);
       expect(code, isNot(contains("'이전 글 더 보기'")), reason: path);
     }
   });

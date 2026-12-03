@@ -12704,3 +12704,44 @@ mixin 12: 빈 글도 보냄 / 빈칸 안 걷음 / 로그인 확인 전에 칸을
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **4253** 통과(+15; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 370 — 세 목록의 '빈 화면 + 더 보기'를 한 곳으로(`PostListEmptyState`)
+
+거리 1번. 게시판·질문·투표 목록이 다 묶이고(366–369) 나니 셋이 같은 판단을 저마다 적고 있는 것이 보였다.
+
+    final canLoadMore = provider.hasMorePosts && !provider.isLoading;
+    return AppEmptyState(…, actionLabel: canLoadMore ? loadOlderPostsLabel : null,
+        onAction: canLoadMore ? () => loadMorePostsFrom(context) : null);
+
+거르기(갈래·조건·필터)는 읽어 온 페이지 안에서만 한다. 그래서 '맞는 글이 없다'고 할 때 더 오래된 쪽을 볼 길을 같이 줘야 한다 —
+네 번째 목록이 이것을 빠뜨리면 그 목록만 '없다'로 끝난다.
+
+## 고친 것(동작은 그대로)
+
+- `post_list_paging.dart`에 `PostListEmptyState(icon, title, description, onLoadedMore)` — 더 있고 읽는 중이 아니면 단추를 단다
+- `board_screen`·`question_screen`·`vote_screen`이 그것을 쓴다. **무어라 말할지는 화면에 그대로 뒀다**(화면마다 다르다).
+  투표만 읽은 뒤 할 일(`_syncAfterLoadMore`)을 넘긴다 — 전과 같다
+
+## 묶는 테스트
+
+- `board_screen_test` +3: 읽는 동안에는 단추를 숨기고 다 읽으면 맞는 글이 나옴 / 읽어도 없고 더도 없으면 단추가 사라짐 /
+  **더 보기 단추와 그 판단을 적는 곳은 한 파일**(lib 전체를 훑는다)
+- `vote_screen_test` +1: 더 오래된 투표가 남았으면 더 볼 수 있고, 읽은 뒤 내 투표도 맞춤(내가 한 투표가 결과로 보인다)
+- `auth_result_text_test`(고침): '세 화면에 `loadOlderPostsLabel`이 있다' → '세 화면이 `PostListEmptyState`를 쓰고 그 이름은 한 파일에 있다'
+- 세 목록의 화면 테스트 62개는 그대로 통과했다
+
+## 걸린 것 — 목록만 보는 가드가 백 개를 넘었다
+
+전체 테스트에서 `guard_scope_test`가 깨졌다. 내가 더한 지키는 테스트가 lib 파일 셋을 **이름으로** 적어, 목록만 보는 가드가 101개가 됐다
+(한도 100, 반복 136의 약속 — 목록만 보다 다섯 번 놓쳤다). 한도를 올리지 않고 **범위로 보게 고쳤다**:
+- 새 가드는 `Directory('lib')`를 훑어 '더 보기 단추와 그 판단을 적는 파일'이 하나뿐인지 본다(세 화면을 이름으로 적지 않는다)
+- 반복 364의 `comment_threads_test`도 `lib/features/community`만 훑던 것을 `lib` 전체로 넓혔다(목록만 보는 것으로 세어지고 있었다)
+
+## 일부러 망가뜨려 확인(13가지 다 깨짐)
+
+공용 6: 더 있는데 단추가 없음 / 더 없는데 뜸 / 읽는 중에도 뜸 / 단추가 안 읽음 / 읽은 뒤 할 일을 안 넘김 / 제목을 안 보임.
+투표 1: 읽은 뒤 할 일을 안 넘김. 화면 3 × 2: 옛 파일로 되돌리면 잡는다(고치기 전 가드와 범위 가드 둘 다로 확인).
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **4257** 통과(+4; 커밋 안 한 사용자 요청 작업의 테스트 포함). 기기에서는 안 봤다.

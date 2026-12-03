@@ -94,7 +94,7 @@ void main() {
     });
 
     test('답글을 골라 제 댓글에 붙이는 곳은 한 곳이다', () {
-      final owners = Directory('lib/features/community')
+      final owners = Directory('lib')
           .listSync(recursive: true)
           .whereType<File>()
           .where((f) => f.path.endsWith('.dart'))

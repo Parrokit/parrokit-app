@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'package:parrokit/core/shared/theme/app_spacing.dart';
+import 'package:parrokit/core/shared/widgets/app_empty_state.dart';
 import 'package:parrokit/features/community/shell/presentation/providers/community_provider.dart';
 
 /// 게시판·질문·투표 목록의 다음 페이지 읽기.
@@ -80,6 +81,47 @@ class PostListFooter extends StatelessWidget {
                 child: const Text(loadOlderPostsLabel),
               ),
       ),
+    );
+  }
+}
+
+/// 걸러 본 목록이 비었을 때의 빈 화면(정리 잡 반복 370).
+///
+/// 게시판 갈래·질문 조건·투표 필터는 **읽어 온 페이지 안에서** 거른다. 그래서
+/// 이 페이지에 맞는 글이 없어도 더 오래된 쪽에는 있을 수 있다. 남아 있으면
+/// 이어 읽는 단추를 단다. 읽는 중에는 단추를 숨긴다.
+///
+/// 전에는 이 판단('더 있고 지금 읽는 중이 아니면')과 단추를 게시판·질문·투표
+/// 목록이 저마다 적고 있었다. 무어라 말할지([title]·[description])는 화면마다
+/// 달라 그대로 받는다.
+class PostListEmptyState extends StatelessWidget {
+  const PostListEmptyState({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.description,
+    this.onLoadedMore,
+  });
+
+  final IconData icon;
+  final String title;
+  final String description;
+
+  /// 새 글이 붙은 뒤 화면이 따로 할 일([loadMorePostsFrom]의 `after`).
+  final Future<void> Function()? onLoadedMore;
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = context.watch<CommunityProvider>();
+    final canLoadMore = provider.hasMorePosts && !provider.isLoading;
+    return AppEmptyState(
+      icon: icon,
+      title: title,
+      description: description,
+      actionLabel: canLoadMore ? loadOlderPostsLabel : null,
+      onAction: canLoadMore
+          ? () => loadMorePostsFrom(context, after: onLoadedMore)
+          : null,
     );
   }
 }

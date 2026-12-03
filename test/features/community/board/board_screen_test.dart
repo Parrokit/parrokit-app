@@ -8,6 +8,7 @@
 //
 // 실행: flutter test test/features/community/board/board_screen_test.dart
 import 'dart:async';
+import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
@@ -284,6 +285,68 @@ void main() {
       await ready(tester);
       expect(repo.reads, 2);
       expect(loaded().last, 'b3');
+    });
+
+    // 게시판 갈래·질문 조건·투표 필터가 같이 쓰는 빈 화면이다(반복 370).
+    group('빈 화면의 더 보기(PostListEmptyState)', () {
+      testWidgets('읽는 동안에는 단추를 숨기고, 다 읽으면 맞는 글이 나온다', (tester) async {
+        repo
+          ..pages = [
+            [_post('f1')],
+            [_post('a1', category: '분석')],
+          ]
+          ..laterGate = Completer<void>();
+        await open(tester, on: '분석');
+        expect(find.byType(PostListEmptyState), findsOneWidget);
+
+        await tester.tap(find.text(loadOlderPostsLabel));
+        await tester.pump();
+        // 아직 읽는 중이다 - 빈 화면은 그대로고 단추만 없다.
+        expect(find.text('고른 갈래에 맞는 글이 없어요.'), findsOneWidget);
+        expect(find.text(loadOlderPostsLabel), findsNothing);
+        expect(repo.reads, 2);
+
+        repo.laterGate!.complete();
+        await ready(tester);
+        expect(find.text('글 a1'), findsOneWidget);
+        expect(find.byType(PostListEmptyState), findsNothing);
+      });
+
+      testWidgets('읽어도 맞는 글이 없고 더도 없으면 단추가 사라진다', (tester) async {
+        repo.pages = [
+          [_post('f1')],
+          [_post('f2')],
+        ];
+        await open(tester, on: '분석');
+        await tester.tap(find.text(loadOlderPostsLabel));
+        await ready(tester);
+
+        expect(find.text('고른 갈래에 맞는 글이 없어요.'), findsOneWidget);
+        expect(find.text(loadOlderPostsLabel), findsNothing);
+        expect(repo.reads, 2);
+      });
+
+      // 목록을 이름으로 적지 않고 lib 전체를 훑는다 - 네 번째 목록이 생겨
+      // 손으로 적으면 여기서 걸린다(`guard_scope_test`의 까닭과 같다).
+      test('더 보기 단추와 그 판단을 적는 곳은 한 파일이다', () {
+        final owners = Directory('lib')
+            .listSync(recursive: true)
+            .whereType<File>()
+            .where((file) => file.path.endsWith('.dart'))
+            .where((file) {
+              final code = file
+                  .readAsLinesSync()
+                  .where((line) => !line.trimLeft().startsWith('//'))
+                  .join('\n');
+              return code.contains('loadOlderPostsLabel') ||
+                  code.contains('canLoadMore');
+            })
+            .map((file) => file.path)
+            .toList();
+        expect(owners, [
+          'lib/features/community/shared/presentation/widgets/post_list_paging.dart',
+        ]);
+      });
     });
 
     test('더 보기 단추의 글', () {

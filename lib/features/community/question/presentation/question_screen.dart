@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:parrokit/core/shared/widgets/currency_icon.dart';
-import 'package:parrokit/core/shared/widgets/app_empty_state.dart';
 import 'package:go_router/go_router.dart';
 import 'package:parrokit/core/app/router/app_routes.dart';
 import 'package:provider/provider.dart';
@@ -78,9 +77,9 @@ class _QuestionScreenState extends State<QuestionScreen> {
 
     if (questionPosts.isEmpty) {
       // "답변 대기"·"채택 완료"는 읽어 온 페이지에서 거른 것이라, 이 페이지에
-      // 맞는 질문이 없어도 더 오래된 질문에는 있을 수 있다.
-      final canLoadMore = provider.hasMorePosts && !provider.isLoading;
-      return AppEmptyState(
+      // 맞는 질문이 없어도 더 오래된 질문에는 있을 수 있다. 남아 있으면 이어
+      // 읽는 단추는 PostListEmptyState가 단다.
+      return PostListEmptyState(
         icon: Icons.live_help_outlined,
         // 거르개가 '전체'인데 "다른 조건을 골라 보라"고 하면 할 수 있는 일이
         // 아니다. 조건을 골라 둔 사람에게만 그 말을 한다(5차).
@@ -90,8 +89,6 @@ class _QuestionScreenState extends State<QuestionScreen> {
         description: widget.selectedStatus == '전체'
             ? '첫 질문을 올려 보세요.'
             : '다른 조건을 골라 보거나 직접 질문해 보세요.',
-        actionLabel: canLoadMore ? loadOlderPostsLabel : null,
-        onAction: canLoadMore ? () => loadMorePostsFrom(context) : null,
       );
     }
 

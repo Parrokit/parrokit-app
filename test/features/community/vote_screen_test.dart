@@ -25,6 +25,7 @@ import 'package:parrokit/data/models/post.dart';
 import 'package:parrokit/data/models/user.dart';
 import 'package:parrokit/data/models/vote_option.dart';
 import 'package:parrokit/features/community/shared/presentation/community_error_text.dart';
+import 'package:parrokit/features/community/shared/presentation/widgets/post_list_paging.dart';
 import 'package:parrokit/features/community/shell/data/repositories/community_repository.dart';
 import 'package:parrokit/features/community/shell/presentation/providers/community_provider.dart';
 import 'package:parrokit/features/community/vote/presentation/vote_confirm_text.dart';
@@ -55,6 +56,10 @@ class _Repo extends CommunityRepository {
   /// 첫 페이지에는 없지만 서버에 있는 투표(오래된 것).
   Map<String, Post> older = {};
 
+  /// 둘째 페이지. 비어 있지 않으면 첫 페이지 뒤에 더 있다.
+  List<Post> more = [];
+  int _reads = 0;
+
   /// 내가 한 투표(글 id → 고른 항목).
   Map<String, int> myVotes = {};
 
@@ -70,7 +75,11 @@ class _Repo extends CommunityRepository {
     DocumentSnapshot? startAfter,
   }) async {
     calls.add('posts $postType');
-    return PostPage(posts: posts, lastDocument: null, hasMore: false);
+    final first = _reads++ == 0;
+    return PostPage(
+        posts: first ? posts : more,
+        lastDocument: null,
+        hasMore: first && more.isNotEmpty);
   }
 
   @override
@@ -315,6 +324,24 @@ void main() {
       await open(tester, on: _random);
       expect(find.text('참여할 투표를 다 했어요.'), findsOneWidget);
       expect(find.text('진행 중인 투표가 없어요.'), findsNothing);
+    });
+
+    // 필터는 읽어 온 페이지 안에서만 거른다. 더 오래된 쪽에 있을 수 있다.
+    // 새로 붙은 투표의 내 선택도 다시 맞춘다(안 하면 한 투표가 안 한 것처럼 보인다).
+    testWidgets('더 오래된 투표가 남았으면 더 볼 수 있고, 읽은 뒤 내 투표도 맞춘다', (tester) async {
+      repo
+        ..posts = [_vote('open1')]
+        ..more = [_vote('old-done', closed: true), _vote('old-open')]
+        ..myVotes = {'old-done': 0};
+      await open(tester, on: _closed);
+      expect(find.text('마감된 투표가 없어요.'), findsOneWidget);
+
+      await tester.tap(find.text(loadOlderPostsLabel));
+      await ready(tester);
+
+      expect(shown(tester), ['old-done']);
+      // 읽은 뒤에 내 투표를 다시 읽었다 - 내가 한 old-done이 결과로 보인다.
+      expect(inCard('old-done', find.text('67%')), findsOneWidget);
     });
 
     testWidgets('진행 중인 투표가 정말 없을 때', (tester) async {
