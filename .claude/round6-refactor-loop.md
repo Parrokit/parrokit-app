@@ -534,14 +534,17 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
 - [ ] **보관함의 그룹·폴더 이름 창이 닫힐 때 디버그에서 예외가 난다**(반복 375, 결함 후보) — `library_folder_section._showNameEntryDialog`가
   닫히는 움직임이 끝나기 전에 입력 컨트롤러를 버린다(`A TextEditingController was used after being disposed`). 릴리스에서는 검사가 빠져
   아무 일도 없을 것이다. 이 때문에 이름 창을 닫는 길은 테스트로 못 묶었다. 고치는 길은 `refactor-notes.md` 반복 375
-- [ ] **예전 보관함 화면은 앱에서 가는 길이 끊겨 있다**(반복 377, 지울 후보 — 승인 필요) — `ClipDiscoverScreen`으로 보내는 곳이
-  2026-11-17 커밋 `2d63121d` 뒤로 lib에 없다. 그 길(`clip_discover_screen` → `collections_section` → `library_screen` →
-  `library_folder_section`·`library_tag_section`)로만 살아 있는 파일이 **22개 3,676줄**이다(목록은 `refactor-notes.md` 반복 377).
+- [ ] **예전 보관함 화면은 앱에서 가는 길이 끊겨 있다**(반복 377·378, 지울 후보 — 승인 필요) — `ClipDiscoverScreen`으로 보내는 곳이
+  2026-11-17 커밋 `2d63121d` 뒤로 lib에 없다. 라우터 전체로 재니(반복 378) **끊긴 길이 일곱**이다: `clipDiscover`, 거기서만 보내는
+  `collectionClip`·`recents`·`contentStudioBridge`, 보내는 곳이 없는 `contentStudioCaptioning`·`Tts`·`Video`. 그 길로만 살아 있는
+  파일이 **27개 4,311줄**, 안 쓰는 `AppRoutes` 값이 아홉이다. `test/qa/route_reachability_test.dart`가 이 목록을 못 박아
+  새로 끊기면 깨진다. 지우면 그 테스트의 목록도 함께 줄인다
   이 파일을 보는 테스트(반복 375의 16개 포함)도 함께 정해야 해서 '테스트 수가 줄면 안 된다'와 부딪힌다. 위 반복 375의 이름 창
   결함 후보도 이 화면 것이라 사람이 만날 일이 없다
 - [ ] **조각을 고르기 전에 '앱에서 가는 길이 있는가'를 먼저 잰다**(반복 377의 교훈) — 커버리지가 낮다는 것만 보고 골랐더니 반복 375가
   갈 수 없는 화면을 묶었다. 화면이면 라우터에서 그 길로 보내는 곳(`pushNamed`·`goNamed`·`replaceNamed`·주소 글자)이 있는지,
-  위젯이면 닿는 화면이 쓰는지를 먼저 본다
+  위젯이면 닿는 화면이 쓰는지를 먼저 본다. 반복 378부터는 `route_reachability_test.dart`의 `_knownDeadOnlyFiles`에 있는
+  파일이면 고르지 않는다
 - [ ] **보관함 클립 탭: 위치 칩으로 거르면 개수는 전체 그대로다**(반복 377, 결함 후보) — 태그는 'n / 전체'로 적는데 위치는
   `filtered: _tag != null`에 안 들어간다(5차 483과 같은 꼴). `clip_library_home_test`가 '지금 동작'으로 못 박았다. 또 읽다 실패하면
   아무 말 없이 빈 보관함이 된다(`_load`의 `catch (_)`)

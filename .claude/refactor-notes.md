@@ -13057,3 +13057,62 @@ Drive 다섯(취소해도 옮김, 모든 클립을 옮김, 알림이 뒤바뀜, 
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **4360** 통과(+27; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 378 — 라우터에 달린 화면마다 '보내는 곳'이 있는지 재고, 끊긴 길을 가드로 못 박는다(테스트만)
+
+반복 377에서 예전 보관함이 끊긴 것을 손으로 찾았다. 같은 일이 더 있는지 **라우터 전체**로 넓혀 쟀다. 조각을 고르려고
+'갈 수 있는 파일 가운데 안 도는 것'을 뽑다가 `RecentScreen`도 끊긴 화면에서만 보낸다는 것이 나와서다.
+
+## 잰 법
+
+`GoRoute` 37개마다 그 길의 이름·주소(`AppRoutes.x`)나 그것으로 만든 주소 함수(`…PathOf`)를 쓰는 곳을 lib 전체에서 찾았다.
+- 라우터가 길을 다는 줄(`path:`·`name:`)과 **견주기만 하는 줄**(`location == AppRoutes.recentsPath`)은 보내는 곳이 아니다
+- **끊긴 화면 안에서만 보내는 것도 아니다** — 끊긴 길이 그리는 화면 파일을 라우터에서 끊고 `main.dart`부터 다시 따라가,
+  끊긴 것이 더 안 나올 때까지 되풀이했다
+- 이름으로 보내는 곳(`pushNamed` 등)은 모두 `AppRoutes` 값을 쓴다(글자로 적은 이름·주소 없음, 푸시 알림은 서버가 커뮤니티 주소만 만든다)
+
+## 나온 것(지우지 않았다 — 승인 필요)
+
+**보내는 곳이 없는 길 일곱:**
+
+| 길 | 화면 | 까닭 |
+|---|---|---|
+| `clipDiscover` | `ClipDiscoverScreen` | 보내던 한 줄이 2026-11-17 `2d63121d`에서 지워졌다(반복 377) |
+| `collectionClip` | `LibraryScreen` | 위 화면의 모음집 카드에서만 보낸다 |
+| `recents` | `RecentScreen` | 위 화면의 '더 보기'에서만 보낸다(`app_shell`은 주소를 견주기만 한다) |
+| `contentStudioBridge` | `ContentStudioBridgeScreen` | 위 화면의 단추에서만 보낸다. 지금은 보관함이 `…/hub?tab=`으로 바로 연다 |
+| `contentStudioCaptioning`·`Tts`·`Video` | `ContentStudioHubScreen`(탭 고정) | 보내는 곳이 없다. 탭은 `?tab=`으로 연다 |
+
+**그 길로만 살아 있는 파일 27개, 4,311줄**(반복 377의 22개에 다섯이 늘었다: `content_studio_bridge_screen`,
+`recent_screen`과 그 위젯 셋 `empty_recent_view`·`recent_clip_card`·`recent_list_skeleton`). 목록은 가드 테스트의 `_knownDeadOnlyFiles`.
+
+**어디서도 안 쓰는 `AppRoutes` 값 아홉**(길도 안 달렸다): `recom`, `recomResult`, `intro`, `payment`, `paymentSuccess`,
+`paymentFail`, `paymentPath`, `paymentSuccessPath`, `paymentFailPath`.
+
+커버리지 표에서 '플랫폼에 묶여 못 묶는 큰 화면'으로 적어 온 것 가운데 `recent_screen`(42)·`recent_clip_card`(54)·
+`content_studio_bridge_screen`(68)은 묶을 까닭이 없는 화면이었다.
+
+## 더한 것(lib는 안 고쳤다)
+
+새 `test/qa/route_reachability_test.dart`(8개, `Directory('lib')`로 훑는다):
+- 지금 lib: **길이 끊긴 화면은 위 일곱뿐** / 그 길로만 사는 파일은 위 27개뿐 / 안 쓰는 `AppRoutes` 값은 위 아홉뿐.
+  새로 끊기면 깨지고(보내는 곳을 실수로 지웠거나 화면을 치울 때), 적힌 것이 살아나거나 지워져도 깨진다(목록에서 뺀다)
+- 재는 법(lib를 메모리에서만 바꿔 다시 잰다): 보내는 곳을 지우면 그 길과 화면 파일이 끊긴 것으로 나옴 / 끊긴 화면 안에서만
+  보내는 것은 안 침 / 견주기만 하는 것은 안 침 / 갈 수 있는 화면에 보내는 곳이 생기면 살아남 / 주소 함수로 보내는 것도 침
+
+2026-11-17에 이 가드가 있었다면 그 커밋에서 '`clipDiscover`와 세 길이 끊겼다'고 깨졌을 것이고, 반복 375가 갈 수 없는 화면을
+묶는 일도 없었다.
+
+한계: 글자만 본다. 변수에 담아 넘기는 주소(`routePath:` 칸, 학습 허브의 `path`)는 그 값을 적은 줄을 보내는 곳으로 친다
+— 적어 두고 안 쓰는 것은 못 가린다. 주소를 직접 여는 것(딥링크)은 보지 않는다.
+
+## 일부러 망가뜨려 확인(10가지 다 깨짐)
+
+lib 다섯: 프로필 편집으로 보내는 줄을 뺌 / 갈 수 있는 화면에 '최근 본 클립'으로 보내는 줄을 더함 / 보내는 곳 없는 새 길을 닮 /
+안 쓰는 값을 더함 / 끊긴 화면이 끌어오던 파일의 import를 뺌.
+재는 법 다섯: 견주기도 보내는 것으로 침 / 한 번만 잼(되풀이 안 함) / 주소 함수를 안 따라감 / 라우터가 길을 다는 줄도 침 /
+끊긴 길의 화면 파일도 라우터가 끌어온다고 침.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **4368** 통과(+8; 커밋 안 한 사용자 요청 작업의 테스트 포함).
