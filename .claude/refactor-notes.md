@@ -13970,3 +13970,40 @@ lib에 안 쓰는 클래스 하나 더하기·`AutoNextButton`을 누가 쓰기 
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **4580** 통과(+7; 커밋 안 한 작업의 테스트 포함). lib는 안 고쳤다.
+
+# 반복 405 — 예전 보관함을 지우며 남은 고아를 다른 Provider까지 잰다(지우지 않는다)
+
+반복 404의 타입 셈을 함수·멤버로 넓혀 보니 141개가 나왔다. 테마 토큰·오버라이드(`shouldRebuild`, `maxExtent`)·DB 칸(`lastSeq`)이
+섞여 **한 목록으로 못 박기엔 시끄럽다** - 가드로 만들지 않았다. 대신 그중 '지운 파일만 쓰던 것'을 갈랐다: 지금 안 쓰는 이름마다
+`git grep a8217a9a~1`로 그 전의 쓰는 곳을 보고, 그 쓰는 곳이 **모두 a8217a9a가 지운 27개 파일**이면 고아로 본다.
+
+## 찾은 것
+
+ClipProvider 멤버는 반복 396의 `_knownUnusedClipProviderMembers`가 이미 잡고 있었다. **놓친 것은 다른 Provider와 값이다**:
+
+| 자리 | 이름 | 쓰던 곳(지움) |
+| --- | --- | --- |
+| `clip_activity_provider.dart` | `refreshRandomSegments`·`refreshRandomHeroClip` (+ 그것만 쓰는 필드 `randomSegments`·`loadingRandom`·`heroClip`·`loadingHero`) | `clip_discover_screen` |
+| 〃 | `markHeaderIntroShown`·`invalidateThumb` | 그 전부터 이 파일 안에서만 |
+| `tag_filter_provider.dart` | `activeTagNames`·`setTags`·`clearTags` | `library_screen` |
+| 〃 | `toggleTag`·`showAll`·`applyNow`·`imageProviderFor` | 그 전부터 이 파일 안에서만 |
+| `recent_clips_label.dart` | `recentClipsSubtitle`·`recentClipPlayLabel` | `continue_watching_section`·`recent_clip_card` |
+| `app_colors.dart` | `thumbGradientStart`·`thumbGradientEnd` | `clip_thumbnail_card` |
+
+**지우지 않았다**(승인 필요). '거리'에 한 줄로 올렸다. 필드는 셈(메서드·게터만 본다) 밖이라 표에만 적는다.
+
+## 테스트
+
+`route_reachability_test`의 `_unusedMembers`가 ClipProvider 파일만 봤다. 어느 파일을 볼지(`owns`)를 받게 하고(기본은 그대로
+ClipProvider), 새 묶음 '아무도 안 쓰는 다른 Provider 멤버'에 셋을 더했다: ClipActivityProvider 넷 / TagFilterProvider 일곱 /
+지운 화면만 쓰던 값 넷이 제 파일 밖에서 안 쓰이고 제 파일에는 그대로 있다.
+
+## 일부러 망가뜨려 확인(4가지 다 깨짐)
+
+쇼츠가 `refreshRandomHeroClip`을 부르기 시작함·클립 목록이 `setTags`를 부름·`recentClipPlayLabel`을 말없이 지움·
+제 파일 안의 `.이름`도 쓰는 것으로 셈. 마지막 것은 처음에 dart format이 줄을 합친 탓에 바꾸기가 안 먹어 '통과'로 나왔다 -
+실제로 바뀐 것을 `grep -c`로 확인하고 다시 돌렸다.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **4583** 통과(+3; 커밋 안 한 작업의 테스트 포함). lib는 안 고쳤다.
