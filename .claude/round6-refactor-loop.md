@@ -548,10 +548,10 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
 - [ ] **보관함 클립 탭: 위치 칩으로 거르면 개수는 전체 그대로다**(반복 377, 결함 후보) — 태그는 'n / 전체'로 적는데 위치는
   `filtered: _tag != null`에 안 들어간다(5차 483과 같은 꼴). `clip_library_home_test`가 '지금 동작'으로 못 박았다. 또 읽다 실패하면
   아무 말 없이 빈 보관함이 된다(`_load`의 `catch (_)`)
-- [ ] **제작 화면의 고르기 창이 아직 넷 더 손으로 그려져 있다**(반복 381) — Gemini 모델·ElevenLabs 모델·Gemini 목소리 창은
-  `StudioChoiceSheet<T>`로 모았다(`tts_choice_sheets_test`가 묶는다). 남은 것: `video_model_selection_sheet`(목록이 `shrinkWrap`,
-  창이 내용만큼만 큼 — 공용 창에 그 갈래를 내면 옮길 수 있다), `tts_language_selection_sheet`, `tts_voice_selection_sheet`·
-  `tts_elevenlabs_voice_selection_sheet`(서버에서 읽고 미리 듣기가 있어 꼴이 다르다 — 먼저 `diff`로 잰다)
+- [ ] **제작 화면의 고르기 창이 아직 셋 더 손으로 그려져 있다**(반복 381·382) — Gemini 모델·ElevenLabs 모델·Gemini 목소리(반복 381)와
+  영상 모델(반복 382, `fitContent`)은 `StudioChoiceSheet<T>`로 모았다(`tts_choice_sheets_test`·`video_model_sheet_test`가 묶는다).
+  남은 것: `tts_language_selection_sheet`, `tts_voice_selection_sheet`·`tts_elevenlabs_voice_selection_sheet`(서버에서 읽고 미리 듣기가
+  있어 꼴이 다르다 — 옮기기 전에 `diff`로 잰다. 다르면 안 옮긴다)
 - [ ] **자동 자막이 구간 수를 줄이면 자막 카드가 사라진다**(반복 379, 결함 후보) — `segments_section`의 `_currentPage`가 줄어든
   구간 수를 넘으면 `if (_currentPage < total)`에 걸려 카드가 안 뜨고 칩을 눌러야 돌아온다. `segments_section_test`가 '지금 동작'으로
   못 박았다. 또 '하나 남은 구간'을 막는 말이 화면과 Provider에 다르게 둘 있다(Provider 것은 뜰 일이 없다)

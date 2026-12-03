@@ -254,7 +254,8 @@ void main() {
         handWritten.add(entity.path.split('/').last);
       }
     }
-    expect(users, greaterThanOrEqualTo(4), reason: '공용 창과 그것을 쓰는 셋');
+    // 음성 쪽 셋과 영상 모델 창(반복 382, `video_model_sheet_test`).
+    expect(users, greaterThanOrEqualTo(5), reason: '공용 창과 그것을 쓰는 넷');
     expect(handWritten..sort(), [
       // 공용 창.
       'studio_choice_sheet.dart',
@@ -262,7 +263,6 @@ void main() {
       'tts_elevenlabs_voice_selection_sheet.dart',
       'tts_language_selection_sheet.dart',
       'tts_voice_selection_sheet.dart',
-      'video_model_selection_sheet.dart',
     ]);
   });
 }

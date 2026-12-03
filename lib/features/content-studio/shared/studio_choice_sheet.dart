@@ -8,6 +8,7 @@ import 'package:parrokit/core/shared/theme/app_tokens.dart';
 /// Gemini 모델·ElevenLabs 모델·Gemini 목소리 창이 제목·목록·색만 다른 같은
 /// 아흔 줄을 저마다 적고 있었다(정리 잡 반복 381). 모델에 따라 패롯이 다르게
 /// 드는 자리라, 한 창만 고치면 나머지에서 누른 것과 고른 것이 어긋난다.
+/// 영상 모델 창도 여기로 옮겼다(반복 382).
 class StudioChoiceSheet<T> extends StatelessWidget {
   const StudioChoiceSheet({
     super.key,
@@ -18,6 +19,7 @@ class StudioChoiceSheet<T> extends StatelessWidget {
     required this.isSelected,
     required this.accent,
     required this.onPick,
+    this.fitContent = false,
   });
 
   final String title;
@@ -35,9 +37,48 @@ class StudioChoiceSheet<T> extends StatelessWidget {
   /// 줄을 눌렀을 때. 창은 여기서 닫는다.
   final ValueChanged<T> onPick;
 
+  /// 창을 줄 수만큼만 키운다(영상 모델처럼 줄이 몇 안 될 때). 아니면 늘
+  /// 화면의 85%까지 차고 목록이 그 안에서 구른다.
+  final bool fitContent;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+
+    final list = ListView.builder(
+      shrinkWrap: fitContent,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+      itemCount: items.length,
+      itemBuilder: (context, index) {
+        final item = items[index];
+        final selected = isSelected(item, index);
+
+        return ListTile(
+          title: Text(
+            nameOf(item),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+              color: selected ? accent : null,
+            ),
+          ),
+          subtitle: Text(
+            descriptionOf(item),
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: context.tokens.textSecondary,
+            ),
+          ),
+          trailing:
+              selected ? Icon(Icons.check_circle_rounded, color: accent) : null,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+          ),
+          onTap: () {
+            onPick(item);
+            Navigator.pop(context);
+          },
+        );
+      },
+    );
 
     return Container(
       constraints: BoxConstraints(
@@ -50,6 +91,7 @@ class StudioChoiceSheet<T> extends StatelessWidget {
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: fitContent ? MainAxisSize.min : MainAxisSize.max,
         children: [
           const SizedBox(height: AppSpacing.sm),
           Center(
@@ -73,43 +115,7 @@ class StudioChoiceSheet<T> extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.md),
-          Expanded(
-            child: ListView.builder(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-              itemCount: items.length,
-              itemBuilder: (context, index) {
-                final item = items[index];
-                final selected = isSelected(item, index);
-
-                return ListTile(
-                  title: Text(
-                    nameOf(item),
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight:
-                          selected ? FontWeight.bold : FontWeight.normal,
-                      color: selected ? accent : null,
-                    ),
-                  ),
-                  subtitle: Text(
-                    descriptionOf(item),
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: context.tokens.textSecondary,
-                    ),
-                  ),
-                  trailing: selected
-                      ? Icon(Icons.check_circle_rounded, color: accent)
-                      : null,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.sm),
-                  ),
-                  onTap: () {
-                    onPick(item);
-                    Navigator.pop(context);
-                  },
-                );
-              },
-            ),
-          ),
+          if (fitContent) list else Expanded(child: list),
           const SizedBox(height: AppSpacing.xl),
         ],
       ),
