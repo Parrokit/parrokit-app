@@ -755,7 +755,7 @@ SSO 셋)과 쓰는 곳 없는 것(`RewardLedger` 44줄, `activity_model` 24줄, 
 `vote_write_screen`(77/233)은 반복 358에서 묶었다. `blocked_users_screen`(47/86)의 차단·풀기는 반복 365에서 묶었다.
 반복 375에서 다시 잰 값: **66.6%(26,688 / 40,079줄)**. `library_folder_section`(417/418)은 반복 375에서 보기·지우기를 진짜 DB로 묶었다
 (클립 목록·클립 메뉴는 반복 376에서 묶음. 밀어서 백업·저장 공간 카드·관리 시트는 남음).
-`segments_section`(127)·`segment_card`(99)는 반복 379에서, `metadata_inputs_section`(103)은 반복 380에서 묶었다. `tts_language_selection_sheet`(58)는 반복 383에서 묶었다. `tts_elevenlabs_voice_selection_sheet`(130)는 반복 384에서 묶었다. 제작 화면에 남은 것: `file_section`(101)·
+`segments_section`(127)·`segment_card`(99)는 반복 379에서, `metadata_inputs_section`(103)은 반복 380에서 묶었다. `tts_language_selection_sheet`(58)는 반복 383에서 묶었다. `tts_elevenlabs_voice_selection_sheet`(130)는 반복 384에서 묶었다. `tts_provider_selector`(55)는 반복 385에서 묶었다. 제작 화면에 남은 것: `file_section`(101)·
 `captioning_screen`(104)·`content_studio_hub_screen`(204)·챗봇 시트들. `account_section`(79)은 `FirebaseAuth.instance`를 직접 읽어 틈이 없다.
 **그런데 `library_folder_section`은 앱에서 갈 수 없는 화면이었다(반복 377에서 잼).** 사람이 보는 `clip_library_home`(369/370)은 반복 377에서
 묶었다(당겨서 새로 고침·실패 알림은 남음).

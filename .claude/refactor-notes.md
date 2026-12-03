@@ -13332,3 +13332,28 @@ Gemini 목소리 넷(둘째 줄이 기본·모델을 바꿈·목록 뒤집힘·�
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **4439** 통과(+9; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 385 — 음성 엔진 고르기를 묶는다(테스트만)
+
+`tts_provider_selector`(143줄, 55/55)는 음성을 만들 엔진(Google Cloud · ElevenLabs · Gemini)을 고르는 세 칸짜리 단추다. 엔진마다
+패롯이 다르게 드는데 화면 테스트가 없었다. 받는 것은 고른 엔진과 '바꿔라' 콜백뿐이라 가짜 없이 그대로 띄운다.
+
+파일 머리의 주석이 '공용 탭과 닮았지만 따로 둔다'고 까닭을 적어 두었다(엔진마다 고른 색이 달라 어느 엔진인지 알려 준다).
+그래서 모으지 않고 묶기만 했다.
+
+## 더한 것(lib는 안 고쳤다)
+
+새 `test/features/content_studio/tts_provider_selector_test.dart`(10개):
+- 이름 셋이 왼쪽부터 Google Cloud · ElevenLabs · Gemini / 엔진 순서(`TtsProviderType.values`)가 화면 순서와 같음(흰 칸의 자리를 번호로 센다)
+- 엔진마다: **누르면 그 엔진으로 바꾸라고 알림** / 고르면 흰 칸이 그 이름 아래로(자리·너비, 이름이 칸 안에 있음)
+- 고른 엔진만 제 색(Google은 주 색, ElevenLabs는 둘째 색, Gemini는 그라디언트), 나머지는 흐림
+- 이미 고른 엔진을 눌러도 알림(거르는 것은 받는 쪽 몫 — 지금 동작)
+
+## 일부러 망가뜨려 확인(13가지 다 깨짐)
+
+누르면 옆 엔진을 알림 셋 / 안 알림 / 흰 칸이 다른 자리 넷(ElevenLabs가 셋째·Gemini가 둘째·너비 절반·안 움직임) /
+색 넷(Google 뒤집힘·ElevenLabs 뒤집힘·ElevenLabs가 주 색·Gemini 그라디언트 뒤집힘) / 이름이 바뀜.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **4449** 통과(+10; 커밋 안 한 사용자 요청 작업의 테스트 포함).
