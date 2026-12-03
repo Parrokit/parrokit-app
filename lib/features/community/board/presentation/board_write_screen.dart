@@ -3,7 +3,6 @@ import 'package:parrokit/features/community/shared/presentation/write_blocked_re
 import 'package:parrokit/core/shared/widgets/draft_pop_scope.dart';
 import 'package:parrokit/features/community/shared/presentation/write_failed_message.dart';
 import 'package:parrokit/core/shared/utils/show_toast.dart';
-import 'package:parrokit/core/state/provider/user_provider.dart';
 import 'package:parrokit/features/community/shell/presentation/providers/community_provider.dart';
 import 'package:provider/provider.dart';
 import 'dart:io';
@@ -16,7 +15,6 @@ import 'package:parrokit/core/shared/theme/app_tokens.dart';
 import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
 import 'package:parrokit/core/shared/theme/app_radius.dart';
 import 'package:parrokit/core/shared/widgets/app_bottom_sheet.dart';
-import 'package:parrokit/features/community/shared/presentation/community_error_text.dart';
 
 class BoardWriteScreen extends StatefulWidget {
   final Post? editPost;
@@ -159,13 +157,8 @@ class _BoardWriteScreenState extends State<BoardWriteScreen> {
     // 동안이 몇 초라 창이 넓다.
     if (context.read<CommunityProvider>().isLoading) return;
 
-    final userProvider = context.read<UserProvider>();
-    final currentUser = userProvider.currentUser;
-
-    if (currentUser == null) {
-      showWriteFailedMessage(context, communityLoginRequiredText);
-      return;
-    }
+    final currentUser = writerOrExplain(context);
+    if (currentUser == null) return;
 
     // 다이얼로그 텍스트와 퍼센티지를 업데이트하기 위한 변수 및 함수
     String statusText = _selectedImages.isEmpty

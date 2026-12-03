@@ -23,7 +23,6 @@ import 'package:parrokit/features/community/shell/presentation/providers/communi
 import 'package:parrokit/core/shared/theme/app_tokens.dart';
 import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
 import 'package:parrokit/core/shared/theme/app_radius.dart';
-import 'package:parrokit/features/community/shared/presentation/community_error_text.dart';
 import 'package:parrokit/features/community/question/domain/question_post_id.dart';
 
 class QuestionWriteScreen extends StatefulWidget {
@@ -73,12 +72,8 @@ class _QuestionWriteScreenState extends State<QuestionWriteScreen> {
   Future<void> _submitQuestion() async {
     if (!_isValid || _isSubmitting) return;
 
-    final userProvider = context.read<UserProvider>();
-    final user = userProvider.currentUser;
-    if (user == null) {
-      showWriteFailedMessage(context, communityLoginRequiredText);
-      return;
-    }
+    final user = writerOrExplain(context);
+    if (user == null) return;
 
     if (user.crackers < _rewardCrackers) {
       showToast('크래커가 모자라요. (가진 크래커 ${user.crackers}개)');

@@ -19,12 +19,10 @@ import 'package:parrokit/core/shared/widgets/draft_pop_scope.dart';
 import 'package:parrokit/features/community/shell/presentation/providers/community_provider.dart';
 import 'package:parrokit/features/community/shared/presentation/write_failed_message.dart';
 import 'package:parrokit/core/shared/utils/show_toast.dart';
-import 'package:parrokit/core/state/provider/user_provider.dart';
 import 'package:parrokit/data/models/vote_option.dart';
 import 'package:parrokit/core/shared/theme/app_tokens.dart';
 import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
 import 'package:parrokit/core/shared/theme/app_radius.dart';
-import 'package:parrokit/features/community/shared/presentation/community_error_text.dart';
 import 'package:parrokit/data/models/post.dart';
 
 class VoteWriteScreen extends StatefulWidget {
@@ -176,14 +174,9 @@ class _VoteWriteScreenState extends State<VoteWriteScreen> {
   Future<void> _submitVote() async {
     if (!_isValid) return;
 
-    final userProvider = context.read<UserProvider>();
     final communityProvider = context.read<CommunityProvider>();
-    final user = userProvider.currentUser;
-
-    if (user == null) {
-      showWriteFailedMessage(context, communityLoginRequiredText);
-      return;
-    }
+    final user = writerOrExplain(context);
+    if (user == null) return;
 
     // 포커스 해제 (키보드 내림)
     FocusScope.of(context).unfocus();

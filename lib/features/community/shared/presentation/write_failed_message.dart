@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:parrokit/core/state/provider/user_provider.dart';
+import 'package:parrokit/data/models/user.dart';
+import 'package:parrokit/features/community/shared/presentation/community_error_text.dart';
+import 'package:provider/provider.dart';
 
 /// 글을 올리지 못했을 때 띄우는 창.
 ///
@@ -20,4 +24,23 @@ Future<void> showWriteFailedMessage(BuildContext context, String message) {
       ],
     ),
   );
+}
+
+/// 글을 올릴 사람. 로그인하지 않았으면 **창으로** 알리고 null.
+///
+/// 글쓰기 셋(게시판·질문·투표)이 이 다섯 줄을 손으로 적고 있었다(정리 잡
+/// 반복 359).
+///
+/// 사람을 읽고, 없으면 창을 띄우고 돌아서는 줄이다.
+///
+/// 공감·댓글의 `signedInUserOrNotify`(post_action_taps.dart)와 같은 가드지만
+/// 거기는 토스트고 여기는 창이다. 올리려고 누른 일이 안 됐다는 뜻이라, 2.5초
+/// 토스트로 지나가면 안 된다(위 [showWriteFailedMessage]의 까닭).
+AppUser? writerOrExplain(BuildContext context) {
+  final user = context.read<UserProvider>().currentUser;
+  if (user == null) {
+    showWriteFailedMessage(context, communityLoginRequiredText);
+    return null;
+  }
+  return user;
 }

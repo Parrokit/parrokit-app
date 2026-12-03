@@ -12303,3 +12303,46 @@ false로 바꾸기)을 타는 것까지 같이 돈다.
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **4084** 통과(+17; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 359 — 글쓰기 셋의 로그인 확인을 한 곳으로(`writerOrExplain`)
+
+거리 1번('같은 일을 하는 화면 셋 이상이 저마다 손으로 적은 것'). 게시판·질문·투표 글쓰기가 올리기 전에 같은 다섯 줄을 들고 있었다.
+
+    final user = context.read<UserProvider>().currentUser;
+    if (user == null) {
+      showWriteFailedMessage(context, communityLoginRequiredText);
+      return;
+    }
+
+공감·댓글 쪽은 반복 97·311에서 `signedInUserOrNotify`(토스트)로 모았는데, 글쓰기 쪽은 **창**이라 따로 남아 있었다. 네 번째 글쓰기가
+생기면 토스트로 적거나 아예 빠뜨릴 자리다(빈 uid로 올리면 서버에서 터진다).
+
+## 고친 것(동작은 그대로)
+
+- `write_failed_message.dart`에 `AppUser? writerOrExplain(BuildContext)` — 사람을 주거나, 없으면 창을 띄우고 null
+- `board_write_screen`·`question_write_screen`·`vote_write_screen` — 다섯 줄을 `final user = writerOrExplain(context); if (user == null) return;`로.
+  안 쓰게 된 import(`community_error_text`, 게시판·투표의 `user_provider`)를 걷었다
+- 순서도 그대로다: 셋 다 '막힌 까닭 → 로그인 → 올리기'. 투표는 `CommunityProvider`를 먼저 읽는 것까지 그대로 뒀다
+
+**이번에 모으지 않은 것**(동작이 달라 사용자 몫, 반복 358에 적음): 이름이 없을 때 게시판은 '알 수 없음', 질문·투표는 '익명'.
+
+## 묶는 테스트
+
+`write_failed_message_test.dart`(+3, 한 개는 고침):
+- (고침) 세 화면이 `writerOrExplain(context)`를 한 번씩 부르고 `communityLoginRequiredText`를 손으로 적지 않음. 전에는 반대로
+  '세 화면에 그 줄이 있다'를 봤다
+- 로그인 안내 창을 띄우는 줄은 도우미 한 곳
+- 도우미: 로그인했으면 그 사람을 주고 아무것도 안 띄움 / 안 했으면 null + 창(토스트 아님), 확인으로 닫힘
+화면에서의 동작은 반복 356–358의 화면 테스트 셋이 이미 본다(로그인 안 하면 창이 뜨고 아무것도 안 나감).
+
+## 일부러 망가뜨려 확인(7가지 다 깨짐)
+
+도우미: 창이 안 뜸 / 창 대신 토스트 / 로그인해도 사람을 안 줌 / 다른 말을 띄움.
+화면: 셋을 하나씩 옛 파일(손으로 적은 것)로 되돌리면 지키는 테스트가 잡는다.
+
+첫 실행은 **헛돌았다** — zsh에서 변수 이름을 `path`로 지어 `PATH`가 덮였고(`cp`·`cmp`가 안 보임), 테스트 목록을 따옴표 없는
+변수 하나로 넘겨 한 인자로 갔다(`+0 -1`로 '잡힌 것처럼' 보였다). 파일은 사본과 같음을 `cmp`로 확인하고 배열로 다시 돌렸다.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **4087** 통과(+3; 커밋 안 한 사용자 요청 작업의 테스트 포함).
