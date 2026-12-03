@@ -111,18 +111,11 @@ void main() {
         'lib/core/domain/collection_clip/data/constants/clip_storage_constants.dart';
     const mixin =
         'lib/features/content-studio/captioning/presentation/providers/mixins/edit_autocomplete_mixin.dart';
-    const libraryScreen =
-        'lib/features/collection/library/presentation/library_screen.dart';
 
-    test('폴더 이름 모으기와 보관함 화면이 공용 목록을 쓴다', () {
+    // 보관함 화면(library_screen)은 예전 보관함과 함께 지웠다(2026-12-03).
+    test('폴더 이름 모으기가 공용 목록을 쓴다', () {
       expect(_code(mixin),
           contains('for (final mode in ClipStorageConstants.allStorageModes)'));
-      final screen = _code(libraryScreen).replaceAll(RegExp(r'\s+'), ' ');
-      expect(
-          screen,
-          contains('ClipStorageConstants.allStorageModes'
-              '.contains(widget.initialStorageMode)'));
-      expect(screen, isNot(contains('_validStorageModes')));
     });
 
     // 세 자리를 잇달아 적은 파일. 아래 셋만 남는다.

@@ -42,7 +42,6 @@ void main() {
         isFalse);
     for (final path in [
       'lib/features/collection/library/presentation/widgets/clip_list_view.dart',
-      'lib/core/app/router/app_shell.dart',
     ]) {
       final code = _code(path);
       expect(code.contains('showStorageTransferSheet'), isFalse, reason: path);

@@ -23,16 +23,6 @@ void main() {
     expect(_code(source).contains('_initVideo();'), isTrue);
   });
 
-  test('최근 본 클립은 당길 수 있는 실패 화면을 돌려준다', () {
-    final source =
-        _read('lib/features/home/recent/presentation/recent_screen.dart');
-    final code = _code(source);
-    expect(source.contains("ValueKey('recent-retry')"), isTrue);
-    // 당기라고 적어 두고 스크롤되지 않는 화면을 주지 않는다.
-    expect(code.contains('아래로 당겨 다시 시도해 주세요'), isFalse);
-    expect(code.contains('AlwaysScrollableScrollPhysics'), isTrue);
-  });
-
   test('문장 탭의 둘러보기 줄도 다시 불러올 수 있다', () {
     final source = _read('lib/features/collection/shell/presentation/'
         'widgets/sentence_collection_preview.dart');

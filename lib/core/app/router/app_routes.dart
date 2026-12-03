@@ -22,19 +22,15 @@ abstract class AppRoutes {
   static const community = 'community';
   static const explore = 'explore';
   static const collection = 'collection';
-  static const collectionClip = 'collection_clip';
-  static const clipDiscover = 'clip_discover';
   static const more = 'more';
   static const profileEdit = 'profile_edit';
   static const storageCacheManagement = 'storage_cache_management';
   static const clips = 'clips';
   static const recom = 'recom';
   static const recomResult = 'recom_result';
-  static const recents = 'recents';
   static const clipsCreate = 'clips_create';
   static const clipsEdit = 'clips_edit';
   static const clipsPlay = 'clips_play';
-  static const contentStudioBridge = 'content_studio_bridge';
   static const contentStudioHub = 'content_studio_hub';
   static const contentStudioCaptioning = 'content_studio_captioning';
   static const contentStudioTts = 'content_studio_tts';
@@ -83,16 +79,15 @@ abstract class AppRoutes {
       '/community/notification-settings';
   static const explorePath = '/explore';
   static const collectionPath = '/collection';
-  static const collectionClipPath = 'clip';
-  static const clipDiscoverPath = 'clip-discover';
   static const morePath = '/more';
   static const profileEditPath = 'profile_edit';
   static const storageCacheManagementPath = '/storage-cache-management';
   static const clipsPath = '/clips';
-  static const recentsPath = '/recents';
   static const clipsCreatePath = 'create';
   static const clipsEditPath = 'edit';
   static const clipsPlayPath = 'play';
+  /// 콘텐츠 제작 화면들의 길 앞부분(`/content-studio/hub` 등). 예전 첫 화면(bridge)의
+  /// 길이었는데 그 화면은 지웠다(2026-12-03). 셸이 이 앞부분으로 탭 바를 숨긴다.
   static const contentStudioBridgePath = '/content-studio';
   static const contentStudioHubPath = '/content-studio/hub';
   static const contentStudioCaptioningPath = '/content-studio/captioning';
@@ -179,7 +174,4 @@ abstract class AppRoutes {
           {required String boardType, required String activityType}) =>
       '$communityActivityPath?$boardTypeQuery=$boardType'
       '&$activityTypeQuery=$activityType';
-
-  /// 보관함 클립 화면이 처음 열 콜렉션의 질의 키(대시보드 콜렉션 카드).
-  static const collectionIdQuery = 'collectionId';
 }

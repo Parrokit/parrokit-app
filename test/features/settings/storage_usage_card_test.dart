@@ -155,7 +155,6 @@ void main() {
 
     test('두 섹션이 공용 것을 부른다', () {
       for (final path in [
-        'lib/features/collection/library/presentation/sections/library_folder_section.dart',
         'lib/features/settings/more/presentation/sections/remote_storage_section.dart',
       ]) {
         final source = code(path);

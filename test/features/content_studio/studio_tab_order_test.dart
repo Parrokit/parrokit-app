@@ -21,8 +21,6 @@ String _code(String path) => File(path)
 
 const _hub =
     'lib/features/content-studio/hub/presentation/content_studio_hub_screen.dart';
-const _bridge =
-    'lib/features/content-studio/hub/presentation/content_studio_bridge_screen.dart';
 const _router = 'lib/core/app/router/app_router.dart';
 
 void main() {
@@ -55,22 +53,6 @@ void main() {
     for (final name in ['clipTab', 'voiceTab', 'videoTab']) {
       expect(code, contains('ContentStudioHubScreen.$name'));
     }
-  });
-
-  test('첫 화면(bridge)은 탭을 이름으로 연다', () {
-    final code = _code(_bridge);
-    expect(RegExp(r'openTab\(\s*\d').hasMatch(code), isFalse);
-    String tabAfter(String key) {
-      final at = code.indexOf("ValueKey('$key')");
-      expect(at, greaterThan(-1));
-      return RegExp(r'openTab\(\s*ContentStudioHubScreen\.(\w+)\)')
-          .firstMatch(code.substring(at))!
-          .group(1)!;
-    }
-
-    expect(tabAfter('studio-open-captioning'), 'clipTab');
-    expect(tabAfter('studio-open-tts'), 'voiceTab');
-    expect(tabAfter('studio-open-video'), 'videoTab');
   });
 
   test('챗봇도 탭을 이름으로 보낸다', () {

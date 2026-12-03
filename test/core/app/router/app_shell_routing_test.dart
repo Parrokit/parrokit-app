@@ -43,8 +43,6 @@ void main() {
     test('전체 화면으로 쓰는 화면에서는 숨긴다', () {
       expect(appShellHidesNavBar('/clips/play'), isTrue);
       expect(appShellHidesNavBar('/clips/create'), isTrue);
-      expect(appShellHidesNavBar(AppRoutes.recentsPath), isTrue);
-      expect(appShellHidesNavBar(AppRoutes.contentStudioBridgePath), isTrue);
       expect(appShellHidesNavBar('${AppRoutes.contentStudioBridgePath}/tts'),
           isTrue);
     });

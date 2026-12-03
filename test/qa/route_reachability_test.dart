@@ -218,47 +218,15 @@ _Reach _measure(Map<String, String> sources) {
 
 /// 지금 아는 '길이 끊긴 화면'. 지울지는 사용자가 정한다(반복 377·378).
 const _knownDeadRoutes = {
-  // 예전 보관함: 보내던 한 줄이 2026-11-17(2d63121d)에 지워졌다.
-  'clipDiscover',
-  // 아래 셋은 위 화면에서만 보낸다.
-  'collectionClip',
-  'recents',
-  'contentStudioBridge',
   // 제작 화면의 탭을 바로 여는 주소. 보내는 곳이 없다(탭은 ?tab= 으로 연다).
+  // 예전 보관함·최근 본 클립·제작 첫 화면 길 넷은 화면과 함께 지웠다(2026-12-03).
   'contentStudioCaptioning',
   'contentStudioTts',
   'contentStudioVideo',
 };
 
-const _knownDeadOnlyFiles = {
-  'lib/features/collection/library/domain/library_mode.dart',
-  'lib/features/collection/library/presentation/clip_discover_screen.dart',
-  'lib/features/collection/library/presentation/library_screen.dart',
-  'lib/features/collection/library/presentation/sections/library_folder_section.dart',
-  'lib/features/collection/library/presentation/sections/library_tag_section.dart',
-  'lib/features/collection/library/presentation/widgets/bookmark_tabs.dart',
-  'lib/features/collection/library/presentation/widgets/breadcrumb_bar.dart',
-  'lib/features/collection/library/presentation/widgets/folder_card.dart',
-  'lib/features/collection/library/presentation/widgets/folder_grid.dart',
-  'lib/features/collection/library/presentation/widgets/group_collection_manager_modal.dart',
-  'lib/features/collection/library/presentation/widgets/storage_scope_tabs.dart',
-  'lib/features/content-studio/hub/presentation/content_studio_bridge_screen.dart',
-  'lib/features/home/dashboard/presentation/sections/collections_section.dart',
-  'lib/features/home/dashboard/presentation/sections/continue_watching_section.dart',
-  'lib/features/home/dashboard/presentation/sections/hero_section.dart',
-  'lib/features/home/dashboard/presentation/sections/random_subtitle_section.dart',
-  'lib/features/home/dashboard/presentation/widgets/clip_thumbnail_card.dart',
-  'lib/features/home/dashboard/presentation/widgets/collection_card.dart',
-  'lib/features/home/dashboard/presentation/widgets/empty_card.dart',
-  'lib/features/home/dashboard/presentation/widgets/hero_card.dart',
-  'lib/features/home/dashboard/presentation/widgets/more_card.dart',
-  'lib/features/home/dashboard/presentation/widgets/section_header.dart',
-  'lib/features/home/dashboard/presentation/widgets/subtitle_tile.dart',
-  'lib/features/home/recent/presentation/recent_screen.dart',
-  'lib/features/home/recent/presentation/widgets/empty_recent_view.dart',
-  'lib/features/home/recent/presentation/widgets/recent_clip_card.dart',
-  'lib/features/home/recent/presentation/widgets/recent_list_skeleton.dart',
-};
+/// 예전 보관함 27개 파일은 2026-12-03에 지웠다(사용자 승인). 지금은 없다.
+const _knownDeadOnlyFiles = <String>{};
 
 /// 어디서도 안 쓰는 `AppRoutes` 값(길도 안 달렸다). 지울 후보.
 const _knownUnusedRouteValues = {
@@ -273,23 +241,43 @@ const _knownUnusedRouteValues = {
   'paymentFailPath',
 };
 
-/// ClipProvider(와 그 믹스인)에서 **끊긴 화면만 쓰는** 공개 멤버(반복 396).
-/// 지울 후보 — 승인 필요. 다른 곳에서 쓰게 되면 목록에서 뺀다.
-const _knownDeadOnlyClipProviderMembers = {
+/// ClipProvider(와 그 믹스인)의 공개 멤버 가운데 **다른 lib 파일이 안 쓰는** 것.
+/// 반복 396에서 '끊긴 예전 보관함만 쓰는' 것으로 잰 14개가 그 화면을 지운
+/// 뒤(2026-12-03) 여기에 들어왔다. 나머지는 ClipProvider 안에서만 부르는 것
+/// (`startStorageTransfer` 등)이라 공개일 까닭이 없을 뿐 쓰이기는 한다.
+/// ClipProvider의 로직이고 테스트가 있어 함께 지우지 않았다. 다른 곳이 쓰게
+/// 되면 목록에서 뺀다.
+const _knownUnusedClipProviderMembers = {
   'activeStorageMode',
   'backToGroups',
+  'connectGoogleDrive',
   'countClipsInCollection',
   'createGroup',
+  'deleteClipsById',
   'deleteCollectionById',
   'distinctTags',
+  'endStorageTransfer',
+  'googleDriveLinkError',
+  'googleDriveLinkMessage',
+  'hasSelectedClips',
+  'isClipSelected',
   'isNameExists',
+  'loadGroups',
+  'moveClipToGoogleDrive',
+  'moveClipsToStorage',
   'openCollectionMenu',
+  'refreshServerStorageUsage',
   'renameCollection',
   'renameGroup',
   'selectGroup',
+  'shouldShowGoogleDriveLinkBanner',
+  'startStorageTransfer',
+  'stopWatchingDistinctTags',
   'toggleClipSelection',
+  'toggleCollectionMenu',
   'updateCollectionsForGroup',
   'updateGroupsForCollection',
+  'updateStorageTransfer',
 };
 
 const _clipProviderFiles = [
@@ -300,10 +288,8 @@ const _clipProviderFiles = [
 bool _isClipProviderFile(String path) =>
     _clipProviderFiles.any((owner) => path.startsWith(owner));
 
-/// [members] 가운데 [sources]의 갈 수 있는 파일에서는 안 쓰고 끊긴 파일에서만
-/// 쓰는 것.
-Set<String> _deadOnlyMembers(
-    Map<String, String> sources, Set<String> deadFiles) {
+/// ClipProvider의 공개 멤버 가운데 lib의 다른 파일이 `.이름`으로 쓰지 않는 것.
+Set<String> _unusedMembers(Map<String, String> sources) {
   final code = {
     for (final e in sources.entries) e.key: _withoutComments(e.value)
   };
@@ -319,20 +305,11 @@ Set<String> _deadOnlyMembers(
   }
   return {
     for (final member in members)
-      if (_usedOnlyIn(code, member, deadFiles)) member,
+      if (!code.entries.any((e) =>
+          !_isClipProviderFile(e.key) &&
+          RegExp(r'\.' + member + r'\b').hasMatch(e.value)))
+        member,
   };
-}
-
-bool _usedOnlyIn(
-    Map<String, String> code, String member, Set<String> deadFiles) {
-  final use = RegExp(r'\.' + member + r'\b');
-  var inDead = false;
-  for (final e in code.entries) {
-    if (_isClipProviderFile(e.key) || !use.hasMatch(e.value)) continue;
-    if (!deadFiles.contains(e.key)) return false;
-    inDead = true;
-  }
-  return inDead;
 }
 
 void main() {
@@ -375,40 +352,25 @@ void main() {
     });
   });
 
-  // 끊긴 화면을 지우면 함께 지울 수 있는 것(반복 396).
-  group('끊긴 화면만 쓰는 것', () {
-    test('ClipProvider에서 끊긴 화면만 쓰는 멤버는 알고 있는 것뿐이다', () {
-      final reach = _measure(sources);
-      expect(_deadOnlyMembers(sources, reach.deadOnlyFiles),
-          _knownDeadOnlyClipProviderMembers);
+  // 예전 보관함을 지운 뒤 ClipProvider에 남은 것(반복 396 → 2026-12-03).
+  group('아무도 안 쓰는 ClipProvider 멤버', () {
+    test('알고 있는 것뿐이다', () {
+      expect(_unusedMembers(sources), _knownUnusedClipProviderMembers);
     });
 
-    // 앱 셸의 '고른 클립 백업·지우기' 줄은 openCollectionMenu로만 열린다.
-    test('고른 클립 줄(앱 셸)을 여는 곳은 끊긴 화면뿐이다', () {
-      final reach = _measure(sources);
-      final openers = [
-        for (final e in sources.entries)
-          if (!_isClipProviderFile(e.key) &&
-              _withoutComments(e.value).contains('.openCollectionMenu('))
-            e.key,
-      ];
-      expect(openers, isNotEmpty);
-      expect(openers.where((f) => !reach.deadOnlyFiles.contains(f)), isEmpty,
-          reason: '갈 수 있는 화면이 이 줄을 열면 셸의 고른 클립 줄이 살아난다 — '
-              '목록에서 openCollectionMenu를 뺀다');
+    test('앱 셸은 고른 클립 줄을 더 그리지 않는다', () {
       expect(sources['lib/core/app/router/app_shell.dart'],
-          contains('clipProvider.isCollectionMenuOpen'));
+          isNot(contains('isCollectionMenuOpen')));
     });
 
-    test('재는 법: 갈 수 있는 화면이 쓰기 시작하면 목록에서 빠진다', () {
+    test('재는 법: 다른 파일이 쓰기 시작하면 목록에서 빠진다', () {
       const live =
           'lib/features/collection/library/presentation/clip_library_home.dart';
       final changed = {
         ...sources,
         live: '${sources[live]!}\nvoid _probe(c) => c.renameGroup(1, "x");\n',
       };
-      final reach = _measure(changed);
-      final members = _deadOnlyMembers(changed, reach.deadOnlyFiles);
+      final members = _unusedMembers(changed);
       expect(members, isNot(contains('renameGroup')));
       expect(members, contains('createGroup'));
     });
@@ -434,43 +396,43 @@ void main() {
           reason: '그 화면 파일도 못 가는 파일로 나온다');
     });
 
-    // '최근 본 클립' 길을 적은 곳은 둘이다: 끊긴 화면이 보내는 줄과, 탭 바를
-    // 숨길지 가리느라 주소를 견주는 줄. 하나씩 없애고 본다.
-    const discover =
-        'lib/features/collection/library/presentation/clip_discover_screen.dart';
+    // 음성 탭을 바로 여는 길(contentStudioTts)은 보내는 곳이 없다. 끊긴 화면
+    // 안에서 보내거나, 셸이 견주기만 해서는 살아나지 않는다.
+    const account =
+        'lib/features/settings/more/presentation/sections/account_section.dart';
+    const profile =
+        'lib/features/settings/more/presentation/profile_edit_screen.dart';
     const shell = 'lib/core/app/router/app_shell.dart';
-    const sendsToRecents = 'context.push(AppRoutes.recentsPath)';
-    const comparesRecents = 'location == AppRoutes.recentsPath';
+    const sendsToTts =
+        '\nvoid _probe(c) => c.push(AppRoutes.contentStudioTtsPath);\n';
 
     test('끊긴 화면 안에서만 보내는 것은 보내는 곳으로 치지 않는다', () {
-      expect(sources[discover], contains(sendsToRecents));
-      final reach = _measure(changed(
-          shell, (s) => s.replaceAll(comparesRecents, 'location.isEmpty')));
+      final edited = {
+        ...sources,
+        // 프로필 고치기로 가는 길을 끊고, 그 화면 안에서만 음성 탭으로 보낸다.
+        account: sources[account]!.replaceAll('AppRoutes.profileEdit', "'어딘가'"),
+        profile: '${sources[profile]!}$sendsToTts',
+      };
+      final reach = _measure(edited);
 
-      expect(reach.deadRoutes, contains('recents'));
+      expect(reach.deadRoutes, contains('profileEdit'));
+      expect(reach.deadRoutes, contains('contentStudioTts'));
     });
 
     test('견주기만 하는 것은 보내는 곳이 아니다', () {
-      expect(sources[shell], contains(comparesRecents));
-      final reach = _measure(
-          changed(discover, (s) => s.replaceAll(sendsToRecents, 'null')));
+      final reach = _measure(changed(
+          shell,
+          (s) =>
+              '$s\nbool _probe(String location) => location == AppRoutes.contentStudioTtsPath;\n'));
 
-      expect(reach.deadRoutes, contains('recents'));
+      expect(reach.deadRoutes, contains('contentStudioTts'));
     });
 
     test('갈 수 있는 화면에 보내는 곳이 생기면 살아난다', () {
-      const file = 'lib/features/settings/more/presentation/more_screen.dart';
-      final reach = _measure(changed(
-          file,
-          (s) =>
-              '$s\nvoid openRecents(c) => c.push(AppRoutes.recentsPath);\n'));
+      final reach = _measure(changed(profile, (s) => '$s$sendsToTts'));
 
-      expect(reach.deadRoutes, isNot(contains('recents')));
-      expect(reach.deadRoutes, contains('clipDiscover'));
-      expect(
-          reach.deadOnlyFiles,
-          isNot(contains(
-              'lib/features/home/recent/presentation/recent_screen.dart')));
+      expect(reach.deadRoutes, isNot(contains('contentStudioTts')));
+      expect(reach.deadRoutes, contains('contentStudioVideo'));
     });
 
     test('주소 함수로 보내는 것도 보내는 곳이다', () {

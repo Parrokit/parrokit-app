@@ -534,7 +534,8 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
 - [ ] **보관함의 그룹·폴더 이름 창이 닫힐 때 디버그에서 예외가 난다**(반복 375, 결함 후보) — `library_folder_section._showNameEntryDialog`가
   닫히는 움직임이 끝나기 전에 입력 컨트롤러를 버린다(`A TextEditingController was used after being disposed`). 릴리스에서는 검사가 빠져
   아무 일도 없을 것이다. 이 때문에 이름 창을 닫는 길은 테스트로 못 묶었다. 고치는 길은 `refactor-notes.md` 반복 375
-- [ ] **예전 보관함 화면은 앱에서 가는 길이 끊겨 있다**(반복 377·378, 지울 후보 — 승인 필요) — `ClipDiscoverScreen`으로 보내는 곳이
+- [x] ~~예전 보관함 화면은 앱에서 가는 길이 끊겨 있다~~ → **지웠다(2026-12-03, 사용자 승인)**. 27개 파일·길 넷·셸의 고른 클립 줄. ClipProvider 멤버는 남김.
+  (아래는 지우기 전 기록) (반복 377·378, 지울 후보 — 승인 필요) — `ClipDiscoverScreen`으로 보내는 곳이
   2026-11-17 커밋 `2d63121d` 뒤로 lib에 없다. 라우터 전체로 재니(반복 378) **끊긴 길이 일곱**이다: `clipDiscover`, 거기서만 보내는
   `collectionClip`·`recents`·`contentStudioBridge`, 보내는 곳이 없는 `contentStudioCaptioning`·`Tts`·`Video`. 그 길로만 살아 있는
   파일이 **27개 4,311줄**, 안 쓰는 `AppRoutes` 값이 아홉이다. `test/qa/route_reachability_test.dart`가 이 목록을 못 박아

@@ -13760,3 +13760,33 @@ lib 다섯: 갈 수 있는 화면이 메뉴를 엶·`distinctTags`를 씀 / 끊�
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **4556** 통과(+3; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 2026-12-03 — 끊긴 예전 보관함을 지운다(사용자 승인: "끊긴 예전 보관함 지우고")
+
+반복 377·378·396에서 잰 것을 지웠다. 앱에서 가는 길이 없는 화면들이다.
+
+## 지운 것
+
+- lib 파일 27개, 4,311줄: 예전 보관함(`clip_discover_screen`·`library_screen`·`library_folder_section`·`library_tag_section`과 위젯 여덟,
+  `library_mode`), 그 화면만 쓰던 홈 위젯 열하나(`collections_section`·`hero_section`·`random_subtitle_section` 등),
+  최근 본 클립(`recent_screen`과 위젯 셋), 제작 첫 화면(`content_studio_bridge_screen`)
+- 라우터의 길 넷(`clipDiscover`·`collectionClip`·`recents`·`contentStudioBridge`)과 `AppRoutes` 값 여덟(`collectionIdQuery` 포함).
+  `contentStudioBridgePath`('/content-studio')는 남겼다 — 셸이 제작 화면들의 앞부분으로 탭 바를 숨긴다
+- 앱 셸의 '고른 클립 백업·지우기' 줄(111줄)과 그 때문에 걸던 `context.watch<ClipProvider>()`, 쓰지 않게 된 import 일곱
+- 테스트: 지운 화면을 띄우던 파일 셋(`library_folder_section_test` 16·`library_clip_list_test` 13·`group_collection_manager_test` 12)과,
+  다른 테스트 안에서 지운 화면을 보던 것(목록 줄·`test` 몇 개). **테스트 수 4556 → 4509(−47)** — 지운 화면만 보던 것이다
+
+## 남긴 것
+
+- ClipProvider의 멤버(끊긴 화면만 쓰던 14개 등): ClipProvider 안의 로직이고 테스트가 있어 그대로 뒀다. 이제 다른 lib 파일이 안 쓰는
+  공개 멤버 30개를 `route_reachability_test`의 `_knownUnusedClipProviderMembers`로 못 박았다(나머지 16개는 ClipProvider 안에서만 부르는 것)
+- 제작 화면의 탭을 바로 여는 길 셋(`contentStudioCaptioning`·`Tts`·`Video`)과 안 쓰는 `AppRoutes` 값 아홉 — 예전 보관함이 아니라 그대로
+
+## 사용자 작업이 걸린 파일
+
+`library_tab_order_test.dart`(사용자 변경 있음)에 지운 화면 경로 한 줄이 있었다. 작업 트리와 커밋 둘 다에서 그 한 줄만 뺐다 — 커밋에는
+HEAD 판에서 그 줄만 뺀 것을 올렸다(사용자 변경은 커밋하지 않았다).
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **4509** 통과.

@@ -35,14 +35,8 @@ void main() {
     expect(offenders, isEmpty, reason: "같은 일은 '바꾸기'로 적는다");
   });
 
-  test('이름 고치기는 어디서나 바꾸기라 부른다', () {
-    final folder = _visible(File('lib/features/collection/library/'
-        'presentation/sections/library_folder_section.dart'));
-    expect(folder, contains("'폴더 이름 바꾸기'"));
-    expect(folder, contains("'그룹 이름 바꾸기'"));
-    expect(folder, contains("submitLabel: '바꾸기'"));
-
-    // 새 보관함 화면이 쓰던 말과 같다.
+  // 예전 보관함(library_folder_section)은 지웠다(2026-12-03).
+  test('이름 고치기는 바꾸기라 부른다', () {
     final picker = _visible(File('lib/features/collection/library/'
         'presentation/folder_picker_sheet.dart'));
     expect(picker, contains("'폴더 이름 바꾸기'"));

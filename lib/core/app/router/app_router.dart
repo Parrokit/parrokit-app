@@ -37,16 +37,12 @@ import 'package:parrokit/features/community/block/presentation/blocked_users_scr
 import 'package:parrokit/features/community/notification/presentation/community_notification_screen.dart';
 import 'package:parrokit/features/community/activity/presentation/activity_screen.dart';
 import 'package:parrokit/features/collection/clip/shorts/presentation/shorts_screen.dart';
-import 'package:parrokit/features/collection/library/presentation/clip_discover_screen.dart';
-import 'package:parrokit/features/collection/library/presentation/library_screen.dart';
 import 'package:parrokit/features/collection/shell/presentation/collection_shell_screen.dart';
 import 'package:parrokit/features/settings/more/presentation/more_screen.dart';
 import 'package:parrokit/features/settings/more/presentation/storage_cache_management_screen.dart';
 import 'package:parrokit/features/settings/more/presentation/profile_edit_screen.dart';
-import 'package:parrokit/features/home/recent/presentation/recent_screen.dart';
 import 'package:parrokit/features/content-studio/captioning/presentation/screens/captioning_screen.dart';
 import 'package:parrokit/features/collection/clip/player/presentation/clip_player_screen.dart';
-import 'package:parrokit/features/content-studio/hub/presentation/content_studio_bridge_screen.dart';
 import 'package:parrokit/features/content-studio/hub/presentation/content_studio_hub_screen.dart';
 
 // Router 관련
@@ -356,25 +352,6 @@ ShellRoute get _shellRoute => ShellRoute(
             name: AppRoutes.collection,
             child: CollectionShellScreen(),
           ),
-          routes: [
-            GoRoute(
-              path: AppRoutes.clipDiscoverPath,
-              name: AppRoutes.clipDiscover,
-              builder: (context, state) => const ClipDiscoverScreen(),
-            ),
-            GoRoute(
-              path: AppRoutes.collectionClipPath,
-              name: AppRoutes.collectionClip,
-              builder: (context, state) => LibraryScreen(
-                initialCollectionId: int.tryParse(
-                    state.uri.queryParameters[AppRoutes.collectionIdQuery] ??
-                        ''),
-                initialTab:
-                    int.tryParse(state.uri.queryParameters['tab'] ?? ''),
-                initialStorageMode: state.uri.queryParameters['storage'],
-              ),
-            ),
-          ],
         ),
 
         // More
@@ -395,25 +372,7 @@ ShellRoute get _shellRoute => ShellRoute(
           ],
         ),
 
-        // Recents
-        GoRoute(
-          path: AppRoutes.recentsPath,
-          name: AppRoutes.recents,
-          pageBuilder: (context, state) => const NoTransitionPage(
-            name: AppRoutes.recents,
-            child: RecentScreen(),
-          ),
-        ),
-
         // Content Studio
-        GoRoute(
-          path: AppRoutes.contentStudioBridgePath,
-          name: AppRoutes.contentStudioBridge,
-          pageBuilder: (context, state) => const NoTransitionPage(
-            name: AppRoutes.contentStudioBridge,
-            child: ContentStudioBridgeScreen(),
-          ),
-        ),
         GoRoute(
           path: AppRoutes.contentStudioHubPath,
           name: AppRoutes.contentStudioHub,

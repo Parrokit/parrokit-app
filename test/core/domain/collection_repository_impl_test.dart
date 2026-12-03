@@ -90,7 +90,6 @@ void main() {
     const files = [
       'lib/core/domain/collection_clip/data/repositories/collection_repository_impl.dart',
       'lib/core/state/provider/clip_provider.dart',
-      'lib/features/collection/library/presentation/sections/library_folder_section.dart',
     ];
     // 그룹 쪽 이름 바로 옆에 -1이 오는 꼴을 본다. 콜렉션 쪽(-1 = 모든 클립)은
     // 따로라 잡지 않는다.
@@ -123,7 +122,6 @@ void main() {
       const files = [
         'lib/core/state/provider/clip_provider.dart',
         'lib/core/state/provider/mixins/clip_action_mixin.dart',
-        'lib/features/collection/library/presentation/sections/library_folder_section.dart',
       ];
       // 콜렉션 쪽 이름 옆, 또는 selectCollection 안의 `id == -1`.
       final pattern = RegExp(
@@ -139,8 +137,8 @@ void main() {
       final uses = files
           .map((f) => 'allClipsCollectionId'.allMatches(File(f).readAsStringSync()).length)
           .toList();
-      // provider 하나, 지우기 둘, 폴더 화면 셋.
-      expect(uses, [1, 2, 3]);
+      // provider 하나, 지우기 둘. 폴더 화면(셋)은 예전 보관함과 함께 지웠다.
+      expect(uses, [1, 2]);
     });
   });
 }

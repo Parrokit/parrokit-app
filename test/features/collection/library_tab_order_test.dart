@@ -49,7 +49,6 @@ void main() {
       'lib/features/settings/more/presentation/storage_cache_management_screen.dart',
       'lib/features/home/dashboard/presentation/character_dashboard_screen.dart',
       'lib/features/home/dashboard/presentation/learning_hub_screen.dart',
-      'lib/features/collection/library/presentation/clip_discover_screen.dart',
     ];
     final numeric = RegExp(r'CollectionShellScreen\.openTab\(\s*\d');
     for (final path in callers) {

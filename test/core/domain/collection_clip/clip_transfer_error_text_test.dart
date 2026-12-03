@@ -85,13 +85,8 @@ void main() {
         File('lib/core/state/provider/clip_provider.dart').readAsStringSync();
     expect(provider.contains('Future<int> moveClipsToStorage('), isTrue);
 
-    final shell =
-        File('lib/core/app/router/app_shell.dart').readAsStringSync();
-    expect(shell.contains('final moved = await clipProvider.moveClipsToStorage('),
-        isTrue);
-    expect(shell.contains('showToast(backupDoneMessage(selectedClipIds.length))'),
-        isFalse);
-    expect(shell.contains('if (moved >= asked && moved > 0) {'), isTrue);
+    // 이 수를 받아 알리던 앱 셸의 '고른 클립' 줄은 예전 보관함과 함께
+    // 지웠다(2026-12-03). 여러 개 백업을 다시 붙이면 이 수로 알린다.
   });
 
   // 중간에 막히면 덮개와 토스트가 엇갈렸다(5차 522). 5개를 고르고 3개째까지
@@ -112,10 +107,4 @@ void main() {
     );
   });
 
-  test('다 옮기지 못했으면 성공 토스트를 띄우지 않는다', () {
-    final shell =
-        File('lib/core/app/router/app_shell.dart').readAsStringSync();
-    expect(shell.contains('final asked = selectedClipIds.length;'), isTrue);
-    expect(shell.contains('if (moved > 0) {'), isFalse);
-  });
 }

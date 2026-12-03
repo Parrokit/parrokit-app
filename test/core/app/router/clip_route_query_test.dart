@@ -23,17 +23,9 @@ void main() {
   });
 
   // 반복 316: 보관함 셋이 재생 주소를 이 함수로 짓는다.
-  test('보관함 홈·태그·폴더는 재생 주소를 함수로 짓는다', () {
+  test('보관함 홈은 재생 주소를 함수로 짓는다', () {
     for (final (path, n) in [
       ('lib/features/collection/library/presentation/clip_library_home.dart', 1),
-      (
-        'lib/features/collection/library/presentation/sections/library_tag_section.dart',
-        1
-      ),
-      (
-        'lib/features/collection/library/presentation/sections/library_folder_section.dart',
-        1
-      ),
     ]) {
       final code = File(path).readAsStringSync();
       expect('AppRoutes.clipsPlayPathOf('.allMatches(code).length, n,
@@ -82,17 +74,9 @@ void main() {
     });
   });
 
-  test('이름 붙인 이동 넷은 키 상수를 쓴다(반복 318)', () {
+  test('이름 붙인 이동은 키 상수를 쓴다(반복 318)', () {
     for (final (path, n) in [
-      (
-        'lib/features/home/dashboard/presentation/sections/random_subtitle_section.dart',
-        1
-      ),
       ('lib/features/collection/clip/shorts/presentation/shorts_screen.dart', 1),
-      (
-        'lib/features/collection/library/presentation/clip_discover_screen.dart',
-        2
-      ),
     ]) {
       final code =
           File(path).readAsStringSync().replaceAll(RegExp(r'\s+'), ' ');

@@ -16,7 +16,6 @@ String _code(String path) => File(path)
 const _screens = [
   'lib/features/community/vote/presentation/vote_screen.dart',
   'lib/features/community/question/presentation/question_screen.dart',
-  'lib/features/home/recent/presentation/widgets/empty_recent_view.dart',
   'lib/features/settings/more/presentation/sections/logout_section.dart',
   'lib/features/settings/more/presentation/sections/delete_account_section.dart',
   'lib/features/settings/more/presentation/profile_edit_screen.dart',

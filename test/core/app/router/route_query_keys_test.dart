@@ -16,7 +16,6 @@ void main() {
   test('키 값은 전과 같다', () {
     expect(AppRoutes.boardTypeQuery, 'boardType');
     expect(AppRoutes.activityTypeQuery, 'activityType');
-    expect(AppRoutes.collectionIdQuery, 'collectionId');
   });
 
   test('활동 목록 주소는 전과 같은 글이고, 라우터 키로 되읽힌다', () {
@@ -47,13 +46,8 @@ void main() {
     for (final key in [
       'AppRoutes.boardTypeQuery',
       'AppRoutes.activityTypeQuery',
-      'AppRoutes.collectionIdQuery',
     ]) {
       expect(router, contains('queryParameters[$key]'), reason: key);
     }
-    expect(
-        File('lib/features/home/dashboard/presentation/sections/collections_section.dart')
-            .readAsStringSync(),
-        contains('{AppRoutes.collectionIdQuery: id.toString()}'));
   });
 }

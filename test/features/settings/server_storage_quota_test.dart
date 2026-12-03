@@ -62,7 +62,6 @@ void main() {
     // 예전 보관함 화면은 1GB를 박아 둬서, 라이트(5GB) 구독자가 2GB만 써도
     // '가득 찼다'고 했다(5차).
     for (final path in [
-      'lib/features/collection/library/presentation/sections/library_folder_section.dart',
       'lib/features/settings/more/presentation/sections/remote_storage_section.dart',
     ]) {
       final code = File(path).readAsStringSync();

@@ -44,7 +44,6 @@ void main() {
   test('두 화면이 같은 함수를 부른다', () {
     const callers = [
       'lib/features/settings/more/presentation/sections/remote_storage_section.dart',
-      'lib/features/collection/library/presentation/sections/library_folder_section.dart',
     ];
     for (final path in callers) {
       final code = File(path).readAsStringSync();

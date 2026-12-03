@@ -5,8 +5,6 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:parrokit/features/collection/library/presentation/widgets/group_collection_manager_modal.dart'
-    show groupCollectionSaveFailed;
 import 'package:parrokit/features/content-studio/tts/presentation/widgets/tts_voice_selection_sheet.dart'
     show voicePreviewFailed;
 
@@ -66,16 +64,6 @@ void main() {
     }
     // 찾을 단어가 없다는 말도 시트 안 자리(word-fill-note)에 적는다.
     expect(source.contains('fillNote = wordSearchNeedsWordHint'), isTrue);
-  });
-
-  test('그룹·폴더 묶기 시트는 저장하면 닫고, 실패하면 시트 안에 적는다', () {
-    final source = _read('lib/features/collection/library/presentation/'
-        'widgets/group_collection_manager_modal.dart');
-    // 두 탭 모두 저장 뒤 시트를 닫는다. 전에는 '폴더 기준' 탭만 닫지 않아
-    // 알리는 말이 시트 뒤에 깔렸다.
-    expect('Navigator.of(context).pop()'.allMatches(source).length, 2);
-    expect(source.contains("ValueKey('group-collection-error')"), isTrue);
-    expect(groupCollectionSaveFailed, '저장하지 못했어요. 잠시 뒤 다시 해 주세요.');
   });
 
   test('목소리 고르기 시트는 미리듣기 실패를 시트 안에 적는다', () {

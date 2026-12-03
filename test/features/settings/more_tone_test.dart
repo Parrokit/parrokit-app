@@ -25,20 +25,10 @@ void main() {
     expect(code.contains('자동 생성합니다'), isFalse);
   });
 
-  test('예전 보관함 화면의 토스트도 앱 말투이고 조사가 맞다', () {
-    final folder = _read(
-        'lib/features/collection/library/presentation/sections/library_folder_section.dart');
-    // '폴더이 존재합니다'는 조사도 틀렸다.
-    expect(folder.contains('폴더이'), isFalse);
-    expect(folder, contains('같은 이름의 그룹이나 폴더가 이미 있어요.'));
-
+  test('클립 목록의 토스트도 앱 말투다', () {
     final list = _read(
         'lib/features/collection/library/presentation/widgets/clip_list_view.dart');
     expect(list, contains('지웠어요.'));
     expect(list.contains('삭제되었습니다'), isFalse);
-
-    final modal = _read(
-        'lib/features/collection/library/presentation/widgets/group_collection_manager_modal.dart');
-    expect(modal.contains('매핑이 저장되었습니다'), isFalse);
   });
 }

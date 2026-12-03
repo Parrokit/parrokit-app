@@ -1,4 +1,3 @@
-import 'package:parrokit/core/shared/utils/action_failed_text.dart';
 // ============================================================================
 // lib/core/router/app_shell.dart
 // ============================================================================
@@ -12,22 +11,15 @@ import 'package:parrokit/core/shared/utils/action_failed_text.dart';
 // Core Layer > Router
 // ============================================================================
 
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:parrokit/features/collection/clip/player/presentation/widgets/listening_bar.dart';
 import 'package:parrokit/core/state/provider/background_playback_provider.dart';
 import 'package:parrokit/core/state/provider/clip_playback_holder.dart';
-import 'package:parrokit/core/shared/utils/show_toast.dart';
-import 'package:parrokit/core/domain/collection_clip/data/constants/clip_storage_constants.dart';
-import 'package:parrokit/features/collection/library/presentation/widgets/clip_backup_action.dart';
 import 'package:go_router/go_router.dart';
 import 'package:parrokit/core/app/navigation/app_bottom_navbar.dart';
 import 'package:parrokit/core/app/router/app_routes.dart';
 import 'package:parrokit/core/app/router/tab_reselect.dart';
-import 'package:parrokit/core/state/provider/clip_provider.dart';
 import 'package:provider/provider.dart';
-import 'package:parrokit/core/shared/theme/app_radius.dart';
 import 'package:parrokit/core/shared/widgets/app_bottom_sheet.dart';
 
 /// 앱 메인 쉘 위젯.
@@ -43,17 +35,12 @@ class AppShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final location = GoRouterState.of(context).uri.toString();
     final currentIndex = appShellTabIndex(location);
-    final clipProvider = context.watch<ClipProvider>();
 
     // 네비바 숨김 조건
     final hideNav = appShellHidesNavBar(location);
     // 플레이어 화면에서는 '듣는 중' 줄을 띄우지 않는다. 새 플레이어는 화면을
     // 나가도 살아 있어서, 돌아왔을 때 줄이 겹쳐 보였다(5차 4단계).
     final onPlayer = appShellHidesListeningBar(location);
-    final isCollectionRoute = location.startsWith(AppRoutes.collectionPath);
-    final showCollectionSelectionBar = isCollectionRoute &&
-        clipProvider.isCollectionMenuOpen &&
-        clipProvider.selectedCollectionId != null;
 
     return Scaffold(
       extendBody: true,
@@ -64,32 +51,30 @@ class AppShell extends StatelessWidget {
       // 모달 시트는 useRootNavigator로 띄워서 이 네비바 위를 덮는다.
       bottomNavigationBar: hideNav
           ? _listeningBar(context, onPlayer: onPlayer)
-          : showCollectionSelectionBar
-              ? _buildCollectionSelectionBar(context)
-              // 시트가 떠 있는 동안에는 숨긴다. 네이티브 탭 바가 자기 프레임
-              // 위로 드리우는 그림자가 시트 위에 가로 띠로 비쳤다(5차).
-              // 자리는 그대로 두어(maintainSize) 본문이 움찔거리지 않는다.
-              : Column(mainAxisSize: MainAxisSize.min, children: [
-                  // 플레이어를 나와도 듣고 있으면 무엇이 울리는지 알린다(5차).
-                  _listeningBar(context, onPlayer: onPlayer),
-                  ValueListenableBuilder<int>(
-                    valueListenable: openAppSheetCount,
-                    builder: (context, sheets, child) => Visibility(
-                      visible: sheets == 0,
-                      maintainState: true,
-                      maintainAnimation: true,
-                      maintainSize: true,
-                      maintainInteractivity: false,
-                      child: child!,
-                    ),
-                    child: AppBottomNavBar(
+          // 시트가 떠 있는 동안에는 숨긴다. 네이티브 탭 바가 자기 프레임
+          // 위로 드리우는 그림자가 시트 위에 가로 띠로 비쳤다(5차).
+          // 자리는 그대로 두어(maintainSize) 본문이 움찔거리지 않는다.
+          : Column(mainAxisSize: MainAxisSize.min, children: [
+              // 플레이어를 나와도 듣고 있으면 무엇이 울리는지 알린다(5차).
+              _listeningBar(context, onPlayer: onPlayer),
+              ValueListenableBuilder<int>(
+                valueListenable: openAppSheetCount,
+                builder: (context, sheets, child) => Visibility(
+                  visible: sheets == 0,
+                  maintainState: true,
+                  maintainAnimation: true,
+                  maintainSize: true,
+                  maintainInteractivity: false,
+                  child: child!,
+                ),
+                child: AppBottomNavBar(
+                  currentIndex: currentIndex,
+                  onTap: (i) => _onTabTap(context, i,
                       currentIndex: currentIndex,
-                      onTap: (i) => _onTabTap(context, i,
-                          currentIndex: currentIndex,
-                          currentPath: GoRouterState.of(context).uri.path),
-                    ),
-                  ),
-                ]),
+                      currentPath: GoRouterState.of(context).uri.path),
+                ),
+              ),
+            ]),
     );
   }
 
@@ -138,118 +123,6 @@ class AppShell extends StatelessWidget {
         onOpen: () => context.push(AppRoutes.clipsPlayPathOf(current.clipId)),
         onTogglePlay: onTogglePlay,
         onClose: onClose,
-      ),
-    );
-  }
-
-  Widget _buildCollectionSelectionBar(BuildContext context) {
-    final clipProvider = context.read<ClipProvider>();
-    final colorScheme = Theme.of(context).colorScheme;
-    final selectedClipIds = clipProvider.selectedClipIds.toList();
-
-    return Container(
-      margin: const EdgeInsets.fromLTRB(12, 0, 12, 40),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppRadius.xl),
-        border: Border.all(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.22),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(AppRadius.xl),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: colorScheme.surface.withValues(alpha: 0.82),
-            ),
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(10, 8, 10, 8),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  IconButton(
-                    // 위치를 고르지 않는다. 구독 중이면 서버에 백업한다(5차 5단계).
-                    tooltip: '백업',
-                    icon: const Icon(Icons.backup_rounded),
-                    onPressed: selectedClipIds.isEmpty
-                        ? null
-                        : () async {
-                            if (!ensureBackupAllowed(context)) return;
-                            final asked = selectedClipIds.length;
-                            final moved = await clipProvider.moveClipsToStorage(
-                              selectedClipIds,
-                              ClipStorageConstants.storageModeServer,
-                            );
-                            if (!context.mounted) return;
-                            // 하나도 못 올렸으면 덮개가 까닭을 보여 준다.
-                            // 전에는 고른 수를 그대로 적어서, 자리가 모자라
-                            // 아무것도 못 올린 때에도 "5개를 서버에
-                            // 백업했어요"라고 했다(5차 518).
-                            //
-                            // 중간에 막힌 때도 마찬가지였다. 3개까지 올라가고
-                            // 멈추면 덮개에는 '서버가 가득 찼어요'가, 토스트에는
-                            // '3개를 서버에 백업했어요'가 함께 떠서 엇갈렸다.
-                            // 덮개가 몇 개까지 갔는지도 적으니, 다 못 올린
-                            // 때는 토스트를 띄우지 않는다(5차 522).
-                            if (moved >= asked && moved > 0) {
-                              showToast(backupDoneMessage(moved));
-                            }
-                            clipProvider.closeCollectionMenu();
-                          },
-                  ),
-                  IconButton(
-                    tooltip: '지우기',
-                    icon: const Icon(Icons.delete_rounded),
-                    onPressed: selectedClipIds.isEmpty
-                        ? null
-                        : () async {
-                            final confirmed = await showDialog<bool>(
-                              context: context,
-                              barrierDismissible: false,
-                              builder: (dialogContext) => AlertDialog(
-                                title: const Text('선택한 클립을 지울까요?'),
-                                content: Text(
-                                  '선택한 클립 ${selectedClipIds.length}개를 지워요.'
-                                  '\n\n$cannotUndoMessage',
-                                ),
-                                actions: [
-                                  TextButton(
-                                    onPressed: () =>
-                                        Navigator.pop(dialogContext, false),
-                                    child: const Text('취소'),
-                                  ),
-                                  FilledButton(
-                                    onPressed: () =>
-                                        Navigator.pop(dialogContext, true),
-                                    child: const Text('지우기'),
-                                  ),
-                                ],
-                              ),
-                            );
-                            if (confirmed != true) return;
-
-                            await clipProvider.deleteClipsById(selectedClipIds);
-                            clipProvider.closeCollectionMenu();
-                          },
-                  ),
-                  IconButton(
-                    tooltip: '닫기',
-                    icon: const Icon(Icons.close_rounded),
-                    onPressed: clipProvider.closeCollectionMenu,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }
@@ -336,6 +209,4 @@ bool appShellHidesListeningBar(String location) =>
 /// 전에는 그 길만 `'/clips/'` 글로 적혀 있었다(정리 잡 반복 322).
 bool appShellHidesNavBar(String location) =>
     location.startsWith('${AppRoutes.clipsPath}/') ||
-    location == AppRoutes.recentsPath ||
-    location == AppRoutes.contentStudioBridgePath ||
     location.startsWith('${AppRoutes.contentStudioBridgePath}/');

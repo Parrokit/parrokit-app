@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 const _files = [
   'lib/features/settings/more/presentation/sections/remote_storage_section.dart',
-  'lib/features/collection/library/presentation/sections/library_folder_section.dart',
 ];
 
 void main() {

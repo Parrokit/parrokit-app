@@ -80,7 +80,8 @@ void main() {
     });
   });
 
-  test('두 화면이 이 셈을 쓰고, 손으로 나누는 곳은 없다', () {
+  // 보관함 쪽 화면(library_folder_section)은 예전 보관함과 함께 지웠다(2026-12-03).
+  test('더보기 화면이 이 셈을 쓰고, 손으로 나누는 곳은 없다', () {
     String code(String path) => File(path)
         .readAsLinesSync()
         .where((line) => !line.trimLeft().startsWith('//'))
@@ -89,8 +90,6 @@ void main() {
 
     final settings = code(
         'lib/features/settings/more/presentation/sections/remote_storage_section.dart');
-    final library = code(
-        'lib/features/collection/library/presentation/sections/library_folder_section.dart');
 
     // 어느 숫자가 어느 자리인지까지 본다(Drive 전체와 Parrokit을 바꿔 넣으면
     // 막대가 뒤집힌다).
@@ -98,11 +97,7 @@ void main() {
         settings,
         contains('DriveUsage( driveUsedBytes: driveUsed, '
             'parrokitUsedBytes: parrokitUsed, quotaBytes: cloudQuota, )'));
-    expect(
-        library,
-        contains('DriveUsage( driveUsedBytes: used, '
-            'parrokitUsedBytes: parrokitUsed, quotaBytes: quota, )'));
-    for (final screen in [settings, library]) {
+    for (final screen in [settings]) {
       expect(screen, contains('final otherUsed = usage.otherBytes;'));
       expect(screen, contains('final remaining = usage.remainingBytes;'));
       expect(screen, contains('final segments = usage.segments(cs);'));
