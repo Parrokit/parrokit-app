@@ -555,6 +555,11 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
 - [ ] **ElevenLabs 목소리 창의 '다시 시도'가 디버그에서 예외를 낸다**(반복 384, 결함 후보) — `setState(() => _voices = _load())`가
   Future를 돌려줘 setState 검사에 걸리고 다시 그리지 않는다. 릴리스는 될 것이다(확인 못 함). 고치는 길은 중괄호 하나다.
   또 아직 안 골랐을 때 억양으로 거르면 체크가 걸러진 첫 줄로 옮겨 간다. 둘 다 `tts_elevenlabs_voice_sheet_test`가 '지금 동작'으로 못 박았다
+- [ ] **영상 만들기는 깃발로 꺼져 있다 — 고를 때 깃발도 본다**(반복 387의 교훈) — `kVideoStudioEnabled = false`(사용자 결정
+  2026-11-14, 다시 켤 코드라 지울 것이 아니다)가 제작 화면의 영상 탭·보관함의 영상 단추·챗봇의 영상 카드를 숨긴다. 반복 382(영상 모델 창)·
+  386(장면 추천 창)은 지금 사람이 못 보는 자리를 다뤘다. `video_screen`(542)·`video_model_selection_sheet`·
+  `video_prompt_recommendation_sheet`는 켜기 전에는 묶을 차례가 아니다. 길 가드(반복 378)는 라우터만 봐서 이런 깃발은 못 본다 —
+  조각을 고르면 `grep "if (k[A-Z].*Enabled"`로 그 화면이 깃발 아래인지 먼저 본다
 - [ ] **소스 글자만 보는 테스트는 '있다'만 안다**(반복 384의 교훈) — 다시 시도 단추는 키가 있는지만 보는 테스트가 있었고 눌러 보면
   예외가 났다. 단추·창을 묶을 때는 띄워서 누른다
 - [ ] **자동 자막이 구간 수를 줄이면 자막 카드가 사라진다**(반복 379, 결함 후보) — `segments_section`의 `_currentPage`가 줄어든
@@ -755,7 +760,7 @@ SSO 셋)과 쓰는 곳 없는 것(`RewardLedger` 44줄, `activity_model` 24줄, 
 `vote_write_screen`(77/233)은 반복 358에서 묶었다. `blocked_users_screen`(47/86)의 차단·풀기는 반복 365에서 묶었다.
 반복 375에서 다시 잰 값: **66.6%(26,688 / 40,079줄)**. `library_folder_section`(417/418)은 반복 375에서 보기·지우기를 진짜 DB로 묶었다
 (클립 목록·클립 메뉴는 반복 376에서 묶음. 밀어서 백업·저장 공간 카드·관리 시트는 남음).
-`segments_section`(127)·`segment_card`(99)는 반복 379에서, `metadata_inputs_section`(103)은 반복 380에서 묶었다. `tts_language_selection_sheet`(58)는 반복 383에서 묶었다. `tts_elevenlabs_voice_selection_sheet`(130)는 반복 384에서 묶었다. `tts_provider_selector`(55)는 반복 385에서 묶었다. 챗봇의 `script_recommendation_sheet`(63)·`video_prompt_recommendation_sheet`(82)는 반복 386에서 묶었다
+`segments_section`(127)·`segment_card`(99)는 반복 379에서, `metadata_inputs_section`(103)은 반복 380에서 묶었다. `tts_language_selection_sheet`(58)는 반복 383에서 묶었다. `tts_elevenlabs_voice_selection_sheet`(130)는 반복 384에서 묶었다. `tts_provider_selector`(55)는 반복 385에서 묶었다. 챗봇의 `routing_bottom_sheet`(94)는 반복 387에서 묶었다(영상 카드는 깃발이 꺼져 못 돌림). 챗봇의 `script_recommendation_sheet`(63)·`video_prompt_recommendation_sheet`(82)는 반복 386에서 묶었다
 (스크립트 창이 음성 탭을 숫자 `1`로 적던 것도 이름으로 바꿨다 — 이름으로 파일 둘만 보던 가드가 놓친 것이다). 제작 화면에 남은 것: `file_section`(101)·
 `captioning_screen`(104)·`content_studio_hub_screen`(204)·챗봇 시트들. `account_section`(79)은 `FirebaseAuth.instance`를 직접 읽어 틈이 없다.
 **그런데 `library_folder_section`은 앱에서 갈 수 없는 화면이었다(반복 377에서 잼).** 사람이 보는 `clip_library_home`(369/370)은 반복 377에서
