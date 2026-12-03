@@ -582,6 +582,8 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
   lib 전체에서 잰다. 새로 찾은 것: `AutoNextButton`(쇼츠, 첫 커밋부터)·`PlaybackRates`(테스트만)·`WordExampleDialog`(11-17부터)·
   쇼츠 `FitMode.cover`(아무도 `fitMode:`를 안 넘긴다). 나머지(`TodayPracticeSummary`·`DailyGoalDialog`·`EditStep`·`PlayMode`·
   `RewardLedger`)는 전에 적은 것. 함수 단위(`rewardForecast`는 테스트만 쓴다)는 이 셈 밖이다
+- [ ] **콘텐츠 만들기 위쪽 줄의 패롯 수만 쉼표가 없다**(반복 429, 글 맞추기 — 사용자 몫) — `content_studio_app_bar`는 `'$coins'`(`1230`),
+  더보기 지갑은 `1,230`이다. 맞추면 화면 글이 바뀐다. `content_studio_app_bar_test`가 지금 동작을 못 박았다
 - [x] **뒷소리 처리기의 `setClip`·`setLoop`에 닿을 길이 없다**(반복 422, 지울 후보 — 승인 필요) — `audio_bg.dart`의 비공개
   `_BgAudioHandler`. 밖에서는 `AudioHandler`로만 받고 `customAction`도 없다. `unused_types_test`가 '아무도 안 부른다'를 본다
 - [x] **예전 보관함을 지우며(a8217a9a) 다른 Provider·값에 남은 고아**(반복 405, 지울 후보 — 승인 필요) —
