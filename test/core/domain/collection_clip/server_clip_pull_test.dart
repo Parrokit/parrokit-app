@@ -60,12 +60,16 @@ void main() {
 
   /// 이 기기에 이미 있는 서버 클립(연결 줄 포함).
   Future<int> localServerClip(String docId,
-      {String owner = 'u1', int? collectionId, String? cachePath}) async {
+      {String owner = 'u1',
+      int? collectionId,
+      String? cachePath,
+      String? thumbPath}) async {
     final id = await db.into(db.clips).insert(ClipsCompanion.insert(
           title: docId,
           filePath: '',
           durationMs: 1,
           collectionId: Value(collectionId),
+          thumbnailFilePath: Value(thumbPath),
           storageMode: const Value('server'),
           ownerScope: const Value('app_account'),
           ownerKey: Value(owner),
@@ -148,6 +152,50 @@ void main() {
       expect(cache.existsSync(), isFalse);
       expect(await db.collectionsDao.findById(folder), isNull,
           reason: '비게 된 폴더도 치운다');
+    });
+
+    // 지금 동작(결함 후보, 반복 338): 이 길은 받아 둔 영상만 지우고 썸네일은
+    // 두고 간다. 사용자가 직접 지울 때는 썸네일도 지운다(5차 389 - 안 지우면
+    // 클립은 없는데 그림만 남아 저장 용량에 계속 잡힌다).
+    test('지금 동작: 받아 둔 썸네일 파일은 남는다', () async {
+      final cache = File('${tmp.path}/cache.mp4')..writeAsBytesSync([1]);
+      final thumb = File('${tmp.path}/thumb.jpg')..writeAsBytesSync([1]);
+      await localServerClip('gone',
+          cachePath: cache.path, thumbPath: thumb.path);
+
+      expect(await sync.pullServerClips('u1'), 1);
+
+      expect(await clips(), isEmpty);
+      expect(cache.existsSync(), isFalse);
+      expect(thumb.existsSync(), isTrue);
+    });
+
+    // 받아 둔 파일이 여러 계정 몫으로 있으면 그 클립의 것을 모두 지운다
+    // (클립 줄이 사라지므로 남기면 가리키는 것이 없다).
+    test('그 클립에 받아 둔 파일이 여럿이면 모두 지운다', () async {
+      final mine = File('${tmp.path}/mine.mp4')..writeAsBytesSync([1]);
+      final other = File('${tmp.path}/other.mp4')..writeAsBytesSync([1]);
+      final id = await localServerClip('gone', cachePath: mine.path);
+      await db.into(db.clipCacheEntries).insert(
+          ClipCacheEntriesCompanion.insert(
+              clipId: id,
+              provider: 'server',
+              ownerScope: 'app_account',
+              ownerKey: 'u2',
+              filePath: other.path));
+
+      expect(await sync.pullServerClips('u1'), 1);
+
+      expect(mine.existsSync(), isFalse);
+      expect(other.existsSync(), isFalse);
+      expect(await db.select(db.clipCacheEntries).get(), isEmpty);
+    });
+
+    // 파일이 이미 없어도(사용자가 캐시를 비웠다) 클립 줄은 치운다.
+    test('받아 둔 파일이 이미 없어도 클립은 지운다', () async {
+      await localServerClip('gone', cachePath: '${tmp.path}/없는 파일.mp4');
+      expect(await sync.pullServerClips('u1'), 1);
+      expect(await clips(), isEmpty);
     });
 
     test('다른 계정의 서버 클립은 건드리지 않는다', () async {
