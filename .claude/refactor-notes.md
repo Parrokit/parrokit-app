@@ -14516,3 +14516,21 @@ SSO 둘(네이버·애플), `cloud_sentence_assist`(사용자 파일).
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **4631** 통과(+5; 커밋 안 한 작업의 테스트 포함).
+
+# 반복 424 — 게시판 글 본문 칸을 묶는다(테스트만)
+
+커버리지 목록의 `board_post_content_section`(37%). 게시판 글 보기의 제목·본문·사진 줄·태그를 그린다. 반복 422에서 `hasImage`를 켜는 곳이
+셋 다 같다는 것은 쟀지만 **그리는 쪽**은 본문 굵기 테스트(`board_reading_text_test`) 하나뿐이었다.
+
+## 더한 것(lib는 안 고쳤다)
+
+새 `test/features/community/board/board_post_content_section_test.dart`(4개): 본문의 옛 사진 표기(`![..](..)`)는 빼고 앞뒤를 다듬는다 /
+`hasImage`가 켜지면 사진마다 하나씩(주소 차례대로) / 꺼져 있거나 주소가 없으면 사진 줄이 없다 / 태그는 `#`을 붙여 하나씩, 없으면 없다.
+
+## 일부러 망가뜨려 확인(6가지 다 깨짐)
+
+옛 표기를 남김·다듬지 않음·`hasImage`를 무시·빈 목록에도 줄을 그림·모든 칸에 첫 사진·태그에 `#` 없음.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **4635** 통과(+4; 커밋 안 한 작업의 테스트 포함).
