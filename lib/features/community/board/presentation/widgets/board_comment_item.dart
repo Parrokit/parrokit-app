@@ -9,6 +9,7 @@ import 'package:parrokit/features/community/shared/presentation/widgets/comment_
 import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
 import 'package:parrokit/core/shared/theme/app_radius.dart';
 import 'package:parrokit/features/community/shared/presentation/widgets/comment_row.dart';
+import 'package:parrokit/features/community/shell/presentation/utils/community_post_ui_utils.dart';
 
 class BoardCommentItem extends StatelessWidget {
   const BoardCommentItem({
@@ -44,14 +45,15 @@ class BoardCommentItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final isDeleted = comment.isDeleted;
-    final photoUrl = isBlocked
-        ? null
-        : (isMyComment ? currentUser?.photoUrl : cachedUser?.photoUrl) ??
-            comment.authorAvatarUrl;
-    final displayName = isBlocked
-        ? blockedAuthorName
-        : (isMyComment ? currentUser?.displayName : cachedUser?.displayName) ??
-            comment.authorNickname;
+    final author = liveCommunityAuthor(
+      isMine: isMyComment,
+      currentUser: currentUser,
+      cached: cachedUser,
+      storedName: comment.authorNickname,
+      storedPhotoUrl: comment.authorAvatarUrl,
+    );
+    final photoUrl = isBlocked ? null : author.photoUrl;
+    final displayName = isBlocked ? blockedAuthorName : author.name;
 
     return CommentRow(
       isReply: isReply,

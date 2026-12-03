@@ -5,6 +5,7 @@ import 'package:parrokit/data/models/user.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:parrokit/core/shared/theme/app_tokens.dart';
 import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
+import 'package:parrokit/features/community/shell/presentation/utils/community_post_ui_utils.dart';
 
 class BoardPostAuthorRow extends StatelessWidget {
   const BoardPostAuthorRow({
@@ -25,11 +26,15 @@ class BoardPostAuthorRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final photoUrl = (isMe ? currentUser?.photoUrl : cachedAuthor?.photoUrl) ??
-        post.authorAvatarUrl;
-    final displayName =
-        (isMe ? currentUser?.displayName : cachedAuthor?.displayName) ??
-            post.authorNickname;
+    final author = liveCommunityAuthor(
+      isMine: isMe,
+      currentUser: currentUser,
+      cached: cachedAuthor,
+      storedName: post.authorNickname,
+      storedPhotoUrl: post.authorAvatarUrl,
+    );
+    final photoUrl = author.photoUrl;
+    final displayName = author.name;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 18),

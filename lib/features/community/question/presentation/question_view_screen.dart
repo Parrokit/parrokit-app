@@ -243,15 +243,15 @@ class _QuestionViewScreenState extends State<QuestionViewScreen>
     final colorScheme = Theme.of(context).colorScheme;
     final currentUser = context.read<UserProvider>().currentUser;
     final isMe = currentUser != null && question.authorId == currentUser.id;
-    final authorName = isMe
-        ? (currentUser.displayName ?? question.authorNickname)
-        : (provider.getCachedUser(question.authorId)?.displayName ??
-            question.authorNickname);
-
-    final avatarUrl = isMe
-        ? (currentUser.photoUrl ?? question.authorAvatarUrl)
-        : (provider.getCachedUser(question.authorId)?.photoUrl ??
-            question.authorAvatarUrl);
+    final author = liveCommunityAuthor(
+      isMine: isMe,
+      currentUser: currentUser,
+      cached: provider.getCachedUser(question.authorId),
+      storedName: question.authorNickname,
+      storedPhotoUrl: question.authorAvatarUrl,
+    );
+    final authorName = author.name;
+    final avatarUrl = author.photoUrl;
 
     final isLiked = provider.isCurrentPostLiked;
     final isBookmarked = provider.isCurrentPostScrapped;
@@ -497,15 +497,15 @@ class _QuestionViewScreenState extends State<QuestionViewScreen>
     // (5차 404).
     final isDeleted = answer.isDeleted;
 
-    final answererName = (answer.authorId == currentUser?.id)
-        ? (currentUser?.displayName ?? answer.authorNickname)
-        : (provider.getCachedUser(answer.authorId)?.displayName ??
-            answer.authorNickname);
-
-    final answererAvatar = (answer.authorId == currentUser?.id)
-        ? (currentUser?.photoUrl ?? answer.authorAvatarUrl)
-        : (provider.getCachedUser(answer.authorId)?.photoUrl ??
-            answer.authorAvatarUrl);
+    final answerer = liveCommunityAuthor(
+      isMine: answer.authorId == currentUser?.id,
+      currentUser: currentUser,
+      cached: provider.getCachedUser(answer.authorId),
+      storedName: answer.authorNickname,
+      storedPhotoUrl: answer.authorAvatarUrl,
+    );
+    final answererName = answerer.name;
+    final answererAvatar = answerer.photoUrl;
 
     final isAdopted = answer.isAccepted;
 

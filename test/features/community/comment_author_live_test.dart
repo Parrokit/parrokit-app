@@ -30,8 +30,10 @@ void main() {
       final source = squish(path);
       expect(source, contains('photoUrl'), reason: path);
       // 박힌 값만 쓰면 안 된다 - 지금 값을 보는 길이 있어야 한다.
+      // 반복 402부터 게시판 댓글은 공용 liveCommunityAuthor로 고른다.
       final live = source.contains('getCachedUser(') ||
-          source.contains('cachedUser?.photoUrl');
+          source.contains('cachedUser?.photoUrl') ||
+          source.contains('liveCommunityAuthor(');
       expect(live, isTrue, reason: '$path가 지금 값을 보지 않는다');
     }
   });

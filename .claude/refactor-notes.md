@@ -13877,3 +13877,35 @@ HEAD 판에서 그 줄만 뺀 것을 올렸다(사용자 변경은 커밋하지 
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **4556** 통과(+4; 커밋 안 한 작업의 테스트 포함).
+
+# 반복 402 — 글·댓글 쓴 사람의 '지금 이름·사진' 고르기를 한 곳으로
+
+'같은 일을 하는 화면 셋 이상이 저마다 손으로 적은 것'(거리 1번). `내 것이면 내 계정, 남이면 읽어 둔 계정, 없으면 글·댓글에 박힌 값`
+식이 **여섯 곳**에 손으로 있었다: 목록 타일용 `resolveCommunityAuthorName`·`...AvatarUrl`, 게시판 글 머리, 게시판 댓글, 질문 머리,
+답변, 투표 댓글. 투표 댓글만 이것을 빠뜨려 이름·사진을 바꿔도 옛 것이 남았던 자리다(반복 80). 다음 화면이 또 빠뜨리지 않게 묶는다.
+
+## 고친 것(동작 같음)
+
+- `community_post_ui_utils.dart`에 `liveCommunityAuthor(isMine, currentUser, cached, storedName, storedPhotoUrl)` → `(name, photoUrl)`.
+  `resolveCommunityAuthorName`·`resolveCommunityAuthorAvatarUrl`은 이것을 부른다
+- `board_post_author_row`·`board_comment_item`·`question_view_screen`(질문·답변 둘)이 이것을 부른다. 차단 가리기는 그대로
+- `getCachedUser`는 맵 읽기뿐이라(`_userCache[uid]`) 내 글일 때 한 번 더 읽어도 달라지는 것이 없다
+- **투표 댓글(`vote_view_screen`)은 이번에 옮기지 않았다.** 기기 확인을 기다리는 보류 고침이 그 파일에 있다. 가드에 이름으로 빼 두었고,
+  보류 고침을 커밋할 때 옮기고 뺀다
+
+## 테스트
+
+새 `test/features/community/live_community_author_test.dart`(9개): 함수 넷(내 것·남의 것·못 읽음·칸별 폴백) / 게시판 글 머리 둘 /
+게시판 댓글 둘(지금 이름, **차단하면 이름·사진 다 가림**) / **가드**: `lib/features/community`에서 `?.displayName`·`?.photoUrl` 뒤에
+`:`나 `??`가 오는 손 고르기가 공용 함수 파일 말고 없다(`data/`와 보류 중인 투표 화면 제외, 범위로 본다).
+`comment_author_live_test`는 게시판 댓글이 `getCachedUser(`를 직접 부르는지 봤다 - 공용 함수를 부르는 것도 받게 고쳤다.
+
+## 일부러 망가뜨려 확인
+
+잡힘: 내 것/남의 것 뒤바뀜·이름만 박힌 값·사진만 박힌 값·질문 답변에 손 고르기 다시 적기(가드)·글 머리 뒤집힘·타일 이름이 박힌 값·
+댓글이 늘 내 것. **살아남은 둘**(차단이면 이름/사진 가리기를 고르는 줄에서 뺌)은 겹치는 보장이었다 - 그리는 자리가 `isBlocked`를 다시
+본다. 두 겹을 같이 빼면 새 화면 테스트가 잡는다.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **4565** 통과(+9; 커밋 안 한 작업의 테스트 포함).
