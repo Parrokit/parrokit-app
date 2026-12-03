@@ -12460,3 +12460,42 @@ false로 바꾸기)을 타는 것까지 같이 돈다.
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **4157** 통과(+24; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 363 — 글 보기 셋의 댓글 보내는 길을 한 곳으로(`CommentSubmit`)
+
+거리 1번. 반복 360–362에서 게시판·질문·투표 글 보기를 화면 테스트로 묶고 나니, 셋이 **같은 스물몇 줄**(`_submitComment` 둘,
+`_submitReply` 하나)을 저마다 들고 있는 것이 그대로 보였다. 이 자리는 5차 398에서 세 번 어긋났던 곳이다 — 투표만 이름 없이 올리고,
+화면마다 실패 안내가 다르고, 실패하면 쓴 글이 사라졌다.
+
+## 고친 것(동작은 그대로)
+
+- 새 `lib/features/community/shared/presentation/comment_submit.dart` — `mixin CommentSubmit<T> on CommentListScroll<T>`의
+  `submitComment({postId, controller, focusNode, failedAsReply})`. 차례를 그대로 옮겼다: 빈칸 걷기 → 로그인 확인(칸은 아직 안 비움) →
+  칸 비우고 포커스 풀기 → 보내기 → 되면 맨 아래로, 안 되면 쓴 글을 돌려주고 알림
+- `board_view_screen`·`vote_view_screen`·`question_view_screen` — 제 것을 지우고 그 mixin을 섞어 부른다
+- **질문 화면의 다른 점은 인자로 남겼다**: 못 올렸을 때 답변이든 답글이든 '답글'이라 하는 것(`failedAsReply: true`, 지금 동작)
+- 셋 사이에 달랐던 것 하나는 동작에 안 보여 맞췄다: 투표만 Provider를 칸 비우기보다 먼저 읽었다(읽기만 한다)
+
+**모으지 않은 것**(동작이라 사용자 몫, 반복 361): 빈 채로 눌렀을 때 게시판·투표는 까닭을 말하고 질문은 말이 없다 — 이것은 보내는 길이
+아니라 단추가 가르는 것이라 화면에 그대로 있다.
+
+## 묶는 테스트
+
+- 화면 테스트 셋(69개)은 **한 줄도 안 고치고 그대로 통과**했다 — 동작이 안 바뀌었다는 증거다
+- 새 `test/features/community/comment_submit_test.dart`(5개): 화면 테스트가 못 닿는 갈래 — Provider가 까닭을 안 줄 때의 말.
+  댓글이면 '댓글', 답글을 쓰는 중이면 '답글', 고정해 부르면 그 값. 까닭 없이 false가 오는 길(개발용 가짜 글)로 들어간다
+- '화면에 그 줄이 있다'를 보던 지키는 테스트 넷을 **'한 곳을 거친다'로** 고쳤다(개수는 그대로, 하나 더함):
+  `comment_input_text_test`(실패 안내·이름 기본값은 mixin에, 화면은 `submitComment(`을 한 번 부르고 `addComment(`을 손으로 안 적음 /
+  답글 중인지는 보내기 전에 잡음 + 질문만 `failedAsReply: true`), `post_action_taps_test`(로그인 가드 세는 수: 화면 4 → 1, mixin 1),
+  `comment_list_scroll_test`(화면이 `CommentSubmit<`을 섞음 + 새 '보낸 뒤에 목록을 내린다')
+
+## 일부러 망가뜨려 확인(16가지 다 깨짐)
+
+mixin 12: 빈 글도 보냄 / 빈칸 안 걷음 / 로그인 확인 전에 칸을 비움 / 칸을 안 비움 / 다른 글에 닮 / 이름 없으면 빈 이름 /
+못 올려도 글을 안 돌려줌 / 못 올린 것을 안 말함 / 고정한 말을 안 봄 / 답글 중인지를 안 봄 / Provider의 까닭을 버림 /
+보낸 뒤에 답글 중인지를 봄.
+화면 4: 셋을 하나씩 옛 파일로 되돌리면 지키는 테스트가 잡는다 / 질문이 '답글'로 고정해 넘기지 않으면 잡는다.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **4163** 통과(+6; 커밋 안 한 사용자 요청 작업의 테스트 포함). 기기에서는 안 봤다.

@@ -1,4 +1,5 @@
 import 'package:parrokit/features/community/shared/presentation/comment_list_scroll.dart';
+import 'package:parrokit/features/community/shared/presentation/comment_submit.dart';
 import 'package:flutter/material.dart';
 import 'package:parrokit/features/community/shell/presentation/utils/community_post_ui_utils.dart';
 import 'package:parrokit/core/shared/theme/app_tokens.dart';
@@ -34,7 +35,8 @@ class BoardViewScreen extends StatefulWidget {
 }
 
 class _BoardViewScreenState extends State<BoardViewScreen>
-    with CommentListScroll<BoardViewScreen> {
+    with CommentListScroll<BoardViewScreen>,
+        CommentSubmit<BoardViewScreen> {
   final TextEditingController _commentController = TextEditingController();
   final FocusNode _commentFocusNode = FocusNode();
 
@@ -73,37 +75,13 @@ class _BoardViewScreenState extends State<BoardViewScreen>
     });
   }
 
-  void _submitComment() async {
-    final text = _commentController.text.trim();
-    if (text.isEmpty) return;
-
-    final currentUser = signedInUserOrNotify(context);
-    if (currentUser == null) return;
-
-    _commentController.clear();
-    _commentFocusNode.unfocus();
-
-    final provider = context.read<CommunityProvider>();
-    // 답글을 쓰는 중이었는지는 보내기 전에 잡아 둔다. 성공하면 provider가
-    // 지운다. 입력칸·툴팁은 '답글'이라 하면서 실패 안내만 '댓글'이었다(5차 398).
-    final replying = provider.replyingTo != null;
-    final success = await provider.addComment(
-      widget.postId,
-      text,
-      authorId: currentUser.id,
-      authorNickname: currentUser.displayName ?? commentUnknownNickname,
-      authorAvatarUrl: currentUser.photoUrl,
+  /// 보내는 일은 질문·투표와 같은 곳에서 한다([CommentSubmit], 반복 363).
+  void _submitComment() {
+    submitComment(
+      postId: widget.postId,
+      controller: _commentController,
+      focusNode: _commentFocusNode,
     );
-
-    if (success) {
-      scrollToBottom();
-    } else if (mounted) {
-      // 미리 비우는 건 반응이 빨라 보이려는 것이지, 실패했을 때 사용자가
-      // 다시 타이핑해야 한다는 뜻은 아니다. 쓴 글을 돌려준다.
-      _commentController.text = text;
-      showToast(
-          provider.errorMessage ?? commentSendFailedText(replying: replying));
-    }
   }
 
 

@@ -10,6 +10,7 @@
 // [레이어]
 // Presentation Layer > Screens
 import 'package:parrokit/features/community/shared/presentation/comment_list_scroll.dart';
+import 'package:parrokit/features/community/shared/presentation/comment_submit.dart';
 import 'package:parrokit/features/community/vote/presentation/vote_confirm_text.dart';
 import 'package:flutter/material.dart';
 import 'package:parrokit/features/community/shell/presentation/utils/community_post_ui_utils.dart';
@@ -43,7 +44,8 @@ class VoteViewScreen extends StatefulWidget {
 }
 
 class _VoteViewScreenState extends State<VoteViewScreen>
-    with CommentListScroll<VoteViewScreen> {
+    with CommentListScroll<VoteViewScreen>,
+        CommentSubmit<VoteViewScreen> {
   // ─────────────────────────────────────────────────────────────────
   // 상태 & 데이터
   // ─────────────────────────────────────────────────────────────────
@@ -94,39 +96,13 @@ class _VoteViewScreenState extends State<VoteViewScreen>
     FocusScope.of(context).requestFocus(_commentFocusNode);
   }
 
-  void _submitComment() async {
-    final text = _commentController.text.trim();
-    if (text.isEmpty) return;
-
-    final user = signedInUserOrNotify(context);
-    if (user == null) return;
-
-    final provider = context.read<CommunityProvider>();
-
-    _commentController.clear();
-    _commentFocusNode.unfocus();
-
-    // 답글을 쓰는 중이었는지는 보내기 전에 잡아 둔다(5차 398).
-    final replying = provider.replyingTo != null;
-    final success = await provider.addComment(
-      widget.voteId,
-      text,
-      authorId: user.id,
-      authorNickname: user.displayName ?? commentUnknownNickname,
-      authorAvatarUrl: user.photoUrl,
+  /// 보내는 일은 게시판·질문과 같은 곳에서 한다([CommentSubmit], 반복 363).
+  void _submitComment() {
+    submitComment(
+      postId: widget.voteId,
+      controller: _commentController,
+      focusNode: _commentFocusNode,
     );
-
-    if (success) {
-      scrollToBottom();
-    } else {
-      if (mounted) {
-        // 미리 비우는 건 반응이 빨라 보이려는 것이지, 실패했을 때 사용자가
-        // 다시 타이핑해야 한다는 뜻은 아니다. 쓴 글을 돌려준다.
-        _commentController.text = text;
-        showToast(
-            provider.errorMessage ?? commentSendFailedText(replying: replying));
-      }
-    }
   }
 
   // ─────────────────────────────────────────────────────────────────

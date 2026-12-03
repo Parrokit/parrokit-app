@@ -5,6 +5,9 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parrokit/features/community/shared/presentation/comment_input_text.dart';
 
+const _submitPath =
+    'lib/features/community/shared/presentation/comment_submit.dart';
+
 String _code(String path) => File(path)
     .readAsStringSync()
     .split('\n')
@@ -61,10 +64,20 @@ void main() {
       'lib/features/community/question/presentation/question_view_screen.dart',
       'lib/features/community/vote/presentation/vote_view_screen.dart',
     ];
+    // 보내는 길은 CommentSubmit 한 곳이다(정리 잡 반복 363). 실패 안내와
+    // 이름 기본값도 거기서 정한다. 전에는 세 화면이 저마다 적었다.
+    final submit = _code(_submitPath);
+    expect(submit, contains('commentSendFailedText('));
+    expect(submit, contains('commentUnknownNickname'));
     for (final path in paths) {
       final code = _code(path);
-      expect(code, contains('commentSendFailedText('), reason: path);
-      expect(code, contains('commentUnknownNickname'), reason: path);
+      // 화면의 `_submitComment(`은 세지 않는다 - 공용 것을 부른 횟수만 본다.
+      expect(RegExp(r'(?<![_\w])submitComment\(').allMatches(code).length, 1,
+          reason: path);
+      // 보내는 길을 손으로 다시 적지 않는다.
+      expect(code, isNot(contains('addComment(')), reason: path);
+      expect(code, isNot(contains('commentUnknownNickname')), reason: path);
+      expect(code, isNot(contains('commentSendFailedText(')), reason: path);
       // 화면마다 손으로 적던 말들. '댓글 등록 실패'는 내부 말이었다.
       expect(code, isNot(contains("'댓글 등록 실패'")), reason: path);
       expect(code, isNot(contains("?? '익명'")), reason: path);
@@ -74,16 +87,23 @@ void main() {
   });
 
   test('답글을 쓰는 중이었는지 보내기 전에 잡아 둔다', () {
-    const paths = [
+    // 성공하면 provider가 답글 대상을 지운다. 그 뒤에 물으면 늘 '댓글'이다.
+    final code = _code(_submitPath);
+    final captured = code.indexOf('provider.replyingTo != null');
+    final sent = code.indexOf('await provider.addComment(');
+    expect(captured, greaterThan(0));
+    expect(sent, greaterThan(captured), reason: '보내기 전에 잡는다');
+    expect(code, isNot(contains('commentSendFailedText(replying: false)')));
+    // 질문 화면만 '답글'로 고정해 넘긴다(지금 동작, 반복 361).
+    expect(
+        _code(
+            'lib/features/community/question/presentation/question_view_screen.dart'),
+        contains('failedAsReply: true'));
+    for (final path in [
       'lib/features/community/board/presentation/board_view_screen.dart',
       'lib/features/community/vote/presentation/vote_view_screen.dart',
-    ];
-    for (final path in paths) {
-      final code = _code(path);
-      expect(code, contains('final replying = provider.replyingTo != null;'),
-          reason: path);
-      expect(code, isNot(contains('commentSendFailedText(replying: false)')),
-          reason: path);
+    ]) {
+      expect(_code(path), isNot(contains('failedAsReply')), reason: path);
     }
   });
 }

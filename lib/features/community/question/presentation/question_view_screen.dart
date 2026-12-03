@@ -1,4 +1,5 @@
 import 'package:parrokit/features/community/shared/presentation/comment_list_scroll.dart';
+import 'package:parrokit/features/community/shared/presentation/comment_submit.dart';
 import 'package:flutter/material.dart';
 import 'package:parrokit/features/community/question/presentation/question_filter.dart';
 import 'package:parrokit/core/shared/widgets/currency_icon.dart';
@@ -32,7 +33,8 @@ class QuestionViewScreen extends StatefulWidget {
 }
 
 class _QuestionViewScreenState extends State<QuestionViewScreen>
-    with CommentListScroll<QuestionViewScreen> {
+    with CommentListScroll<QuestionViewScreen>,
+        CommentSubmit<QuestionViewScreen> {
   final TextEditingController _replyController = TextEditingController();
   final FocusNode _replyFocusNode = FocusNode();
 
@@ -71,33 +73,15 @@ class _QuestionViewScreenState extends State<QuestionViewScreen>
   }
 
 
-  void _submitReply() async {
-    final text = _replyController.text.trim();
-    if (text.isEmpty) return;
-
-    final currentUser = signedInUserOrNotify(context);
-    if (currentUser == null) return;
-
-    _replyController.clear();
-    _replyFocusNode.unfocus();
-
-    final provider = context.read<CommunityProvider>();
-    final success = await provider.addComment(
-      widget.questionId,
-      text,
-      authorId: currentUser.id,
-      authorNickname: currentUser.displayName ?? commentUnknownNickname,
-      authorAvatarUrl: currentUser.photoUrl,
+  /// 보내는 일은 게시판·투표와 같은 곳에서 한다([CommentSubmit], 반복 363).
+  /// 못 올렸을 때 여기는 답변이든 답글이든 '답글'이라 한다(지금 동작).
+  void _submitReply() {
+    submitComment(
+      postId: widget.questionId,
+      controller: _replyController,
+      focusNode: _replyFocusNode,
+      failedAsReply: true,
     );
-
-    if (success) {
-      scrollToBottom();
-    } else if (mounted) {
-      // 미리 비우는 건 반응이 빨라 보이려는 것이지, 실패했을 때 사용자가
-      // 다시 타이핑해야 한다는 뜻은 아니다. 쓴 글을 돌려준다.
-      _replyController.text = text;
-      showToast(provider.errorMessage ?? commentSendFailedText(replying: true));
-    }
   }
 
   void _acceptAnswer(Post question, Comment comment) async {

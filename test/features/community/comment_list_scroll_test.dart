@@ -137,6 +137,16 @@ void main() {
       ]);
     });
 
+    test('댓글을 보낸 뒤에 목록을 내린다', () {
+      final submit = code(
+          'lib/features/community/shared/presentation/comment_submit.dart');
+      expect(submit, contains('on CommentListScroll<T>'));
+      final sent = submit.indexOf('await provider.addComment(');
+      final scrolled = submit.indexOf('scrollToBottom()');
+      expect(sent, greaterThan(0));
+      expect(scrolled, greaterThan(sent));
+    });
+
     test('세 화면이 그 몫을 섞어 쓴다', () {
       for (final path in [
         'lib/features/community/board/presentation/board_view_screen.dart',
@@ -145,7 +155,9 @@ void main() {
       ]) {
         final source = code(path);
         expect(source, contains('with CommentListScroll<'), reason: path);
-        expect(source, contains('scrollToBottom('), reason: path);
+        // 내리는 일은 댓글을 보낸 뒤에 한다. 보내는 길이 CommentSubmit 한
+        // 곳으로 가면서 부르는 자리도 거기로 갔다(정리 잡 반복 363).
+        expect(source, contains('CommentSubmit<'), reason: path);
         // 떠날 때 버리는 것은 부르는 쪽 몫이다(dispose를 가로채지 않는다).
         expect(source, contains('disposeScroll()'), reason: path);
         // 제 스크롤을 또 만들면 안 된다.

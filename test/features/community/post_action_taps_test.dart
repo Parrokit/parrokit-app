@@ -121,11 +121,14 @@ void main() {
     });
 
     test('글 화면이 가드를 손으로 다시 적지 않는다', () {
+      // 댓글 보내기의 가드는 CommentSubmit 한 곳으로 갔다(정리 잡 반복 363).
+      // 화면에 남은 것은 투표 고르기 하나뿐이다.
       const uses = {
-        'lib/features/community/vote/presentation/vote_view_screen.dart': 2,
-        'lib/features/community/board/presentation/board_view_screen.dart': 1,
+        'lib/features/community/vote/presentation/vote_view_screen.dart': 1,
+        'lib/features/community/board/presentation/board_view_screen.dart': 0,
         'lib/features/community/question/presentation/question_view_screen.dart':
-            1,
+            0,
+        'lib/features/community/shared/presentation/comment_submit.dart': 1,
       };
       uses.forEach((path, n) {
         final s = squish(path);
