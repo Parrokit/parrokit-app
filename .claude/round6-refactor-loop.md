@@ -527,6 +527,10 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
 - [x] ~~Drive 사용량 나누기~~ → 모았다(반복 337). 더보기의 저장 용량과 보관함 폴더 화면이 같은 셈·같은 조각 목록이었다.
   `storage_segment_bar.dart`의 `DriveUsage`로 뒀다. 같은 자로 본 것 가운데 남은 것은 위젯 꾸밈(고르기 시트의 틀, 카드 꾸밈)과
   아래 닉네임 확인뿐이다
+- [ ] **자동 자막이 도는 사이 시트를 내려 닫으면, 다 됐을 때 편집 화면이 닫힌다**(반복 355, 결함 후보) — `stt_confirm_dialog`의
+  '시작'이 끝난 뒤 부른 화면의 `context`로 `Navigator.pop`을 해, 맨 위가 시트가 아니면 그 아래 화면을 닫는다. 시트는 도는 동안에도
+  닫힌다. 테스트(`stt_confirm_dialog_test`)가 지금 동작을 못 박았다. 앱에서 어느 화면이 닫히는지는 기기에서 안 봤다. 고치는 길은
+  `refactor-notes.md` 반복 355
 - [ ] **서버에서 사라진 클립을 치울 때 썸네일 파일이 남는다**(반복 338, 결함 후보, 작음) —
   `clip_remote_library_sync_datasource._deleteLocalClip`이 받아 둔 영상만 지우고 `thumbnailFilePath`는 두고 간다(Drive 쪽도 같은
   함수). 사용자가 직접 지우는 길은 5차 389에서 썸네일도 지운다. `server_clip_pull_test`에 지금 동작으로 묶었다. 고치면 지워지는
@@ -680,7 +684,7 @@ SSO 셋)과 쓰는 곳 없는 것(`RewardLedger` 44줄, `activity_model` 24줄, 
 `FirebaseAuth.instance`를 읽어 lib를 안 고치고는 못 세운다). **가짜 Provider는 확장 메서드에 안 통한다** — `CommunityProvider`의 댓글·글 쓰기는 확장이라
 진짜 Provider에 가짜 저장소를 끼운다.
 반복 354에서 다시 잰 값: **60.2%(24,160 / 40,102줄)**. 눌러서 무슨 일이 나는데 거의 안 도는 화면(커밋 안 한 사용자 작업 파일 뺌):
-`find_pw_screen`(83/84 → 반복 354에서 묶음)·`question_write_screen`(168/176)·`board_write_screen`(222/360)·`stt_confirm_dialog`(110/110)·
+`find_pw_screen`(83/84 → 반복 354에서 묶음)·`question_write_screen`(168/176)·`board_write_screen`(222/360)·`stt_confirm_dialog`(110/110 → 반복 355에서 묶음)·
 `library_tag_section`(118/118)·`question_view_screen`(427/427)·`vote_view_screen`(278/278)·`board_view_screen`(116/116)·
 `tts_voice_selection_sheet`(150/233). 위젯 아닌 것: `practice_reward`(44/133)·`video_provider`(18/166)·`app_router`(79/138).
 **`context.pop()`(go_router)을 쓰는 화면은 진짜 `GoRouter`를 세워 `MaterialApp.router`로 띄운다**(반복 354).
