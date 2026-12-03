@@ -489,6 +489,10 @@ void main() {
       double top(String id) => tester.getTopLeft(find.text('댓글 $id')).dy;
       expect(top('c1'), lessThan(top('r1')));
       expect(top('r1'), lessThan(top('c2')));
+      // 답글은 댓글보다 들여 그린다.
+      double left(String id) => tester.getTopLeft(find.text('댓글 $id')).dx;
+      expect(left('r1'), greaterThan(left('c1')));
+      expect(left('c2'), left('c1'));
     });
   });
 

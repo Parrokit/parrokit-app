@@ -244,6 +244,41 @@ void main() {
       expect(find.text(questionNoAnswersMessage), findsOneWidget);
     });
 
+    testWidgets('채택된 답변이 맨 위로 오고 답글은 제 답변을 따라간다', (tester) async {
+      repo.post = _question(status: 'resolved');
+      repo.comments = [
+        _answer('a1'),
+        _answer('a2').copyWith(isAccepted: true),
+        _answer('r1', parent: 'a1'),
+        _answer('r2', parent: 'a2'),
+      ];
+      await open(tester);
+
+      double top(String id) => tester.getTopLeft(find.text('답변 $id')).dy;
+      // 서버 차례는 a1, a2, r1, r2지만 채택된 a2가 위로 간다.
+      expect(top('a2'), lessThan(top('r2')));
+      expect(top('r2'), lessThan(top('a1')));
+      expect(top('a1'), lessThan(top('r1')));
+      expect(find.text('채택된 답변'), findsOneWidget);
+    });
+
+    testWidgets('채택된 답변이 없으면 받은 차례 그대로다', (tester) async {
+      repo.comments = [
+        _answer('a1'),
+        _answer('a2'),
+        _answer('r1', parent: 'a1')
+      ];
+      await open(tester);
+
+      double top(String id) => tester.getTopLeft(find.text('답변 $id')).dy;
+      expect(top('a1'), lessThan(top('r1')));
+      expect(top('r1'), lessThan(top('a2')));
+      // 답글은 답변보다 들여 그린다.
+      double left(String id) => tester.getTopLeft(find.text('답변 $id')).dx;
+      expect(left('r1'), greaterThan(left('a1')));
+      expect(left('a2'), left('a1'));
+    });
+
     testWidgets('없는 질문이면 글처럼 그리지 않고 입력 줄도 없다', (tester) async {
       repo.post = null;
       await open(tester);

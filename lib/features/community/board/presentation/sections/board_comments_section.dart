@@ -3,6 +3,7 @@ import 'package:parrokit/core/state/provider/user_provider.dart';
 import 'package:parrokit/data/models/comment.dart';
 import 'package:parrokit/features/community/board/presentation/widgets/board_comment_item.dart';
 import 'package:parrokit/features/community/board/presentation/widgets/board_comments_empty_state.dart';
+import 'package:parrokit/features/community/shared/presentation/comment_threads.dart';
 import 'package:parrokit/features/community/shell/presentation/providers/community_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:parrokit/core/shared/theme/app_tokens.dart';
@@ -54,16 +55,11 @@ class BoardCommentsSection extends StatelessWidget {
   }
 
   List<Widget> _buildStructuredComments(BuildContext context) {
-    final parentComments = comments.where((c) => c.parentId == null).toList();
-    final childComments = comments.where((c) => c.parentId != null).toList();
-
     final widgets = <Widget>[];
-    for (final parent in parentComments) {
-      widgets.add(_buildCommentItem(context, parent, isReply: false));
-      final children =
-          childComments.where((c) => c.parentId == parent.id).toList();
-      for (final child in children) {
-        widgets.add(_buildCommentItem(context, child, isReply: true));
+    for (final thread in threadComments(comments)) {
+      widgets.add(_buildCommentItem(context, thread.parent, isReply: false));
+      for (final reply in thread.replies) {
+        widgets.add(_buildCommentItem(context, reply, isReply: true));
       }
     }
     return widgets;

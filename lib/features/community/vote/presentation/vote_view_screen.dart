@@ -11,6 +11,7 @@
 // Presentation Layer > Screens
 import 'package:parrokit/features/community/shared/presentation/comment_list_scroll.dart';
 import 'package:parrokit/features/community/shared/presentation/comment_submit.dart';
+import 'package:parrokit/features/community/shared/presentation/comment_threads.dart';
 import 'package:parrokit/features/community/vote/presentation/vote_confirm_text.dart';
 import 'package:flutter/material.dart';
 import 'package:parrokit/features/community/shell/presentation/utils/community_post_ui_utils.dart';
@@ -240,22 +241,19 @@ class _VoteViewScreenState extends State<VoteViewScreen>
   List<Widget> _buildStructuredComments(
       List<Comment> allComments, String postAuthorId) {
     final colorScheme = Theme.of(context).colorScheme;
-    final parentComments =
-        allComments.where((c) => c.parentId == null).toList();
-    final childComments = allComments.where((c) => c.parentId != null).toList();
+    final threads = threadComments(allComments);
 
     final List<Widget> widgets = [];
-    for (var i = 0; i < parentComments.length; i++) {
-      final parent = parentComments[i];
-      widgets.add(_buildCommentItem(parent, postAuthorId, isReply: false));
+    for (var i = 0; i < threads.length; i++) {
+      final thread = threads[i];
+      widgets
+          .add(_buildCommentItem(thread.parent, postAuthorId, isReply: false));
 
-      final children =
-          childComments.where((c) => c.parentId == parent.id).toList();
-      for (var child in children) {
-        widgets.add(_buildCommentItem(child, postAuthorId, isReply: true));
+      for (final reply in thread.replies) {
+        widgets.add(_buildCommentItem(reply, postAuthorId, isReply: true));
       }
 
-      if (i < parentComments.length - 1) {
+      if (i < threads.length - 1) {
         widgets.add(Divider(
             color: colorScheme.onSurface.withValues(alpha: 0.06), height: 1));
       }

@@ -234,6 +234,10 @@ void main() {
       // 서버 차례는 c1, c2, r1이지만 r1은 c1 밑으로 간다.
       expect(top('c1'), lessThan(top('r1')));
       expect(top('r1'), lessThan(top('c2')));
+      // 답글은 댓글보다 들여 그린다.
+      double left(String id) => tester.getTopLeft(find.text('댓글 $id')).dx;
+      expect(left('r1'), greaterThan(left('c1')));
+      expect(left('c2'), left('c1'));
     });
 
     // 전에는 제목 없는 가짜 글로 그려, 공감·스크랩·댓글칸이 살아 있었다(5차).

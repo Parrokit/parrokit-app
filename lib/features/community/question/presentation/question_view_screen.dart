@@ -1,5 +1,6 @@
 import 'package:parrokit/features/community/shared/presentation/comment_list_scroll.dart';
 import 'package:parrokit/features/community/shared/presentation/comment_submit.dart';
+import 'package:parrokit/features/community/shared/presentation/comment_threads.dart';
 import 'package:flutter/material.dart';
 import 'package:parrokit/features/community/question/presentation/question_filter.dart';
 import 'package:parrokit/core/shared/widgets/currency_icon.dart';
@@ -455,24 +456,21 @@ class _QuestionViewScreenState extends State<QuestionViewScreen>
       );
     }
 
-    final parentAnswers = answers.where((c) => c.parentId == null).toList();
-    final childAnswers = answers.where((c) => c.parentId != null).toList();
-
-    parentAnswers
-        .sort((a, b) => (b.isAccepted ? 1 : 0).compareTo(a.isAccepted ? 1 : 0));
+    // 채택된 답변을 맨 위로 올린다. 답글은 제 답변을 따라간다.
+    final threads = threadComments(answers)
+      ..sort((a, b) => (b.parent.isAccepted ? 1 : 0)
+          .compareTo(a.parent.isAccepted ? 1 : 0));
 
     final List<Widget> widgets = [];
-    for (var i = 0; i < parentAnswers.length; i++) {
-      final parent = parentAnswers[i];
-      widgets.add(_buildReplyItem(question, parent, isReply: false));
+    for (var i = 0; i < threads.length; i++) {
+      final thread = threads[i];
+      widgets.add(_buildReplyItem(question, thread.parent, isReply: false));
 
-      final children =
-          childAnswers.where((c) => c.parentId == parent.id).toList();
-      for (var child in children) {
-        widgets.add(_buildReplyItem(question, child, isReply: true));
+      for (final reply in thread.replies) {
+        widgets.add(_buildReplyItem(question, reply, isReply: true));
       }
 
-      if (i < parentAnswers.length - 1 || children.isNotEmpty) {
+      if (i < threads.length - 1 || thread.replies.isNotEmpty) {
         widgets.add(Divider(
             height: 1, color: colorScheme.onSurface.withValues(alpha: 0.05)));
       }
