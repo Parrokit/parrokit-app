@@ -527,6 +527,9 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
 - [x] ~~Drive 사용량 나누기~~ → 모았다(반복 337). 더보기의 저장 용량과 보관함 폴더 화면이 같은 셈·같은 조각 목록이었다.
   `storage_segment_bar.dart`의 `DriveUsage`로 뒀다. 같은 자로 본 것 가운데 남은 것은 위젯 꾸밈(고르기 시트의 틀, 카드 꾸밈)과
   아래 닉네임 확인뿐이다
+- [ ] **글쓰기 셋(게시판·질문·투표)의 올리는 길이 같은 일을 저마다 적는다**(반복 358에서 잼) — 셋 다 화면 테스트로 묶였다
+  (`board_write_screen_test`·`question_write_screen_test`·`vote_write_screen_test`). 차이: 두 번 눌림 막는 곳(질문은 화면, 둘은 Provider),
+  실패 글이 없을 때 게시판만 아무 말도 안 함, 게시판만 올리는 창. 모으면 게시판의 '말 없음'이 바뀌어 사용자 몫
 - [ ] **자동 자막이 도는 사이 시트를 내려 닫으면, 다 됐을 때 편집 화면이 닫힌다**(반복 355, 결함 후보) — `stt_confirm_dialog`의
   '시작'이 끝난 뒤 부른 화면의 `context`로 `Navigator.pop`을 해, 맨 위가 시트가 아니면 그 아래 화면을 닫는다. 시트는 도는 동안에도
   닫힌다. 테스트(`stt_confirm_dialog_test`)가 지금 동작을 못 박았다. 앱에서 어느 화면이 닫히는지는 기기에서 안 봤다. 고치는 길은
@@ -688,6 +691,7 @@ SSO 셋)과 쓰는 곳 없는 것(`RewardLedger` 44줄, `activity_model` 24줄, 
 `library_tag_section`(118/118)·`question_view_screen`(427/427)·`vote_view_screen`(278/278)·`board_view_screen`(116/116)·
 `tts_voice_selection_sheet`(150/233). 위젯 아닌 것: `practice_reward`(44/133)·`video_provider`(18/166)·`app_router`(79/138).
 **`context.pop()`(go_router)을 쓰는 화면은 진짜 `GoRouter`를 세워 `MaterialApp.router`로 띄운다**(반복 354).
+`vote_write_screen`(77/233)은 반복 358에서 묶었다.
 돈 쪽: `practice_reward_grant`(11/14)·`parrot_level_grant`(7/7)는 반복 333에서 묶었다.
 `clip_player_view_model`(54/220)의 앱 내림·돌아옴과 나갈 때 넘기기는 반복 332에서 묶었다. 남은 것은 경로·표지 풀기
 (`path_provider`)다.
