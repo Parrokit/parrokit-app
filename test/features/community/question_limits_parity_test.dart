@@ -15,6 +15,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parrokit/features/community/question/presentation/question_limits.dart';
+import 'package:parrokit/features/community/shell/domain/validators/post_validator.dart';
 
 void main() {
   late String ts;
@@ -85,5 +86,15 @@ void main() {
     }
     expect(source, isNot(contains('divisions: 49')));
     expect(source, isNot(contains('divisions: 13')));
+  });
+
+  // 태그 한도(정리 잡 반복 418). 앱은 `PostValidator`로 막고 서버는 질문을
+  // 받을 때 `MAX_TAGS`·`MAX_TAG_LENGTH`로 본다. 앱이 더 너그러우면 **다 적고
+  // 올린 뒤에** 거절되고, 더 빡빡하면 서버가 받을 태그를 앱이 막는다.
+  test('태그 수와 길이 한도가 서버와 같다', () {
+    expect(PostValidator.maxTags, server('MAX_TAGS'));
+    expect(PostValidator.maxTagLength, server('MAX_TAG_LENGTH'));
+    // 서버가 그 둘로 태그를 본다.
+    expect(ts, contains('stringList(post.tags, "태그", MAX_TAGS, MAX_TAG_LENGTH)'));
   });
 }

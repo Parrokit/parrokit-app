@@ -14333,3 +14333,33 @@ SSO 둘(네이버·애플), `cloud_sentence_assist`(사용자 파일).
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **4624** 통과(+4; 커밋 안 한 작업의 테스트 포함). `functions/`는 읽기만 했다.
+
+# 반복 418 — 질문 태그 한도를 서버와 묶는다(테스트만)
+
+반복 416·417의 '앱 ↔ 서버 약속값' 셈을 이어 갔다. `functions/src`의 `export const` 중 남은 것을 앱과 대 봤다:
+
+| 서버 값 | 앱 | 맞춰 보는 테스트 |
+| --- | --- | --- |
+| `MAX_TAGS`·`MAX_TAG_LENGTH`(`questionInput.ts`) | `PostValidator.maxTags`·`maxTagLength` | **없었다** → 이번에 묶음 |
+| `MAX_IMAGES`(질문 사진 10) | 질문 쓰기에는 사진이 없다 | 상관없음 |
+| `LEVEL_REWARDS`(레벨 보따리) | 앱은 서버가 준 수만 보여 준다(옛 표는 지워짐) | 상관없음. 서버 주석의 `levelCrackerRewards`는 이제 앱에 없다(`functions/`라 안 고침) |
+| `MAX_CREDIT_PACKS_PER_BUY`·`MAX_OBJECT_BYTES` | 앱에 짝이 없다(서버만 막는다) | 상관없음 |
+
+태그 한도가 어긋나면 앱이 더 너그러울 때 **다 적고 올린 뒤에** 질문이 거절되고, 더 빡빡하면 서버가 받을 태그를 앱이 막는다.
+
+## 더한 것(lib는 안 고쳤다)
+
+`question_limits_parity_test` +1: `PostValidator`의 두 한도가 서버 `MAX_TAGS`·`MAX_TAG_LENGTH`와 같고, 서버가 그 둘로 태그를 본다.
+
+## 일부러 망가뜨려 확인(2가지 다 깨짐)
+
+태그 수 20 → 25, 태그 길이 10 → 12. 서버 쪽은 손대지 않으므로 앱 쪽만 흔들었다.
+
+## 함께 본 것
+
+게시판 쓰기의 사진 한도 `5`가 `board_write_screen`에 손으로 적혀 있다(`5 - currentCount`). 게시판 글은 콜러블이 아니라 Firestore에 바로 쓰므로
+서버 상수와 짝은 없다. 같은 5가 안내 글 등에 또 있는지는 다음에 잰다.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **4625** 통과(+1; 커밋 안 한 작업의 테스트 포함). `functions/`는 읽기만 했다.
