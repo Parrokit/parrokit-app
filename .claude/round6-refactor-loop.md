@@ -767,7 +767,7 @@ SSO 셋)과 쓰는 곳 없는 것(`RewardLedger` 44줄, `activity_model` 24줄, 
 `clip_player_screen` 322·`tts_screen` 281·`content_studio_hub_screen` 204·`tts_audio_player_widget` 185·`shorts_page` 162).
 가짜 없이 띄울 수 있는 작은 것: `segment_list`(36 → 반복 390에서 묶음)·`chat_bot_fab`(37)·`captioning/empty_state`(39 → 반복 391에서
 `video_picker_sheet`와 함께 묶음)·
-`editable_avatar`(42/72)·`more_screen`(40/42).
+`editable_avatar`(42/72 → 반복 392에서 고르기·지우기 창을 묶음)·`more_screen`(40/42).
 반복 375에서 다시 잰 값: **66.6%(26,688 / 40,079줄)**. `library_folder_section`(417/418)은 반복 375에서 보기·지우기를 진짜 DB로 묶었다
 (클립 목록·클립 메뉴는 반복 376에서 묶음. 밀어서 백업·저장 공간 카드·관리 시트는 남음).
 `segments_section`(127)·`segment_card`(99)는 반복 379에서, `metadata_inputs_section`(103)은 반복 380에서 묶었다. `tts_language_selection_sheet`(58)는 반복 383에서 묶었다. `tts_elevenlabs_voice_selection_sheet`(130)는 반복 384에서 묶었다. `tts_provider_selector`(55)는 반복 385에서 묶었다. 챗봇의 `routing_bottom_sheet`(94)는 반복 387에서 묶었다(영상 카드는 깃발이 꺼져 못 돌림). `tts_slider_preview`(46)는 반복 389에서 묶었다. `dashboard_studio_switch_fab`(66)는 반복 388에서 묶었다
