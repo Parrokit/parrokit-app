@@ -14255,3 +14255,28 @@ SSO 둘(네이버·애플), `cloud_sentence_assist`(사용자 파일).
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **4611** 통과(+9; 커밋 안 한 작업의 테스트 포함).
+
+# 반복 415 — 서버 저장 잠금이 누구인지 읽는 길에 틈을 내고 운영자 갈래를 묶는다
+
+반복 414가 남긴 직접 읽기 중 **잠금 판단**을 골랐다. `ClipStorageConstants.isServerStorageLockedForCurrentUser`는 보관함이 서버 탭·
+전환 시트를 보여 줄지 정하는 한 곳이다: 유료화 전 잠금이면 구독자와 **운영자**만 연다. 구독 갈래는 `server_storage_lock_test`가 봤지만,
+운영자 갈래는 `FirebaseAuth.instance`를 바로 읽어서 테스트가 없었다. 뒤집히면 **아무나 서버 저장을 보거나, 운영자도 막힌다.**
+
+광고 보상의 uid(`ad_service.show`)는 돈 쪽이지만 `RewardedAd`를 같이 흉내 내야 해서(반복 374의 '틈이 없다'와 같은 자리) 두었다.
+
+## 고친 것(동작 같음)
+
+`currentUid`(`@visibleForTesting`, 기본은 `FirebaseAuth.instance.currentUser?.uid`)를 두고 잠금 판단이 그것을 부른다. 구독이면 그 전에
+돌아가서 묻지도 않는 차례도 그대로다.
+
+## 테스트
+
+`server_storage_lock_test` +4: 보통 사람은 잠긴다 / 로그아웃이면 잠긴다 / 운영자는(목록의 둘 다) 열린다 / 구독 중이면 누구인지 묻지 않는다.
+
+## 일부러 망가뜨려 확인(4가지 다 깨짐)
+
+운영자 판단 뒤집기·구독 무시·늘 열림·운영자도 잠금. 틈의 기본값(Firebase 읽기) 자체는 테스트가 바꿔 끼우므로 못 본다 - Firebase 없이는 볼 수 없는 한 줄이다.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **4615** 통과(+4; 커밋 안 한 작업의 테스트 포함).

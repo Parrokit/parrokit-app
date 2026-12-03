@@ -12,6 +12,7 @@
 // ============================================================================
 
 import 'package:firebase_auth/firebase_auth.dart' as fb;
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:parrokit/core/shared/utils/operator_access.dart';
 
 class ClipStorageConstants {
@@ -67,7 +68,15 @@ class ClipStorageConstants {
   static bool isServerStorageLockedForCurrentUser() {
     if (!isServerStorageLocked) return false;
     if (isSubscriber) return false;
-    final uid = fb.FirebaseAuth.instance.currentUser?.uid;
-    return !isOperatorUid(uid);
+    return !isOperatorUid(currentUid());
   }
+
+  /// 지금 로그인한 계정의 uid를 읽는 길. 기본은 Firebase다(지금 동작).
+  ///
+  /// 전에는 위에서 `FirebaseAuth.instance`를 바로 읽어서 '운영자면 열고,
+  /// 아니면 잠근다' 갈래를 테스트로 볼 수 없었다(정리 잡 반복 415).
+  @visibleForTesting
+  static String? Function() currentUid = _firebaseUid;
+
+  static String? _firebaseUid() => fb.FirebaseAuth.instance.currentUser?.uid;
 }

@@ -7,6 +7,7 @@
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parrokit/core/domain/collection_clip/data/constants/clip_storage_constants.dart';
+import 'package:parrokit/core/shared/utils/operator_access.dart';
 import 'package:parrokit/features/settings/subscription/presentation/providers/subscription_provider.dart';
 
 Future<SubscriptionProvider> _provider({required String tier}) async {
@@ -22,7 +23,11 @@ Future<SubscriptionProvider> _provider({required String tier}) async {
 }
 
 void main() {
-  setUp(() => ClipStorageConstants.isSubscriber = false);
+  // 로그인한 사람은 기본으로 '보통 사람'이다. 갈래마다 바꿔 끼운다(반복 415).
+  setUp(() {
+    ClipStorageConstants.isSubscriber = false;
+    ClipStorageConstants.currentUid = () => 'someone';
+  });
   tearDown(() => ClipStorageConstants.isSubscriber = false);
 
   test('구독 전에는 잠겨 있다', () {
@@ -49,5 +54,37 @@ void main() {
     ClipStorageConstants.isSubscriber = true;
 
     expect(ClipStorageConstants.isServerStorageLockedForCurrentUser(), isFalse);
+  });
+
+  // 유료화 전 잠금은 운영자만 연다. 구독하지 않은 보통 사람·로그아웃은 잠긴다.
+  group('구독하지 않았으면 운영자만 연다', () {
+    test('보통 사람은 잠긴다', () {
+      expect(ClipStorageConstants.isServerStorageLockedForCurrentUser(), isTrue);
+    });
+
+    test('로그아웃이면 잠긴다', () {
+      ClipStorageConstants.currentUid = () => null;
+      expect(ClipStorageConstants.isServerStorageLockedForCurrentUser(), isTrue);
+    });
+
+    test('운영자는 열린다', () {
+      for (final uid in operatorUids) {
+        ClipStorageConstants.currentUid = () => uid;
+        expect(ClipStorageConstants.isServerStorageLockedForCurrentUser(),
+            isFalse,
+            reason: uid);
+      }
+    });
+  });
+
+  test('구독 중이면 누구인지 묻지 않는다', () {
+    var asked = 0;
+    ClipStorageConstants.currentUid = () {
+      asked++;
+      return 'someone';
+    };
+    ClipStorageConstants.isSubscriber = true;
+    expect(ClipStorageConstants.isServerStorageLockedForCurrentUser(), isFalse);
+    expect(asked, 0);
   });
 }
