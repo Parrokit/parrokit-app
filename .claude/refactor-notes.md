@@ -14280,3 +14280,30 @@ SSO 둘(네이버·애플), `cloud_sentence_assist`(사용자 파일).
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **4615** 통과(+4; 커밋 안 한 작업의 테스트 포함).
+
+# 반복 416 — 광고 보상 확인(SSV)에 싣는 표를 서버 글자와 묶는다
+
+반복 415가 남긴 `ad_service`의 직접 읽기를 다시 봤다. 광고 객체(`RewardedAd`)까지는 못 흉내 내도, **무엇을 싣는지**는 따로 뺄 수 있다.
+보상형 광고 `show` 안에서 `uid`를 읽고 `ServerSideVerificationOptions(userId, customData: 'credit-v1' | 'verify-only')`를 손으로 만들고 있었다.
+`'credit-v1'`은 서버 `functions/src/adReward.ts`의 `SERVER_CREDIT_TAG`와 **같아야** 서버가 지급한다(`reward.customData !== SERVER_CREDIT_TAG`면
+지급 안 함). 릴리스에서는 앱이 스스로 지급하지 않으므로(`serverCreditsReward`), 어긋나면 **광고를 봐도 패롯이 안 들어온다.** 이 글자를 서버와
+맞춰 보는 테스트가 없었다(지급 개수는 이미 `AD_REWARD_PARROTS`로 맞춰 본다).
+
+## 고친 것(동작 같음)
+
+`AdService`에 `serverCreditTag`·`verifyOnlyTag`와 `rewardVerificationOptions(uid, {serverCredits = serverCreditsReward})`를 뒀다.
+로그인 안 했으면 null(싣지 않음)도 그대로다. `show`는 `AdService.rewardVerificationOptions(FirebaseAuth.instance.currentUser?.uid)`를 부른다.
+처음엔 비공개 컨트롤러 안에 넣어 `serverCreditsReward`를 못 찾았다 - `AdService`로 옮겼다.
+
+## 테스트
+
+`ad_service_test` +5: 로그인 안 했으면 싣지 않음 / 지급이면 지급 표, 아니면 확인 표(둘 다 uid) / 기본은 지금 빌드의 지급 방식 /
+**지급 표가 서버 `SERVER_CREDIT_TAG`와 같고 서버가 그 표로 가른다**(`adReward.ts`를 읽는다) / 옵션을 만드는 곳이 하나이고 `show`가 그 함수를 쓴다.
+
+## 일부러 망가뜨려 확인(5가지 다 깨짐)
+
+표가 서버와 어긋남(`credit-v2`)·두 표 뒤바뀜·로그인 안 해도 실음·기본이 빌드를 무시·`show`가 다시 손으로 만듦.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **4620** 통과(+5; 커밋 안 한 작업의 테스트 포함). `functions/`는 읽기만 했다.

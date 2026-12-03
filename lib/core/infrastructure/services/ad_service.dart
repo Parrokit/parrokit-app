@@ -70,6 +70,28 @@ class AdService {
   /// 시뮬레이터에서 광고를 봐도 패롯이 영영 안 들어온다.
   static const bool serverCreditsReward = kReleaseMode;
 
+  /// 서버가 지급할 때 싣는 표. **서버의 `SERVER_CREDIT_TAG`와 같아야 한다**
+  /// (`functions/src/adReward.ts`) - 다르면 서버가 지급하지 않고, 앱도 지급하지
+  /// 않으므로([serverCreditsReward]) 광고를 보고도 패롯이 안 들어온다.
+  static const String serverCreditTag = 'credit-v1';
+
+  /// 서버가 서명만 확인하고 지급하지 않을 때 싣는 표.
+  static const String verifyOnlyTag = 'verify-only';
+
+  /// 서버 측 확인(SSV) 콜백에 실을 것. 로그인하지 않았으면([uid]가 null)
+  /// 싣지 않는다 - 서버는 user_id 없는 콜백에 지급하지 않는다(정리 잡 반복
+  /// 416에서 보상형 광고 `show` 안에서 뺐다. 동작은 같다).
+  static ServerSideVerificationOptions? rewardVerificationOptions(
+    String? uid, {
+    bool serverCredits = serverCreditsReward,
+  }) =>
+      uid == null
+          ? null
+          : ServerSideVerificationOptions(
+              userId: uid,
+              customData: serverCredits ? serverCreditTag : verifyOnlyTag,
+            );
+
   /// 보상 콜백 함수의 주소(비밀 아님). AdMob 콘솔에 꽂아 둔 것과 같다.
   ///
   /// Cloud Run 직접 주소를 쓴다. 앞단을 한 겹 덜 지나야 쿼리 문자열을
@@ -278,14 +300,8 @@ class _RewardedAdController {
     _ad = null;
     // AdMob 서버 측 확인(SSV) 콜백에 누구의 광고인지 싣는다. 로그인하지 않았으면
     // 싣지 않는다(서버는 user_id 없는 콜백에 지급하지 않는다).
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-    final options = uid == null
-        ? null
-        : ServerSideVerificationOptions(
-            userId: uid,
-            customData:
-                AdService.serverCreditsReward ? 'credit-v1' : 'verify-only',
-          );
+    final options = AdService.rewardVerificationOptions(
+        FirebaseAuth.instance.currentUser?.uid);
     Future<void> showAd() => ad.show(
           onUserEarnedReward: (ad, reward) {
             onRewarded(AdService.rewardCoins);

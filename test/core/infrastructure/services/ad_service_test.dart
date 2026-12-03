@@ -65,4 +65,54 @@ void main() {
     expect(match, isNotNull, reason: '서버 상수 이름이 바뀌었다');
     expect(AdService.rewardCoins, int.parse(match!.group(1)!));
   });
+
+  // 광고 서버 확인(SSV)에 싣는 것(정리 잡 반복 416). 돈이 들어오는 길이다.
+  group('서버 확인에 싣는 것', () {
+    test('로그인하지 않았으면 싣지 않는다', () {
+      expect(AdService.rewardVerificationOptions(null), isNull);
+      expect(AdService.rewardVerificationOptions(null, serverCredits: true),
+          isNull);
+    });
+
+    test('서버가 지급할 때는 지급 표를, 아니면 확인 표를 싣는다', () {
+      final credit =
+          AdService.rewardVerificationOptions('uid-1', serverCredits: true)!;
+      expect(credit.userId, 'uid-1');
+      expect(credit.customData, AdService.serverCreditTag);
+
+      final verify =
+          AdService.rewardVerificationOptions('uid-1', serverCredits: false)!;
+      expect(verify.userId, 'uid-1');
+      expect(verify.customData, AdService.verifyOnlyTag);
+    });
+
+    test('기본은 지금 빌드의 지급 방식을 따른다', () {
+      expect(AdService.rewardVerificationOptions('uid-1')!.customData,
+          AdService.serverCreditsReward
+              ? AdService.serverCreditTag
+              : AdService.verifyOnlyTag);
+    });
+
+    test('지급 표가 서버와 같다', () {
+      // 다르면 서버가 지급하지 않는다. 앱도 지급하지 않으므로 패롯이 안 들어온다.
+      final server = File('functions/src/adReward.ts').readAsStringSync();
+      final match = RegExp(r'export const SERVER_CREDIT_TAG = "([^"]+)";')
+          .firstMatch(server);
+      expect(match, isNotNull, reason: '서버 상수 이름이 바뀌었다');
+      expect(AdService.serverCreditTag, match!.group(1));
+      expect(server, contains('reward.customData !== SERVER_CREDIT_TAG'));
+      expect(AdService.verifyOnlyTag, isNot(AdService.serverCreditTag));
+    });
+
+    test('보상형 광고가 이 함수로 싣는다', () {
+      final code = File('lib/core/infrastructure/services/ad_service.dart')
+          .readAsLinesSync()
+          .where((l) => !l.trimLeft().startsWith('//'))
+          .join('\n');
+      expect('ServerSideVerificationOptions('.allMatches(code), hasLength(1),
+          reason: '옵션을 만드는 곳이 하나다');
+      expect(code, contains('AdService.rewardVerificationOptions('));
+      expect(code, isNot(contains("'credit-v1' :")));
+    });
+  });
 }
