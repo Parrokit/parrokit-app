@@ -137,18 +137,23 @@ void main() {
     expect(filter.resultsVersion, version + 1);
   });
 
-  test('태그 고르기: 토글·추가·빼기·비우기·바꾸기', () {
+  // 고른 태그는 결과로 본다(반복 422에 '고른 이름' 게터·비우기·바꾸기를 지웠다 -
+  // 지운 예전 보관함만 쓰던 것).
+  test('태그 고르기: 토글·추가·빼기가 거르는 결과에 그대로 든다', () async {
+    Future<List<String>> settled() async {
+      await Future<void>.delayed(const Duration(milliseconds: 450));
+      await pumpEventQueue();
+      return titles();
+    }
+
     filter.toggleTag('영어');
     filter.addTag('노래');
     filter.addTag('노래');
-    expect(filter.activeTagNames.toSet(), {'영어', '노래'});
+    expect(await settled(), ['b', 'c']);
     filter.toggleTag('영어');
-    expect(filter.activeTagNames, ['노래']);
+    expect(await settled(), ['c']);
     filter.removeTag('노래');
-    expect(filter.activeTagNames, isEmpty);
-    filter.setTags(['a', 'b']);
-    filter.clearTags();
-    expect(filter.activeTagNames, isEmpty);
+    expect(await settled(), isEmpty);
   });
 
   test('태그를 고르면 잠깐 뒤(300ms) 거르고 결과를 채운다', () async {

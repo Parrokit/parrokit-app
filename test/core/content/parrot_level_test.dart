@@ -28,10 +28,5 @@ void main() {
       expect(rewardWeeklyCap, 1500);
       expect(rewardMonthlyCap, 5000);
     });
-
-    test('하루 상한을 올려도 주 상한이 먼저 막는다', () {
-      const ledger = RewardLedger(day: 0, week: 1500, month: 2000);
-      expect(ledger.allowanceOf(dailyCap: 600), 0);
-    });
   });
 }

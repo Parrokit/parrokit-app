@@ -143,48 +143,8 @@ void main() {
     });
   });
 
-  group('랜덤 자막·히어로', () {
-    test('자막이 없으면 빈 목록, 10개까지만', () async {
-      expect(await p.getRandomSegments(), isEmpty);
-      final id = await addClip('a');
-      for (var i = 0; i < 3; i++) {
-        await addSegment(id, 's$i');
-      }
-      expect(await p.getRandomSegments(), hasLength(3));
-      for (var i = 3; i < 15; i++) {
-        await addSegment(id, 's$i');
-      }
-      expect(await p.getRandomSegments(), hasLength(10));
-    });
-
-    test('랜덤 자막 새로 고침은 읽는 동안 다시 불러도 한 번만', () async {
-      final id = await addClip('a');
-      await addSegment(id, 'hi');
-      final states = <bool>[];
-      p.addListener(() => states.add(p.loadingRandom));
-      final first = p.refreshRandomSegments();
-      final second = p.refreshRandomSegments();
-      await Future.wait([first, second]);
-      expect(p.randomSegments.single.original, 'hi');
-      expect(states, [true, false]);
-    });
-
-    test('히어로는 자막이 있는 클립에서만, 없으면 null', () async {
-      await addClip('자막 없음');
-      await p.refreshRandomHeroClip();
-      expect(p.heroClip, isNull);
-      expect(p.loadingHero, isFalse);
-
-      final col = await addCollection('폴더');
-      final id = await addClip('자막 있음', inCollection: col);
-      await addSegment(id, 'hi');
-      await p.refreshRandomHeroClip();
-      expect(p.heroClip, (id, null, '자막 있음', '폴더'));
-    });
-  });
-
   group('계정', () {
-    test('지금 동작(결함 후보): 다른 계정의 서버 클립도 최근 목록·히어로에 나온다', () async {
+    test('지금 동작(결함 후보): 다른 계정의 서버 클립도 최근 목록에 나온다', () async {
       final other = await addClip('남의 것',
           mode: ClipStorageConstants.storageModeServer,
           ownerScope: ClipStorageConstants.ownerScopeAppAccount,
@@ -194,8 +154,6 @@ void main() {
       await pumpEventQueue();
       expect([for (final r in p.recent6) r.$3], ['남의 것']);
       expect([for (final r in await p.fetchRecentClips()) r.$3], ['남의 것']);
-      await p.refreshRandomHeroClip();
-      expect(p.heroClip?.$3, '남의 것');
       expect(p.clipCount, 1);
     });
   });

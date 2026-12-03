@@ -33,10 +33,6 @@ class ClipActivityProvider extends ChangeNotifier {
   // State
   // ─────────────────────────────────────────────────────────────────
 
-  /// HeroCard용 상태 (clipId, imageBytes?, clipTitle?, collectionName?)
-  (int, Uint8List?, String?, String?)? heroClip;
-  bool loadingHero = false;
-
   /// 이어보기 (clipId, thumbnail, clipTitle, collectionName)
   List<(int, Uint8List?, String?, String?)> recent6 = const [];
 
@@ -53,10 +49,6 @@ class ClipActivityProvider extends ChangeNotifier {
 
   /// 헤더 인트로(애니) 노출 여부
   bool headerIntroShown = false;
-
-  /// 랜덤 자막
-  List<Segment> randomSegments = const [];
-  bool loadingRandom = false;
 
   void markHeaderIntroShown() {
     if (!headerIntroShown) {
@@ -244,97 +236,6 @@ LIMIT 6;
         .getSingleOrNull();
     if (clip == null) return null;
     return clipRepository.loadThumbnailBytes(clip);
-  }
-
-  /// 랜덤 세그먼트 가져오기
-  Future<List<Segment>> getRandomSegments() async {
-    final countRow = await db.customSelect(
-      'SELECT COUNT(*) AS c FROM segments',
-      readsFrom: {db.segments},
-    ).getSingle();
-
-    final total = countRow.data['c'] as int? ?? 0;
-    if (total == 0) return [];
-
-    final limit = total < 10 ? total : 10;
-
-    final q = (db.select(db.segments)
-      ..orderBy([
-        (tbl) => OrderingTerm(expression: const CustomExpression('RANDOM()')),
-      ])
-      ..limit(limit));
-
-    return q.get();
-  }
-
-  Future<void> refreshRandomSegments() async {
-    if (loadingRandom) return;
-    loadingRandom = true;
-    notifyListeners();
-
-    try {
-      randomSegments = await getRandomSegments();
-    } finally {
-      loadingRandom = false;
-      if (!_disposed) notifyListeners();
-    }
-  }
-
-  /// 랜덤 클립 + 컬렉션 이름
-  Future<List<(int, Uint8List?, String?, String?)>> _getRandomClipsWithTitle({
-    int count = 10,
-  }) async {
-    final countRow = await db.customSelect(
-      '''
-      SELECT COUNT(*) AS c
-      FROM clips c
-      WHERE EXISTS (SELECT 1 FROM segments s WHERE s.clip_id = c.id)
-      ''',
-      readsFrom: {db.clips, db.segments},
-    ).getSingle();
-
-    final total = (countRow.data['c'] as int?) ?? 0;
-    if (total == 0) return const [];
-
-    final limit = total < count ? total : count;
-
-    final rows = await db.customSelect(
-      '''
-      SELECT
-        c.id          AS clip_id,
-        c.title       AS clip_title,
-        col.name      AS collection_name
-      FROM clips c
-      LEFT JOIN collections col ON col.id = c.collection_id
-      WHERE EXISTS (SELECT 1 FROM segments s WHERE s.clip_id = c.id)
-      ORDER BY RANDOM()
-      LIMIT ?
-      ''',
-      variables: [Variable<int>(limit)],
-      readsFrom: {db.clips, db.collections, db.segments},
-    ).get();
-
-    return rows.map<(int, Uint8List?, String?, String?)>((r) {
-      final clipId = r.data['clip_id'] as int;
-      final clipTitle = r.data['clip_title'] as String?;
-      final collectionName = r.data['collection_name'] as String?;
-      return (clipId, null, clipTitle, collectionName);
-    }).toList();
-  }
-
-  /// 랜덤 히어로 클립 1개 뽑기
-  Future<void> refreshRandomHeroClip() async {
-    if (loadingHero) return;
-    loadingHero = true;
-    notifyListeners();
-
-    try {
-      final list = await _getRandomClipsWithTitle(count: 1);
-      heroClip = list.isNotEmpty ? list.first : null;
-    } finally {
-      loadingHero = false;
-      if (!_disposed) notifyListeners();
-    }
   }
 
   /// 최근 클립 목록 가져오기 (limit 지정 가능)

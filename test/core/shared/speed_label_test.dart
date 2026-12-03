@@ -4,7 +4,6 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parrokit/core/shared/utils/speed_label.dart';
-import 'package:parrokit/features/collection/clip/player/domain/player_state.dart';
 
 String _code(String path) => File(path)
     .readAsStringSync()
@@ -20,10 +19,6 @@ void main() {
     expect(speedLabel(1.25), '1.25배');
     expect(speedLabel(2), '2배');
     expect(speedLabel(0.25), '0.25배');
-  });
-
-  test('플레이어 속도 이름도 같은 함수를 쓴다', () {
-    expect(PlaybackRates.label(1.5), '1.5배');
   });
 
   test('화면들이 손으로 x를 적지 않는다', () {

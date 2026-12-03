@@ -37,7 +37,6 @@ class TagFilterProvider extends ChangeNotifier {
 
   /// 현재 선택된 태그 이름 목록
   final Set<String> _activeTagNames = {};
-  List<String> get activeTagNames => _activeTagNames.toList();
 
   /// 중복 빌드 방지용 셋
   final Set<int> _building = {};
@@ -89,23 +88,6 @@ class TagFilterProvider extends ChangeNotifier {
       notifyListeners();
       _scheduleApply();
     }
-  }
-
-  /// 모든 태그 선택을 해제합니다.
-  void clearTags() {
-    if (_activeTagNames.isNotEmpty) {
-      _activeTagNames.clear();
-      notifyListeners();
-      _scheduleApply();
-    }
-  }
-
-  /// 주어진 태그 목록으로 현재 선택을 대체합니다.
-  void setTags(Iterable<String> tags) {
-    _activeTagNames.clear();
-    _activeTagNames.addAll(tags);
-    notifyListeners();
-    _scheduleApply();
   }
 
   /// 필터 적용을 예약합니다 (디바운스 처리).

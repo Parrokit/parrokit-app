@@ -24,7 +24,6 @@ void main() {
 
   test('목표와 캘린더 화면이 횟수를 문장이라 적지 않는다', () {
     const paths = [
-      'lib/features/home/dashboard/presentation/widgets/today_practice_summary.dart',
       'lib/features/home/dashboard/presentation/widgets/today_start_bar.dart',
       'lib/features/home/dashboard/presentation/widgets/study_garden_preview.dart',
     ];

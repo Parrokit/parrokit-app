@@ -24,8 +24,6 @@ import 'package:parrokit/features/collection/clip/shorts/presentation/sections/s
 import 'package:parrokit/features/collection/clip/shorts/presentation/sections/shorts_page_control_section.dart';
 import 'package:parrokit/core/shared/utils/file_has_content.dart';
 
-enum FitMode { cover, contain }
-
 /// [역할]
 /// 쇼츠 리스트의 개별 아이템(비디오)을 표시하는 위젯.
 ///
@@ -49,7 +47,6 @@ class ShortsPage extends StatefulWidget {
     required this.isActive, // 현재 화면 노출 여부
     required this.pauseSignal, // 외부 일시정지 신호
     required this.showSubtilte, // 자막 표시 여부
-    this.fitMode = FitMode.contain, // 영상 맞춤 모드
   });
 
   /// 자동 넘김 활성화 여부. true일 경우 영상 종료 시 [onEnded] 호출.
@@ -73,9 +70,6 @@ class ShortsPage extends StatefulWidget {
 
   /// 영상 종료 시 호출되는 콜백. (주로 다음 페이지로 이동)
   final VoidCallback onEnded;
-
-  /// 영상 비율 맞춤 설정 (contain/cover).
-  final FitMode fitMode;
 
   /// 광고 등 외부 요인에 의한 일시정지 신호.
   final ValueListenable<bool> pauseSignal;
@@ -337,25 +331,14 @@ class _ShortsPageState extends State<ShortsPage>
 
       final aspect = c.value.aspectRatio == 0 ? 16 / 9 : c.value.aspectRatio;
 
-      if (widget.fitMode == FitMode.cover) {
-        return FittedBox(
-          fit: BoxFit.cover,
-          child: SizedBox(
-            width: c.value.size.width,
-            height: c.value.size.height,
-            child: VideoPlayer(c),
-          ),
-        );
-      } else {
-        return Container(
-          color: Colors.black,
-          alignment: Alignment.center,
-          child: AspectRatio(
-            aspectRatio: aspect,
-            child: VideoPlayer(c),
-          ),
-        );
-      }
+      return Container(
+        color: Colors.black,
+        alignment: Alignment.center,
+        child: AspectRatio(
+          aspectRatio: aspect,
+          child: VideoPlayer(c),
+        ),
+      );
     }
 
     final currentSeg =

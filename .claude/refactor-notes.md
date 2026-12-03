@@ -14465,3 +14465,34 @@ SSO 둘(네이버·애플), `cloud_sentence_assist`(사용자 파일).
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **4634** 통과(+1; 커밋 안 한 작업의 테스트 포함). lib는 안 고쳤다.
+
+# 2026-12-04 — 사용자 승인으로 안 쓰는 코드를 지웠다
+
+사용자: "지워도 될 건 지워." 반복 404·405·422와 그 전에 적어 둔 것 가운데 **목록으로 보여 드린 것**만 지웠다.
+
+| 지운 것 | 자리 |
+| --- | --- |
+| `AutoNextButton` | `shorts/.../action_icon.dart` |
+| `PlaybackRates`, `enum PlayMode` | `player/domain/player_state.dart` |
+| `enum EditStep` | `captioning/.../edit_state.dart` |
+| `WordExampleDialog`(+ State) | `word_collection_preview.dart` |
+| 쇼츠 `FitMode`·`fitMode`·'꽉 채우기' 갈래 | `shorts_page.dart` |
+| `today_practice_summary.dart` 파일째(`TodayPracticeSummary`·`DailyGoalDialog`) | 홈 |
+| `RewardLedger`와 그것만 쓰던 `rewardDayKey`·`rewardWeekKey`·`rewardMonthKey` | `practice_reward.dart` |
+| `refreshRandomSegments`·`refreshRandomHeroClip`과 그것만 쓰던 `getRandomSegments`·`_getRandomClipsWithTitle`·필드 넷 | `clip_activity_provider.dart` |
+| `activeTagNames`·`setTags`·`clearTags` | `tag_filter_provider.dart` |
+| `recentClipsSubtitle`·`recentClipPlayLabel` | `recent_clips_label.dart` |
+| `thumbGradientStart`·`thumbGradientEnd` | `app_colors.dart` |
+| `_BgAudioHandler.setClip`·`setLoop` | `audio_bg.dart` |
+
+**지우지 않은 것**: ClipProvider의 안 쓰는 멤버(반복 396의 목록, 로직과 테스트가 있다), `rewardForecast`(보상 설계 확인용, 테스트만 쓴다),
+`OpenAIApiException`·옵션 시트 `title` 등 그 전에 따로 적은 것 - 이번 목록에 없었다.
+
+## 테스트 (4634 → 4624, −10은 지운 것을 보던 테스트)
+
+지운 것만 보던 테스트를 같이 지웠다: 홈 오늘 연습 카드 다크 모드(1)·플레이어 속도 이름(1)·주 상한 장부(1)·랜덤 자막·히어로 묶음(3)·예문 창(1)·
+쇼츠 `fitMode`·뒷소리 `setClip` 가드(2)·지운 화면만 쓰던 값 가드(1). 태그 고르기 테스트는 지운 게터 대신 **거르는 결과**로 보게 고쳤다(수 그대로).
+가드 목록(`unused_types_test._knownUnused`·`route_reachability_test`의 Provider 멤버 둘)을 줄였다 - 타입 목록은 이제 **빈 집합**이라 새로 생기면 바로 깨진다.
+`word_collection_preview`·`word_example_edit_test`는 기기 확인을 기다리는 고침이 섞여 있어, HEAD 기준본에서 같은 덩어리만 뺀 것을 올렸다.
+
+`flutter analyze` 깨끗, `flutter test` **4624** 통과.

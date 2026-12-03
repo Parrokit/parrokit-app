@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:parrokit/core/shared/theme/app_theme.dart';
 import 'package:parrokit/core/shared/theme/app_tokens.dart';
 import 'package:parrokit/features/home/dashboard/presentation/widgets/study_garden_preview.dart';
-import 'package:parrokit/features/home/dashboard/presentation/widgets/today_practice_summary.dart';
 
 void main() {
   // MaterialApp은 테마 변경을 애니메이션으로 적용하므로(AnimatedTheme),
@@ -50,22 +49,5 @@ void main() {
     await tester.pumpWidget(wrap(AppTheme.dark, build));
     await tester.pumpAndSettle();
     expect(cardColor(tester, StudyGardenPreview), HomeTokens.dark.surface);
-  });
-
-  testWidgets('오늘 연습 카드도 다크 모드에서 어두운 배경을 쓴다', (tester) async {
-    TodayPracticeSummary build() => TodayPracticeSummary(
-          completed: 1,
-          goal: 5,
-          total: 10,
-          onEditGoal: () {},
-        );
-
-    await tester.pumpWidget(wrap(AppTheme.light, build));
-    await tester.pumpAndSettle();
-    expect(cardColor(tester, TodayPracticeSummary), HomeTokens.light.surface);
-
-    await tester.pumpWidget(wrap(AppTheme.dark, build));
-    await tester.pumpAndSettle();
-    expect(cardColor(tester, TodayPracticeSummary), HomeTokens.dark.surface);
   });
 }

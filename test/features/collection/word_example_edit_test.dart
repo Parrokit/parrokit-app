@@ -50,39 +50,6 @@ void main() {
     expect(after.examples.single.text, '첫 예문');
   });
 
-  testWidgets('예문 창은 빈 예문을 막고, 적으면 돌려준다', (tester) async {
-    WordExample? saved;
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: Builder(
-          builder: (context) => TextButton(
-            onPressed: () async => saved = await showDialog<WordExample>(
-              context: context,
-              builder: (_) => const WordExampleDialog(word: 'huge'),
-            ),
-            child: const Text('열기'),
-          ),
-        ),
-      ),
-    ));
-    await tester.tap(find.text('열기'));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.byKey(const ValueKey('word-example-save')));
-    await tester.pumpAndSettle();
-    expect(find.text('예문을 적어야 저장할 수 있어요.'), findsOneWidget);
-
-    await tester.enterText(
-        find.byKey(const ValueKey('word-example-input')), 'It is huge.');
-    await tester.enterText(
-        find.byKey(const ValueKey('word-example-translation-input')), '엄청 커요.');
-    await tester.tap(find.byKey(const ValueKey('word-example-save')));
-    await tester.pumpAndSettle();
-
-    expect(saved?.text, 'It is huge.');
-    expect(saved?.translation, '엄청 커요.');
-  });
-
   test('예문을 더하고 고치는 길은 고치기 한 창에 있다(5차 469)', () {
     // 전에는 상세에 '예문 넣기'와 예문마다 고치기·빼기가 따로 있었다.
     // 뜻·발음·유의어까지 한 창에서 손보게 되면서 그 창으로 모았다.

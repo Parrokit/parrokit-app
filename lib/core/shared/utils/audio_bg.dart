@@ -178,23 +178,6 @@ class _BgAudioHandler extends BaseAudioHandler with SeekHandler {
     );
   }
 
-  // 클립 변경 시 소스 재구성(재생상태/포지션 유지)
-  Future<void> setClip({Duration? start, Duration? end}) async {
-    if (_currentPath == null) return;
-    _clipStart = start;
-    _clipEnd = end;
-
-    final wasPlaying = _player.playing;
-    final pos = _player.position;
-
-    final src = _buildSource();
-    await _player.setAudioSource(src, initialPosition: pos, preload: true);
-    if (wasPlaying) await _player.play();
-  }
-
-  Future<void> setLoop(bool on) =>
-      _player.setLoopMode(on ? LoopMode.one : LoopMode.off);
-
   @override
   Future<void> setSpeed(double s) => _player.setSpeed(s);
 

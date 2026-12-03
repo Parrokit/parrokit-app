@@ -29,15 +29,6 @@ enum SttProcessState {
   error,
 }
 
-/// 에디터 스텝.
-enum EditStep {
-  file,
-  collection,
-  titles,
-  tags,
-  segments,
-}
-
 /// 세그먼트 폼 데이터 (TextEditingController 포함).
 class SegmentFormData {
   final TextEditingController startCtl;

@@ -421,7 +421,7 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
   규칙·다듬기·실패 표시·늦은 응답 처리가 다르다. 묶으면 동작 변경
 - [x] ~~쓰는 곳 없는 코드 다시 재기~~ → 쟀다(반복 188). 새 후보 셋(`PlayMode`·
   `EditStep`·`initFileDeps`), 오탐 열셋. **지우지 않았다**
-- [ ] **쓰는 곳 없는 선언 셋을 지울지**(반복 188) — `enum PlayMode`, `enum EditStep`,
+- [x] **쓰는 곳 없는 선언 셋을 지울지**(반복 188) — `enum PlayMode`, `enum EditStep`,
   `initFileDeps()`. **승인이 필요한 삭제**라 사용자 몫
 - [x] ~~손으로 적은 길이 한도~~ → 쟀다(반복 189). 숫자로 적은 곳 둘뿐, 거리 없음
 - [ ] **폴더·그룹 이름 바꾸기에 40자 한도가 없다**(반복 189) — 만들기만 막는다. 맞추면
@@ -576,15 +576,15 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
 - [ ] **자동 자막이 구간 수를 줄이면 자막 카드가 사라진다**(반복 379, 결함 후보) — `segments_section`의 `_currentPage`가 줄어든
   구간 수를 넘으면 `if (_currentPage < total)`에 걸려 카드가 안 뜨고 칩을 눌러야 돌아온다. `segments_section_test`가 '지금 동작'으로
   못 박았다. 또 '하나 남은 구간'을 막는 말이 화면과 Provider에 다르게 둘 있다(Provider 것은 뜰 일이 없다)
-- [ ] **`today_practice_summary.dart`는 lib 어디서도 쓰지 않는다**(반복 377, 지울 후보 — 승인 필요) — 테스트 둘
+- [x] **(2026-12-04 사용자 승인으로 지웠다 — 아래 넷도)** **`today_practice_summary.dart`는 lib 어디서도 쓰지 않는다**(반복 377, 지울 후보 — 승인 필요) — 테스트 둘
   (`home_tokens_test`·`practice_count_unit_test`)만 본다
-- [ ] **아무도 부르지 않는 타입 여덟과 쇼츠 `fitMode` 갈래**(반복 404, 지울 후보 — 승인 필요) — `test/qa/unused_types_test.dart`가
+- [x] **아무도 부르지 않는 타입 여덟과 쇼츠 `fitMode` 갈래**(반복 404, 지울 후보 — 승인 필요) — `test/qa/unused_types_test.dart`가
   lib 전체에서 잰다. 새로 찾은 것: `AutoNextButton`(쇼츠, 첫 커밋부터)·`PlaybackRates`(테스트만)·`WordExampleDialog`(11-17부터)·
   쇼츠 `FitMode.cover`(아무도 `fitMode:`를 안 넘긴다). 나머지(`TodayPracticeSummary`·`DailyGoalDialog`·`EditStep`·`PlayMode`·
   `RewardLedger`)는 전에 적은 것. 함수 단위(`rewardForecast`는 테스트만 쓴다)는 이 셈 밖이다
-- [ ] **뒷소리 처리기의 `setClip`·`setLoop`에 닿을 길이 없다**(반복 422, 지울 후보 — 승인 필요) — `audio_bg.dart`의 비공개
+- [x] **뒷소리 처리기의 `setClip`·`setLoop`에 닿을 길이 없다**(반복 422, 지울 후보 — 승인 필요) — `audio_bg.dart`의 비공개
   `_BgAudioHandler`. 밖에서는 `AudioHandler`로만 받고 `customAction`도 없다. `unused_types_test`가 '아무도 안 부른다'를 본다
-- [ ] **예전 보관함을 지우며(a8217a9a) 다른 Provider·값에 남은 고아**(반복 405, 지울 후보 — 승인 필요) —
+- [x] **예전 보관함을 지우며(a8217a9a) 다른 Provider·값에 남은 고아**(반복 405, 지울 후보 — 승인 필요) —
   `ClipActivityProvider.refreshRandomSegments`·`refreshRandomHeroClip`(지운 둘러보기만 불렀다, 그 뒤 필드 넷도 따라 죽었다),
   `TagFilterProvider.activeTagNames`·`setTags`·`clearTags`(지운 `library_screen`만), 값 넷(`recentClipsSubtitle`·
   `recentClipPlayLabel`·`thumbGradientStart`·`End`). `route_reachability_test`가 잰다. **ClipProvider만 잰 것이 놓친 자리다**

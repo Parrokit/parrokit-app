@@ -20,23 +20,9 @@ const _userWorkInProgress = {
   'parrot_frames.dart',
 };
 
-/// 지금 아무도 부르지 않는 타입. 지울 후보(승인 필요).
-const _knownUnused = {
-  // 쇼츠 자동 넘기기 단추. 첫 커밋부터 있었고 부르는 곳이 없다.
-  'AutoNextButton',
-  // 홈 오늘 연습 요약 파일(반복 377에 적음). 파일째 안 쓴다.
-  'DailyGoalDialog',
-  'TodayPracticeSummary',
-  // 반복 377 전에 적어 둔 것.
-  'EditStep',
-  'PlayMode',
-  // 재생 속도 목록. 2025-12-26 정리 뒤로 lib에서 안 부른다(테스트만).
-  'PlaybackRates',
-  // 기기 보상 장부. 서버로 옮긴 뒤 테스트만 쓴다(이미 적음).
-  'RewardLedger',
-  // 예문 창. 2026-11-17에 낱말 고치기 창으로 합치며 부르는 곳이 없어졌다.
-  'WordExampleDialog',
-};
+/// 지금 아무도 부르지 않는 타입. 반복 404에 찾은 여덟을 사용자 승인으로
+/// 지웠다(2026-12-04). 새로 생기면 여기 적고 사용자에게 알린다.
+const _knownUnused = <String>{};
 
 final _decl = RegExp(
     r'^(?:abstract |final |sealed |base )*(?:class|enum|mixin) ([A-Z]\w*)',
@@ -95,38 +81,6 @@ void main() {
         unusedTypes(_libSources(),
             skip: (path) => _userWorkInProgress.contains(path.split('/').last)),
         _knownUnused);
-  });
-
-  // 쇼츠 영상의 '꽉 채우기'(FitMode.cover) 갈래. 부르는 쪽이 fitMode를 넘기지
-  // 않아 늘 기본값(contain)이다. 타입은 쓰이므로 위 셈에 안 걸린다.
-  test('쇼츠의 fitMode를 넘기는 곳이 없다', () {
-    final passing = _libSources()
-        .entries
-        .where((e) => e.value.contains('fitMode:'))
-        .map((e) => e.key);
-    expect(passing, isEmpty);
-  });
-
-  // 뒷소리 처리기(`_BgAudioHandler`)의 `setClip`·`setLoop`(반복 422).
-  // 처리기는 밖에서 `AudioHandler` 타입으로만 받고 `customAction`도 없어서
-  // 이 둘에 닿을 길이 없다. 첫 커밋부터 있었고(2025-11-22에 손봄) 지우지 않았다
-  // (승인 필요). 누가 부르기 시작하면 여기서 깨진다 - 목록과 노트를 고친다.
-  test('뒷소리 처리기의 setClip·setLoop는 아무도 부르지 않는다', () {
-    const home = 'audio_bg.dart';
-    final sources = _libSources();
-    final declared = sources.entries
-        .where((e) => e.key.endsWith('/$home'))
-        .map((e) => e.value)
-        .single;
-    expect(declared, contains('Future<void> setClip('));
-    expect(declared, contains('Future<void> setLoop('));
-    final call = RegExp(r"""\.(setClip|setLoop)\(|['"](setClip|setLoop)['"]""");
-    final callers = [
-      for (final e in sources.entries)
-        if (!e.key.endsWith('/$home') && call.hasMatch(e.value)) e.key,
-    ];
-    expect(callers, isEmpty);
-    expect(declared, isNot(contains('customAction')));
   });
 
   group('재는 법', () {

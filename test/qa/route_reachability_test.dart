@@ -285,36 +285,21 @@ const _tagFilterFile =
     'lib/features/collection/library/presentation/providers/tag_filter_provider.dart';
 
 /// ClipActivityProvider의 공개 멤버 가운데 다른 lib 파일이 안 쓰는 것(반복 405).
-/// `refreshRandom*` 둘은 지운 둘러보기 화면(`clip_discover_screen`)만 불렀다.
-/// 나머지 둘은 그 전부터 이 파일 안에서만 쓴다.
+/// 지운 둘러보기 화면만 부르던 `refreshRandom*` 둘은 사용자 승인으로 지웠다
+/// (2026-12-04). 남은 둘은 그 전부터 이 파일 안에서만 쓴다.
 const _knownUnusedClipActivityMembers = {
-  'refreshRandomSegments',
-  'refreshRandomHeroClip',
   'markHeaderIntroShown',
   'invalidateThumb',
 };
 
 /// TagFilterProvider의 공개 멤버 가운데 다른 lib 파일이 안 쓰는 것(반복 405).
-/// `activeTagNames`·`setTags`·`clearTags`는 지운 `library_screen`이 불렀다.
-/// 나머지는 그 전부터 이 파일 안에서만 쓴다.
+/// 지운 `library_screen`만 부르던 `activeTagNames`·`setTags`·`clearTags`는
+/// 사용자 승인으로 지웠다(2026-12-04). 남은 것은 그 전부터 이 파일 안에서만 쓴다.
 const _knownUnusedTagFilterMembers = {
-  'activeTagNames',
-  'setTags',
-  'clearTags',
   'toggleTag',
   'showAll',
   'applyNow',
   'imageProviderFor',
-};
-
-/// 지운 화면만 쓰던 값 → 그 값이 있는 파일(반복 405).
-const _orphanedValues = {
-  // 지운 홈 '최근 본 클립' 줄과 카드(continue_watching_section, recent_clip_card)
-  'recentClipsSubtitle': 'lib/core/content/recent_clips_label.dart',
-  'recentClipPlayLabel': 'lib/core/content/recent_clips_label.dart',
-  // 지운 클립 썸네일 카드(clip_thumbnail_card)
-  'thumbGradientStart': 'lib/core/shared/theme/app_colors.dart',
-  'thumbGradientEnd': 'lib/core/shared/theme/app_colors.dart',
 };
 
 const _clipProviderFiles = [
@@ -425,19 +410,6 @@ void main() {
     test('TagFilterProvider: 알고 있는 것뿐이다', () {
       expect(_unusedMembers(sources, owns: (p) => p == _tagFilterFile),
           _knownUnusedTagFilterMembers);
-    });
-
-    test('예전 화면만 쓰던 값은 제 파일 밖에서 안 쓴다', () {
-      for (final MapEntry(key: name, value: home) in _orphanedValues.entries) {
-        final word = RegExp('\\b$name\\b');
-        final users = [
-          for (final e in sources.entries)
-            if (e.key != home && word.hasMatch(_withoutComments(e.value)))
-              e.key,
-        ];
-        expect(users, isEmpty, reason: '$name을 누가 쓰기 시작했다 - 목록에서 뺀다');
-        expect(sources[home], contains(name), reason: '$name이 $home에 없다');
-      }
     });
   });
 
