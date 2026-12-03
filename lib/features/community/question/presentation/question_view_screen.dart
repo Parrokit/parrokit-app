@@ -759,7 +759,7 @@ class _QuestionViewScreenState extends State<QuestionViewScreen>
               child: Row(
                 children: [
                   Text(
-                    '${provider.replyingTo!.authorNickname}님에게 답글 남기는 중',
+                    replyingToLabel(provider.replyingTo!.authorNickname),
                     style: context.texts.labelMedium
                         .copyWith(color: colorScheme.onSurfaceVariant),
                   ),

@@ -41,6 +41,15 @@ void main() {
     }
   });
 
+  // 질문 화면은 입력칸 안내가 '답변'이라 위 묶음에 못 들어가지만, 답글 대상
+  // 안내는 같은 글이다. 여기만 손으로 적혀 있었다(정리 잡 반복 361).
+  test('질문 화면도 답글 대상 안내를 같은 곳에서 가져온다', () {
+    final code = _code(
+        'lib/features/community/question/presentation/question_view_screen.dart');
+    expect('replyingToLabel('.allMatches(code).length, 1);
+    expect(code, isNot(contains('답글 남기는 중')));
+  });
+
   test('못 올렸을 때 알리는 말도 댓글·답글을 가린다(5차 398)', () {
     expect(commentSendFailedText(replying: false), '댓글을 올리지 못했어요. 다시 해 주세요.');
     expect(commentSendFailedText(replying: true), '답글을 올리지 못했어요. 다시 해 주세요.');
