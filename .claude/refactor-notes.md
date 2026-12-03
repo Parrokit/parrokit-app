@@ -13660,3 +13660,42 @@ Gemini 목소리 넷(둘째 줄이 기본·모델을 바꿈·목록 뒤집힘·�
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **4541** 통과(+19; 커밋 안 한 사용자 요청 작업의 테스트 포함).
+
+# 반복 395 — 허브 화면 build 안의 '챗봇이 보낸 것 채우기'를 함수로 꺼낸다
+
+`content_studio_hub_screen`(204/208 안 돎)을 읽다가, 챗봇 단추의 콜백(`onTriggerAction`) 안에 **음성 칸 채우기·영상 칸 채우기가
+마흔 줄**로 들어 있는 것을 봤다. 거리 4번('긴 함수 안에 섞인 두 가지 일')이다. 허브는 자막·음성·영상 화면과 그 Provider 넷을
+제 손으로 만들어 띄우기 어렵고, 그래서 이 마흔 줄이 한 줄도 테스트가 안 돌았다.
+
+## 한 일
+
+- 새 `lib/features/content-studio/hub/presentation/chatbot_action_apply.dart`: `applyChatbotVoiceAction(TtsProvider, data)`와
+  `applyChatbotVideoAction(VideoProvider, data)`. 몸통은 글자 그대로 옮겼다(실려 온 칸만, 같은 순서로, 같은 `as String`).
+- 허브: 그 자리에 두 함수를 부른다. Provider를 읽는 때도 같다(콜백이 불릴 때). 쓰지 않게 된 import 하나를 뺐다.
+- lib 허브 파일 52줄 → 7줄
+
+이 꼴의 순서가 뜻이 있다는 것을 테스트로 알았다: **엔진을 먼저 바꾸고 목소리를 넣는다** — 목소리는 엔진마다 따로 들고 있어서
+(반복 226), 거꾸로 하면 목소리가 앞 엔진에 들어간다.
+
+## 찾은 것(고치지 않았다)
+
+- **챗봇이 Gemini를 보내도 Google로 간다**(결함 후보). `data['provider'] == 'elevenlabs' ? elevenlabs : google`이라 'gemini'도
+  Google이 된다. 엔진 고르기에 Gemini가 생기기 전의 코드로 보인다. 서버(`functions/`)가 'gemini'를 보내는지는 재지 않았다
+  (손대지 않는 곳). '지금 동작'으로 못 박았다
+
+## 묶는 테스트
+
+새 `test/features/content_studio/chatbot_action_apply_test.dart`(9개). 음성은 진짜 `TtsProvider`, 영상은 받은 일만 적는 가짜.
+- 음성: 글·언어·엔진·목소리를 다 채움(목소리가 바꾼 엔진에 들어감) / 실려 온 칸만 / 없으면 아무것도 / 'elevenlabs'가 아니면 Google(지금 동작) /
+  한도를 넘는 글은 음성 쪽 규칙대로 안 들어감
+- 영상: 장면·비율·대사를 그 순서로 / 실려 온 칸만 / 없으면 아무것도
+- 허브는 이 함수로만 채운다(허브에 칸을 바꾸는 손이 다시 들어오면 깨진다)
+
+## 일부러 망가뜨려 확인(12가지 다 깨짐)
+
+음성 여섯(글·언어·목소리를 빼먹음·Gemini를 살림·목소리를 먼저 넣음·엔진을 늘 바꿈) / 영상 넷(장면 자리에 대사·비율·대사를 빼먹음·
+없어도 바꿈) / 허브 둘(안 부름·손으로 다시 적음).
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **4550** 통과(+9; 커밋 안 한 사용자 요청 작업의 테스트 포함). 기기에서는 안 봤다.

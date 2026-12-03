@@ -555,6 +555,8 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
 - [ ] **ElevenLabs 목소리 창의 '다시 시도'가 디버그에서 예외를 낸다**(반복 384, 결함 후보) — `setState(() => _voices = _load())`가
   Future를 돌려줘 setState 검사에 걸리고 다시 그리지 않는다. 릴리스는 될 것이다(확인 못 함). 고치는 길은 중괄호 하나다.
   또 아직 안 골랐을 때 억양으로 거르면 체크가 걸러진 첫 줄로 옮겨 간다. 둘 다 `tts_elevenlabs_voice_sheet_test`가 '지금 동작'으로 못 박았다
+- [ ] **챗봇이 Gemini를 보내도 음성 엔진이 Google로 간다**(반복 395, 결함 후보) — `applyChatbotVoiceAction`이 'elevenlabs'가 아니면
+  Google로 둔다. `chatbot_action_apply_test`가 '지금 동작'으로 못 박았다. 서버가 'gemini'를 보내는지 먼저 재야 한다(`functions/`는 손대지 않는다)
 - [ ] **숫자로 적은 탭 자리 둘이 사용자 작업이 걸린 파일에 남아 있다**(반복 389에서 잼) — `character_dashboard_screen.dart:81`의
   `lastIndex == 2`(→ `BottomTab.home`), `collection_shell_screen.dart:429·440`의 `?tab=1`·`?tab=2`(→ `ContentStudioHubScreen.voiceTab`·
   `videoTab`). 그 파일들이 커밋되면(`git status`에서 빠지면) 한 줄씩 바꾸고 `studio_switch_fab_test`·`chat_recommendation_sheets_test`처럼

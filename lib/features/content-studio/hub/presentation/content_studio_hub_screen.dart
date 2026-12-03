@@ -7,12 +7,12 @@ import 'package:parrokit/core/state/provider/user_provider.dart';
 import 'package:parrokit/features/content-studio/captioning/presentation/screens/captioning_screen.dart';
 import 'package:parrokit/features/content-studio/tts/presentation/screens/tts_screen.dart';
 import 'package:parrokit/features/content-studio/tts/presentation/providers/tts_provider.dart';
-import 'package:parrokit/features/content-studio/tts/domain/repositories/tts_generation_repository.dart';
 import 'package:parrokit/core/shared/utils/show_toast.dart';
 import 'package:parrokit/features/content-studio/video/domain/models/video_generation_models.dart';
 import 'package:parrokit/features/content-studio/video/presentation/video_screen.dart';
 import 'package:parrokit/features/content-studio/video/presentation/video_provider.dart';
 import 'package:parrokit/features/content-studio/chat-bot/presentation/chat_bot_provider.dart';
+import 'chatbot_action_apply.dart';
 import 'studio_hub_provider.dart';
 import 'package:parrokit/features/home/dashboard/presentation/widgets/dashboard_studio_switch_fab.dart';
 import 'package:parrokit/core/shared/theme/app_tokens.dart';
@@ -257,60 +257,14 @@ class _ContentStudioHubScreenState extends State<ContentStudioHubScreen> {
                                             (tabIndex, actionData) {
                                           if (tabIndex ==
                                               ContentStudioHubScreen.voiceTab) {
-                                            final ttsProv =
-                                                context.read<TtsProvider>();
-                                            if (actionData != null) {
-                                              if (actionData['text'] != null) {
-                                                ttsProv.updateText(
-                                                    actionData['text']
-                                                        as String);
-                                              }
-                                              if (actionData['language'] !=
-                                                  null) {
-                                                ttsProv.updateLanguage(
-                                                    actionData['language']
-                                                        as String);
-                                              }
-                                              if (actionData['provider'] !=
-                                                  null) {
-                                                final pType = actionData[
-                                                            'provider'] ==
-                                                        'elevenlabs'
-                                                    ? TtsProviderType.elevenlabs
-                                                    : TtsProviderType.google;
-                                                ttsProv
-                                                    .updateProviderType(pType);
-                                              }
-                                              if (actionData['voiceId'] !=
-                                                  null) {
-                                                ttsProv.updateVoiceId(
-                                                    actionData['voiceId']
-                                                        as String);
-                                              }
-                                            }
+                                            applyChatbotVoiceAction(
+                                                context.read<TtsProvider>(),
+                                                actionData);
                                           } else if (tabIndex ==
                                               ContentStudioHubScreen.videoTab) {
-                                            final videoProv =
-                                                context.read<VideoProvider>();
-                                            if (actionData != null) {
-                                              if (actionData['prompt'] !=
-                                                  null) {
-                                                videoProv.updateScenePrompt(
-                                                    actionData['prompt']
-                                                        as String);
-                                              }
-                                              if (actionData['ratio'] != null) {
-                                                videoProv.updateRatio(
-                                                    actionData['ratio']
-                                                        as String);
-                                              }
-                                              if (actionData['script'] !=
-                                                  null) {
-                                                videoProv.updateDialogue(
-                                                    actionData['script']
-                                                        as String);
-                                              }
-                                            }
+                                            applyChatbotVideoAction(
+                                                context.read<VideoProvider>(),
+                                                actionData);
                                           }
                                           openFromChatbot(tabIndex);
                                         },
