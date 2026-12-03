@@ -14199,3 +14199,30 @@ ClipProvider), 새 묶음 '아무도 안 쓰는 다른 Provider 멤버'에 셋�
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **4600** 통과(+2; 커밋 안 한 작업의 테스트 포함).
+
+# 반복 413 — 데이터 칸의 백업이 보는 계정의 문장을 담는지 묶는다(테스트만)
+
+먼저 반복 405의 '다른 lib 파일이 안 쓰는 Provider 멤버' 셈을 **ChangeNotifier·part·mixin 전부**로 넓혀 봤다. 나온 것은 둘로 갈렸다:
+lib 어디서도 안 부르는 것(`toggleAutoNext`·`toggleAudioOnlyMode`·`prepare`·`saveState`·`sttProgressText`·`remainingChatsToday`)은
+**다 이미 적혀 있었고**, 나머지는 같은 클래스·mixin 가족 안에서 쓰인다. **새로 안 쓰는 멤버는 없다** - 가드로 만들지 않았다.
+
+그래서 반복 408이 남긴 마지막 화면 쪽 빈자리를 골랐다: `data_section`의 `_runBackup`이 넘기는 계정(로그인했으면 그 계정, 아니면 손님).
+`''`로 바꿔도 통과했다. 계정을 잘못 넘기면 백업 파일에서 문장이 빠지고, 백업은 다 된 것처럼 끝난다 - 알게 되는 것은 되돌릴 때다.
+
+## 더한 것(lib는 안 고쳤다)
+
+새 `test/features/settings/data_section_backup_account_test.dart`(2개, macOS에서만 - FileSaver가 macOS에서만 다운로드 폴더에 쓴다):
+'백업' → 고르기 창에서 클립을 빼고 → '백업 시작' → **진짜 `createBackup`**이 가짜 폴더에 zip을 만든다. 그 안의 study 파일을 읽는다.
+로그인 안 했으면 손님 문장을 담는다 / 로그인했으면 그 계정 문장을 담고 손님 몫은 안 담는다.
+
+## 일부러 망가뜨려 확인(3가지 다 깨짐)
+
+손님 기본값 `''`·로그인 무시·백업에 계정을 안 넘김(서비스 기본값 손님으로 감 - 로그인한 사람의 문장이 빠진다).
+
+## 남은 안 묶인 자리
+
+반복 408이 찾은 화면 쪽 기본값은 이제 다 묶였다. 남은 것은 앱 시작의 알림 다시 깔기(`bootstrap`) 하나다.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **4602** 통과(+2; 커밋 안 한 작업의 테스트 포함).
