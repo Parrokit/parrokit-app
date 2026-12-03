@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:parrokit/core/content/my_sentence_store.dart';
 import 'package:parrokit/core/content/practice_reminder.dart';
 import 'package:parrokit/core/shared/theme/app_theme.dart';
 import 'package:parrokit/core/shared/utils/show_toast.dart';
@@ -22,8 +23,10 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _User extends ChangeNotifier implements UserProvider {
+  _User([this.currentUser = const AppUser(id: 'me')]);
+
   @override
-  AppUser? get currentUser => const AppUser(id: 'me');
+  final AppUser? currentUser;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -35,13 +38,18 @@ void main() {
   const channel = MethodChannel('dexterous.com/flutter/local_notifications');
   late List<String> plugin;
 
+  /// 예약한 알림의 인자를 글로 바꾼 것.
+  late List<String> scheduled;
+
   setUpAll(AndroidFlutterLocalNotificationsPlugin.registerWith);
 
   setUp(() {
     plugin = [];
+    scheduled = [];
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
       plugin.add(call.method);
+      if (call.method == 'zonedSchedule') scheduled.add('${call.arguments}');
       return switch (call.method) {
         'initialize' => true,
         'requestNotificationsPermission' => true,
@@ -55,7 +63,8 @@ void main() {
         .setMockMethodCallHandler(channel, null);
   });
 
-  Future<void> open(WidgetTester tester, {bool enabled = true}) async {
+  Future<void> open(WidgetTester tester,
+      {bool enabled = true, AppUser? user = const AppUser(id: 'me')}) async {
     SharedPreferences.setMockInitialValues({
       if (enabled) PracticeReminder.enabledKey: true,
     });
@@ -63,7 +72,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(ChangeNotifierProvider<UserProvider>.value(
-      value: _User(),
+      value: _User(user),
       child: MaterialApp(
         theme: AppTheme.light,
         scaffoldMessengerKey: scaffoldMessengerKey,
@@ -131,6 +140,17 @@ void main() {
           tester, 'practice-reminder-pick', ReminderPick.inOrder.label);
       expect(plugin, isEmpty);
     });
+  });
+
+  // 로그인 안 했으면 다시 깔 때도 손님(`guest`) 문장을 싣는다(반복 411).
+  testWidgets('로그인 안 했으면 차례를 바꿔 다시 깔 때 손님 문장을 싣는다', (tester) async {
+    await open(tester, user: null);
+    await tester.runAsync(() => MySentenceStore.add('guest',
+        language: '영어', text: 'Guest sheet line'));
+    await choose(tester, 'practice-reminder-pick', ReminderPick.random.label);
+
+    expect(scheduled, isNotEmpty);
+    expect(scheduled.any((s) => s.contains('Guest sheet line')), isTrue);
   });
 
   group('얼마나 자주', () {

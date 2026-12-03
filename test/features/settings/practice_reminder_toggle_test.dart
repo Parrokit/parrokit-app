@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:parrokit/core/content/my_sentence_store.dart';
 import 'package:parrokit/core/content/practice_reminder.dart';
 import 'package:parrokit/core/shared/theme/app_theme.dart';
 import 'package:parrokit/core/shared/utils/show_toast.dart';
@@ -23,8 +24,10 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _User extends ChangeNotifier implements UserProvider {
+  _User([this.currentUser = const AppUser(id: 'me')]);
+
   @override
-  AppUser? get currentUser => const AppUser(id: 'me');
+  final AppUser? currentUser;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -37,16 +40,21 @@ void main() {
 
   /// 알림 플러그인에 간 부름(차례대로).
   late List<String> plugin;
+
+  /// 예약한 알림의 글(`zonedSchedule`의 인자를 글로 바꾼 것).
+  late List<String> scheduled;
   late bool permissionGranted;
 
   setUpAll(AndroidFlutterLocalNotificationsPlugin.registerWith);
 
   setUp(() {
     plugin = [];
+    scheduled = [];
     permissionGranted = true;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
       plugin.add(call.method);
+      if (call.method == 'zonedSchedule') scheduled.add('${call.arguments}');
       return switch (call.method) {
         'initialize' => true,
         'requestNotificationsPermission' => permissionGranted,
@@ -60,12 +68,13 @@ void main() {
         .setMockMethodCallHandler(channel, null);
   });
 
-  Future<void> open(WidgetTester tester, {bool enabled = false}) async {
+  Future<void> open(WidgetTester tester,
+      {bool enabled = false, AppUser? user = const AppUser(id: 'me')}) async {
     SharedPreferences.setMockInitialValues({
       if (enabled) PracticeReminder.enabledKey: true,
     });
     await tester.pumpWidget(ChangeNotifierProvider<UserProvider>.value(
-      value: _User(),
+      value: _User(user),
       child: MaterialApp(
         theme: AppTheme.light,
         scaffoldMessengerKey: scaffoldMessengerKey,
@@ -114,6 +123,30 @@ void main() {
       expect(find.text('${settings.whenLabel} ${settings.pick.hint}'),
           findsOneWidget);
       expect(find.text('정한 시각에 따라 말할 문장을 알려 줘요'), findsNothing);
+    });
+
+    // 로그인 안 했으면 손님(`guest`) 문장을 알림에 싣는다. 계정을 잘못 고르면
+    // 기본 문구만 울린다 - 깨져도 조용하다(반복 411).
+    testWidgets('로그인 안 했으면 손님 문장을 알림에 싣는다', (tester) async {
+      await open(tester, user: null);
+      await tester.runAsync(() => MySentenceStore.add('guest',
+          language: '영어', text: 'Guest reminder line'));
+      await flip(tester);
+
+      expect(scheduled, isNotEmpty);
+      expect(scheduled.any((s) => s.contains('Guest reminder line')), isTrue);
+    });
+
+    testWidgets('로그인했으면 그 계정 문장을 싣고 손님 몫은 안 싣는다', (tester) async {
+      await open(tester);
+      await tester.runAsync(() async {
+        await MySentenceStore.add('me', language: '영어', text: 'My line');
+        await MySentenceStore.add('guest', language: '영어', text: 'Guest only');
+      });
+      await flip(tester);
+
+      expect(scheduled.any((s) => s.contains('My line')), isTrue);
+      expect(scheduled.any((s) => s.contains('Guest only')), isFalse);
     });
 
     // 거절했는데 켜짐으로 적으면 알림이 안 오는 까닭을 알 수 없다.
