@@ -107,6 +107,28 @@ void main() {
     expect(passing, isEmpty);
   });
 
+  // 뒷소리 처리기(`_BgAudioHandler`)의 `setClip`·`setLoop`(반복 422).
+  // 처리기는 밖에서 `AudioHandler` 타입으로만 받고 `customAction`도 없어서
+  // 이 둘에 닿을 길이 없다. 첫 커밋부터 있었고(2025-11-22에 손봄) 지우지 않았다
+  // (승인 필요). 누가 부르기 시작하면 여기서 깨진다 - 목록과 노트를 고친다.
+  test('뒷소리 처리기의 setClip·setLoop는 아무도 부르지 않는다', () {
+    const home = 'audio_bg.dart';
+    final sources = _libSources();
+    final declared = sources.entries
+        .where((e) => e.key.endsWith('/$home'))
+        .map((e) => e.value)
+        .single;
+    expect(declared, contains('Future<void> setClip('));
+    expect(declared, contains('Future<void> setLoop('));
+    final call = RegExp(r"""\.(setClip|setLoop)\(|['"](setClip|setLoop)['"]""");
+    final callers = [
+      for (final e in sources.entries)
+        if (!e.key.endsWith('/$home') && call.hasMatch(e.value)) e.key,
+    ];
+    expect(callers, isEmpty);
+    expect(declared, isNot(contains('customAction')));
+  });
+
   group('재는 법', () {
     test('다른 파일이 부르면 빠진다', () {
       expect(

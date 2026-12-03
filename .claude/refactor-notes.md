@@ -14440,3 +14440,28 @@ SSO 둘(네이버·애플), `cloud_sentence_assist`(사용자 파일).
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **4633** 통과(+5; 커밋 안 한 작업의 테스트 포함).
+
+# 반복 422 — 닿을 길 없는 뒷소리 메서드 둘을 찾아 적는다(지우지 않는다)
+
+반복 421의 커버리지 목록을 이어 봤다. 0~5%인 파일 중 영상·광고·푸시 SDK에 기대는 것(쇼츠 페이지·자막 파일 고르기·파형·광고·푸시)과 조립 파일
+(`providers.dart`·`more_screen`)은 묶을 틈이 없거나 화면을 통째로 세워야 해서 넘겼다. 게시판 본문(`board_post_content_section`, 37%)은 사진 갈래를
+쟀다 - `hasImage`를 켜는 곳(올리기·고치기·서버 질문) 셋이 다 `imageUrls`로 켜서 **어긋남이 없다.**
+
+그 사이 `audio_bg.dart`(3%)가 반복 405의 함수 셈에서 '노트에 없음'으로 남아 있던 것과 겹쳤다. 비공개 `_BgAudioHandler`의 `setClip`·`setLoop`다.
+처리기는 밖에서 `AudioHandler` 타입으로만 받고(`BgAudio.ensureAudioHandler`), `customAction`도 없어서 **이 둘에 닿을 길이 없다.** 첫 커밋부터
+있었고 2025-11-22 '백그라운드 재생 안정화'에서 손봤다. 구간 반복은 지금 `prepare`의 인자(`clipBegin`·`clipEnd`·`loop`)로 한다.
+
+**지우지 않았다**(승인 필요). '거리'에 올렸다.
+
+## 테스트
+
+`unused_types_test` +1: 두 메서드가 그 파일에 있고, lib의 다른 파일이 `.setClip(`·`.setLoop(`(또는 그 이름 글자)를 부르지 않으며, 처리기에
+`customAction`이 없다.
+
+## 일부러 망가뜨려 확인(3가지 다 깨짐)
+
+다른 파일이 `setClip`을 부름·`setLoop`을 말없이 지움·`customAction`을 엶. 이 테스트는 lib를 import하지 않고 읽기만 하므로 0초 실패가 컴파일 오류가 아니다.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **4634** 통과(+1; 커밋 안 한 작업의 테스트 포함). lib는 안 고쳤다.
