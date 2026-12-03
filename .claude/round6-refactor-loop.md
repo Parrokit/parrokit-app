@@ -533,6 +533,9 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
   파일이 늘어 사용자 몫
 - [x] ~~화면 아닌 코드의 여섯 줄 겹침~~ → 쟀다(반복 338). 다섯 묶음뿐이고 모을 것이 없었다(디자인 값, 같은 인자의 호출, 한 줄
   감싸개, 앞뒤가 다른 지우기 차례). **이 자는 다 썼다**
+- [ ] **옵션 시트의 `title`은 받기만 하고 그리지 않는다**(반복 342, 쓰는 곳 없음 — 지우려면 승인) —
+  `showCommunityOptionsSheet`의 `title`을 시트 안에서 쓰지 않는다. 부르는 세 곳이 '댓글 옵션'·'$kind 옵션' 등을 넘기지만 화면에
+  안 보인다. 인자를 지울지 제목을 그릴지는 사용자 몫
 - [ ] **닉네임 겹침 확인이 온보딩과 가입 화면에 따로 있다**(반복 335에서 봤다) — 28덩어리가 글자까지 같다. 화면 안의 상태
   로직이라 묶으려면 두 화면을 같이 고치고 기기에서 봐야 한다
 - [ ] **음성 재생기의 'm:ss'도 손으로 짓는다**(반복 326에서 봤다) — `tts_audio_player_widget.dart`의 `_formatDuration`이
@@ -668,7 +671,7 @@ SSO 셋)과 쓰는 곳 없는 것(`RewardLedger` 44줄, `activity_model` 24줄, 
 `remote_caption_draft_service`(19/73, ffmpeg 변환)·`video_provider`(18/166)·`clip_player_view_model`(17/221, path_provider)·
 `user_repository`(15/182)·`drive_disconnect`(13/13 → 반복 339에서 묶음).
 눌러서 무슨 일이 나는 위젯 쪽: `community_block_actions`(28/28 → 반복 340에서 묶음)·`comment_options_sheet`(31/31 → 반복 341에서
-묶음)·`post_options_sheet`(28/28). **가짜 Provider는 확장 메서드에 안 통한다** — `CommunityProvider`의 댓글·글 쓰기는 확장이라
+묶음)·`post_options_sheet`(28/28 → 반복 342에서 묶음). **가짜 Provider는 확장 메서드에 안 통한다** — `CommunityProvider`의 댓글·글 쓰기는 확장이라
 진짜 Provider에 가짜 저장소를 끼운다.
 돈 쪽: `practice_reward_grant`(11/14)·`parrot_level_grant`(7/7)는 반복 333에서 묶었다.
 `clip_player_view_model`(54/220)의 앱 내림·돌아옴과 나갈 때 넘기기는 반복 332에서 묶었다. 남은 것은 경로·표지 풀기
