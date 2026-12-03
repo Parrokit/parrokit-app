@@ -14534,3 +14534,23 @@ SSO 둘(네이버·애플), `cloud_sentence_assist`(사용자 파일).
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **4635** 통과(+4; 커밋 안 한 작업의 테스트 포함).
+
+# 반복 425 — 저장 용량 시트의 Drive 카드를 묶는다(테스트만)
+
+커버리지 목록의 `remote_storage_section`(55%). 빠진 줄은 'Google Drive (더 쓰지 않아요)' 카드 전부였다 - Drive는 더 쓰지 않지만 **연동이
+남은 사람은 여기서 해제한다**(해제하면 클립을 기기로 옮긴다). 카드가 보는 값은 `ClipProvider`의 공개 칸이라 진짜 Provider에 값을 넣고 띄웠다.
+
+## 더한 것(lib는 안 고쳤다)
+
+새 `test/features/settings/storage_sheet_drive_card_test.dart`(5개): 연동이 없으면 카드·해제 단추 없음 / 있으면 Parrokit 몫·기타 파일(= Drive 사용량 −
+Parrokit 몫)·남은 공간과 해제 단추 / Drive 전체 용량을 모르면(null) 남은 공간을 빼고 그 까닭 / **0으로 와도 모르는 것으로** / Parrokit 몫이 Drive
+사용량보다 크게 잡혀도 기타 파일은 0.
+
+## 일부러 망가뜨려 확인(5가지 다 깨짐)
+
+Parrokit 칸에 Drive 전체를 적음·남은 공간을 늘 띄움·해제 단추 죽음·용량 0도 아는 것으로·카드를 늘 띄움. 넷째는 처음에 살아남았다 - 0인 경우를
+더하니 잡힌다.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **4640** 통과(+5; 커밋 안 한 작업의 테스트 포함).
