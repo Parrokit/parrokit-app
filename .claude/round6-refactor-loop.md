@@ -531,6 +531,8 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
   (`board_write_screen_test`·`question_write_screen_test`·`vote_write_screen_test`). 로그인 확인은 반복 359에서 `writerOrExplain`으로
   모았다. 남은 차이는 동작이라 사용자 몫: 두 번 눌림 막는 곳(질문은 화면, 둘은 Provider), 실패 글이 없을 때 게시판만 아무 말도
   안 함, 게시판만 올리는 창, 이름이 없을 때 게시판은 '알 수 없음'·둘은 '익명'
+- [ ] **광고 보고 패롯 받기(`ad_reward_button`, 62/103)는 틈이 없어 못 묶는다**(반복 374) — `AdService`가 싱글턴이고 서버 지급 갈래는
+  `kReleaseMode` 상수다. lib에 틈(광고·지급 방식을 넘겨받기)을 내면 묶을 수 있지만 기기에서만 확인되는 자리라 사용자 몫
 - [ ] **지키는 테스트는 lib 파일을 이름으로 적지 말고 범위로 본다**(반복 370) — `test/qa/guard_scope_test.dart`가 '목록만 보는 가드'를
   100개로 묶어 둔다(lib 경로를 둘 이상 적고 `Directory('lib')`가 없는 테스트). 지금 딱 100개다. 새 가드는
   `Directory('lib').listSync(recursive: true)`로 훑어 '그 일을 하는 파일이 이것뿐인가'를 본다. 화면 테스트 파일에 lib 경로를
@@ -723,7 +725,7 @@ SSO 셋)과 쓰는 곳 없는 것(`RewardLedger` 44줄, `activity_model` 24줄, 
 반복 366에서 다시 잰 값: **64.5%(25,868 / 40,079줄)**. 커뮤니티 쪽 큰 화면은 다 묶였다(글쓰기 셋 356–358, 글 보기 셋 360–362,
 투표 목록 366). 남은 큰 것은 플랫폼에 묶인 화면이다: `video_screen`(542)·`picked_state`(455)·`library_folder_section`(417)·
 `clip_library_home`(369)·`clip_player_screen`(322)·`tts_screen`(281). 작은 것: `question_screen`(141 → 반복 368에서 묶음)·
-`board_screen`(34)과 `post_list_paging`(23)은 반복 369에서 묶었다. 세 목록의 빈 화면은 반복 370에서 `PostListEmptyState`로 모았다. 커뮤니티에 남은 것: `community_shell_screen`(162 → 반복 371에서 묶음)·`activity_screen`(52/114 → 반복 372에서 묶음)·`notification_settings_screen`(31/117 → 반복 373에서 실패 길을 묶음)·
+`board_screen`(34)과 `post_list_paging`(23)은 반복 369에서 묶었다. 세 목록의 빈 화면은 반복 370에서 `PostListEmptyState`로 모았다. 커뮤니티에 남은 것: `community_shell_screen`(162 → 반복 371에서 묶음)·`activity_screen`(52/114 → 반복 372에서 묶음)·`notification_settings_screen`(31/117 → 반복 373에서 실패 길을 묶음)·커뮤니티 메뉴 화면(→ 반복 374에서 묶음)·
 `community_shell_write_sheet`(52)·`tts_voice_selection_sheet`(150/233)·`account_section`(79/80)·`ad_reward_button`(62/103).
 돈 쪽: `practice_reward_grant`(11/14)·`parrot_level_grant`(7/7)는 반복 333에서 묶었다.
 `clip_player_view_model`(54/220)의 앱 내림·돌아옴과 나갈 때 넘기기는 반복 332에서 묶었다. 남은 것은 경로·표지 풀기
