@@ -13699,3 +13699,35 @@ Gemini 목소리 넷(둘째 줄이 기본·모델을 바꿈·목록 뒤집힘·�
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **4550** 통과(+9; 커밋 안 한 사용자 요청 작업의 테스트 포함). 기기에서는 안 봤다.
+
+# 반복 396 — 끊긴 예전 보관함만 쓰는 ClipProvider 멤버 14개와 앱 셸의 '고른 클립' 줄을 재서 못 박는다(테스트만)
+
+`app_shell`(101/118 안 돎)을 읽다가, 바텀 바 자리에 뜨는 **'고른 클립 백업·지우기' 줄**(`_buildCollectionSelectionBar`, 111줄)이
+`clipProvider.isCollectionMenuOpen`일 때만 뜨는 것을 봤다. 그 값을 켜는 `openCollectionMenu()`를 부르는 곳은
+`library_folder_section.dart:678` 하나 — 반복 378에서 앱에서 갈 수 없다고 잰 예전 보관함이다. 그래서 이 줄도 사람이 볼 일이 없다.
+
+같은 셈을 ClipProvider 전체로 넓혔다(공개 멤버마다 lib에서 `.이름`으로 쓰는 곳을 찾아, 갈 수 있는 파일에서는 안 쓰고 끊긴 파일에서만
+쓰는 것). **14개**다(지우지 않았다 — 승인 필요):
+`activeStorageMode`, `backToGroups`, `countClipsInCollection`, `createGroup`, `deleteCollectionById`, `distinctTags`, `isNameExists`,
+`openCollectionMenu`, `renameCollection`, `renameGroup`, `selectGroup`, `toggleClipSelection`, `updateCollectionsForGroup`,
+`updateGroupsForCollection`.
+
+한계: `selectGroup`처럼 ClipProvider 안에서도 부르는 것이 있다(안에서 8번). 끊긴 화면을 지울 때 함께 재서 정한다.
+`toggleCollectionMenu`는 아무도 안 부른다(끊긴 화면도). 테스트가 쓰는 멤버는 셈에 넣지 않았다.
+
+## 더한 것(lib는 안 고쳤다)
+
+`test/qa/route_reachability_test.dart`에 묶음 하나(3개):
+- ClipProvider에서 끊긴 화면만 쓰는 멤버는 위 14개뿐이다(새로 생기거나, 갈 수 있는 화면이 쓰기 시작하면 깨진다)
+- 앱 셸의 고른 클립 줄을 여는 곳(`.openCollectionMenu(`)은 끊긴 화면뿐이고, 셸은 그 값을 보고 줄을 띄운다
+- 재는 법: 갈 수 있는 화면이 쓰기 시작하면 그 멤버는 목록에서 빠진다(다른 것은 그대로)
+
+## 일부러 망가뜨려 확인(8가지 다 깨짐)
+
+lib 다섯: 갈 수 있는 화면이 메뉴를 엶·`distinctTags`를 씀 / 끊긴 화면이 메뉴를 안 엶 / 셸이 그 값을 안 봄 / 끊긴 화면만 쓰는 새 멤버.
+재는 법 둘: ClipProvider 자신의 사용도 셈 / 끊긴 파일인지 안 봄.
+(처음 '새 멤버'는 아무도 안 쓰는 멤버라 살아남았다 — 그것은 끊긴 화면만 쓰는 것이 아니므로 맞다. 끊긴 화면이 쓰게 해서 다시 깼다.)
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **4553** 통과(+3; 커밋 안 한 사용자 요청 작업의 테스트 포함).

@@ -273,6 +273,68 @@ const _knownUnusedRouteValues = {
   'paymentFailPath',
 };
 
+/// ClipProvider(와 그 믹스인)에서 **끊긴 화면만 쓰는** 공개 멤버(반복 396).
+/// 지울 후보 — 승인 필요. 다른 곳에서 쓰게 되면 목록에서 뺀다.
+const _knownDeadOnlyClipProviderMembers = {
+  'activeStorageMode',
+  'backToGroups',
+  'countClipsInCollection',
+  'createGroup',
+  'deleteCollectionById',
+  'distinctTags',
+  'isNameExists',
+  'openCollectionMenu',
+  'renameCollection',
+  'renameGroup',
+  'selectGroup',
+  'toggleClipSelection',
+  'updateCollectionsForGroup',
+  'updateGroupsForCollection',
+};
+
+const _clipProviderFiles = [
+  'lib/core/state/provider/clip_provider.dart',
+  'lib/core/state/provider/mixins/',
+];
+
+bool _isClipProviderFile(String path) =>
+    _clipProviderFiles.any((owner) => path.startsWith(owner));
+
+/// [members] 가운데 [sources]의 갈 수 있는 파일에서는 안 쓰고 끊긴 파일에서만
+/// 쓰는 것.
+Set<String> _deadOnlyMembers(
+    Map<String, String> sources, Set<String> deadFiles) {
+  final code = {
+    for (final e in sources.entries) e.key: _withoutComments(e.value)
+  };
+  final members = <String>{};
+  final declaration = RegExp(
+      r'^\s{2}(?:@override\s*)?(?:Future<[^>]*>|void|bool|int|String\??|List<[^>]*>|Set<[^>]*>|Map<[^>]*>|[A-Z]\w*\??)\s+(?:get\s+)?([a-z]\w+)\s*(?:\(|=>|\{|;)',
+      multiLine: true);
+  for (final e in code.entries) {
+    if (!_isClipProviderFile(e.key)) continue;
+    for (final m in declaration.allMatches(e.value)) {
+      members.add(m.group(1)!);
+    }
+  }
+  return {
+    for (final member in members)
+      if (_usedOnlyIn(code, member, deadFiles)) member,
+  };
+}
+
+bool _usedOnlyIn(
+    Map<String, String> code, String member, Set<String> deadFiles) {
+  final use = RegExp(r'\.' + member + r'\b');
+  var inDead = false;
+  for (final e in code.entries) {
+    if (_isClipProviderFile(e.key) || !use.hasMatch(e.value)) continue;
+    if (!deadFiles.contains(e.key)) return false;
+    inDead = true;
+  }
+  return inDead;
+}
+
 void main() {
   final sources = _readLib();
 
@@ -310,6 +372,45 @@ void main() {
             name,
       };
       expect(unused, _knownUnusedRouteValues);
+    });
+  });
+
+  // 끊긴 화면을 지우면 함께 지울 수 있는 것(반복 396).
+  group('끊긴 화면만 쓰는 것', () {
+    test('ClipProvider에서 끊긴 화면만 쓰는 멤버는 알고 있는 것뿐이다', () {
+      final reach = _measure(sources);
+      expect(_deadOnlyMembers(sources, reach.deadOnlyFiles),
+          _knownDeadOnlyClipProviderMembers);
+    });
+
+    // 앱 셸의 '고른 클립 백업·지우기' 줄은 openCollectionMenu로만 열린다.
+    test('고른 클립 줄(앱 셸)을 여는 곳은 끊긴 화면뿐이다', () {
+      final reach = _measure(sources);
+      final openers = [
+        for (final e in sources.entries)
+          if (!_isClipProviderFile(e.key) &&
+              _withoutComments(e.value).contains('.openCollectionMenu('))
+            e.key,
+      ];
+      expect(openers, isNotEmpty);
+      expect(openers.where((f) => !reach.deadOnlyFiles.contains(f)), isEmpty,
+          reason: '갈 수 있는 화면이 이 줄을 열면 셸의 고른 클립 줄이 살아난다 — '
+              '목록에서 openCollectionMenu를 뺀다');
+      expect(sources['lib/core/app/router/app_shell.dart'],
+          contains('clipProvider.isCollectionMenuOpen'));
+    });
+
+    test('재는 법: 갈 수 있는 화면이 쓰기 시작하면 목록에서 빠진다', () {
+      const live =
+          'lib/features/collection/library/presentation/clip_library_home.dart';
+      final changed = {
+        ...sources,
+        live: '${sources[live]!}\nvoid _probe(c) => c.renameGroup(1, "x");\n',
+      };
+      final reach = _measure(changed);
+      final members = _deadOnlyMembers(changed, reach.deadOnlyFiles);
+      expect(members, isNot(contains('renameGroup')));
+      expect(members, contains('createGroup'));
     });
   });
 
