@@ -260,20 +260,10 @@ class _VoteScreenState extends State<VoteScreen> {
                               provider.isPostLiked(posts[_currentCardIndex].id),
                           isPostScrapped: provider
                               .isPostScrapped(posts[_currentCardIndex].id),
-                          onTogglePostLike: () {
-                            final user =
-                                context.read<UserProvider>().currentUser;
-                            if (user == null) return;
-                            context.read<CommunityProvider>().toggleLike(
-                                posts[_currentCardIndex].id, user.id);
-                          },
-                          onTogglePostScrap: () {
-                            final user =
-                                context.read<UserProvider>().currentUser;
-                            if (user == null) return;
-                            context.read<CommunityProvider>().toggleScrap(
-                                posts[_currentCardIndex].id, user.id);
-                          },
+                          onTogglePostLike: () =>
+                              _toggleLike(posts[_currentCardIndex].id),
+                          onTogglePostScrap: () =>
+                              _toggleScrap(posts[_currentCardIndex].id),
                           showMoreButton: false,
                           onSelect: (idx) {
                             _submitVote(
@@ -352,20 +342,8 @@ class _VoteScreenState extends State<VoteScreen> {
                     enablePostActions: true,
                     isPostLiked: provider.isPostLiked(posts[i].id),
                     isPostScrapped: provider.isPostScrapped(posts[i].id),
-                    onTogglePostLike: () {
-                      final user = context.read<UserProvider>().currentUser;
-                      if (user == null) return;
-                      context
-                          .read<CommunityProvider>()
-                          .toggleLike(posts[i].id, user.id);
-                    },
-                    onTogglePostScrap: () {
-                      final user = context.read<UserProvider>().currentUser;
-                      if (user == null) return;
-                      context
-                          .read<CommunityProvider>()
-                          .toggleScrap(posts[i].id, user.id);
-                    },
+                    onTogglePostLike: () => _toggleLike(posts[i].id),
+                    onTogglePostScrap: () => _toggleScrap(posts[i].id),
                     showMoreButton: false,
                     onSelect: (idx) {
                       _submitVote(
@@ -413,6 +391,26 @@ class _VoteScreenState extends State<VoteScreen> {
       if (widget.selectedFilter == CommunityFilters.vote[1]) return true;
       return !_votedOnlyPostIds.contains(post.id);
     }).toList();
+  }
+
+  /// 공감을 켜거나 끈다. 로그인하지 않았으면 **말없이** 돌아선다.
+  ///
+  /// 랜덤 보기와 목록이 이 네 줄을 저마다 적고 있었다(스크랩까지 네 벌,
+  /// 정리 잡 반복 367). 글 보기 화면들이 쓰는 `togglePostLike`는 같은 때에
+  /// '로그인하고 다시 해 주세요.'를 띄운다 — 이 목록만 말이 없는 것은 결함
+  /// 후보로 적혀 있고(반복 366) 아직 정해지지 않았다. 그래서 그것으로 바꾸지
+  /// 않고, 지금 동작 그대로 한 곳에만 모은다.
+  void _toggleLike(String postId) {
+    final user = context.read<UserProvider>().currentUser;
+    if (user == null) return;
+    context.read<CommunityProvider>().toggleLike(postId, user.id);
+  }
+
+  /// 스크랩을 켜거나 끈다. 가드는 [_toggleLike]와 같다.
+  void _toggleScrap(String postId) {
+    final user = context.read<UserProvider>().currentUser;
+    if (user == null) return;
+    context.read<CommunityProvider>().toggleScrap(postId, user.id);
   }
 
   Future<void> _submitVote({

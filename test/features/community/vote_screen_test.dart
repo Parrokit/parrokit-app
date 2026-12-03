@@ -7,6 +7,8 @@
 // - 다른 투표에 표가 간다
 //
 // 실행: flutter test test/features/community/vote_screen_test.dart
+import 'dart:io';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter/material.dart';
@@ -473,11 +475,12 @@ void main() {
       await open(tester, on: _all);
       await tester.tap(inCard('open2', find.byIcon(Icons.thumb_up_outlined)));
       await tester.pumpAndSettle();
-      await tester.tap(inCard('open1', find.byIcon(Icons.bookmark_outline)));
+      // 첫 카드가 아닌 것을 누른다 - 늘 첫 글로 가는 실수를 가리려고.
+      await tester.tap(inCard('open2', find.byIcon(Icons.bookmark_outline)));
       await tester.pumpAndSettle();
 
       expect(repo.calls, contains('like open2 me true'));
-      expect(repo.calls, contains('scrap open1 me true'));
+      expect(repo.calls, contains('scrap open2 me true'));
     });
 
     // 지금 동작: 글 보기 화면들은 같은 때에 알린다(`togglePostLike`).
@@ -495,6 +498,60 @@ void main() {
           isEmpty);
       expect(find.text(communityLoginRequiredText), findsNothing);
     });
+  });
+
+  group('랜덤에서 공감·스크랩', () {
+    setUp(() {
+      repo
+        ..posts = [_vote('open1'), _vote('open3')]
+        ..myVotes = {};
+    });
+
+    testWidgets('지금 보이는 그 투표에 내 이름으로 켠다', (tester) async {
+      await open(tester, on: _random);
+      // 둘째 장으로 넘긴 뒤에 누른다 - 첫 장에 가면 안 된다.
+      await tester.tap(find.byIcon(Icons.arrow_forward_ios_rounded));
+      await tester.pumpAndSettle();
+      expect(shown(tester), ['open3']);
+
+      await tester.tap(find.byIcon(Icons.thumb_up_outlined));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.bookmark_outline));
+      await tester.pumpAndSettle();
+
+      expect(repo.calls, contains('like open3 me true'));
+      expect(repo.calls, contains('scrap open3 me true'));
+    });
+
+    // 지금 동작: 목록과 같다(결함 후보, refactor-notes 366).
+    testWidgets('로그인하지 않았으면 말없이 아무 일도 없다(지금 동작)', (tester) async {
+      user.user = null;
+      await open(tester, on: _random);
+      await tester.tap(find.byIcon(Icons.thumb_up_outlined));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.bookmark_outline));
+      await tester.pumpAndSettle();
+
+      expect(
+          repo.calls
+              .where((c) => c.startsWith('like') || c.startsWith('scrap')),
+          isEmpty);
+      expect(find.text(communityLoginRequiredText), findsNothing);
+    });
+  });
+
+  // 랜덤 보기와 목록이 같은 네 줄을 저마다 적고 있었다(정리 잡 반복 367).
+  test('공감·스크랩을 부르는 곳은 화면에 한 곳씩이다', () {
+    final code =
+        File('lib/features/community/vote/presentation/vote_screen.dart')
+            .readAsLinesSync()
+            .where((line) => !line.trimLeft().startsWith('//'))
+            .join('\n');
+    expect('.toggleLike('.allMatches(code).length, 1);
+    expect('.toggleScrap('.allMatches(code).length, 1);
+    // 카드 둘(랜덤·목록)이 그 한 곳을 부른다.
+    expect('_toggleLike(posts['.allMatches(code).length, 2);
+    expect('_toggleScrap(posts['.allMatches(code).length, 2);
   });
 
   testWidgets('카드를 누르면 그 투표 보기로 간다', (tester) async {
