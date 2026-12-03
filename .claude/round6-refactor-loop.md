@@ -548,10 +548,10 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
 - [ ] **보관함 클립 탭: 위치 칩으로 거르면 개수는 전체 그대로다**(반복 377, 결함 후보) — 태그는 'n / 전체'로 적는데 위치는
   `filtered: _tag != null`에 안 들어간다(5차 483과 같은 꼴). `clip_library_home_test`가 '지금 동작'으로 못 박았다. 또 읽다 실패하면
   아무 말 없이 빈 보관함이 된다(`_load`의 `catch (_)`)
-- [ ] **제작 화면의 고르기 창이 아직 셋 더 손으로 그려져 있다**(반복 381·382) — Gemini 모델·ElevenLabs 모델·Gemini 목소리(반복 381)와
-  영상 모델(반복 382, `fitContent`)은 `StudioChoiceSheet<T>`로 모았다(`tts_choice_sheets_test`·`video_model_sheet_test`가 묶는다).
-  남은 것: `tts_language_selection_sheet`, `tts_voice_selection_sheet`·`tts_elevenlabs_voice_selection_sheet`(서버에서 읽고 미리 듣기가
-  있어 꼴이 다르다 — 옮기기 전에 `diff`로 잰다. 다르면 안 옮긴다)
+- [x] ~~제작 화면의 고르기 창 모으기~~ → 했다(반복 381·382). Gemini 모델·ElevenLabs 모델·Gemini 목소리·영상 모델 넷이
+  `StudioChoiceSheet<T>`를 쓴다. 남은 셋(`tts_language_selection_sheet`, `tts_voice_selection_sheet`·
+  `tts_elevenlabs_voice_selection_sheet`)은 **재 보니 꼴이 달라 안 옮긴다**(반복 383: 검색·높이·정렬·같은 것을 누르면 아무 일도 안 함·
+  목록 읽어 오기·미리 듣기·억양 거르기). 언어 창은 `tts_language_sheet_test`로 묶었다
 - [ ] **자동 자막이 구간 수를 줄이면 자막 카드가 사라진다**(반복 379, 결함 후보) — `segments_section`의 `_currentPage`가 줄어든
   구간 수를 넘으면 `if (_currentPage < total)`에 걸려 카드가 안 뜨고 칩을 눌러야 돌아온다. `segments_section_test`가 '지금 동작'으로
   못 박았다. 또 '하나 남은 구간'을 막는 말이 화면과 Provider에 다르게 둘 있다(Provider 것은 뜰 일이 없다)
@@ -750,7 +750,7 @@ SSO 셋)과 쓰는 곳 없는 것(`RewardLedger` 44줄, `activity_model` 24줄, 
 `vote_write_screen`(77/233)은 반복 358에서 묶었다. `blocked_users_screen`(47/86)의 차단·풀기는 반복 365에서 묶었다.
 반복 375에서 다시 잰 값: **66.6%(26,688 / 40,079줄)**. `library_folder_section`(417/418)은 반복 375에서 보기·지우기를 진짜 DB로 묶었다
 (클립 목록·클립 메뉴는 반복 376에서 묶음. 밀어서 백업·저장 공간 카드·관리 시트는 남음).
-`segments_section`(127)·`segment_card`(99)는 반복 379에서, `metadata_inputs_section`(103)은 반복 380에서 묶었다. 제작 화면에 남은 것: `file_section`(101)·
+`segments_section`(127)·`segment_card`(99)는 반복 379에서, `metadata_inputs_section`(103)은 반복 380에서 묶었다. `tts_language_selection_sheet`(58)는 반복 383에서 묶었다. 제작 화면에 남은 것: `file_section`(101)·
 `captioning_screen`(104)·`content_studio_hub_screen`(204)·챗봇 시트들. `account_section`(79)은 `FirebaseAuth.instance`를 직접 읽어 틈이 없다.
 **그런데 `library_folder_section`은 앱에서 갈 수 없는 화면이었다(반복 377에서 잼).** 사람이 보는 `clip_library_home`(369/370)은 반복 377에서
 묶었다(당겨서 새로 고침·실패 알림은 남음).
