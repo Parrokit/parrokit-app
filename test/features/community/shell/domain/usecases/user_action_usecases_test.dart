@@ -70,5 +70,22 @@ void main() {
       expect(result2, false);
       verifyNever(mockRepository.incrementViewCount('post_123'));
     });
+
+    // 로그인 안 한 사람의 조회 기록은 손님 이름(`guest`) 키에 둔다. 키 이름이
+    // 바뀌면 그 기기에 남은 기록을 못 찾아 24시간 안에 또 센다(반복 409).
+    test('IncrementViewCountUseCase - 손님은 viewed_guest_ 키로 적고 읽는다', () async {
+      final useCase = IncrementViewCountUseCase(mockRepository);
+      when(mockRepository.incrementViewCount(any)).thenAnswer((_) async => {});
+
+      expect(await useCase.execute('post_9'), true);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('viewed_guest_post_9'), isNotNull);
+
+      // 전에 적어 둔 손님 기록이 있으면 세지 않는다.
+      SharedPreferences.setMockInitialValues(
+          {'viewed_guest_post_8': DateTime.now().toIso8601String()});
+      expect(await useCase.execute('post_8'), false);
+      verifyNever(mockRepository.incrementViewCount('post_8'));
+    });
   });
 }

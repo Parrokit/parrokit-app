@@ -86,13 +86,8 @@ void main() {
     // 남은 곳은 커밋 안 한 작업이 있거나 다음 조각인 파일이다. 옮기면 뺀다.
     test('손님 이름을 글자로 적는 곳은 아직 못 옮긴 곳뿐이다', () {
       const notYetMoved = {
-        // 다음 조각
-        'bootstrap.dart',
-        'backup_service.dart',
-        'local_notification_service.dart',
-        // 커뮤니티 조회 기록 키(`viewed_${userId ?? "guest"}_…`)
-        'user_action_usecases.dart',
-        // 커밋 안 한 작업이 있는 파일
+        // 커밋 안 한 작업이 있는 파일. 그 작업이 커밋된 뒤 옮긴다.
+        // (반복 409에 앱 시작·백업·알림·조회 기록 키 넷을 옮겼다.)
         'character_dashboard_screen.dart',
         'stage_preview_screen.dart',
         'collection_shell_screen.dart',

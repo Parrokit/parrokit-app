@@ -1,4 +1,5 @@
 import 'package:parrokit/core/infrastructure/services/backup_file_name.dart';
+import 'package:parrokit/data/models/user.dart' show guestAccountId;
 // ============================================================================
 // lib/core/services/backup_service.dart
 // ============================================================================
@@ -166,7 +167,7 @@ class BackupService {
   Future<File> createBackup({
     Function(BackupProgress)? onProgress,
     BackupParts parts = const BackupParts.all(),
-    String accountId = 'guest',
+    String accountId = guestAccountId,
   }) async {
     if (parts.isEmpty) throw Exception(backupNoPartsMessage);
     // 1단계: 데이터 확인
@@ -465,7 +466,7 @@ class BackupService {
   Future<void> restoreBackup({
     Function(BackupProgress)? onProgress,
     BackupParts only = const BackupParts.all(),
-    String accountId = 'guest',
+    String accountId = guestAccountId,
   }) async {
     // 지난 되돌리기의 숫자를 지운다. 이 값을 안 비우면, 글을 못 읽고 넘어간
     // 되돌리기 뒤에 화면이 '문장 3개를 불러왔어요' 같은 지난번 숫자를 그대로

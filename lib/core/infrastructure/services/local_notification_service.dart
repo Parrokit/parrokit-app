@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'package:parrokit/data/models/user.dart' show guestAccountId;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -101,7 +102,7 @@ class LocalNotificationService {
       final context = rootNavigatorKey.currentContext;
       if (context == null) return;
       final accountId =
-          context.read<UserProvider?>()?.currentUser?.id ?? 'guest';
+          context.read<UserProvider?>()?.currentUser?.id ?? guestAccountId;
       final mine = await MySentenceStore.load(accountId);
       DefaultConversationSentence? found;
       for (final s in mine) {

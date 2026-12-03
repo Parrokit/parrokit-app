@@ -22,6 +22,7 @@ import 'dart:io';
 
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:parrokit/core/content/my_sentence_store.dart';
 import 'package:parrokit/core/content/progress_transfer.dart';
 import 'package:parrokit/core/content/study_data_transfer.dart';
 import 'package:parrokit/core/infrastructure/services/backup_service.dart';
@@ -149,6 +150,14 @@ void main() {
     final manifest = jsonDecode(zip['manifest.json']!) as Map<String, dynamic>;
     expect(manifest['parts'], ['sentences', 'words']);
     expect(zip[progressDataFileName], contains('parrokit.parrot.xp.v2.guest'));
+  }, skip: macOnly);
+
+  // 계정을 안 넘기면 손님(`guest`) 몫을 담는다. 더보기의 데이터 칸은 로그인
+  // 안 했을 때 그 값을 넘긴다(반복 409).
+  test('계정을 안 넘기면 손님 문장을 담는다', () async {
+    await MySentenceStore.add('guest', language: '영어', text: 'Guest line');
+    await service.createBackup(parts: const BackupParts(clips: false));
+    expect(savedZip()[studyDataFileName], contains('Guest line'));
   }, skip: macOnly);
 
   test('진도가 하나도 없으면 progress.json은 안 담는다', () async {

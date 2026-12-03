@@ -8,6 +8,7 @@
 // ============================================================================
 
 import 'dart:async';
+import 'package:parrokit/data/models/user.dart' show guestAccountId;
 import 'package:flutter/material.dart';
 import 'package:parrokit/core/app/app.dart';
 import 'package:parrokit/core/app/bootstrap/bootstrap_dependencies.dart';
@@ -45,7 +46,7 @@ Future<void> bootstrap() async {
 
   // 연습 알림은 며칠치를 미리 예약해 두므로, 앱을 열 때마다 다시 채운다.
   // 알림이 꺼져 있으면 아무것도 하지 않는다. 화면을 막지 않게 기다리지 않는다.
-  unawaited(refreshPracticeReminder(userProvider.currentUser?.id ?? 'guest'));
+  unawaited(refreshPracticeReminder(userProvider.currentUser?.id ?? guestAccountId));
 
   await initAds();
   await initRevenueCat(userProvider);
