@@ -684,7 +684,7 @@ SSO 셋)과 쓰는 곳 없는 것(`RewardLedger` 44줄, `activity_model` 24줄, 
 `FirebaseAuth.instance`를 읽어 lib를 안 고치고는 못 세운다). **가짜 Provider는 확장 메서드에 안 통한다** — `CommunityProvider`의 댓글·글 쓰기는 확장이라
 진짜 Provider에 가짜 저장소를 끼운다.
 반복 354에서 다시 잰 값: **60.2%(24,160 / 40,102줄)**. 눌러서 무슨 일이 나는데 거의 안 도는 화면(커밋 안 한 사용자 작업 파일 뺌):
-`find_pw_screen`(83/84 → 반복 354에서 묶음)·`question_write_screen`(168/176 → 반복 356에서 묶음)·`board_write_screen`(222/360)·`stt_confirm_dialog`(110/110 → 반복 355에서 묶음)·
+`find_pw_screen`(83/84 → 반복 354에서 묶음)·`question_write_screen`(168/176 → 반복 356에서 묶음)·`board_write_screen`(222/360 → 반복 357에서 올리기·주제·태그를 묶음. 사진 고르기·미리보기는 남음)·`stt_confirm_dialog`(110/110 → 반복 355에서 묶음)·
 `library_tag_section`(118/118)·`question_view_screen`(427/427)·`vote_view_screen`(278/278)·`board_view_screen`(116/116)·
 `tts_voice_selection_sheet`(150/233). 위젯 아닌 것: `practice_reward`(44/133)·`video_provider`(18/166)·`app_router`(79/138).
 **`context.pop()`(go_router)을 쓰는 화면은 진짜 `GoRouter`를 세워 `MaterialApp.router`로 띄운다**(반복 354).
