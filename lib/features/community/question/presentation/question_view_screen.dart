@@ -89,11 +89,11 @@ class _QuestionViewScreenState extends State<QuestionViewScreen>
     final currentUser = context.read<UserProvider>().currentUser;
     if (currentUser == null) return;
 
-    if (question.questionStatus == 'resolved') {
+    if (question.questionStatus == questionResolved) {
       showToast('이미 답변을 채택한 질문이에요.');
       return;
     }
-    if (question.questionStatus == 'expired') {
+    if (question.questionStatus == questionExpired) {
       showToast('마감 기한이 지난 질문이에요.');
       return;
     }
@@ -284,7 +284,7 @@ class _QuestionViewScreenState extends State<QuestionViewScreen>
                           style: context.texts.titleMedium
                               .copyWith(color: colorScheme.onSurface),
                         ),
-                        if (question.questionStatus == 'resolved') ...[
+                        if (question.questionStatus == questionResolved) ...[
                           const SizedBox(width: 4),
                           Icon(Icons.verified,
                               color: context.tokens.primary, size: 16),
@@ -298,7 +298,7 @@ class _QuestionViewScreenState extends State<QuestionViewScreen>
               // 무슨 숫자인지 알 수 없었다. 채택이 끝났으면 흐리게.
               if (question.rewardCrackers > 0)
                 Builder(builder: (context) {
-                  final resolved = question.questionStatus == 'resolved';
+                  final resolved = question.questionStatus == questionResolved;
                   return Container(
                     key: const ValueKey('question-detail-reward'),
                     padding:
@@ -365,7 +365,7 @@ class _QuestionViewScreenState extends State<QuestionViewScreen>
               formatCommunityTimeAgo(question.createdAt),
               '조회 ${question.viewCount}회',
               // 답을 기다리는 동안만 마감까지 남은 때를 붙인다(5차).
-              if (question.questionStatus == 'waiting')
+              if (question.questionStatus == questionWaiting)
                 questionDeadlineLabel(question.expireAt, DateTime.now()),
             ].whereType<String>().join(' · '),
             style: context.texts.bodyMedium
@@ -694,7 +694,7 @@ class _QuestionViewScreenState extends State<QuestionViewScreen>
                       ),
                       if (!isReply &&
                           isMe &&
-                          question.questionStatus == 'waiting' &&
+                          question.questionStatus == questionWaiting &&
                           answer.authorId != currentUser.id)
                         GestureDetector(
                           onTap: () => _acceptAnswer(question, answer),

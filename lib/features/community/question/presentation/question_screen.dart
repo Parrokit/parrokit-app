@@ -137,8 +137,8 @@ class _QuestionScreenState extends State<QuestionScreen> {
       userProvider: userProvider,
     );
 
-    final isResolved = question.questionStatus == 'resolved';
-    final isExpired = question.questionStatus == 'expired';
+    final isResolved = question.questionStatus == questionResolved;
+    final isExpired = question.questionStatus == questionExpired;
 
     String statusText = '답변 대기';
     Color statusColor = context.tokens.primary;

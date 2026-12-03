@@ -44,6 +44,17 @@ const String boardPostType = 'board';
 const String votePostType = 'vote';
 const String questionPostType = 'question';
 
+/// 질문 상태 값 셋(정리 잡 반복 406). `questionStatus` 칸에 들어간다.
+///
+/// 서버(`functions/src/questions.ts`의 채택·마감)도 **같은 글자**를 쓴다.
+/// 오타 하나면 그 화면만 조용히 틀린다 - 필터가 비거나, 채택한 질문에
+/// 답변 단추가 다시 뜬다. 값을 바꾸면 옛 글을 못 읽는다.
+///
+/// 읽을 때 칸이 없으면 [questionWaiting]으로 본다.
+const String questionWaiting = 'waiting';
+const String questionResolved = 'resolved';
+const String questionExpired = 'expired';
+
 class Post {
   final String id;
   final String postType;
@@ -71,7 +82,7 @@ class Post {
   final DateTime? voteEndTime;
 
   // --- Q&A 전용 필드 ---
-  final String questionStatus; // 'waiting', 'resolved', 'expired'
+  final String questionStatus; // [questionWaiting]·[questionResolved]·[questionExpired]
   final String? acceptedCommentId;
   final int rewardCrackers;
   final DateTime? expireAt;
@@ -101,7 +112,7 @@ class Post {
     this.editHistory = const [],
     this.voteOptions,
     this.voteEndTime,
-    this.questionStatus = 'waiting',
+    this.questionStatus = questionWaiting,
     this.acceptedCommentId,
     this.rewardCrackers = 0,
     this.expireAt,
@@ -216,7 +227,7 @@ class Post {
           ?.map((e) => VoteOption.fromJson(e as Map<String, dynamic>))
           .toList(),
       voteEndTime: _parseDateTime(json['voteEndTime']),
-      questionStatus: json['questionStatus'] as String? ?? 'waiting',
+      questionStatus: json['questionStatus'] as String? ?? questionWaiting,
       acceptedCommentId: json['acceptedCommentId'] as String?,
       rewardCrackers: (json['rewardCrackers'] as num?)?.toInt() ?? 0,
       expireAt: _parseDateTime(json['expireAt']),

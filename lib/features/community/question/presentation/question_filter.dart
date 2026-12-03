@@ -20,10 +20,10 @@ List<Post> questionsFor(
   switch (CommunityFilters.questionStatus.indexOf(status)) {
     case 1: // 답변 대기
       questions =
-          questions.where((p) => p.questionStatus == 'waiting').toList();
+          questions.where((p) => p.questionStatus == questionWaiting).toList();
     case 2: // 채택 완료
       questions =
-          questions.where((p) => p.questionStatus == 'resolved').toList();
+          questions.where((p) => p.questionStatus == questionResolved).toList();
     default: // 전체
       break;
   }
