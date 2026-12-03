@@ -433,8 +433,9 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
 
 - [x] ~~클립 가시성 규칙이 한 파일에 세 벌~~ → 한 벌로 모으고 `currentUid`를 받게 했다
   (반복 195). 서버 쪽 가시성·받아 둔 파일 세기까지 묶었다
-- [ ] **`FirebaseAuth.instance`를 직접 읽어 테스트를 못 하는 곳**이 더 있는지 — 커버리지 0인
-  돈·데이터 파일(`user_provider`·`clip_migration_repository_impl` 등)이 같은 까닭일 수 있다
+- [x] ~~`FirebaseAuth.instance`를 직접 읽어 테스트를 못 하는 곳이 더 있는지~~ → 반복 414에서 쟀다. 저장소·동기화 쪽은 대부분
+  이미 `currentUid`를 바꿔 끼울 수 있다. **화면은 더보기 계정 칸 하나**였다 - `emailVerified`로 틈을 내고 묶었다. 남은 직접 읽기:
+  `ad_service`(광고 보상 uid)·`clip_storage_constants`·SSO 둘·`cloud_sentence_assist`(사용자 파일)
 
 - [ ] **기기로 옮긴 클립에 옛 주인 키가 남는다**(반복 197) — `moveClipToLocal`이
   `ownerKey: Value.absent()`. 지금은 기기 범위가 키를 안 봐서 드러나지 않는다. 지울지는

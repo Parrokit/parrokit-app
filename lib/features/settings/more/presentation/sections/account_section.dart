@@ -24,7 +24,17 @@ import 'package:parrokit/core/shared/theme/app_radius.dart';
 
 /// 계정 섹션.
 class AccountSection extends StatelessWidget {
-  const AccountSection({super.key});
+  const AccountSection({super.key, this.emailVerified});
+
+  /// 이메일 인증을 마쳤는지 읽는 길. 비우면 Firebase에서 읽는다(지금 동작).
+  ///
+  /// 전에는 build가 `FirebaseAuth.instance`를 바로 읽어서 이 칸을 테스트로
+  /// 띄울 수 없었다(Firebase가 없으면 터진다). 테스트가 바꿔 끼운다
+  /// (정리 잡 반복 414).
+  final bool Function()? emailVerified;
+
+  static bool _firebaseEmailVerified() =>
+      FirebaseAuth.instance.currentUser?.emailVerified ?? false;
 
   Future<void> _checkEmailVerification(BuildContext context) async {
     final userProvider = context.read<UserProvider>();
@@ -58,8 +68,7 @@ class AccountSection extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final userProvider = context.watch<UserProvider>();
     final user = userProvider.currentUser;
-    final isEmailVerified =
-        FirebaseAuth.instance.currentUser?.emailVerified ?? false;
+    final isEmailVerified = (emailVerified ?? _firebaseEmailVerified)();
     final needsVerification = user?.email != null && !isEmailVerified;
 
     return Column(

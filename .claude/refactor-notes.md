@@ -14226,3 +14226,32 @@ lib 어디서도 안 부르는 것(`toggleAutoNext`·`toggleAudioOnlyMode`·`pre
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **4602** 통과(+2; 커밋 안 한 작업의 테스트 포함).
+
+# 반복 414 — 더보기 계정 칸에 Firebase 틈을 내고 이메일 인증 안내를 묶는다
+
+거리 436 'FirebaseAuth.instance를 직접 읽어 테스트를 못 하는 곳'을 쟀다. lib에서 직접 읽는 곳 열셋 중 저장소·동기화 여섯은 이미
+`currentUid`(또는 `auth`)를 바꿔 끼울 수 있다. **화면은 `account_section` 하나**다 - build에서 바로 읽어 Firebase가 없으면 터지므로
+이 칸은 테스트로 띄울 수 없었다(반복 401에서도 그래서 비켜 갔다). 남은 직접 읽기: `ad_service`(광고 보상 uid), `clip_storage_constants`,
+SSO 둘(네이버·애플), `cloud_sentence_assist`(사용자 파일).
+
+그 전에 반복 408이 남긴 앱 시작(`bootstrap`)의 계정 기본값과 거리 639(TTS 'm:ss')·646(날짜 키 다시 짓기)도 다시 봤다. TTS 'm:ss'는
+1시간이 넘으면 플레이어 시계와 글이 달라(`61:05` ↔ `1:01:05`) 모으면 동작이 바뀌고, 날짜 키는 사용자 파일이라 이미 '남은 자리'로 적혀 있다.
+
+## 고친 것(동작 같음)
+
+`AccountSection`에 `emailVerified`(인증 여부를 읽는 길)를 받게 했다. 비우면 **지금처럼** `FirebaseAuth.instance.currentUser?.emailVerified ?? false`.
+부르는 곳(`more_screen`)은 그대로 `const AccountSection()`이다.
+
+## 테스트
+
+새 `test/features/settings/account_section_email_test.dart`(9개): 인증 전이면 '이메일 미인증'과 두 단추 / 인증했으면 '인증됨'만 /
+이메일 없는 계정(소셜 로그인)은 인증 얘기를 안 함 / 인증 여부 확인: 다시 읽고 마쳤으면·아직이면·못 읽으면 각각의 안내 /
+재전송: 보냈으면·못 보냈으면 / 처리 중이면 두 단추를 막는다.
+
+## 일부러 망가뜨려 확인(6가지 다 깨짐)
+
+틈을 안 씀(Firebase를 읽어 터짐)·미인증 판단 뒤집기·이메일 없는 계정에도 물음·안내 뒤바뀜·재전송 단추가 확인을 부름·다시 읽기를 빼먹음.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **4611** 통과(+9; 커밋 안 한 작업의 테스트 포함).
