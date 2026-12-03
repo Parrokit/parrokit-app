@@ -715,6 +715,7 @@ SSO 셋)과 쓰는 곳 없는 것(`RewardLedger` 44줄, `activity_model` 24줄, 
 반복 366에서 다시 잰 값: **64.5%(25,868 / 40,079줄)**. 커뮤니티 쪽 큰 화면은 다 묶였다(글쓰기 셋 356–358, 글 보기 셋 360–362,
 투표 목록 366). 남은 큰 것은 플랫폼에 묶인 화면이다: `video_screen`(542)·`picked_state`(455)·`library_folder_section`(417)·
 `clip_library_home`(369)·`clip_player_screen`(322)·`tts_screen`(281). 작은 것: `question_screen`(141 → 반복 368에서 묶음)·
+`board_screen`(34)과 `post_list_paging`(23)은 반복 369에서 묶었다. 커뮤니티에 남은 것: `community_shell_screen`(162)·`activity_screen`(52/114)·
 `community_shell_write_sheet`(52)·`tts_voice_selection_sheet`(150/233)·`account_section`(79/80)·`ad_reward_button`(62/103).
 돈 쪽: `practice_reward_grant`(11/14)·`parrot_level_grant`(7/7)는 반복 333에서 묶었다.
 `clip_player_view_model`(54/220)의 앱 내림·돌아옴과 나갈 때 넘기기는 반복 332에서 묶었다. 남은 것은 경로·표지 풀기
