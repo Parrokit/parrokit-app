@@ -577,6 +577,10 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
   못 박았다. 또 '하나 남은 구간'을 막는 말이 화면과 Provider에 다르게 둘 있다(Provider 것은 뜰 일이 없다)
 - [ ] **`today_practice_summary.dart`는 lib 어디서도 쓰지 않는다**(반복 377, 지울 후보 — 승인 필요) — 테스트 둘
   (`home_tokens_test`·`practice_count_unit_test`)만 본다
+- [ ] **아무도 부르지 않는 타입 여덟과 쇼츠 `fitMode` 갈래**(반복 404, 지울 후보 — 승인 필요) — `test/qa/unused_types_test.dart`가
+  lib 전체에서 잰다. 새로 찾은 것: `AutoNextButton`(쇼츠, 첫 커밋부터)·`PlaybackRates`(테스트만)·`WordExampleDialog`(11-17부터)·
+  쇼츠 `FitMode.cover`(아무도 `fitMode:`를 안 넘긴다). 나머지(`TodayPracticeSummary`·`DailyGoalDialog`·`EditStep`·`PlayMode`·
+  `RewardLedger`)는 전에 적은 것. 함수 단위(`rewardForecast`는 테스트만 쓴다)는 이 셈 밖이다
 - [ ] **광고 보고 패롯 받기(`ad_reward_button`, 62/103)는 틈이 없어 못 묶는다**(반복 374) — `AdService`가 싱글턴이고 서버 지급 갈래는
   `kReleaseMode` 상수다. lib에 틈(광고·지급 방식을 넘겨받기)을 내면 묶을 수 있지만 기기에서만 확인되는 자리라 사용자 몫
 - [ ] **지키는 테스트는 lib 파일을 이름으로 적지 말고 범위로 본다**(반복 370) — `test/qa/guard_scope_test.dart`가 '목록만 보는 가드'를

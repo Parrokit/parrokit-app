@@ -13935,3 +13935,38 @@ HEAD 판에서 그 줄만 뺀 것을 올렸다(사용자 변경은 커밋하지 
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **4573** 통과(+8; 커밋 안 한 작업의 테스트 포함).
+
+# 반복 404 — 아무도 부르지 않는 타입을 범위로 잰다(지우지 않는다)
+
+쇼츠 `action_icon.dart`를 읽다가 `AutoNextButton`을 부르는 곳이 없는 것을 봤다. 노트에 없었다. 하나씩 적으면 또 놓치니(거리 3번,
+반복 101·370의 '범위로 본다'), lib 전체에서 **이름이 다른 lib 파일에도, 자기 파일의 자기 몸통 밖에도 안 나오는 타입**을 세는 가드를 만들었다.
+자기 `State<이름>`과 주석은 세지 않는다.
+
+## 찾은 것(교차검증: `grep -rw`, lib에서 선언 말고 없음)
+
+| 타입 | 자리 | 언제부터 | 노트 |
+| --- | --- | --- | --- |
+| `AutoNextButton` | `collection/clip/shorts/presentation/widgets/action_icon.dart` | 첫 커밋(`74a22b0f`) | **새로** |
+| `PlaybackRates` | `collection/clip/player/domain/player_state.dart` | `22bee20f`(2025-12-26) 뒤. `speed_label_test`만 쓴다 | **새로** |
+| `WordExampleDialog` | `collection/shell/presentation/widgets/word_collection_preview.dart` | `eae7def0`(11-17, 낱말 고치기 창으로 합침). `word_example_edit_test`만 쓴다 | **새로** |
+| 쇼츠 `FitMode.cover` 갈래 | `shorts_page.dart` | `ShortsPage`를 부르는 곳(`shorts_screen`)이 `fitMode:`를 안 넘긴다 - 늘 contain | **새로** |
+| `TodayPracticeSummary`·`DailyGoalDialog` | `today_practice_summary.dart` | 반복 377 | 있음 |
+| `EditStep`·`PlayMode` | | | 있음 |
+| `RewardLedger` | `practice_reward.dart` | 테스트만 | 있음 |
+
+**지우지 않았다**(승인 필요). '거리'에 한 줄로 올렸다. 함수 단위(`rewardForecast` - 테스트만 쓴다, 보상 상한 설계 확인용으로 보인다)는 이 셈 밖이다.
+사용자의 앵무새 작업 파일(`nest_preview`·`stage_preview_screen`·`parrot_frames`)은 그 안의 타입을 판단하지 않고, 부르는 쪽으로만 센다 -
+통째로 빼니 그 파일만 쓰는 `XpProgressBar`·`LevelTierTable`이 안 쓰는 것으로 잘못 걸렸다.
+
+## 테스트
+
+새 `test/qa/unused_types_test.dart`(7개): `Directory('lib')`를 훑어 **알고 있는 여덟 개뿐인지** / `fitMode:`를 넘기는 곳이 없는지 /
+재는 법 다섯(다른 파일이 부르면 빠짐·몸통 밖에서 부르면 빠짐·자기 몸통과 State만이면 안 쓰는 것·한 줄 enum·판단 안 하는 파일도 부르는 쪽으로 셈).
+
+## 일부러 망가뜨려 확인(5가지 다 깨짐)
+
+lib에 안 쓰는 클래스 하나 더하기·`AutoNextButton`을 누가 쓰기 시작함·쇼츠에 `fitMode:` 넘기기·`State<>` 빼기를 안 함·판단 안 하는 파일을 판단함.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **4580** 통과(+7; 커밋 안 한 작업의 테스트 포함). lib는 안 고쳤다.
