@@ -37,9 +37,9 @@ class ContentStudioHubScreen extends StatefulWidget {
   /// (단어 추가 → 클립 탭, 사용자 제보 2026-12-02). 허브도 숫자가 라우터·첫 화면·
   /// 보관함 + 시트·챗봇에 흩어져 있어 같은 일이 날 수 있다. 순서는 아래
   /// PageView의 자식 차례와 같아야 한다(테스트가 본다).
-  static const int clipTab = 0;
-  static const int voiceTab = 1;
-  static const int videoTab = 2;
+  static const int clipTab = studioClipTab;
+  static const int voiceTab = studioVoiceTab;
+  static const int videoTab = studioVideoTab;
 
   @override
   State<ContentStudioHubScreen> createState() => _ContentStudioHubScreenState();
