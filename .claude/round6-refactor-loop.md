@@ -537,8 +537,8 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
 - [x] ~~글 보기 셋(게시판·질문·투표)의 댓글 보내는 길이 같은 일을 저마다 적는다~~ → 반복 363에서 `CommentSubmit` mixin으로 모았다
   (`comment_submit.dart`). 질문의 '늘 답글'은 인자(`failedAsReply`)로 남겼다. 화면 테스트 셋이 안 고치고 통과했다
 - [x] ~~글 보기 셋의 댓글 엮는 줄(답글을 제 댓글 밑에)~~ → 반복 364에서 `threadComments`(`comment_threads.dart`)로 모았다.
-  글 보기 셋에 남은 겹침은 **처음 읽기**(`initState`의 글·댓글·내 행동 읽기와 조회수 올리기)다. 투표만 차례가 달라(글을 먼저 읽고
-  내 투표를 더 읽는다) 그대로 모으기 어렵다 — 재 보고 정한다
+  글 보기 셋에 남은 겹침은 **처음 읽기**(`initState`의 글·댓글·내 행동 읽기와 조회수 올리기)다. 반복 365에서 쟀다 — **모으지 않는다.**
+  같은 것은 게시판·질문 둘뿐이고 투표는 읽는 차례가 다르다(글 먼저). 맞추면 차례가 바뀐다
 - [ ] **댓글 좋아요를 로그인 없이 누르면 화면마다 다르다**(반복 360, 결함 후보, 작음) — 질문 화면은 '로그인하고 다시 해 주세요.'를
   띄우고, 게시판(`board_comments_section`)·투표(`vote_view_screen`)는 말없이 아무 일도 없다. 글 공감·스크랩은 셋 다 알린다.
   `board_view_screen_test`가 게시판의 지금 동작을 못 박았다. 맞추면 동작이 바뀌어 사용자 몫
@@ -705,7 +705,7 @@ SSO 셋)과 쓰는 곳 없는 것(`RewardLedger` 44줄, `activity_model` 24줄, 
 `library_tag_section`(118/118)·`question_view_screen`(427/427 → 반복 361에서 묶음)·`vote_view_screen`(278/278 → 반복 362에서 묶음)·`board_view_screen`(116/116 → 반복 360에서 묶음)·
 `tts_voice_selection_sheet`(150/233). 위젯 아닌 것: `practice_reward`(44/133)·`video_provider`(18/166)·`app_router`(79/138).
 **`context.pop()`(go_router)을 쓰는 화면은 진짜 `GoRouter`를 세워 `MaterialApp.router`로 띄운다**(반복 354).
-`vote_write_screen`(77/233)은 반복 358에서 묶었다.
+`vote_write_screen`(77/233)은 반복 358에서 묶었다. `blocked_users_screen`(47/86)의 차단·풀기는 반복 365에서 묶었다.
 돈 쪽: `practice_reward_grant`(11/14)·`parrot_level_grant`(7/7)는 반복 333에서 묶었다.
 `clip_player_view_model`(54/220)의 앱 내림·돌아옴과 나갈 때 넘기기는 반복 332에서 묶었다. 남은 것은 경로·표지 풀기
 (`path_provider`)다.
