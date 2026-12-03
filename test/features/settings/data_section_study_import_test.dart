@@ -1,0 +1,163 @@
+// 더보기 '데이터' 칸의 문장·단어 파일 불러오기가 **보는 계정**에 넣는지
+// (정리 잡 반복 412).
+//
+// 이 칸은 로그인했으면 그 계정, 아니면 손님(`guest`)을 쓴다(`_accountId`,
+// 내보내기도 같은 것을 쓴다). 반복 408에서 그 손님 기본값을 `''`로 바꿔도
+// 테스트가 통과했다 - 아무도 이 길을 끝까지 안 돌렸다. 계정을 잘못 고르면
+// '문장 1개를 불러왔어요'라고 하고는 내 문장에는 아무것도 없다.
+//
+// 파일 고르기만 가짜로 두고, 불러오기는 진짜 `importStudyData`가 한다.
+//
+// 실행: flutter test test/features/settings/data_section_study_import_test.dart
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:parrokit/core/content/my_sentence_store.dart';
+import 'package:parrokit/core/content/study_data_transfer.dart';
+import 'package:parrokit/core/infrastructure/services/cache_service.dart';
+import 'package:parrokit/core/shared/theme/app_theme.dart';
+import 'package:parrokit/core/shared/utils/show_toast.dart';
+import 'package:parrokit/core/state/provider/clip_provider.dart';
+import 'package:parrokit/core/state/provider/user_provider.dart';
+import 'package:parrokit/data/models/user.dart';
+import 'package:parrokit/features/settings/more/presentation/sections/data_section.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class _Paths extends PathProviderPlatform with MockPlatformInterfaceMixin {
+  _Paths(this.temp);
+  final String temp;
+  @override
+  Future<String?> getTemporaryPath() async => temp;
+}
+
+class _Picker extends FilePicker with MockPlatformInterfaceMixin {
+  String? path;
+  @override
+  Future<FilePickerResult?> pickFiles({
+    String? dialogTitle,
+    String? initialDirectory,
+    FileType type = FileType.any,
+    List<String>? allowedExtensions,
+    Function(FilePickerStatus)? onFileLoading,
+    bool allowCompression = false,
+    int compressionQuality = 0,
+    bool allowMultiple = false,
+    bool withData = false,
+    bool withReadStream = false,
+    bool lockParentWindow = false,
+    bool readSequential = false,
+  }) async {
+    final picked = path;
+    if (picked == null) return null;
+    return FilePickerResult(
+        [PlatformFile(name: 'study.json', size: 0, path: picked)]);
+  }
+}
+
+class _Clips extends ChangeNotifier implements ClipProvider {
+  @override
+  int cachedRemoteClipCount = 0;
+  @override
+  int cachedRemoteStorageUsedBytes = 0;
+  @override
+  bool get hasGoogleDriveLinked => false;
+  @override
+  Future<void> refreshStorageUsage() async {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _User extends ChangeNotifier implements UserProvider {
+  @override
+  AppUser? get currentUser => const AppUser(id: 'me');
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+void main() {
+  late Directory root;
+  late _Picker picker;
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    root = await Directory.systemTemp.createTemp('study_import');
+    final temp = Directory('${root.path}/Caches')..createSync();
+    PathProviderPlatform.instance = _Paths(temp.path);
+    CacheService.instance.sizeBytes.value = null;
+    picker = _Picker();
+    FilePicker.platform = picker;
+  });
+
+  tearDown(() async {
+    CacheService.instance.sizeBytes.value = null;
+    await root.delete(recursive: true);
+  });
+
+  /// 다른 계정에서 문장 하나를 내보낸 파일.
+  Future<String> studyFile(String text) async {
+    await MySentenceStore.add('elsewhere', language: '영어', text: text);
+    final json = await exportStudyData('elsewhere');
+    final file = File('${root.path}/study.json')..writeAsStringSync(json);
+    return file.path;
+  }
+
+  Future<void> settle(WidgetTester tester, bool Function() done) async {
+    for (var i = 0; i < 400 && !done(); i++) {
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)));
+      await tester.pump();
+    }
+    expect(done(), isTrue, reason: '파일 일이 끝나지 않았다');
+  }
+
+  Future<void> importFile(WidgetTester tester, {required bool signedIn}) async {
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    Widget app = MaterialApp(
+      theme: AppTheme.light,
+      scaffoldMessengerKey: scaffoldMessengerKey,
+      home: const Scaffold(body: SingleChildScrollView(child: DataSection())),
+    );
+    if (signedIn) {
+      app = ChangeNotifierProvider<UserProvider>.value(
+          value: _User(), child: app);
+    }
+    await tester.pumpWidget(ChangeNotifierProvider<ClipProvider>.value(
+        value: _Clips(), child: app));
+    await settle(tester, () => CacheService.instance.sizeBytes.value != null);
+
+    await tester.tap(find.text('문장·단어 주고받기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('study-import')));
+    await tester.pumpAndSettle();
+    await settle(
+        tester, () => find.textContaining('불러왔어요').evaluate().isNotEmpty);
+  }
+
+  testWidgets('로그인 안 했으면 손님 문장에 넣는다', (tester) async {
+    picker.path = await tester.runAsync(() => studyFile('From file'));
+    await importFile(tester, signedIn: false);
+
+    expect(find.text('문장 1개를 불러왔어요.'), findsOneWidget);
+    final guest = await tester.runAsync(() => MySentenceStore.load('guest'));
+    expect(guest!.map((s) => s.text), ['From file']);
+  });
+
+  testWidgets('로그인했으면 그 계정에 넣고 손님 몫은 그대로다', (tester) async {
+    picker.path = await tester.runAsync(() => studyFile('From file'));
+    await importFile(tester, signedIn: true);
+
+    final mine = await tester.runAsync(() => MySentenceStore.load('me'));
+    expect(mine!.map((s) => s.text), ['From file']);
+    final guest = await tester.runAsync(() => MySentenceStore.load('guest'));
+    expect(guest, isEmpty);
+  });
+}
