@@ -673,7 +673,7 @@ SSO 셋)과 쓰는 곳 없는 것(`RewardLedger` 44줄, `activity_model` 24줄, 
 눌러서 무슨 일이 나는 위젯 쪽: `community_block_actions`(28/28 → 반복 340에서 묶음)·`comment_options_sheet`(31/31 → 반복 341에서
 묶음)·`post_options_sheet`(28/28 → 반복 342에서 묶음)·`group_collection_manager_modal`(134/134 → 반복 343에서 묶음). 남은 것:
 `storage_cache_management_screen`(177/178 → 반복 344에서 묶음)·`data_section`(153/154 → 반복 345에서 임시 파일 정리만 묶음.
-백업·주고받기 들머리는 남음)·`practice_reminder_tile`(239/241)·
+백업·주고받기 들머리는 남음)·`practice_reminder_tile`(239/241 → 반복 348에서 켜고 끄기만 묶음, 설정 시트는 남음)·
 `profile_edit_screen`(165/172 → 반복 347에서 닉네임 길 묶음, 사진 올리기는 남음)·
 `community_notification_screen`(105/106 → 반복 346에서 묶음). **가짜 Provider는 확장 메서드에 안 통한다** — `CommunityProvider`의 댓글·글 쓰기는 확장이라
 진짜 Provider에 가짜 저장소를 끼운다.
@@ -693,6 +693,9 @@ SSO 셋)과 쓰는 곳 없는 것(`RewardLedger` 44줄, `activity_model` 24줄, 
 - 늘 하던 대로 일부러 망가뜨려 잡히는지 본다(lib 변이 → 사본으로 되돌리기)
 - 외부(Firebase·플랫폼 채널)가 꼭 필요하면 `fake_cloud_firestore`·mock을 쓰고, 그래도
   못 하면 '못 묶는 까닭'을 적고 다음 파일로 넘어간다 — **빈손 반복은 만들지 않는다**
+- [ ] **알림 플러그인을 테스트에서 세우는 법**(반복 348) — `AndroidFlutterLocalNotificationsPlugin.registerWith()`로 구현을 등록하고
+  채널 `dexterous.com/flutter/local_notifications`를 가로챈다(`initialize` → true, `requestNotificationsPermission` → 허락 여부).
+  이 꼴로 `local_notification_service`(64/124)와 연습 알림 설정 시트도 묶을 수 있다
 - [ ] **위젯 테스트 안에서 진짜 파일 일을 돌릴 때**(반복 345) — `runAsync`와 `pump`를 번갈아, 횟수가 아니라 **끝났는지를 보고**
   기다린다. 끝난 뒤 그림은 다음 pump에서 보인다. `await Process.run`은 안 끝나니 `runSync`를 쓴다. '안 지운다'는 지워질 시간을
   충분히 준 뒤에 본다
