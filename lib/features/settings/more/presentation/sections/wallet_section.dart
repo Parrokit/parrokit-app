@@ -28,10 +28,10 @@ class WalletSection extends StatelessWidget {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('패롯과 크래커'),
-        content: const Text(
+        content: Text(
           '패롯은 자막·음성·영상을 만들 때 써요. 광고를 보거나 충전해서 받아요.\n\n'
           '크래커는 커뮤니티에서 써요. 질문에 보상으로 걸고, 내 답변이 채택되면 받아요.\n\n'
-          '1 패롯은 1,000 크래커로 바꿀 수 있어요.',
+          '1 패롯은 ${_count.format(exchangeRate)} 크래커로 바꿀 수 있어요.',
         ),
         actions: [
           TextButton(

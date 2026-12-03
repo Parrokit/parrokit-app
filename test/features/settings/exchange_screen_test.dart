@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -106,5 +108,56 @@ void main() {
     // 가진 패롯 4개를 그대로 채운다. 1 + 4가 아니다.
     final field = tester.widget<TextField>(find.byType(TextField));
     expect(field.controller!.text, '4');
+  });
+
+  // 환전 비율은 한 곳(`exchangeRate`)이고 서버와 같다(정리 잡 반복 417).
+  // 전에는 크래커 칩(1,000·5,000·10,000)·'전부'의 단위·지갑 안내가 1000을
+  // 따로 적고 있었다.
+  group('환전 비율', () {
+    test('서버와 같다', () {
+      final server = File('functions/src/wallet.ts').readAsStringSync();
+      final match = RegExp(r'export const CRACKERS_PER_PARROT = (\d+);')
+          .firstMatch(server);
+      expect(match, isNotNull, reason: '서버 상수 이름이 바뀌었다');
+      expect(exchangeRate, int.parse(match!.group(1)!));
+    });
+
+    testWidgets('크래커 칩은 비율의 1·5·10배이고, 전부는 비율 단위로 내린다',
+        (tester) async {
+      await _open(tester);
+      await tester.tap(find.text('크래커 → 패롯'));
+      await tester.pump();
+
+      for (final n in [1, 5, 10]) {
+        expect(find.text('+${n * exchangeRate}'.replaceAllMapped(
+                RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]},')),
+            findsOneWidget,
+            reason: '$n배');
+      }
+
+      // 가짜 지갑은 크래커 44,900개다. 비율 단위로 내려 44,000을 채운다.
+      await tester.tap(find.text('전부'));
+      await tester.pump();
+      expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,
+          '${(44900 ~/ exchangeRate) * exchangeRate}');
+    });
+
+    test('환전 화면은 비율 선언 말고 1000을 적지 않는다', () {
+      // 값이 같아 화면으로는 안 보인다. 비율을 바꿀 때 한 곳만 바뀌는 것을 막는다.
+      final code = File('lib/features/settings/more/presentation/exchange_screen.dart')
+          .readAsLinesSync()
+          .where((l) => !l.trimLeft().startsWith('//'))
+          .where((l) => !l.startsWith('const exchangeRate ='))
+          .join('\n');
+      expect(RegExp(r'\b1000\b').hasMatch(code), isFalse);
+    });
+
+    test('지갑 안내도 같은 값을 쓴다', () {
+      final wallet = File(
+              'lib/features/settings/more/presentation/sections/wallet_section.dart')
+          .readAsStringSync();
+      expect(wallet, contains('_count.format(exchangeRate)'));
+      expect(wallet, isNot(contains('1,000 크래커')));
+    });
   });
 }

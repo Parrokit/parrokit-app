@@ -17,6 +17,10 @@ import 'package:parrokit/core/shared/utils/app_logger.dart';
 import 'package:parrokit/core/shared/utils/user_error_message.dart';
 
 /// 패롯 1개 = 크래커 1,000개. 양쪽 환전 모두 같은 비율이다.
+///
+/// **서버 `CRACKERS_PER_PARROT`(`functions/src/wallet.ts`)와 같아야 한다** -
+/// 다르면 화면이 말한 만큼 바뀌지 않는다. 이 화면의 빠른 칩과 지갑 안내도
+/// 이 값을 쓴다(정리 잡 반복 417, 전에는 `1000`을 따로 적었다).
 const exchangeRate = 1000;
 
 /// 입력한 수량으로 환전할 수 없는 이유. 없으면 null.
@@ -374,9 +378,9 @@ class _ExchangeScreenState extends State<ExchangeScreen> {
   List<(String, int, String?)> _quickAmounts(int balance) {
     final format = NumberFormat.decimalPattern('ko');
     final steps =
-        _isParrotsToCrackers ? const [1, 5, 10] : const [1000, 5000, 10000];
+        _isParrotsToCrackers ? const [1, 5, 10] : const [1, 5, 10].map((n) => n * exchangeRate);
     final unit = _isParrotsToCrackers ? '패롯' : '크래커';
-    final unitSize = _isParrotsToCrackers ? 1 : 1000;
+    final unitSize = _isParrotsToCrackers ? 1 : exchangeRate;
     final all = (balance ~/ unitSize) * unitSize;
     final current = _currentAmount;
     return [
