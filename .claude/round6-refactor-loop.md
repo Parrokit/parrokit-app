@@ -674,7 +674,7 @@ SSO 셋)과 쓰는 곳 없는 것(`RewardLedger` 44줄, `activity_model` 24줄, 
 묶음)·`post_options_sheet`(28/28 → 반복 342에서 묶음)·`group_collection_manager_modal`(134/134 → 반복 343에서 묶음). 남은 것:
 `storage_cache_management_screen`(177/178 → 반복 344에서 묶음)·`data_section`(153/154 → 반복 345에서 임시 파일 정리만 묶음.
 백업·주고받기 들머리는 남음)·`practice_reminder_tile`(239/241)·
-`profile_edit_screen`(165/172)·
+`profile_edit_screen`(165/172 → 반복 347에서 닉네임 길 묶음, 사진 올리기는 남음)·
 `community_notification_screen`(105/106 → 반복 346에서 묶음). **가짜 Provider는 확장 메서드에 안 통한다** — `CommunityProvider`의 댓글·글 쓰기는 확장이라
 진짜 Provider에 가짜 저장소를 끼운다.
 돈 쪽: `practice_reward_grant`(11/14)·`parrot_level_grant`(7/7)는 반복 333에서 묶었다.
