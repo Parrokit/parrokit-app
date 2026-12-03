@@ -762,6 +762,11 @@ SSO 셋)과 쓰는 곳 없는 것(`RewardLedger` 44줄, `activity_model` 24줄, 
 `tts_voice_selection_sheet`(150/233). 위젯 아닌 것: `practice_reward`(44/133)·`video_provider`(18/166)·`app_router`(79/138).
 **`context.pop()`(go_router)을 쓰는 화면은 진짜 `GoRouter`를 세워 `MaterialApp.router`로 띄운다**(반복 354).
 `vote_write_screen`(77/233)은 반복 358에서 묶었다. `blocked_users_screen`(47/86)의 차단·풀기는 반복 365에서 묶었다.
+반복 390에서 다시 잰 값: **71.7%(28,687 / 40,001줄)**. 끊긴 길의 파일 27개·깃발로 꺼진 영상 쪽·사용자 작업이 걸린 파일을 빼면
+남은 큰 것은 거의 다 영상·소리 플레이어나 네이티브 탭 바에 묶인 화면이다(`picked_state` 455·`audio_waveform_bar` 401·
+`clip_player_screen` 322·`tts_screen` 281·`content_studio_hub_screen` 204·`tts_audio_player_widget` 185·`shorts_page` 162).
+가짜 없이 띄울 수 있는 작은 것: `segment_list`(36 → 반복 390에서 묶음)·`chat_bot_fab`(37)·`captioning/empty_state`(39)·
+`editable_avatar`(42/72)·`more_screen`(40/42).
 반복 375에서 다시 잰 값: **66.6%(26,688 / 40,079줄)**. `library_folder_section`(417/418)은 반복 375에서 보기·지우기를 진짜 DB로 묶었다
 (클립 목록·클립 메뉴는 반복 376에서 묶음. 밀어서 백업·저장 공간 카드·관리 시트는 남음).
 `segments_section`(127)·`segment_card`(99)는 반복 379에서, `metadata_inputs_section`(103)은 반복 380에서 묶었다. `tts_language_selection_sheet`(58)는 반복 383에서 묶었다. `tts_elevenlabs_voice_selection_sheet`(130)는 반복 384에서 묶었다. `tts_provider_selector`(55)는 반복 385에서 묶었다. 챗봇의 `routing_bottom_sheet`(94)는 반복 387에서 묶었다(영상 카드는 깃발이 꺼져 못 돌림). `tts_slider_preview`(46)는 반복 389에서 묶었다. `dashboard_studio_switch_fab`(66)는 반복 388에서 묶었다
