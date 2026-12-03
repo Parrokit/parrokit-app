@@ -667,6 +667,8 @@ SSO 셋)과 쓰는 곳 없는 것(`RewardLedger` 44줄, `activity_model` 24줄, 
 `clip_provider`(28/487)·`clip_migration_repository_impl`(28/329)·`edit_file_mixin`(26/132, ffmpeg)·`subtitle_burn_service`(21/62, ffmpeg)·
 `remote_caption_draft_service`(19/73, ffmpeg 변환)·`video_provider`(18/166)·`clip_player_view_model`(17/221, path_provider)·
 `user_repository`(15/182)·`drive_disconnect`(13/13 → 반복 339에서 묶음).
+눌러서 무슨 일이 나는 위젯 쪽: `community_block_actions`(28/28 → 반복 340에서 묶음)·`comment_options_sheet`(31/31)·
+`post_options_sheet`(28/28).
 돈 쪽: `practice_reward_grant`(11/14)·`parrot_level_grant`(7/7)는 반복 333에서 묶었다.
 `clip_player_view_model`(54/220)의 앱 내림·돌아옴과 나갈 때 넘기기는 반복 332에서 묶었다. 남은 것은 경로·표지 풀기
 (`path_provider`)다.
