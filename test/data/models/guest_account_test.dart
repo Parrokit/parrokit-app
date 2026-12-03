@@ -81,6 +81,36 @@ void main() {
       expect(owners, isEmpty, reason: '손으로 적은 판단이 남아 있다');
     });
 
+    // 반복 408부터 화면도 글자 대신 `guestAccountId`를 쓴다. 꼴(빈 글 검사·
+    // 다듬기)은 그대로 두고 **글자만** 바꿨다 - 꼴을 맞추면 동작이 바뀐다.
+    // 남은 곳은 커밋 안 한 작업이 있거나 다음 조각인 파일이다. 옮기면 뺀다.
+    test('손님 이름을 글자로 적는 곳은 아직 못 옮긴 곳뿐이다', () {
+      const notYetMoved = {
+        // 다음 조각
+        'bootstrap.dart',
+        'backup_service.dart',
+        'local_notification_service.dart',
+        // 커뮤니티 조회 기록 키(`viewed_${userId ?? "guest"}_…`)
+        'user_action_usecases.dart',
+        // 커밋 안 한 작업이 있는 파일
+        'character_dashboard_screen.dart',
+        'stage_preview_screen.dart',
+        'collection_shell_screen.dart',
+        'word_collection_preview.dart',
+        'sentence_collection_preview.dart',
+      };
+      final literal = RegExp(r"""['"]guest['"]""");
+      final found = Directory('lib')
+          .listSync(recursive: true)
+          .whereType<File>()
+          .where((file) => file.path.endsWith('.dart'))
+          .where((file) => file.path != 'lib/data/models/user.dart')
+          .where((file) => literal.hasMatch(code(file.path)))
+          .map((file) => file.uri.pathSegments.last)
+          .toSet();
+      expect(found, notYetMoved);
+    });
+
     test('두 저장소가 공용 판단을 쓴다', () {
       for (final path in [
         'lib/core/content/my_sentence_store.dart',

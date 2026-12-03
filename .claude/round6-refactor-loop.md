@@ -587,6 +587,11 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
   `recentClipPlayLabel`·`thumbGradientStart`·`End`). `route_reachability_test`가 잰다. **ClipProvider만 잰 것이 놓친 자리다**
 - [x] ~~질문 상태 글자(`'waiting'`·`'resolved'`·`'expired'`)가 일곱 파일에 손으로~~ → 반복 406·407에서 모델의
   `questionWaiting`·`questionResolved`·`questionExpired`로 다 옮겼다. `question_status_value_test`가 lib 전체에서 모델 말고 없음을 본다
+- [ ] **손님 이름 글자 `'guest'` 남은 곳**(반복 408에서 화면 넷을 옮겼다) — `guestAccountId`가 있는데 화면이 글자로 적었다.
+  다음 조각: `bootstrap`·`backup_service`·`local_notification_service`·`user_action_usecases`(조회 기록 키, 큰따옴표).
+  커밋 안 한 작업이 있는 다섯(`character_dashboard_screen`·`stage_preview_screen`·`collection_shell_screen`·`word_collection_preview`·
+  `sentence_collection_preview`)은 그 작업이 커밋된 뒤. `guest_account_test`의 `notYetMoved`에서 뺀다. **꼴(빈 글 검사·다듬기)은
+  맞추지 않는다** - 동작 변경이다(반복 125의 결정)
 - [ ] **광고 보고 패롯 받기(`ad_reward_button`, 62/103)는 틈이 없어 못 묶는다**(반복 374) — `AdService`가 싱글턴이고 서버 지급 갈래는
   `kReleaseMode` 상수다. lib에 틈(광고·지급 방식을 넘겨받기)을 내면 묶을 수 있지만 기기에서만 확인되는 자리라 사용자 몫
 - [ ] **지키는 테스트는 lib 파일을 이름으로 적지 말고 범위로 본다**(반복 370) — `test/qa/guard_scope_test.dart`가 '목록만 보는 가드'를

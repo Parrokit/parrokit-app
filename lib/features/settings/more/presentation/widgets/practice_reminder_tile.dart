@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:parrokit/data/models/user.dart' show guestAccountId;
 import 'package:provider/provider.dart';
 
 import 'package:parrokit/core/content/default_conversation_sentences.dart';
@@ -127,7 +128,7 @@ Future<PracticeReminderSettings> applyReminderToggle({
   required PracticeReminderSettings current,
   required bool on,
 }) async {
-  final accountId = context.read<UserProvider>().currentUser?.id ?? 'guest';
+  final accountId = context.read<UserProvider>().currentUser?.id ?? guestAccountId;
   if (!on) {
     final next = current.copyWith(enabled: false);
     await PracticeReminder.save(next);
@@ -186,7 +187,7 @@ class _PracticeReminderSheetState extends State<PracticeReminderSheet> {
   }
 
   String get _accountId =>
-      context.read<UserProvider>().currentUser?.id ?? 'guest';
+      context.read<UserProvider>().currentUser?.id ?? guestAccountId;
 
   Future<List<ReminderCandidate>> _candidates() =>
       reminderCandidates(_accountId);

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:parrokit/data/models/user.dart' show guestAccountId;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
@@ -84,7 +85,7 @@ class _DataSectionState extends State<DataSection> {
     final parts = await showBackupPartsSheet(context, restoring: restoring);
     if (parts == null || !mounted) return;
 
-    final accountId = context.read<UserProvider?>()?.currentUser?.id ?? 'guest';
+    final accountId = context.read<UserProvider?>()?.currentUser?.id ?? guestAccountId;
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
@@ -165,7 +166,7 @@ class _DataSectionState extends State<DataSection> {
   }
 
   String get _accountId =>
-      context.read<UserProvider?>()?.currentUser?.id ?? 'guest';
+      context.read<UserProvider?>()?.currentUser?.id ?? guestAccountId;
 
   Future<void> _exportStudyFile() async {
     try {

@@ -1,4 +1,5 @@
 import 'package:parrokit/core/content/sentence_share_text.dart';
+import 'package:parrokit/data/models/user.dart' show guestAccountId;
 import 'package:parrokit/core/shared/utils/action_failed_text.dart';
 import 'package:parrokit/core/content/shared_sentence_match.dart';
 import 'package:flutter/material.dart';
@@ -60,7 +61,7 @@ class _TrendingSentencesPreviewState extends State<TrendingSentencesPreview> {
       _repository ??= sharedSentenceRepositoryOrNull(widget.repository);
 
 
-  bool get signedIn => accountId != null && accountId != 'guest';
+  bool get signedIn => accountId != null && accountId != guestAccountId;
 
   @override
   void initState() {
@@ -269,7 +270,7 @@ class _TrendingSentencesPreviewState extends State<TrendingSentencesPreview> {
   @override
   Widget build(BuildContext context) {
     final currentAccount =
-        context.watch<UserProvider?>()?.currentUser?.id ?? 'guest';
+        context.watch<UserProvider?>()?.currentUser?.id ?? guestAccountId;
     if (currentAccount != accountId) {
       accountId = currentAccount;
       WidgetsBinding.instance.addPostFrameCallback((_) {

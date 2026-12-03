@@ -5,6 +5,7 @@
 // (`sentence_share_text.dart`).
 
 import 'package:parrokit/core/shared/utils/action_failed_text.dart';
+import 'package:parrokit/data/models/user.dart' show guestAccountId;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -25,7 +26,7 @@ Future<void> showShareMySentenceSheet(
   return showAppSheet<void>(
     context: context,
     builder: (_) => ShareMySentenceSheet(
-      accountId: user?.id ?? 'guest',
+      accountId: user?.id ?? guestAccountId,
       authorName: user?.displayName ?? '',
       repository: repository,
     ),
@@ -53,7 +54,7 @@ class ShareMySentenceSheet extends StatefulWidget {
 class _ShareMySentenceSheetState extends State<ShareMySentenceSheet> {
   /// 로그인하지 않았으면 공유할 수 없다(공유 문장은 서버에 올라간다).
   bool get _guest =>
-      widget.accountId.trim().isEmpty || widget.accountId == 'guest';
+      widget.accountId.trim().isEmpty || widget.accountId == guestAccountId;
 
   List<DefaultConversationSentence> mine = [];
   Set<String> published = {};
