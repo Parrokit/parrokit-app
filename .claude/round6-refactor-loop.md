@@ -672,7 +672,8 @@ SSO 셋)과 쓰는 곳 없는 것(`RewardLedger` 44줄, `activity_model` 24줄, 
 `user_repository`(15/182)·`drive_disconnect`(13/13 → 반복 339에서 묶음).
 눌러서 무슨 일이 나는 위젯 쪽: `community_block_actions`(28/28 → 반복 340에서 묶음)·`comment_options_sheet`(31/31 → 반복 341에서
 묶음)·`post_options_sheet`(28/28 → 반복 342에서 묶음)·`group_collection_manager_modal`(134/134 → 반복 343에서 묶음). 남은 것:
-`storage_cache_management_screen`(177/178)·`data_section`(153/154)·`practice_reminder_tile`(239/241)·`profile_edit_screen`(165/172)·
+`storage_cache_management_screen`(177/178 → 반복 344에서 묶음)·`data_section`(153/154)·`practice_reminder_tile`(239/241)·
+`profile_edit_screen`(165/172)·
 `community_notification_screen`(105/106). **가짜 Provider는 확장 메서드에 안 통한다** — `CommunityProvider`의 댓글·글 쓰기는 확장이라
 진짜 Provider에 가짜 저장소를 끼운다.
 돈 쪽: `practice_reward_grant`(11/14)·`parrot_level_grant`(7/7)는 반복 333에서 묶었다.
