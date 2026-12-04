@@ -15871,3 +15871,28 @@ lib 다른 곳에는 이 식이 없다.
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **4800** 통과(+2; 커밋 안 한 작업의 테스트 포함).
+
+# 반복 480 — 커버리지를 다시 재고, 로그인 화면의 이메일 로그인을 묶는다(테스트만)
+
+## 커버리지
+
+`flutter test --coverage`를 다시 돌렸다: **79.8%(30,591 / 38,314줄)**(반복 390의 71.7%에서). 플레이어를 안에서 만드는 화면(반복 473)·광고·푸시 SDK·
+DI·생성 코드·꺼진 영상 쪽을 빼고 위에서부터: `app_router` 71·`app_tokens` 64·`ad_reward_button` 62·`audio_bg` 62(커밋 안 한 소리 작업 이웃)·`tts_screen` 56·
+`app_bottom_navbar` 49(네이티브 탭 바)·`app_shell` 44·…·`activity_model` 24(`fromJson`·`toJson` 안 씀 - 이미 적혀 있음)·`info_section` 24(정책 웹 화면이
+`WebViewController`를 만든다)·**`sign_in_screen` 23**.
+
+## 더한 것(lib는 안 고쳤다)
+
+`sign_in_email_submit_test`(새 파일, +6; 로그인 요청만 적는 가짜 `UserProvider`). 반복 474(회원가입)의 짝이다:
+- 맞으면 앞뒤 공백을 뗀 메일·그대로인 비밀번호로 로그인하고 로그인했다고 알린다
+- 칸이 맞지 않으면(메일 꼴) 로그인하지 않는다
+- `invalid-credential`·`wrong-password`는 '이메일 또는 비밀번호가 올바르지 않아요.', `user-not-found`는 '등록되지 않은 이메일이에요.'
+- 인증 밖의 실패(시간 초과 등)도 '로그인하지 못했어요'로 알린다
+
+## 일부러 망가뜨려 확인(4가지 다 깨짐)
+
+메일 공백 안 뗌·칸 검사 무시·틀린 비밀번호 갈래 뺌·인증 밖 실패를 조용히.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **4806** 통과(+6; 커밋 안 한 작업의 테스트 포함).
