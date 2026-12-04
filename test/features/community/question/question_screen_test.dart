@@ -373,4 +373,61 @@ void main() {
       expect(shown(tester), ['old1']);
     });
   });
+
+  // 당겨서 새로 읽기와 질문 사진(정리 잡 반복 544).
+  group('당기기·사진', () {
+    testWidgets('당기면 질문을 처음부터 다시 읽어 바꾼다(붙이지 않는다)', (tester) async {
+      repo.pages = [
+        [_q('w1')],
+      ];
+      await open(tester);
+      expect(shown(tester), ['w1']);
+      repo.pages = [
+        [_q('w1')],
+        [_q('n1')],
+      ];
+
+      // 보기 창이 2400이라 당김이 그 4분의 1(600)을 넘어야 새로 읽는다.
+      await tester.fling(find.text('질문 w1'), const Offset(0, 800), 1000);
+      await tester.pumpAndSettle();
+
+      expect(repo.calls.last, 'posts question');
+      expect(shown(tester), ['n1']);
+    });
+
+    testWidgets('사진이 있으면 첫 장을 보이고, 못 받으면 대신 그림', (tester) async {
+      repo.pages = [
+        [
+          Post(
+            id: 'img',
+            postType: 'question',
+            category: 'Q&A',
+            title: '질문 img',
+            content: '내용',
+            snippet: '내용',
+            authorId: 'other',
+            authorNickname: '이름',
+            questionStatus: 'waiting',
+            hasImage: true,
+            imageUrls: const ['https://x/1.png', 'https://x/2.png'],
+            createdAt: DateTime(2026, 11, 30),
+          ),
+          _q('plain'),
+        ],
+      ];
+      await open(tester);
+      final image = tester.widget<Image>(inItem('img', find.byType(Image)));
+      expect((image.image as NetworkImage).url, 'https://x/1.png');
+      expect(inItem('plain', find.byType(Image)), findsNothing);
+
+      // 테스트에서는 사진 요청이 400으로 온다. 못 받으면 대신 그림을 둔다
+      // (errorBuilder가 받아서 오류로 남지 않는다).
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump();
+      expect(inItem('img', find.byIcon(Icons.image_not_supported)),
+          findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
 }
