@@ -15724,3 +15724,26 @@ lib 다른 곳에는 이 식이 없다.
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **4781** 통과(+3; 커밋 안 한 작업의 테스트 포함).
+
+# 반복 473 — 화면 쪽 남은 큰 빈 곳은 플레이어를 안에서 만든다. 이번은 잰 것만 적고 멈춘다(코드 변경 없음)
+
+화면 쪽 순위(반복 465)에서 남은 위쪽을 하나씩 열어 봤다. **모두 영상·소리 플레이어를 위젯 안에서 직접 만든다** - 바꿔 끼울 자리가 없다.
+
+| 파일 | 안 돈 줄 | 안에서 만드는 것 | 막히는 까닭 |
+|---|---|---|---|
+| `content_studio_hub_screen` | 184/188 | `TtsProvider`·`VideoProvider`·자막·음성 화면 통째 | 화면 전체를 띄워야 한다 |
+| `file_section` | 60/101 | `VideoPlayerController.file` | `CaptioningProvider`(DB·파형 뽑기)까지 진짜로 세워야 한다 |
+| `tts_audio_player_widget` | 124/185 | `just_audio`의 `AudioPlayer()` | 재생이 `AudioFocus.claim()`을 부르는데, 그 파일(`audio_focus.dart`)은 **커밋 안 한 소리 작업**이 걸려 있다 |
+| `shorts_page`·`shorts_screen` | 156·116 | `VideoPlayerController.file` | 같은 까닭 |
+
+`video_player`·`just_audio`의 platform interface는 pubspec에 없어(직접 의존 아님) 플랫폼 쪽 가짜를 끼울 수도 없다 - pubspec은 손대지 않는다.
+
+## 가능한 길(다음에 고를 것)
+
+플레이어를 만드는 자리에 **테스트 때만 바꾸는 만들기 함수**를 한 줄 둔다(`LocalNotificationService.go`·`AppAudioSession.apply`와 같은 꼴, 동작 같음).
+`file_section`·`shorts_page`는 `VideoPlayerController Function(File)`, `tts_audio_player_widget`은 `AudioPlayer Function()`. 다만 TTS 쪽은
+사용자의 소리 작업이 커밋된 뒤에 하는 것이 맞다(지금 묶으면 커밋 안 한 코드에 기대는 테스트가 커밋된다).
+
+## 결과
+
+코드는 안 바꿨다. `flutter test`는 반복 472 그대로 **4781**.
