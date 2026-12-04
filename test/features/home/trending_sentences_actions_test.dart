@@ -79,12 +79,13 @@ class _ImportSpy extends FirestoreSharedSentenceRepository {
 // 적지 않으므로, 저장 표시는 같은 언어·같은 글로 찾는다(savedCopyOfShared).
 late FakeFirebaseFirestore firestore;
 
-Widget app(SharedSentenceRepository repo, {bool signedIn = true}) {
+Widget app(SharedSentenceRepository repo,
+    {bool signedIn = true, String language = '영어'}) {
   final preview = MaterialApp(
     home: Scaffold(
       body: SingleChildScrollView(
         child: TrendingSentencesPreview(
-          language: '영어',
+          language: language,
           onViewAll: () {},
           repository: repo,
         ),
@@ -239,5 +240,38 @@ void main() {
 
     expect(find.text('공유된 문장을 불러오지 못했어요'), findsNothing);
     expect(find.text('Back again'), findsOneWidget);
+  });
+
+  // 정리 잡 반복 484: 언어를 바꾸면 그 언어로 다시 읽고, 카드를 누르면 상세를 연다.
+  testWidgets('배우는 말을 바꾸면 그 말의 공유 문장으로 다시 읽는다', (tester) async {
+    await seedSentence(firestore, 'en',
+        visibility: 'public', text: 'Hello there', ownerId: 'mina');
+    await seedSentence(firestore, 'ja',
+        visibility: 'public', text: 'こんにちは', ownerId: 'mina', language: '일본어');
+    final repo = FirestoreSharedSentenceRepository(firestore: firestore);
+    await tester.pumpWidget(app(repo));
+    await tester.pumpAndSettle();
+    expect(find.text('Hello there'), findsOneWidget);
+    expect(find.text('こんにちは'), findsNothing);
+
+    await tester.pumpWidget(app(repo, language: '일본어'));
+    await tester.pumpAndSettle();
+    expect(find.text('こんにちは'), findsOneWidget);
+    expect(find.text('Hello there'), findsNothing);
+  });
+
+  testWidgets('카드를 누르면 그 문장의 상세를 연다', (tester) async {
+    await seedSentence(firestore, 'b',
+        visibility: 'public', text: 'Take me', ownerId: 'mina');
+    await tester.pumpWidget(
+        app(FirestoreSharedSentenceRepository(firestore: firestore)));
+    await tester.pumpAndSettle();
+    expect(find.text('Take me'), findsOneWidget);
+
+    await tester.tap(find.text('Take me'));
+    await tester.pumpAndSettle();
+    // 카드 아래에 상세 시트가 떠서 같은 글이 하나 더 보인다.
+    expect(find.text('Take me'), findsNWidgets(2));
+    expect(find.byType(BottomSheet), findsOneWidget);
   });
 }
