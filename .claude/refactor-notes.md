@@ -16162,3 +16162,27 @@ lib 셋·테스트 넷으로 '파일 넷 이하'를 넘었다 - mixin에 추상 
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **4837** 통과(+3; 커밋 안 한 작업의 테스트 포함).
+
+# 반복 492 — 더보기 '정보' 칸의 판 번호와 '이용 안내'를 묶는다(테스트만)
+
+`info_section`(25줄 중 24줄 안 돎). 앱 정보 줄의 판·빌드 번호는 테스터가 어느 빌드를 쓰는지 알려 주는 유일한 자리이고, '이용 안내'는 처음 한 번 저절로
+뜬 뒤에도 여기서는 언제든(`force: true`) 다시 열려야 한다.
+
+## 더한 것(lib는 안 고쳤다)
+
+`info_section_test`(새 파일, +2; `PackageInfo.setMockInitialValues`):
+- 앱 정보 줄에 '2.0.0 (134)'
+- 이미 한 번 본 표시(`tip_dialog_auto_shown_v1`)가 있어도 '이용 안내'를 누르면 창이 열린다
+
+## 묶지 않은 것
+
+개인정보 처리방침·이용 약관 줄: 웹 보기 화면이 플랫폼 `WebViewController`를 만들어 테스트에서 띄울 수 없다(`webview_flutter_platform_interface`가
+직접 의존이 아니라 가짜를 끼울 수도 없다 - pubspec은 손대지 않는다).
+
+## 일부러 망가뜨려 확인(2가지 다 깨짐)
+
+빌드 번호 뺌·`force` 뺌.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **4839** 통과(+2; 커밋 안 한 작업의 테스트 포함).
