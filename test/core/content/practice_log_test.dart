@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parrokit/core/content/practice_log.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -41,6 +43,26 @@ void main() {
     await PracticeLogStore.add('u', attempt('new'));
     expect(
         (await PracticeLogStore.load('u')).map((a) => a.sentenceId), ['new']);
+  });
+
+  // 위 테스트 이름은 '최대 개수'도 말하지만 오래된 것만 봤다. 개수로 자르는
+  // 갈래는 아무도 돌리지 않았다(정리 잡 반복 555). 깨지면 기기 저장이 끝없이
+  // 커지거나, 거꾸로 방금 한 시도가 잘려 기록에 안 남는다.
+  test('최대 개수를 넘으면 가장 오래된 것부터 버리고 방금 한 것은 남긴다', () async {
+    final now = DateTime.now();
+    final full = [
+      for (var i = 0; i < PracticeLogStore.maxEntries; i++)
+        attempt('e$i', at: now.subtract(Duration(minutes: 10000 - i))).toJson(),
+    ];
+    SharedPreferences.setMockInitialValues(
+        {'${PracticeLogStore.keyPrefix}u': jsonEncode(full)});
+
+    await PracticeLogStore.add('u', attempt('new'));
+
+    final ids = (await PracticeLogStore.load('u')).map((a) => a.sentenceId);
+    expect(ids, hasLength(PracticeLogStore.maxEntries));
+    expect(ids.first, 'e1', reason: '가장 오래된 e0 하나만 빠진다');
+    expect(ids.last, 'new');
   });
 
   test('성공률, 최고·최근 점수, 연습 시간을 계산한다', () {
