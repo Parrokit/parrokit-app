@@ -536,4 +536,44 @@ void main() {
       expect(inGemini(geminiModels.first.name), findsOneWidget);
     });
   });
+
+  // 화면 밖에서 바뀐 것을 따르는 곳(정리 잡 반복 488).
+  group('바깥 변화 따르기', () {
+    // 도우미가 대본을 넣으면(chatbot_action_apply → tts.updateText) 입력칸이
+    // 그 글로 바뀌고 커서는 끝에 간다. 안 따르면 대본을 넣었는데 칸이 빈다.
+    testWidgets('글이 바깥에서 바뀌면 입력칸이 그 글로 바뀌고 커서는 끝에 간다', (tester) async {
+      await open(tester);
+      tts.updateText('Script from the assistant');
+      await tester.pumpAndSettle();
+
+      final field = tester.widget<TextField>(find.byType(TextField).first);
+      expect(field.controller!.text, 'Script from the assistant');
+      expect(field.controller!.selection,
+          const TextSelection.collapsed(offset: 25));
+      expect(makeButton(tester).onPressed, isNotNull, reason: '이제 만들 수 있다');
+    });
+
+    // 목록이 비어 있을 때 목소리 줄을 누르면 다시 읽으며 창을 연다(실패 뒤에도).
+    testWidgets('목소리 목록이 비었으면 목소리 줄을 누를 때 다시 읽는다', (tester) async {
+      server.voicesFail = true;
+      await open(tester);
+      final before = server.voiceCalls;
+      server.voicesFail = false;
+
+      await tester.tap(find.text('목소리'));
+      await tester.pumpAndSettle();
+      expect(server.voiceCalls, before + 1);
+    });
+
+    testWidgets('목소리 목록이 있으면 누를 때 다시 읽지 않는다', (tester) async {
+      server.voices = const [
+        {'name': 'en-US-Wavenet-A', 'ssmlGender': 'FEMALE'},
+      ];
+      await open(tester);
+      final before = server.voiceCalls;
+      await tester.tap(find.text('목소리'));
+      await tester.pumpAndSettle();
+      expect(server.voiceCalls, before);
+    });
+  });
 }
