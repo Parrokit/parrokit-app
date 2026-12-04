@@ -415,4 +415,17 @@ void main() {
       expect(onProfile(), isTrue);
     });
   });
+
+  // 자판의 완료(제출)로도 중복 확인을 한다(정리 잡 반복 493). 바꿀 수 없는
+  // 기간에는 입력칸이 꺼져 제출이 오지 않는다 - 제출 쪽의 기간 확인은 겹친
+  // 막음이라 따로 묶지 않는다.
+  group('자판으로 확인', () {
+    testWidgets('이름을 적고 완료를 누르면 중복 확인을 한다', (tester) async {
+      await open(tester);
+      await type(tester, '새이름');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(user.calls, ['check 새이름']);
+    });
+  });
 }
