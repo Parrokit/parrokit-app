@@ -20,6 +20,7 @@ import 'package:parrokit/core/state/provider/user_provider.dart';
 import 'package:parrokit/data/local/app_database.dart';
 import 'package:parrokit/features/content-studio/captioning/domain/validators/clip_validator.dart';
 import 'package:parrokit/features/content-studio/captioning/presentation/screens/captioning_screen.dart';
+import 'package:parrokit/features/content-studio/hub/presentation/studio_hub_provider.dart';
 
 class _Wallet extends ChangeNotifier implements UserProvider {
   @override
@@ -45,6 +46,7 @@ void main() {
     WidgetTester tester, {
     bool showAppBar = true,
     String? folder,
+    StudioHubProvider? hub,
   }) async {
     tester.view.physicalSize = const Size(440, 2400);
     tester.view.devicePixelRatio = 1;
@@ -55,6 +57,8 @@ void main() {
         Provider<AppDatabase>.value(value: db),
         ChangeNotifierProvider<ClipProvider>.value(value: clips),
         ChangeNotifierProvider<UserProvider>.value(value: _Wallet()),
+        if (hub != null)
+          ChangeNotifierProvider<StudioHubProvider>.value(value: hub),
       ],
       child: MaterialApp(
         theme: AppTheme.light,
@@ -190,6 +194,21 @@ void main() {
       expect(popped, isTrue, reason: '화면이 뒤로가기를 받아 직접 처리한다');
       expect(find.text('편집을 그만둘까요?'), findsOneWidget);
       expect(closed, isEmpty);
+    });
+  });
+
+  // 허브(스튜디오 탭) 안에서 열리면, 허브가 나갈 때 물을지 정하도록 '만든 것이
+  // 있는지'를 알려 준다(정리 잡 반복 485). 깨지면 적어 둔 것이 있는데 허브를
+  // 묻지 않고 나가거나, 아무것도 안 했는데 묻는다.
+  group('허브에 알리기', () {
+    testWidgets('아무것도 안 했으면 없다고, 제목을 적으면 있다고 알린다', (tester) async {
+      final hub = StudioHubProvider();
+      addTearDown(hub.dispose);
+      await open(tester, showAppBar: false, hub: hub);
+      expect(hub.hasUnsavedWork, isFalse);
+
+      await typeTitle(tester, '첫 클립');
+      expect(hub.hasUnsavedWork, isTrue);
     });
   });
 }
