@@ -16208,3 +16208,24 @@ lib 셋·테스트 넷으로 '파일 넷 이하'를 넘었다 - mixin에 추상 
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **4840** 통과(+1; 커밋 안 한 작업의 테스트 포함).
+
+# 반복 494 — 커버리지를 다시 재고, 더보기 '테마' 줄을 묶는다(테스트만)
+
+## 커버리지
+
+`flutter test --coverage`: **80.5%**(반복 480의 79.8%에서). 막힌 파일(플레이어·광고·푸시·DI·생성 코드·웹 보기·꺼진 영상)을 빼고 위에서부터:
+`chat_bot_sheet` 41·`captioning_screen` 28·`edit_file_mixin` 23(ffmpeg 내부)·`native_player` 20·`subscription_section` 20/21·`clip_provider` 19·
+`remote_caption_draft_service` 19/73·`file_hero_card` 19/29·…·`community_notification_model` 15/36·`parrot_topup_section` 14/15·**`theme_tile` 13/13**.
+
+## 더한 것(lib는 안 고쳤다)
+
+`theme_tile_test`(새 파일, +2): 칸은 시스템·라이트·다크 차례이고 지금 테마의 칸이 골라져 있다(셋 다) / 칸을 누르면 그 테마를 알린다.
+짝이 어긋나면 '다크'를 눌렀는데 라이트가 되거나, 지금과 다른 칸이 골라져 보인다.
+
+## 일부러 망가뜨려 확인(3가지 다 깨짐)
+
+이름 차례 바꿈·테마 차례 바꿈·늘 첫 칸 골라짐.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **4842** 통과(+2; 커밋 안 한 작업의 테스트 포함).
