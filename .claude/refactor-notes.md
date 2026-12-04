@@ -15075,3 +15075,34 @@ Provider의 목록 다시 읽기(`collections`)다 - 그래서 저장소가 삼�
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **4706** 통과(+1; 커밋 안 한 작업의 테스트 포함).
+
+# 반복 449 — 보관함 '편집'에서 보던 콜렉션 이름을 타입 있게 찾는다
+
+## 먼저 잰 것
+
+반복 448이 남긴 766줄(여러 개 옮긴 뒤 콜렉션 다시 고르기)은 `moveClipsToStorage` 안이다. 그 메서드는 '아무도 안 쓰는 ClipProvider 멤버' 목록에 있다 -
+묶는 것은 헛일이라 넘겼다. 다음 `loadCollections`(948–953)를 부르는 곳을 따라가 `clip_list_view`의 '편집' 밀기 칸에 닿았다.
+
+## 고친 것(동작 같음)
+
+`clip_list_view.dart`의 '편집'이 보던 콜렉션 이름을 이렇게 찾았다: `collections.cast<dynamic>().firstWhere((c) => (c.id as int) == …, orElse: () => null)`
+→ `currentCollection?.name as String?`. `collections`는 이미 `List<Collection>`인데 타입을 버리고 다시 캐스팅했다(lib에서 `cast<dynamic>()`는 여기
+하나). `collections.where((c) => c.id == selectedCollectionId).firstOrNull?.name`으로 바꿨다. 고른 것이 null이면 id(null 아님)와 같은 것이 없어
+null - 앞과 같다. 13줄이 6줄.
+
+## 더한 것
+
+`clip_list_view_edit_test`(새 파일, +3): GoRouter로 편집 화면을 열고 돌아온다.
+- 보던 콜렉션(2)의 이름이 주소에 들어가고(`&`가 든 이름도 그대로 읽힌다), 고쳤으면(`true`) `backToCollections`→`loadCollections` 차례로 부른다
+- 고른 것이 없거나(null) 목록에 없으면(99) 이름 칸이 없다. 클립 id는 들어간다
+- 고치지 않고(`false`) 돌아오면 목록을 건드리지 않는다
+
+**고치기 전 코드로도 셋 다 통과**하는 것을 먼저 확인했다(동작 같음).
+
+## 일부러 망가뜨려 확인(4가지 다 깨짐)
+
+아무 콜렉션이나 집음·돌아온 값 안 봄·다시 읽기 빠뜨림·이름 대신 다른 칸.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **4709** 통과(+3; 커밋 안 한 작업의 테스트 포함).

@@ -318,19 +318,12 @@ class ClipListView extends StatelessWidget {
                           label: '편집',
                           onTap: () async {
                             final clipProvider = context.read<ClipProvider>();
-                            final currentCollection =
-                                clipProvider.selectedCollectionId == null
-                                    ? null
-                                    : clipProvider.collections
-                                        .cast<dynamic>()
-                                        .firstWhere(
-                                          (c) =>
-                                              (c.id as int) ==
-                                              clipProvider.selectedCollectionId,
-                                          orElse: () => null,
-                                        );
-                            final collectionName =
-                                currentCollection?.name as String?;
+                            // 보던 콜렉션 이름. 고른 것이 없거나 목록에 없으면 null.
+                            final collectionName = clipProvider.collections
+                                .where((c) =>
+                                    c.id == clipProvider.selectedCollectionId)
+                                .firstOrNull
+                                ?.name;
                             final ok = await context.push<bool>(
                               AppRoutes.clipsEditPathOf(clip.id,
                                   collectionName: collectionName),
