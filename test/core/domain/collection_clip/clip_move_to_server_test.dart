@@ -289,6 +289,32 @@ void main() {
     expect(await db.collectionsDao.findById(oldCollection), isNull);
   });
 
+  // 자막 구간도 서버 문서에 적는다. 이 줄이 깨지면 서버 사본(다른 기기·
+  // 다시 받기)에서 자막이 사라진다. 전에는 구간 없는 클립만 옮겨 봤다
+  // (정리 잡 반복 441).
+  test('자막 구간을 차례대로 서버 문서에 적는다', () async {
+    final (id, _) = await localClip();
+    for (final (start, end, original, pron, trans) in [
+      (0, 1000, 'Hello', '헬로', '안녕'),
+      (1000, 2500, 'World', '월드', ''),
+    ]) {
+      await db.into(db.segments).insert(SegmentsCompanion.insert(
+          clipId: id,
+          startMs: start,
+          endMs: end,
+          original: original,
+          pron: pron,
+          trans: trans));
+    }
+    await repo.moveClipToServer(id);
+
+    final segments = (await doc().get())!['segments'] as List;
+    expect(segments, [
+      {'startMs': 0, 'endMs': 1000, 'original': 'Hello', 'pron': '헬로', 'trans': '안녕'},
+      {'startMs': 1000, 'endMs': 2500, 'original': 'World', 'pron': '월드', 'trans': ''},
+    ]);
+  });
+
   test('자리가 없으면 아무것도 올리지 않고 막는다', () async {
     quota.allowed = false;
     final (id, _) = await localClip();
