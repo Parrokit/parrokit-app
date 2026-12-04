@@ -4,6 +4,7 @@ import 'package:parrokit/features/collection/library/presentation/widgets/clip_b
 import 'storage_state_label.dart';
 import 'package:parrokit/core/shared/theme/app_spacing.dart';
 import 'package:go_router/go_router.dart';
+import 'package:parrokit/data/local/app_database.dart' show Tag;
 import 'package:parrokit/data/models/clip_item.dart';
 import 'package:parrokit/core/app/router/app_router.dart';
 import 'package:parrokit/core/state/provider/clip_provider.dart';
@@ -435,7 +436,7 @@ class _SelectableClipTile extends StatelessWidget {
   final String duration;
   final String title;
   final Widget? storageChip;
-  final List<dynamic> tags;
+  final List<Tag> tags;
   final bool selected;
   final VoidCallback? onTap;
 

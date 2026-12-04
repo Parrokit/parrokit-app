@@ -15206,3 +15206,33 @@ null - 앞과 같다. 13줄이 6줄.
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **4714** 통과(+4; 커밋 안 한 작업의 테스트 포함).
+
+# 반복 453 — 보관함 고르기 줄의 태그를 `List<dynamic>` 대신 `List<Tag>`로 받는다
+
+## 잰 것
+
+반복 450·451의 자를 이어 `List<dynamic>`·`.cast<`를 훑었다. JSON을 읽는 곳(모델·TTS·투표·챗봇·마이그레이션)은 받는 값이 정말 정해지지 않아 그대로 둔다.
+남은 둘:
+- `clip_list_view._SelectableClipTile.tags`가 `List<dynamic>`이고 `t.name`을 dynamic으로 읽는다. 넘기는 값은 `ClipItem.tags`(`List<Tag>`) 하나뿐
+- `tts_screen`이 목소리 성별을 `availableVoices.cast<Map<String, dynamic>?>().firstWhere(..., orElse: () => null)`로 찾는다(반복 449와 같은 꼴) - **다음 후보**
+
+## 고친 것(동작 같음)
+
+`final List<Tag> tags;` + `app_database.dart`에서 `Tag`만 가져온다.
+
+## 더한 것
+
+`clip_list_view_selection_test`(새 파일, +3). 고르기 모드 줄은 테스트가 없었다.
+- 태그를 앞에서 넷까지 `#이름`으로 보인다(다섯째는 안 보인다)
+- 누르면 그 클립을 고른다고 알린다
+- 선언이 `List<Tag>`이고 파일에 `List<dynamic>`이 없다(값으로는 둘을 가를 수 없어 선언을 본다)
+
+**고치기 전 코드로도 앞의 둘은 통과**했다.
+
+## 일부러 망가뜨려 확인(3가지 다 깨짐)
+
+`List<dynamic>`으로 되돌림·태그 다섯까지·누르기 끊음.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **4717** 통과(+3; 커밋 안 한 작업의 테스트 포함).
