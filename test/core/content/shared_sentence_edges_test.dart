@@ -88,6 +88,23 @@ void main() {
     expect(list.map((s) => s.id), ['pending', 'new', 'old']);
   });
 
+  // 공유 문장 탭은 기본 한도(30)로 부른다. 그 자르기를 없애도 이 저장소를
+  // 부르는 테스트 열여섯 파일이 다 통과했다(정리 잡 반복 568).
+  test('목록은 최신 것부터 한도만큼, 기본은 30개', () async {
+    for (var i = 0; i < 32; i++) {
+      await seedSentence(fs, 's$i',
+          visibility: 'public',
+          createdAt: DateTime(2026, 11, 1).add(Duration(hours: i)));
+    }
+    final all = await repo.list(language: '영어', viewerId: 'v');
+    expect(all, hasLength(30));
+    expect(all.first.id, 's31');
+    expect(all.last.id, 's2', reason: '가장 오래된 둘(s0·s1)이 빠진다');
+
+    final three = await repo.list(language: '영어', viewerId: 'v', limit: 3);
+    expect(three.map((s) => s.id), ['s31', 's30', 's29']);
+  });
+
   test('둘 다 서버 시각이 없으면 서로 차례를 안 바꾼다', () async {
     for (final id in ['a', 'b']) {
       await seedSentence(fs, id, visibility: 'public');

@@ -17651,3 +17651,16 @@ lib은 손대지 않았다. 테스트 5095개 통과, analyze 깨끗.
 남은 다음 조각: `sentence_history:84`, `shared_sentence_repository:181`.
 
 lib은 손대지 않았다. 테스트 5099개 통과, analyze 깨끗.
+
+## 반복 568 — 공유 문장 목록 30개 한도를 묶는다 (테스트만)
+
+반복 567에서 남긴 `SharedSentenceRepository.list`의 `take(limit)`(181줄). 공유 문장 탭
+(`sentence_collection_preview`)은 기본값 30으로 부른다. 자르기를 없애도 이 저장소를 부르는 테스트 열여섯 파일이
+다 통과했다.
+
+`shared_sentence_edges_test.dart`에 1개를 더했다: 32개를 넣으면 최신 것부터 30개(가장 오래된 둘이 빠진다),
+한도 3을 주면 최신 셋. 망가뜨려 본 것: 자르기 없애기, 기본값 31, 줄 세우기 전에 자르기 — 모두 잡힌다.
+
+남은 다음 조각: `sentence_history:84`(최근 연습 5개).
+
+lib은 손대지 않았다. 테스트 5100개 통과, analyze 깨끗.
