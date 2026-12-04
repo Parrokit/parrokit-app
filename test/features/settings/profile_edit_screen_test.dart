@@ -5,12 +5,17 @@
 // 못 고친다. 깨지면 조용하다 - 확인하지 않은 이름이 저장되거나, 이미 있는
 // 이름이 통과하거나, 쿨타임 중인데 바뀐다.
 //
-// 사진 올리기는 저장소(싱글턴)가 얽혀 있어 여기서는 닉네임 길만 본다.
+// 사진 올리기는 저장소(`UserFileStorage.instance`)를 가짜로 바꿔 끼워 본다
+// (반복 481 - 전에는 싱글턴이 얽혀 있다며 닉네임 길만 봤다).
 //
 // 실행: flutter test test/features/settings/profile_edit_screen_test.dart
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:parrokit/core/infrastructure/services/cloud/user_file_storage.dart';
 import 'package:parrokit/core/shared/theme/app_theme.dart';
 import 'package:parrokit/core/shared/utils/action_failed_text.dart';
 import 'package:parrokit/core/shared/utils/nickname_rule.dart';
@@ -18,6 +23,7 @@ import 'package:parrokit/core/shared/utils/show_toast.dart';
 import 'package:parrokit/core/state/provider/user_provider.dart';
 import 'package:parrokit/data/models/user.dart';
 import 'package:parrokit/features/settings/more/presentation/profile_edit_screen.dart';
+import 'package:parrokit/features/settings/more/presentation/widgets/editable_avatar.dart';
 import 'package:provider/provider.dart';
 
 class _User extends ChangeNotifier implements UserProvider {
@@ -48,21 +54,60 @@ class _User extends ChangeNotifier implements UserProvider {
   }
 
   @override
-  Future<void> updatePhotoUrl(String? photoUrl) async =>
-      calls.add('photo $photoUrl');
+  Future<void> updatePhotoUrl(String? photoUrl) async {
+    calls.add('photo $photoUrl');
+    if (photoError != null) throw photoError!;
+  }
+
+  Object? photoError;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+/// 올리고 지운 것을 [log]에 같은 줄로 적는 저장소.
+class _Storage implements UserFileStorage {
+  _Storage(this.log);
+  final List<String> log;
+  Object? uploadError;
+
+  @override
+  Future<UploadedFile> uploadFile(File file,
+      {required String path,
+      String? contentType,
+      void Function(int sent, int total)? onProgress}) async {
+    log.add('upload ${file.path} -> $path ($contentType)');
+    if (uploadError != null) throw uploadError!;
+    return UploadedFile(path: path, url: 'https://r2/new.jpg', size: 1);
+  }
+
+  @override
+  Future<bool> deleteQuietly({String? path, String? url}) async {
+    log.add('delete $url');
+    return true;
+  }
+
+  @override
+  Future<UploadedFile> uploadBytes(Uint8List bytes,
+          {required String path,
+          String? contentType,
+          void Function(int sent, int total)? onProgress}) =>
+      throw UnimplementedError();
+
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
 void main() {
   late _User user;
 
-  Future<void> open(WidgetTester tester, {DateTime? lastChangedAt}) async {
+  Future<void> open(WidgetTester tester,
+      {DateTime? lastChangedAt, String? photoUrl}) async {
     user = _User(AppUser(
       id: 'me',
       displayName: '앵무',
       lastNicknameChangedAt: lastChangedAt,
+      photoUrl: photoUrl,
     ));
     tester.view.physicalSize = const Size(800, 1600);
     tester.view.devicePixelRatio = 1;
@@ -95,7 +140,14 @@ void main() {
       ),
     ));
     await tester.tap(find.text('더보기 화면'));
-    await tester.pumpAndSettle();
+    if (photoUrl == null) {
+      await tester.pumpAndSettle();
+    } else {
+      // 사진 주소가 있으면 그 사진을 읽는 동안 빙글이가 돌아 pumpAndSettle이
+      // 끝나지 않는다. 화면이 넘어올 만큼만 흘린다.
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+    }
   }
 
   Future<void> type(WidgetTester tester, String name) async {
@@ -270,6 +322,97 @@ void main() {
       expect(tester.widget<TextField>(find.byType(TextField)).enabled, isTrue);
       expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
           isNotNull);
+    });
+  });
+
+  // 사진 바꾸기(정리 잡 반복 481). 새 사진을 **먼저 올리고 저장한 뒤에** 예전
+  // 사진을 지운다 - 거꾸로 하면 올리기가 실패할 때 사진을 통째로 잃는다(5차).
+  group('사진', () {
+    late _Storage storage;
+    late Directory dir;
+    late String picked;
+
+    setUp(() {
+      storage = _Storage([]);
+      UserFileStorage.instance = storage;
+      dir = Directory.systemTemp.createTempSync('profile_photo');
+      // 아바타가 고른 기기 사진을 그리므로 진짜 파일이 있어야 한다.
+      picked = '${dir.path}/picked.jpg';
+      File(picked).writeAsBytesSync([0xFF, 0xD8, 0xFF]);
+    });
+    tearDown(() => dir.deleteSync(recursive: true));
+
+    Future<void> pickPhoto(WidgetTester tester, String url) async {
+      tester
+          .widget<EditableAvatar>(find.byType(EditableAvatar))
+          .onSelected!(url);
+      await tester.pump();
+    }
+
+    List<String> steps() => [...storage.log, ...user.calls];
+
+    /// 완료를 누르고 저장이 끝날 만큼 흘린다(사진 빙글이 때문에 pumpAndSettle은 안 된다).
+    Future<void> done(WidgetTester tester) async {
+      await tester.tap(find.text('완료'));
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+    }
+
+    testWidgets('기기 사진을 고르면 올리고, 그 주소로 저장하고, 예전 사진을 지운다', (tester) async {
+      await open(tester, photoUrl: 'https://r2/old.jpg');
+      // 저장 차례를 한 줄로 본다: 사람 쪽 부름도 저장소 log에 섞는다.
+      user.calls.clear();
+      await pickPhoto(tester, picked);
+      await done(tester);
+
+      expect(
+          storage.log.first, startsWith('upload $picked -> users/me/profile_'));
+      expect(storage.log.first, endsWith('.jpg (image/jpeg)'));
+      expect(user.calls, ['photo https://r2/new.jpg'],
+          reason: '이름은 안 바뀌어 저장하지 않는다');
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      expect(storage.log.last, 'delete https://r2/old.jpg');
+      expect(find.text('프로필을 바꿨어요.'), findsOneWidget);
+      expect(onProfile(), isFalse);
+    });
+
+    testWidgets('기본 사진으로 되돌리면 올리지 않고 비운 뒤 예전 사진을 지운다', (tester) async {
+      await open(tester, photoUrl: 'https://r2/old.jpg');
+      await pickPhoto(tester, '');
+      await done(tester);
+      expect(storage.log.where((l) => l.startsWith('upload')), isEmpty);
+      expect(user.calls, contains('photo null'));
+      expect(storage.log, ['delete https://r2/old.jpg']);
+    });
+
+    testWidgets('예전 사진이 없으면 지우지 않는다', (tester) async {
+      await open(tester);
+      await pickPhoto(tester, picked);
+      await done(tester);
+      expect(steps().where((l) => l.startsWith('delete')), isEmpty);
+      expect(user.calls, contains('photo https://r2/new.jpg'));
+    });
+
+    testWidgets('올리기가 실패하면 저장도 지우기도 안 하고 화면에 남는다', (tester) async {
+      storage.uploadError = StateError('boom');
+      await open(tester, photoUrl: 'https://r2/old.jpg');
+      await pickPhoto(tester, picked);
+      await done(tester);
+      expect(user.calls.where((c) => c.startsWith('photo')), isEmpty);
+      expect(storage.log.where((l) => l.startsWith('delete')), isEmpty,
+          reason: '예전 사진은 그대로 둔다');
+      expect(find.text('프로필을 저장하지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+      expect(onProfile(), isTrue);
+    });
+
+    testWidgets('주소 저장이 실패해도 예전 사진은 지우지 않는다', (tester) async {
+      await open(tester, photoUrl: 'https://r2/old.jpg');
+      user.photoError = StateError('서버');
+      await pickPhoto(tester, picked);
+      await done(tester);
+      expect(storage.log.where((l) => l.startsWith('delete')), isEmpty);
+      expect(onProfile(), isTrue);
     });
   });
 }
