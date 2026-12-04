@@ -14880,3 +14880,26 @@ Firebase 오류일 때 올린 파일 치우기(`on fb.FirebaseException`, 일반
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **4699** 통과(+1; 커밋 안 한 작업의 테스트 포함).
+
+# 반복 442 — 서버로 옮기다 Firebase가 엎어질 때 올린 파일 치우기를 묶는다(테스트만)
+
+반복 441이 남긴 빈 곳 첫째. `moveClipToServer`는 실패를 두 갈래로 잡는다: `on fb.FirebaseException`(code를 로그에 남김)과 그 밖(`catch`, 5차 563).
+일반 갈래는 묶여 있었지만 **Firebase 갈래는 한 번도 안 돌았다**(333–338줄). 여기서 `_discardUploadedObjects`를 빠뜨리면 Firestore가 막힐 때마다
+올린 영상·썸네일이 아무도 안 가리키는 채 R2에 남는다(앱에서 지울 길 없음). `rethrow`를 다른 예외로 바꾸면 화면이 Firebase 문구를 못 고른다.
+
+## 더한 것(lib는 안 고쳤다)
+
+`clip_move_to_server_test` +1: 구간 읽기에서 `FirebaseException(cloud_firestore/unavailable)`을 던지게 하면 **같은 예외**가 그대로 나오고, 올린 둘을
+모두 지우고, 클립은 기기 것 그대로(연결 줄 없음, 옛 콜렉션 그대로). 가짜 `_Details`에 던질 것을 고르는 `error` 칸을 더했다.
+
+## 일부러 망가뜨려 확인(2가지 다 깨짐)
+
+Firebase 갈래의 파일 치우기 지움·`rethrow`를 다른 예외로 바꿈.
+
+## 남은 빈 곳(같은 파일)
+
+Drive로 옮길 때 썸네일 올리기·캐시 지우기 위임. 다음 후보.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **4700** 통과(+1; 커밋 안 한 작업의 테스트 포함).

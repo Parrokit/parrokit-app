@@ -14,6 +14,7 @@ import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
+import 'package:firebase_core/firebase_core.dart' show FirebaseException;
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parrokit/core/domain/collection_clip/data/constants/clip_storage_constants.dart';
@@ -140,8 +141,12 @@ class _CloudMeta implements ClipCloudMetadataDatasource {
 class _Details extends ClipDetailQueryDatasource {
   _Details(super.db);
   bool fail = false;
+
+  /// 있으면 이것을 던진다(Firebase 쪽 실패 흉내).
+  Object? error;
   @override
   Future<List<Segment>> segmentsForClip(int clipId) async {
+    if (error != null) throw error!;
     if (fail) throw StateError('구간을 못 읽었다');
     return super.segmentsForClip(clipId);
   }
@@ -329,6 +334,23 @@ void main() {
     details.fail = true;
     final (id, oldCollection) = await localClip();
     await expectLater(repo.moveClipToServer(id), throwsStateError);
+    expect(storage.deleted, storage.uploaded, reason: '올린 둘을 모두 지운다');
+    expect(storage.deleted, hasLength(2));
+    final clip = await row(id);
+    expect(clip.storageMode, ClipStorageConstants.storageModeLocal);
+    expect(clip.filePath, videoPath);
+    expect(await db.select(db.clipSourceRefs).get(), isEmpty);
+    expect(await db.collectionsDao.findById(oldCollection), isNotNull);
+  });
+
+  // Firebase 예외는 따로 잡는 갈래(code를 로그에 남긴다)로 간다. 그 갈래도
+  // 올린 파일을 지우고 같은 예외를 그대로 던져야 한다(정리 잡 반복 442).
+  test('올린 뒤 Firebase가 엎어져도 올린 파일을 지우고 그 예외를 그대로 던진다', () async {
+    final failure =
+        FirebaseException(plugin: 'cloud_firestore', code: 'unavailable');
+    details.error = failure;
+    final (id, oldCollection) = await localClip();
+    await expectLater(repo.moveClipToServer(id), throwsA(same(failure)));
     expect(storage.deleted, storage.uploaded, reason: '올린 둘을 모두 지운다');
     expect(storage.deleted, hasLength(2));
     final clip = await row(id);
