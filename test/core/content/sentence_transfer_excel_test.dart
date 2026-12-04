@@ -74,6 +74,22 @@ void main() {
     expect(got.pronunciation, '헬로');
   });
 
+  // 칸이 자리 순서대로 오지 않아도(뒤 칸이 먼저) 제 자리에 넣는다. 앞에서
+  // 빈 칸으로 채워 둔 자리를 나중 칸이 덮어야 한다(반복 556).
+  test('칸이 뒤섞여 와도 제 자리에 넣는다', () {
+    final bytes = _excel(
+      ['문장', '뜻', '발음', 'Hello', '안녕', '헬로'],
+      [
+        [('A', '0', 's'), ('B', '1', 's'), ('C', '2', 's')],
+        [('C', '5', 's'), ('A', '3', 's'), ('B', '4', 's')],
+      ],
+    );
+    final got = SentenceTransfer.parse(bytes, 'shuffled.xlsx').single;
+    expect(got.text, 'Hello');
+    expect(got.translation, '안녕');
+    expect(got.pronunciation, '헬로');
+  });
+
   test('숫자 칸은 값 그대로 글로 읽는다', () {
     final bytes = _excel(
       ['문장', '뜻'],
