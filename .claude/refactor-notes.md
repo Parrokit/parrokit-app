@@ -17628,3 +17628,26 @@ One·Two·Three 차례로 `addOne`이 불린다. 망가뜨려 본 것: 줄 세�
 `activity_repository_impl:394`(fake Firestore가 진짜와 달라 못 묶음, 반복 558) 하나다.
 
 lib은 손대지 않았다. 테스트 5095개 통과, analyze 깨끗.
+
+## 반복 567 — 개수 자르기(`.take`)를 쟀다, 보관함 검색의 단어·자막 클립 한도를 묶는다 (테스트만)
+
+정렬 점검(559~566)과 같은 방법을 `.take(n)`에 썼다. 사용자 작업이 없는 파일의 `.take` 10곳을 한도 없애기
+(또는 하나 줄이기)로 망가뜨리고 그 파일을 부르는 테스트만 돌렸다:
+
+| 자리 | 결과 |
+|---|---|
+| `sentence_history:84` 최근 연습 5개 | **살아남음** |
+| `clip_sentence_match:112`·`shared_sentence_repository:198`(인기)·`sentence_transfer:119`·`my_word_store:813`·`library_search:94`(문장)·`clip_list_view:488` | 잡힘 |
+| `shared_sentence_repository:181` 공유 문장 목록 30개 | **살아남음** |
+| `library_search:102` 단어 `take(limit + 1)` | **살아남음** — 이번 조각 |
+| `clip_list_view:387` 목록 태그 칩 4개 | **살아남음**(화면 꾸밈에 가깝다) |
+
+`library_search_test.dart`는 **`dart format` 밖**(종료 코드 1)이라 새
+`test/features/collection/library_search_limits_test.dart`(4개)에 썼다: 단어와 자막으로 찾은 클립이 한도를 넘으면
+잘리고 '더 있음', 딱 한도면 '더 있음' 없음. 망가뜨려 본 것: 단어 `take(limit)`, 자막 클립 `>= limit`에서 멈춤,
+`moreWords >=`, 단어 자르지 않기 — 모두 잡힌다. 단어 `take`를 아예 없애는 것은 **같은 뜻**(`cut`이 자르고 '더 있음'도
+같다, 더 많이 훑을 뿐). 같은 클립 한 번만 세기 빼기는 기존 `library_search_test`가 잡는다.
+
+남은 다음 조각: `sentence_history:84`, `shared_sentence_repository:181`.
+
+lib은 손대지 않았다. 테스트 5099개 통과, analyze 깨끗.
