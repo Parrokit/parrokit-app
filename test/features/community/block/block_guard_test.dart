@@ -16,6 +16,7 @@ import 'package:parrokit/core/shared/utils/action_failed_text.dart';
 import 'package:parrokit/core/state/provider/user_provider.dart';
 import 'package:parrokit/data/models/user.dart';
 import 'package:parrokit/features/community/block/data/repositories/block_repository_impl.dart';
+import 'package:parrokit/features/community/block/domain/entities/blocked_user.dart';
 import 'package:parrokit/features/community/block/presentation/providers/block_provider.dart';
 import 'package:parrokit/features/community/shared/presentation/community_error_text.dart';
 
@@ -180,4 +181,48 @@ void main() {
       expect(region, contains("fallback: '차단 목록을 불러오지 못했어요.'"));
     });
   });
+
+  // 목록 불러오기는 감싸개 밖이다(위 테스트). 그래서 실패 갈래도 따로 본다.
+  // 깨지면 차단 목록 화면이 영영 돌거나, 영어 원문이 뜨거나, 보던 목록이
+  // 사라진다(정리 잡 반복 553).
+  test('목록 불러오기가 터지면 까닭을 적고 로딩을 끄고 보던 목록은 둔다', () async {
+    final firestore = FakeFirebaseFirestore();
+    await firestore
+        .collection('users')
+        .doc('u2')
+        .set({'displayName': '친구', 'photoUrl': ''});
+    final repository = _LoadFails(firestore);
+    final p = provider(
+        user: const AppUser(id: 'u1', blockedUserIds: ['u2']),
+        repository: repository);
+
+    await p.loadBlockedUsers();
+    expect(p.blockedUsers.single.id, 'u2');
+
+    repository.fail = true;
+    await p.loadBlockedUsers();
+    expect(p.errorMessage, '차단 목록을 불러오지 못했어요.');
+    expect(p.errorMessage, isNot(contains('server unavailable')));
+    expect(p.isLoading, isFalse);
+    expect(p.blockedUsers.single.id, 'u2', reason: '보던 목록은 지우지 않는다');
+
+    // 다시 되면 까닭을 지운다.
+    repository.fail = false;
+    await p.loadBlockedUsers();
+    expect(p.errorMessage, isNull);
+  });
+}
+
+/// [fail]일 때만 목록 불러오기가 터지는 저장소.
+class _LoadFails extends BlockRepositoryImpl {
+  _LoadFails(FakeFirebaseFirestore firestore)
+      : super(FirebaseUserService(firestore: firestore));
+
+  bool fail = false;
+
+  @override
+  Future<List<BlockedUser>> loadBlockedUsers(List<String> blockedUserIds) {
+    if (fail) throw StateError('server unavailable');
+    return super.loadBlockedUsers(blockedUserIds);
+  }
 }
