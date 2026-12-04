@@ -47,6 +47,9 @@ class _Repo extends CommunityRepository {
 
   int reads = 0;
 
+  /// 읽을 때마다 받은 글 종류(정리 잡 반복 535).
+  final types = <String>[];
+
   /// 채워 두면 둘째 페이지부터는 이것이 끝날 때까지 돈다.
   Completer<void>? laterGate;
 
@@ -57,6 +60,7 @@ class _Repo extends CommunityRepository {
     DocumentSnapshot? startAfter,
   }) async {
     final index = reads++;
+    types.add(postType);
     if (index > 0) await laterGate?.future;
     final page = index < pages.length ? pages[index] : const <Post>[];
     return PostPage(
@@ -422,5 +426,30 @@ void main() {
       expect(repo.reads, 1);
       expect(find.text(loadOlderPostsLabel), findsNothing);
     });
+  });
+
+  // 당겨서 새로 읽기(정리 잡 반복 535). 목록을 당기면 처음부터 다시 읽어
+  // **바꾼다**(뒤에 붙이지 않는다) - 붙이면 같은 글이 두 번 보이고, 지운 글이
+  // 남는다.
+  testWidgets('당기면 처음부터 다시 읽어 목록을 바꾼다(붙이지 않는다)', (tester) async {
+    repo.pages = [
+      [_post('f1'), _post('f2')],
+    ];
+    await open(tester);
+    expect(find.text('글 f1'), findsOneWidget);
+    // 그 사이 서버에 새 글이 올라왔다. 다음 읽기는 이것을 준다.
+    repo.pages = [
+      [_post('f1'), _post('f2')],
+      [_post('n1')],
+    ];
+
+    await tester.fling(find.text('글 f1'), const Offset(0, 400), 1000);
+    await tester.pumpAndSettle();
+
+    expect(repo.reads, 2);
+    expect(repo.types.last, 'board', reason: '게시판 글을 다시 읽는다');
+    expect(loaded(), ['n1']);
+    expect(find.text('글 n1'), findsOneWidget);
+    expect(find.text('글 f1'), findsNothing);
   });
 }
