@@ -68,6 +68,9 @@ class _Drive extends GoogleDriveStorageService {
     GoogleDriveProgressCallback? onProgress,
   }) async {
     uploaded.add(storagePath);
+    // 실제 서비스처럼 중간 진행률을 보내고, 끝날 때 가짜 총량 (1, 1)도 보낸다.
+    onProgress?.call(storageBytes ~/ 2, storageBytes, '올림 $storagePath');
+    onProgress?.call(1, 1, '끝 $storagePath');
     return GoogleDriveUploadResult(
       fileId: 'file:$storagePath',
       fileName: fileName,
@@ -249,6 +252,23 @@ void main() {
     expect(clip.filePath, '');
     expect(clip.storageBytes, 9);
     expect(coordinator.deleted, [oldCollection]);
+  });
+
+  // 영상(9)과 썸네일(2)을 **합친 하나의 진행률**(11)로 알린다. 파일마다 0부터
+  // 다시 세면 막대가 두 번 되돌아가는 것처럼 보이고, 서비스가 끝에 보내는 가짜
+  // 총량 (1, 1)을 그대로 넘기면 막대가 100%로 튀었다가 돌아온다(정리 잡 반복 444).
+  test('진행률은 두 파일을 합쳐 하나로 세고 가짜 총량 (1, 1)은 거른다', () async {
+    final (id, _) = await localClip();
+    final seen = <(int, int, String)>[];
+    await repo.moveClipToGoogleDrive(id,
+        onProgress: (current, total, message) =>
+            seen.add((current, total, message)));
+    expect(seen, [
+      (0, 0, 'Google Drive 연결을 확인하고 있어요'),
+      (4, 11, '올림 clips/r1/video.mp4'),
+      (9 + 1, 11, '올림 clips/r1/thumbnail.jpg'),
+      (11, 11, '저장 정보를 정리하고 있어요'),
+    ]);
   });
 
   test('올린 뒤 엎어지면(Error여도) 이번에 만든 폴더를 통째로 지우고 클립은 그대로', () async {
