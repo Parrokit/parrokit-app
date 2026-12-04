@@ -180,8 +180,10 @@ class CaptioningProvider extends ChangeNotifier
   bool _shouldClose = false;
   bool get shouldClose => _shouldClose;
 
-  dynamic _closeResult;
-  dynamic get closeResult => _closeResult;
+  // 닫을 때 화면 밖으로 돌려줄 값. 저장해서 닫으면 true, 아니면 null이다.
+  // 전에는 dynamic이었다(정리 잡 반복 451) - 그 둘 말고는 넣는 곳이 없다.
+  bool? _closeResult;
+  bool? get closeResult => _closeResult;
 
   // ─────────────────────────────────────────────────────────────────
   // 초기화

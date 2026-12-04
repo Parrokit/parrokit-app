@@ -26,6 +26,11 @@ import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
 class _Wallet extends Fake implements UserProvider {}
 
+/// 값의 **정적** 타입. 받는 쪽이 dynamic이면 확장이 안 붙어 실행 중에 넘어진다.
+extension<T> on T {
+  Type get staticType => T;
+}
+
 class _Paths extends PathProviderPlatform with MockPlatformInterfaceMixin {
   _Paths(this.root);
   final Directory root;
@@ -142,6 +147,8 @@ void main() {
     expect(vm.isSaving, isFalse);
     expect(vm.shouldClose, isTrue);
     expect(vm.closeResult, isTrue);
+    // 닫을 때 돌려주는 값은 bool?로 적는다(반복 451). dynamic이면 여기서 넘어진다.
+    expect(vm.closeResult.staticType.toString(), 'bool?');
   });
 
   test('넣다 실패하면 알리고 오류 상태로 남는다(닫지 않는다)', () async {
@@ -153,5 +160,6 @@ void main() {
     expect(vm.saveState, EditSaveState.error);
     expect(vm.isSaving, isFalse);
     expect(vm.shouldClose, isFalse);
+    expect(vm.closeResult, isNull, reason: '닫지 않으면 돌려줄 값도 없다');
   });
 }

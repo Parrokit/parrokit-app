@@ -15142,3 +15142,33 @@ null - 앞과 같다. 13줄이 6줄.
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **4710** 통과(+1; 커밋 안 한 작업의 테스트 포함).
+
+# 반복 451 — 자막 만들기 화면의 `closeResult`를 `bool?`로 적는다
+
+## 잰 것
+
+반복 450의 자('타입을 버린 곳')를 이어 lib의 `dynamic`을 다 훑었다(생성 코드·`Map<String, dynamic>`·`noSuchMethod`·주석 빼고).
+- `AppLogger`의 `dynamic message`·`NativePlayer` 이벤트 스트림·Firebase 호출 값: 받는 값이 정말 아무거나다 - 그대로 둔다
+- `_parseDateTime(dynamic)` 여섯 벌: 반복 110·150대가 **꼴마다 동작이 달라 사용자 몫**으로 적어 뒀다 - 건드리지 않는다
+- `activity_repository_impl._normalizeFirestoreValue`·`remote_caption_draft_service._parseSegments`: JSON을 받는다 - 그대로
+- **`CaptioningProvider.closeResult`(`dynamic`)**: 넣는 곳은 저장 성공의 `true` 하나, 나머지는 null. 받는 쪽 `_close(context, Object? result)`
+- `audio_waveform_bar._handleDragEnd(context, [dynamic details])`: `details`를 안 쓴다. 이 위젯은 테스트가 없다(영상 컨트롤러가 필요) - 다음 후보로 적는다
+
+## 고친 것(동작 같음)
+
+`dynamic _closeResult`/`dynamic get closeResult` → `bool?`. 화면은 `Object?`로 넘기므로 그대로 받는다.
+
+## 묶음(테스트 수 그대로, 단언 +2)
+
+`captioning_save_test`:
+- 저장 성공 테스트에 **정적 타입** 확인: 테스트 안 `extension<T> on T { Type get staticType => T; }`로 `closeResult.staticType`이 `bool?`. 받는 값이 dynamic이면
+  확장이 안 붙어 실행 중 NoSuchMethodError로 넘어진다(글자 검사가 아니라 타입으로 묶는다)
+- 저장 실패 테스트에 `closeResult`가 null(닫지 않으면 돌려줄 값도 없다)
+
+## 일부러 망가뜨려 확인(3가지 다 깨짐)
+
+`dynamic`으로 되돌림·성공해도 값 안 넣음·실패에 `true` 넣음.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **4710** 통과(그대로; 커밋 안 한 작업의 테스트 포함).
