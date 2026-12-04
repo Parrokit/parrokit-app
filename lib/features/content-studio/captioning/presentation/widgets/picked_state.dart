@@ -575,7 +575,7 @@ class _VideoSettingsBarState extends State<_VideoSettingsBar> {
                   children: skips.map((skip) {
                     return Center(
                       child: Text(
-                        '${skip.toStringAsFixed(skip == skip.truncateToDouble() ? 0 : 1)}초',
+                        skipSecondsText(skip),
                         style: context.texts.titleLarge
                             .copyWith(color: cs.onSurface),
                       ),
@@ -869,8 +869,7 @@ class _VideoSettingsBarState extends State<_VideoSettingsBar> {
                                 icon: Icons.skip_next_rounded,
                                 // 위 조작 줄이 '3초 전/후'라 부른다(5차).
                                 title: '건너뛰기',
-                                value:
-                                    '${widget.skipSeconds.toStringAsFixed(widget.skipSeconds == widget.skipSeconds.truncateToDouble() ? 0 : 1)}초',
+                                value: skipSecondsText(widget.skipSeconds),
                                 onTap: () =>
                                     _showSkipPickerBottomSheet(context),
                               ),

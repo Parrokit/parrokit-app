@@ -15628,3 +15628,30 @@ lib의 `cast<`는 이제 둘이다: `NativePlayer`가 플랫폼 채널에서 받
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **4768** 통과(+4; 커밋 안 한 작업의 테스트 포함).
+
+# 반복 469 — '건너뛸 초' 이름표를 한 함수(`skipSecondsText`)로 모은다
+
+## 찾은 것
+
+반복 468에서 창 길이 식을 모은 뒤 같은 두 파일에서 다른 겹침을 쟀다. 건너뛸 초를 글로 만드는 식
+`toStringAsFixed(x == x.truncateToDouble() ? 0 : 1)` + `'초'`가 **네 자리**에 글자 그대로 있었다:
+조작 줄 '3초 전'·'3초 후'(`video_controls_bar`), 영상 설정 칸의 값과 고르개 항목(`picked_state`). 한 자리만 바뀌면 고르개는 '3.50초', 조작 줄은 '3.5초'처럼 갈린다.
+lib 다른 곳에는 이 식이 없다.
+
+## 고친 것(동작 같음)
+
+`video_controls_bar.dart`에 `String skipSecondsText(double seconds)`(3 → '3초', 3.5 → '3.5초'). 네 자리가 이것을 쓴다: `'${skipSecondsText(s)} 전'`·`… 후`·
+`skipSecondsText(skip)`·`skipSecondsText(widget.skipSeconds)`. `picked_state`는 이미 이 파일을 가져온다.
+
+## 더한 것
+
+`video_controls_bar_test` +2: 3→'3초'·10→'10초'·0.5→'0.5초'·3.5→'3.5초' / 조작 줄이 두 번·`picked_state`가 두 번 쓰고, 식은 함수 안 한 번뿐.
+조작 줄의 '3초 전'·'1.5초 후', 설정 칸 '3.5초'는 반복 466·467 테스트가 이미 화면에서 본다.
+
+## 일부러 망가뜨려 확인(4가지 다 깨짐)
+
+늘 소수 한 자리·고르개만 식을 다시 적음·'후'를 '전'으로·설정 칸 값을 날 숫자로.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **4770** 통과(+2; 커밋 안 한 작업의 테스트 포함).

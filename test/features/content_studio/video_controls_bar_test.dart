@@ -5,6 +5,8 @@
 // 끝을 넘어 옮기려 하거나, 영상을 열기 전에 재생을 눌러도 아무 일이 없다.
 //
 // 실행: flutter test test/features/content_studio/video_controls_bar_test.dart
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parrokit/core/shared/theme/app_theme.dart';
@@ -128,5 +130,31 @@ void main() {
 
     await pump(tester, _Player(_at(4000)));
     expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
+  });
+
+  // 건너뛸 초 이름표는 한 곳에서 만든다(정리 잡 반복 469).
+  group('skipSecondsText', () {
+    test('정수 초는 소수점 없이, 소수는 한 자리', () {
+      expect(skipSecondsText(3), '3초');
+      expect(skipSecondsText(10), '10초');
+      expect(skipSecondsText(0.5), '0.5초');
+      expect(skipSecondsText(3.5), '3.5초');
+    });
+
+    test('네 자리가 이것을 쓰고 식을 따로 적지 않는다', () {
+      String code(String path) => File(path)
+          .readAsLinesSync()
+          .where((l) => !l.trimLeft().startsWith('//'))
+          .join('\n');
+      const dir = 'lib/features/content-studio/captioning/presentation/widgets';
+      final bar = code('$dir/video_controls_bar.dart');
+      final picked = code('$dir/picked_state.dart');
+      expect('skipSecondsText(widget.skipSeconds)'.allMatches(bar).length, 2);
+      expect('skipSecondsText('.allMatches(picked).length, 2);
+      // 식은 함수 안 한 번뿐이다.
+      final pattern = RegExp(r'truncateToDouble\(\) \? 0 : 1');
+      expect(pattern.allMatches(bar).length, 1);
+      expect(pattern.allMatches(picked), isEmpty);
+    });
   });
 }
