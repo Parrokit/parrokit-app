@@ -16332,3 +16332,20 @@ lib 셋·테스트 넷으로 '파일 넷 이하'를 넘었다 - mixin에 추상 
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **4860** 통과(+5; 커밋 안 한 작업의 테스트 포함).
+
+# 반복 500 — 커버리지를 다시 재고, 더보기 '앱 설정' 칸을 묶는다(테스트만)
+
+커버리지를 다시 쟀다(`lcov500`, 80.9%, 반복 494의 80.5%에서 올랐다). 위쪽 후보는 이미 적힌 것이거나(`openai_api_exception` 만드는 곳 없음, `activity_model`의 `fromJson`·`toJson`, `community_notification_model.toJson`) 플레이어·플랫폼에 물린 것이었다. 그 아래에서 `app_settings_section`(9줄 중 8줄)을 골랐다. lib는 그대로 둔다.
+새 `app_settings_section_test` +2:
+- 테마 줄과 연습 알림 줄을 단다. 테마 줄은 저장소(`ThemeProvider`)의 지금 테마 칸을 고른다
+- 칸을 누르면 저장소 테마가 바뀌어 줄에도 보이고 `themeMode` 키에 적힌다. 다른 화면에서 바뀌어도 따라간다
+
+다음 후보(이번 잣대): `store_paywall` 9/9·`subtitle_export_sheet` 10/85·`account_section` 10/82·`app_segmented_tabs` 8/65·`subscription_preview_sheet` 8/67·`board_comment_item` 12/116·`onboarding_screen` 12/106·`learning_hub_screen` 13/97.
+
+## 일부러 망가뜨려 확인(5가지 다 깨짐)
+
+`watch` 대신 `read`·고정 테마·누름 빈 동작·늘 다크로·연습 알림 줄 뺌.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **4862** 통과(+2; 커밋 안 한 작업의 테스트 포함).
