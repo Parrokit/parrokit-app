@@ -390,6 +390,28 @@ void main() {
       ]);
       expect(await repo.countVisibleClipsInCollection(a), 2);
     });
+
+    // '전체 클립' 화면이 쓰는 목록. 데이터소스는 큰 id 먼저 돌려주는데 저장소가
+    // 작은 id 먼저로 다시 정렬한다. 그 정렬을 뒤집어도 아무 테스트에도 안
+    // 걸렸다(정리 잡 반복 562).
+    test('저장 방식별 목록은 그 방식만, id 작은 순', () async {
+      Future<int> add(String mode) =>
+          db.into(db.clips).insert(ClipsCompanion.insert(
+              title: 'c',
+              filePath: '',
+              durationMs: 1,
+              storageMode: Value(mode),
+              ownerScope: const Value('device')));
+      final l1 = await add('local');
+      await add('server');
+      final l2 = await add('local');
+      final l3 = await add('local');
+
+      final ids = [
+        for (final c in await repo.getVisibleClipsForStorageMode('local')) c.id
+      ];
+      expect(ids, [l1, l2, l3]);
+    });
   });
 
   // 반복 216: 클립 하나 읽기와 지우기.

@@ -17525,3 +17525,26 @@ lib은 손대지 않았다. 테스트 5081개 통과, analyze 깨끗.
 (그 파일을 부르는 테스트 기준, 557·560·561은 전체로도 쟀다).
 
 lib은 손대지 않았다. 테스트 5083개 통과, analyze 깨끗.
+
+## 반복 562 — 정렬 뒤집기를 lib 나머지로 넓혔다, '전체 클립' 차례를 묶는다 (테스트만)
+
+`lib/core/content` 밖의 정렬 28곳을 셌다. 사용자 작업이 걸린 파일(`M`·`??`: `sentence_collection_preview`·
+`clip_library_home`·`question_view_screen`·`tts_elevenlabs_voice_selection_sheet`·`word_history_dashboard`)은 뺐다.
+**한 줄짜리 비교 11곳**은 그 줄에서 `a.`와 `b.`를 맞바꾸고, 그 파일을 부르는 테스트만 돌렸다:
+10곳은 잡혔고 `clip_repository_impl.dart:85`(`getVisibleClipsForStorageMode`) 하나만 살아남았다.
+
+그것은 '전체 클립' 화면(`ClipProvider.selectCollection`의 모든 그룹)이 쓰는 목록이다. 데이터소스
+(`visibleClipsByStorageMode`)는 **큰 id 먼저** 돌려주고, 저장소가 **작은 id 먼저**로 다시 정렬한다.
+`clip_repository_media_test.dart`의 '보이는 클립 고르기'에 1개를 더했다: 그 저장 방식만, id 작은 순.
+망가뜨려 본 것: 큰 id 먼저, 정렬 빼기 — 잡힌다.
+
+그 파일은 **`dart format` 밖**이었다. 처음에 포맷을 돌려 다른 줄 8개가 바뀌어서 사본으로 되돌리고
+(되돌린 뒤 diff가 비어 HEAD와 같음을 봤다) 덩이만 끼웠다. 반복 553과 같은 실수다 — 다음부터는
+`dart format -o none --set-exit-if-changed`의 **출력이 실제로 나왔는지** 보고 나서 포맷을 돌린다.
+
+남은 정렬(여러 줄 비교·인자 없는 `..sort()`): `tag_filter_provider:277`, `clip_validator:129`,
+`question_filter:33·41·49`, `activity_repository_impl:394`(fallback, 반복 558에서 못 묶는다고 적음),
+`clip_detail_query_datasource:45`, `sentence_import_sheet:178`, `tag_filter_provider:250`,
+`edit_autocomplete_mixin:48`, `tts_voice_selection_sheet:119`. 다음 조각들.
+
+lib은 손대지 않았다. 테스트 5084개 통과, analyze 깨끗.
