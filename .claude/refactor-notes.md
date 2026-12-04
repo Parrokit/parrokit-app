@@ -17697,3 +17697,17 @@ lib은 손대지 않았다. 테스트 5101개 통과, analyze 깨끗.
 `add_sentence_controller`(문장 추가 화면).
 
 lib은 손대지 않았다. 테스트 5104개 통과, analyze 깨끗.
+
+## 반복 571 — 기기에 두는 내 문장의 공백 떼기를 묶는다 (테스트만)
+
+반복 570의 `.trim` 표에서 `my_sentence_store`(12곳 중 8곳 살아남음). `idFor`(#1)는 이 파일 안에서만, 이미 공백 뗀
+글로 불려서 **같은 뜻**이다. 나머지 7곳을 묶었다.
+
+`my_sentence_store_test.dart`는 **`dart format` 밖**이라 새 `test/core/content/my_sentence_trim_test.dart`(5개):
+넣기·고치기에서 뜻·발음 공백 떼기, 기기에 공백 붙은 채 남은 옛 글을 찾기는 같은 문장으로 보고 다른 문장을 그 글로
+고치면 막기, 공백뿐인 옛 기록은 읽을 때 버리기. 그 파일의 `.trim()` 열두 곳을 다시 하나씩 빼 보니 #1(같은 뜻)과
+#2·#7(기존 테스트가 잡던 곳, 이 새 파일만으로는 통과)을 빼고 **목표 일곱이 다 잡힌다.**
+
+다음 후보: `my_word_store` 7, `study_data_transfer` 4, `add_sentence_controller` 11, `author_profile` 4.
+
+lib은 손대지 않았다. 테스트 5109개 통과, analyze 깨끗.
