@@ -14737,3 +14737,22 @@ Gemini면 무지개 덧칠 / 지금 동작(닿는 곳 없는 갈래): 제목이 
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **4681** 통과(+6; 커밋 안 한 작업의 테스트 포함).
+
+# 반복 435 — DB 길 둘째: 폴더 이름 목록, 그리고 그룹 테스트 자리 맞추기
+
+DB 접근(`lib/data/local/dao/`)은 둘뿐이다. 컬렉션 쪽은 이미 `test/data/local/dao/collections_dao_test.dart`가 있고, 아홉 길 중 `fetchAllNames` 하나만
+직접 묶이지 않았다 - 자막 만들기의 폴더 이름 **자동 완성**이 쓴다. 다른 저장 방식의 이름이 섞여 나오면 고른 곳에 없는 폴더를 고르게 된다.
+
+반복 434의 그룹 DB 테스트는 `test/data/local/`에 두었는데 같은 짝은 `test/data/local/dao/`에 있다 - 그 자리로 옮겼다(`git mv`, 내용 그대로).
+
+## 더한 것(lib는 안 고쳤다)
+
+`collections_dao_test` +1: 폴더 이름 목록은 그 저장 방식의 것만.
+
+## 일부러 망가뜨려 확인
+
+저장 방식을 안 가르면 깨진다.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **4682** 통과(+1; 커밋 안 한 작업의 테스트 포함). DB 접근 둘은 이제 모든 길이 직접 묶였다.

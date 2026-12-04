@@ -128,4 +128,19 @@ void main() {
       expect((await repo.getAllGroups('server')).map((g) => g.name), ['다']);
     });
   });
+
+  // 자막 만들기의 폴더 이름 자동 완성이 쓴다(반복 435). 다른 저장 방식의 폴더
+  // 이름이 섞여 나오면 고른 곳에 없는 폴더를 고르게 된다.
+  group('CollectionsDao.fetchAllNames', () {
+    test('그 저장 방식의 폴더 이름만 돌려준다', () async {
+      await db.collectionsDao.findOrCreate('여행', 'local');
+      await db.collectionsDao.findOrCreate('가사', 'local');
+      await db.collectionsDao.findOrCreate('서버 폴더', 'server');
+
+      expect((await db.collectionsDao.fetchAllNames('local')).toSet(),
+          {'여행', '가사'});
+      expect(await db.collectionsDao.fetchAllNames('server'), ['서버 폴더']);
+      expect(await db.collectionsDao.fetchAllNames('gdrive'), isEmpty);
+    });
+  });
 }
