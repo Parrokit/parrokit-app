@@ -73,6 +73,10 @@ class _Auth implements FirebaseAuthService {
   Future<void> signOut() => _step('firebase.signOut');
 
   @override
+  Future<void> sendPasswordResetEmail(String email) =>
+      _step('auth.reset $email');
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
@@ -102,6 +106,18 @@ class _Server implements FirebaseUserService {
 
   @override
   Future<void> deleteAccount() => _step('server.deleteAccount');
+
+  @override
+  Stream<AppUser?> watchUserDocument({required String uid}) {
+    _log.add('watch $uid');
+    return Stream.value(doc);
+  }
+
+  @override
+  Future<bool> isNicknameAvailable(String nickname) async {
+    await _step('nickname $nickname');
+    return nickname != '이미있음';
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -153,6 +169,38 @@ void main() {
         kakaoSsoService: _Kakao(),
         naverSsoService: _Naver(),
         appleSsoService: _Apple());
+  });
+
+  // 화면 길(UserProvider)이 부르는 얇은 위임 넷(정리 잡 반복 459). 넘기는 값을
+  // 바꿔 끼우거나 다른 사람을 보면 조용히 엉뚱한 일이 된다.
+  group('얇은 위임', () {
+    test('비밀번호 재설정 메일은 받은 주소 그대로 보낸다', () async {
+      await repo.sendPasswordResetEmail('me@x.com');
+      expect(_log, ['auth.reset me@x.com']);
+    });
+
+    test('사람 문서 지켜보기는 그 uid를 본다', () async {
+      server.doc = const AppUser(id: 'u7', parrots: 3);
+      expect(await repo.watchUserById('u7').first, server.doc);
+      expect(_log, ['watch u7']);
+    });
+
+    test('닉네임 확인은 서버 답을 그대로 돌려준다', () async {
+      expect(await repo.isNicknameAvailable('새이름'), isTrue);
+      expect(await repo.isNicknameAvailable('이미있음'), isFalse);
+      expect(_log, ['nickname 새이름', 'nickname 이미있음']);
+    });
+
+    // repo.saveUser는 고친 시각(updatedAt)을 지금으로 찍지만, 기기 캐시
+    // (UserPrefs)는 그 칸을 적지 않는다. 그래서 찍은 시각은 남지 않는다.
+    test('지금 동작: 사람 저장은 캐시에 두되 고친 시각은 캐시에 안 남는다', () async {
+      await repo.saveUser(AppUser(
+          id: 'u1', displayName: '앵무', parrots: 4, updatedAt: DateTime(2020)));
+      final saved = prefs.loadUser()!;
+      expect([saved.id, saved.displayName, saved.parrots], ['u1', '앵무', 4]);
+      expect(saved.updatedAt, isNull);
+      expect(_log, isEmpty, reason: '서버는 부르지 않는다');
+    });
   });
 
   group('로그아웃', () {
