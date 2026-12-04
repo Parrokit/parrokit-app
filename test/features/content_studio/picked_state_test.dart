@@ -7,6 +7,7 @@
 //
 // 실행: flutter test test/features/content_studio/picked_state_test.dart
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/cupertino.dart' show CupertinoPicker;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parrokit/core/shared/theme/app_theme.dart';
@@ -31,6 +32,12 @@ class _Player implements VideoPlayerController {
   @override
   Future<void> seekTo(Duration position) async => calls.add('seek');
   @override
+  Future<void> setPlaybackSpeed(double speed) async {
+    calls.add('speed ${speed.toStringAsFixed(2)}');
+    value = value.copyWith(playbackSpeed: speed);
+  }
+
+  @override
   void addListener(VoidCallback listener) {}
   @override
   void removeListener(VoidCallback listener) {}
@@ -49,7 +56,9 @@ void main() {
 
   Future<_Player> pump(WidgetTester tester,
       {Duration duration = const Duration(minutes: 1)}) async {
-    tester.view.physicalSize = const Size(440, 1600);
+    // 조작 줄이 소수 초('3.5초 전')면 좁은 폭에서 넘친다(테스트 글꼴 기준,
+    // 반복 467). 그 넘침은 결정 거리로 적고 여기서는 넓게 띄운다.
+    tester.view.physicalSize = const Size(600, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final player = _Player(duration);
@@ -149,6 +158,58 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
       expect(removed, 1);
+    });
+  });
+
+  // 파일 정보·건너뛰기·속도(정리 잡 반복 467).
+  group('파일 정보', () {
+    for (final (duration, shown) in [
+      (const Duration(seconds: 65), '01:05'),
+      (const Duration(hours: 1, minutes: 2, seconds: 3), '1:02:03'),
+    ]) {
+      testWidgets('영상 길이 $shown, 이름·형식', (tester) async {
+        await pump(tester, duration: duration);
+        await tester.tap(find.text('파일 정보'));
+        await tester.pumpAndSettle();
+        expect(find.text('a.mp4'), findsOneWidget);
+        expect(find.text(shown), findsOneWidget);
+        expect(find.text('MP4'), findsOneWidget);
+      });
+    }
+  });
+
+  group('영상 설정 고르개', () {
+    Future<void> openOption(WidgetTester tester, String title) async {
+      await tester.tap(find.text('영상 설정'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(title));
+      await tester.pumpAndSettle();
+    }
+
+    /// 고르개를 한 칸(32) 아래로 넘긴다.
+    Future<void> nextItem(WidgetTester tester) async {
+      await tester.drag(find.byType(CupertinoPicker), const Offset(0, -32));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('건너뛰기: 3초에서 한 칸 넘기면 3.5초, 위 조작 줄도 따른다', (tester) async {
+      final player = await pump(tester);
+      await openOption(tester, '건너뛰기');
+      expect(find.text('몇 초씩 건너뛸까요?'), findsOneWidget);
+      expect(player.calls, contains('pause'));
+      await nextItem(tester);
+      Navigator.of(tester.element(find.text('몇 초씩 건너뛸까요?'))).pop();
+      await tester.pumpAndSettle();
+      expect(find.text('3.5초 전'), findsOneWidget);
+      expect(find.text('3.5초'), findsOneWidget, reason: '설정 칸 값');
+    });
+
+    testWidgets('속도: 1배에서 한 칸 넘기면 1.01배로 플레이어에 건다', (tester) async {
+      final player = await pump(tester);
+      await openOption(tester, '속도');
+      expect(find.text('재생 속도'), findsOneWidget);
+      await nextItem(tester);
+      expect(player.calls, contains('speed 1.01'));
     });
   });
 }
