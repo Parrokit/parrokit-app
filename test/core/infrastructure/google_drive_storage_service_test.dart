@@ -88,6 +88,13 @@ class _Drive {
   final uploads = <({Map<String, dynamic> meta, String mime, String content})>[];
   bool answerWithoutId = false;
 
+  /// 목록 조회(`GET /drive/v3/files`)에만 이 상태 코드를 돌려준다. 파일 하나
+  /// 읽기(`GET /drive/v3/files/{id}`)는 그대로 둔다(반복 464).
+  int? failListWith;
+
+  /// 폴더를 만들 때 답에 id를 빼고 돌려준다(반복 464).
+  bool createWithoutId = false;
+
   String add(String name,
       {String parent = 'root',
       String mime = _folderMime,
@@ -119,6 +126,7 @@ class _Drive {
     }
     const base = '/drive/v3/files';
     if (path == base && req.method == 'GET') {
+      if (failListWith != null) return http.Response('boom', failListWith!);
       return _json({'files': _query(req.url.queryParameters['q'] ?? '')});
     }
     if (path == base && req.method == 'POST') {
@@ -126,6 +134,7 @@ class _Drive {
       final id = add(body['name'] as String,
           parent: (body['parents'] as List).first as String,
           mime: body['mimeType'] as String);
+      if (createWithoutId) return _json({'name': body['name']});
       return _json({'id': id, 'name': body['name']});
     }
     final id = path.substring(base.length + 1);
@@ -523,6 +532,36 @@ void main() {
         () => onDrive(body),
         createHttpClient: (_) => _IoClient(drive),
       );
+
+  // 폴더 만들기·하위 폴더 목록이 실패할 때(정리 잡 반복 464).
+  group('폴더 만들기·목록이 실패할 때', () {
+    test('만들기를 드라이브가 거절하면 던지고 id를 적지 않는다', () async {
+      drive.failWith['POST /drive/v3/files'] = 500;
+      await expectLater(onDrive(() => service.listClipFolders()),
+          throwsA(isA<StateError>().having(
+              (e) => e.message, 'message', contains('폴더 생성 실패: 500'))));
+      expect(await cachedIds(), isEmpty);
+      expect(drive.foldersNamed('Parrokit'), isEmpty);
+    });
+
+    test('만든 답에 id가 없으면 던지고 id를 적지 않는다', () async {
+      drive.createWithoutId = true;
+      await expectLater(onDrive(() => service.listClipFolders()),
+          throwsA(isA<StateError>().having(
+              (e) => e.message, 'message', contains('폴더 ID를 받지 못했습니다'))));
+      expect(await cachedIds(), isEmpty);
+    });
+
+    test('하위 폴더 목록을 못 읽으면 빈 목록(던지지 않는다)', () async {
+      await onDrive(() => service.listClipFolders()); // 폴더를 만들고 id를 적어 둔다
+      final clips = drive.foldersNamed('clips').single['id'] as String;
+      drive.add('doc1', parent: clips);
+      drive.failListWith = 503;
+      expect(await onDrive(() => service.listClipFolders()), isEmpty);
+      drive.failListWith = null;
+      expect(await onDrive(() => service.listClipFolders()), hasLength(1));
+    });
+  });
 
   group('클립 영상 올리기(uploadClipFile)', () {
     late Directory dir;
