@@ -21,14 +21,16 @@ import 'package:parrokit/features/content-studio/chat-bot/presentation/widgets/c
 import 'package:parrokit/features/content-studio/video/domain/models/video_generation_models.dart'
     show kVideoStudioEnabled;
 
-/// 보낸 말만 적고 답은 끝내 주지 않는 서버.
+/// 보낸 말만 적고 답은 끝내 주지 않는 서버. [reply]가 있으면 그것으로 답한다.
 class _Repo implements AiChatRepository {
   final sent = <String>[];
+  AiChatMessage? reply;
 
   @override
   Future<AiChatMessage> sendMessage(
       String text, List<AiChatMessage> history, String m, String mode) {
     sent.add(text);
+    if (reply != null) return Future.value(reply);
     return Completer<AiChatMessage>().future;
   }
 
@@ -181,6 +183,59 @@ void main() {
       expect(provider.chatbotMode, chatBotGeneralMode);
       expect(provider.messages.map((m) => m.text),
           [chatBotGreeting(chatBotGeneralMode)]);
+    });
+  });
+
+  // 답에 '대본 추천'·'어디로 갈지 묻기'가 실려 오면 시트가 그 창을 한 번
+  // 띄우고 기다리던 표시를 치운다(정리 잡 반복 472). 창 자체는
+  // chat_recommendation_sheets_test·chat_routing_sheet_test가 본다.
+  group('답에 실려 온 일', () {
+    Future<ChatBotProvider> ask(
+        WidgetTester tester, AiChatMessage reply) async {
+      repo.reply = reply;
+      final provider = await open(tester);
+      await tester.enterText(field(), '도와줘');
+      await tester.tap(find.byIcon(Icons.send_rounded));
+      await tester.pump(); // 답을 받는다
+      await tester.pump(); // 그린 뒤 창을 띄운다
+      await tester.pump(const Duration(seconds: 1));
+      return provider;
+    }
+
+    testWidgets('대본 추천이면 고르기 창을 한 번 띄우고 기다림을 치운다', (tester) async {
+      final provider = await ask(
+          tester,
+          const AiChatMessage(
+            text: '이렇게 써 보세요',
+            isUser: false,
+            actionType: chatActionScriptRecommendation,
+            actionData: {
+              'scripts': ['Hello there!', 'Nice to meet you.']
+            },
+          ));
+      expect(find.text('어떤 스크립트를 넣을까요?'), findsOneWidget);
+      expect(find.text('Hello there!'), findsOneWidget);
+      expect(provider.pendingScriptRecommendations, isNull,
+          reason: '다시 그려도 또 띄우지 않게 치운다');
+    });
+
+    testWidgets('어디로 갈지 묻기면 갈 곳 고르기 창을 띄우고 기다림을 치운다', (tester) async {
+      final provider = await ask(
+          tester,
+          const AiChatMessage(
+            text: '무엇을 만들까요?',
+            isUser: false,
+            actionType: chatActionAskRouting,
+          ));
+      expect(find.text('🎙️ 음성 만들기 요청'), findsOneWidget);
+      expect(provider.hasPendingRouting, isFalse);
+    });
+
+    testWidgets('실려 온 일이 없으면 아무 창도 띄우지 않는다', (tester) async {
+      await ask(tester, const AiChatMessage(text: '안녕하세요', isUser: false));
+      expect(find.text('어떤 스크립트를 넣을까요?'), findsNothing);
+      expect(find.text('🎙️ 음성 만들기 요청'), findsNothing);
+      expect(find.text('안녕하세요'), findsOneWidget);
     });
   });
 }

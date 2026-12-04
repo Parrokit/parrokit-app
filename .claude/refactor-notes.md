@@ -15702,3 +15702,25 @@ lib 다른 곳에는 이 식이 없다.
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **4778** 통과(+3; 커밋 안 한 작업의 테스트 포함).
+
+# 반복 472 — 도우미 답에 실려 온 일(대본 추천·갈 곳 묻기)을 시트가 띄우는지 묶는다(테스트만)
+
+`chat_bot_sheet`의 `build`에서 기다리는 일을 보고 창을 띄우는 갈래(131–175줄)가 안 돌았다. 창 자체(`script_recommendation_sheet`·`routing_bottom_sheet`)는
+따로 묶여 있지만 **시트가 그것을 띄우고 기다림을 치우는 연결**은 아니었다. 치우지 않으면 다시 그릴 때마다 같은 창이 또 뜬다.
+
+## 더한 것(lib는 안 고쳤다)
+
+`chat_bot_sheet_send_test`의 가짜 서버가 정한 답을 돌려줄 수 있게(`reply`) +3:
+- 답이 대본 추천(`script_recommendation`, 대본 둘)이면 '어떤 스크립트를 넣을까요?' 창에 그 대본이 뜨고 기다림(`pendingScriptRecommendations`)이 비워진다
+- 답이 갈 곳 묻기(`ask_routing`)면 '🎙️ 음성 만들기 요청' 창이 뜨고 `hasPendingRouting`이 꺼진다
+- 실려 온 일이 없으면 아무 창도 안 띄우고 답만 대화에 보인다
+
+영상 추천 갈래는 영상 만들기가 꺼져 있어(`kVideoStudioEnabled`) 넘겼다.
+
+## 일부러 망가뜨려 확인(4가지 다 깨짐)
+
+대본 기다림 안 치움·갈 곳 기다림 안 치움·대본 창 안 띄움·갈 곳 창 안 띄움.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **4781** 통과(+3; 커밋 안 한 작업의 테스트 포함).
