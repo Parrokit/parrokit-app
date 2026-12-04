@@ -50,4 +50,31 @@ void main() {
     });
     expect(summary.needsWork.map((i) => i.sentence.id), ['a']);
   });
+
+  // 후보가 하나뿐이면 정렬이 돌지 않는다(정리 잡 반복 558, 78줄이 한 번도
+  // 안 돌았다). 홈 대시보드 '더 연습할 문장'은 많이 들은 것부터 세 개다.
+  test('추천은 많이 들은 것부터, 기본 세 개까지', () {
+    final five = [
+      for (final id in ['e1', 'e2', 'e3', 'e4', 'e5']) sentence(id)
+    ];
+    final activities = {
+      'e1': const SentenceActivity(listenCount: 3), // 딱 문턱
+      'e2': const SentenceActivity(listenCount: 12),
+      'e3': const SentenceActivity(listenCount: 6),
+      'e4': const SentenceActivity(listenCount: 9),
+      'e5': const SentenceActivity(listenCount: 15),
+    };
+
+    expect(
+        SentenceHistorySummary.build(five, activities)
+            .needsWork
+            .map((i) => i.sentence.id),
+        ['e5', 'e2', 'e4']);
+    expect(
+        SentenceHistorySummary.build(five, activities, needsWorkLimit: 10)
+            .needsWork
+            .map((i) => i.sentence.id),
+        ['e5', 'e2', 'e4', 'e3', 'e1'],
+        reason: '세 번 들은 문장도 후보다');
+  });
 }

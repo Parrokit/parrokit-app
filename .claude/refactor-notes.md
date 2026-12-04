@@ -17444,3 +17444,24 @@ lib은 손대지 않았다. 테스트 5076개 통과, analyze 깨끗.
 주면 다른 쪽은 거꾸로 돼도 모른다.
 
 lib은 손대지 않았다. 테스트 5077개 통과, analyze 깨끗.
+
+## 반복 558 — '더 연습할 문장' 차례와 개수를 묶는다 (테스트만)
+
+반복 557의 교훈(정렬 비교는 양쪽을 돌린다)으로 커버리지에서 **한 번도 안 돈 비교 줄**을 찾았다
+(`lcov551`에서 `return ±1`·`compareTo(`·`.sort(`가 든 0회 줄). 셋이 나왔다:
+
+- `shared_sentence_repository.dart:248` — 반복 557에서 했다
+- `sentence_history.dart:78` — **이번 조각**
+- `activity_repository_impl.dart:401`(fallback 글 목록: 같은 시각이면 id로) — **못 묶는다.**
+  fallback은 서버 정렬(`orderBy('createdAt')`)이 빈손일 때만 쓰는데, fake Firestore는 `createdAt`
+  없는 글도 정렬 결과에 넣어 빈손이 안 된다(진짜는 뺀다). 재 봤다: `createdAt` 없는 글 셋(p1·p3·p2)을
+  두 개씩 읽으면 fake에서 `[p3, p1]` 다음 `[]` — fake의 정렬 결과라 진짜 동작을 말해 주지 않는다.
+  저장소에 끼울 틈이 생기면 그때 본다
+
+`SentenceHistorySummary.build`의 `needsWork`(홈 대시보드 '더 연습할 문장')는 기존 테스트에서 후보가
+하나라 정렬이 안 돌았다. `sentence_history_test.dart`에 1개를 더했다: 다섯 후보가 들은 수 큰 차례로
+세 개, 한도를 늘리면 다섯 다(세 번 들은 문장도 후보).
+
+망가뜨려 본 것 4개(작은 차례, 정렬 빼기, 문턱 `> 3`, 한도 무시) 모두 잡힌다.
+
+lib은 손대지 않았다. 테스트 5078개 통과, analyze 깨끗.
