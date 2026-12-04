@@ -16,7 +16,10 @@ import 'package:parrokit/features/content-studio/chat-bot/domain/entities/ai_cha
 import 'package:parrokit/features/content-studio/chat-bot/domain/repositories/ai_chat_repository.dart';
 import 'package:parrokit/features/content-studio/chat-bot/domain/usecases/send_chat_message_usecase.dart';
 import 'package:parrokit/features/content-studio/chat-bot/presentation/chat_bot_provider.dart';
+import 'package:parrokit/features/content-studio/chat-bot/presentation/chat_bot_text.dart';
 import 'package:parrokit/features/content-studio/chat-bot/presentation/widgets/chat_bot_sheet.dart';
+import 'package:parrokit/features/content-studio/video/domain/models/video_generation_models.dart'
+    show kVideoStudioEnabled;
 
 /// 보낸 말만 적고 답은 끝내 주지 않는 서버.
 class _Repo implements AiChatRepository {
@@ -39,8 +42,13 @@ void main() {
 
   setUp(() => repo = _Repo());
 
-  Future<void> open(WidgetTester tester, {String? initialMessage}) async {
+  Future<ChatBotProvider> open(WidgetTester tester,
+      {String? initialMessage}) async {
     final provider = ChatBotProvider(useCase: SendChatMessageUseCase(repo));
+    // 메뉴가 입력칸 위로 펼쳐진다. 기본 높이(600)면 아래 항목이 밖으로 나간다.
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(MaterialApp(
       theme: AppTheme.light,
       home: ChangeNotifierProvider.value(
@@ -63,6 +71,7 @@ void main() {
     // 끝난다. 시트가 다 올라올 만큼만 흘린다.
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
+    return provider;
   }
 
   Finder field() => find.byType(TextField);
@@ -109,5 +118,69 @@ void main() {
   testWidgets('실어 온 첫 말이 공백뿐이면 보내지 않는다', (tester) async {
     await open(tester, initialMessage: '  ');
     expect(repo.sent, isEmpty);
+  });
+
+  // 입력칸 왼쪽 메뉴: 대화 초기화와 모드 바꾸기(정리 잡 반복 471).
+  group('메뉴', () {
+    Future<void> pick(WidgetTester tester, String label) async {
+      await tester.tap(find.byIcon(Icons.menu_rounded));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.text(label));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    testWidgets('모드를 고르면 그 모드로 바뀌고, 메뉴에서 그 줄에 체크가 붙는다', (tester) async {
+      final provider = await open(tester);
+      expect(provider.chatbotMode, chatBotGeneralMode);
+
+      await pick(tester, '음성 전문가 모드');
+      expect(provider.chatbotMode, chatBotTtsMode);
+
+      await tester.tap(find.byIcon(Icons.menu_rounded));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      Finder checkIn(String label) => find.descendant(
+          of: find
+              .ancestor(of: find.text(label), matching: find.byType(Row))
+              .first,
+          matching: find.byIcon(Icons.check_rounded));
+      expect(checkIn('음성 전문가 모드'), findsOneWidget);
+      expect(checkIn('일반 안내 모드'), findsNothing);
+
+      await tester.tap(find.text('일반 안내 모드'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(provider.chatbotMode, chatBotGeneralMode);
+    });
+
+    // 영상 만들기를 숨긴 동안(kVideoStudioEnabled가 꺼짐) 영상 모드도 숨긴다.
+    // 골라도 영상 화면으로 갈 수 없다(5차).
+    testWidgets('지금 동작: 영상 만들기가 꺼져 있으면 영상 모드 줄이 없다', (tester) async {
+      expect(kVideoStudioEnabled, isFalse);
+      await open(tester);
+      await tester.tap(find.byIcon(Icons.menu_rounded));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('대화 초기화'), findsOneWidget);
+      expect(find.text('일반 안내 모드'), findsOneWidget);
+      expect(find.text('음성 전문가 모드'), findsOneWidget);
+      expect(find.text('영상 만들기 도우미'), findsNothing);
+    });
+
+    testWidgets('대화 초기화는 인사만 남기고 일반 모드로 돌린다', (tester) async {
+      final provider = await open(tester);
+      await pick(tester, '음성 전문가 모드');
+      await tester.enterText(field(), '첫 질문');
+      await tester.tap(find.byIcon(Icons.send_rounded));
+      await tester.pump();
+      expect(provider.messages.length, greaterThan(1));
+
+      await pick(tester, '대화 초기화');
+      expect(provider.chatbotMode, chatBotGeneralMode);
+      expect(provider.messages.map((m) => m.text),
+          [chatBotGreeting(chatBotGeneralMode)]);
+    });
   });
 }
