@@ -17225,3 +17225,17 @@ lib 셋·테스트 넷으로 '파일 넷 이하'를 넘었다 - mixin에 추상 
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **5051** 통과(+2; 커밋 안 한 작업의 테스트 포함).
+
+# 반복 545 — 연습 알림 줄을 눌러 설정 창을 열고 닫으면 다시 읽는지 묶는다(테스트만)
+
+`practice_reminder_tile`(241줄 중 7줄)의 `_openSettings`(47–56)가 안 돌았다. 켜고 끄기는 `practice_reminder_toggle_test`, 창 안은 `practice_reminder_sheet_test`가 본다. (`library_search`의 남은 것은 문장·단어 상세 창을 여는 길이라 그 창들이 여러 Provider를 물어 미뤘다.) lib는 그대로 둔다.
+새 `practice_reminder_tile_open_test` +1:
+- 줄을 누르면 설정 창(`PracticeReminderSheet`)이 뜨고, 창에서 시각을 바꾼 뒤(저장값 8:00 → 21:30) 닫으면 줄의 안내가 새 시각으로 바뀐다(옛 시각은 사라진다)
+
+## 일부러 망가뜨려 확인(3가지 다 깨짐)
+
+닫은 뒤 다시 읽지 않음·줄 누름 막음·창 안 띄움.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **5052** 통과(+1; 커밋 안 한 작업의 테스트 포함).
