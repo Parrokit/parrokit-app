@@ -17711,3 +17711,17 @@ lib은 손대지 않았다. 테스트 5104개 통과, analyze 깨끗.
 다음 후보: `my_word_store` 7, `study_data_transfer` 4, `add_sentence_controller` 11, `author_profile` 4.
 
 lib은 손대지 않았다. 테스트 5109개 통과, analyze 깨끗.
+
+## 반복 572 — 백업 되돌리기의 언어 공백 떼기를 묶는다 (테스트만)
+
+반복 570의 `.trim` 표에서 `study_data_transfer`(넷 다 살아남음). `importStudyData`가 백업 글의 문장·단어·언어
+공백을 뗀다. 받는 저장소(`MySentenceStore.add`·`MyWordStore.add`)가 **글은 다시 떼고 빈 글은 막지만 언어는 떼지
+않는다** — 빠지면 백업 파일의 `' 영어 '`가 그대로 언어가 되어 '영어' 탭에 안 보인다.
+
+`study_data_transfer_test.dart`는 **`dart format` 밖**이라 새 `test/core/content/study_import_trim_test.dart`(2개):
+언어 칸 공백을 떼어 제 언어로 넣는다(문장·단어), 공백뿐인 언어·글은 건너뛰고 세지 않는다.
+망가뜨려 보니 언어 둘(#2·#4)은 잡히고, 글 둘(#1·#3)은 **같은 뜻**이다(받는 저장소가 다시 떼고 빈 글을 막는다).
+
+다음 후보: `my_word_store` 7, `add_sentence_controller` 11, `author_profile` 4.
+
+lib은 손대지 않았다. 테스트 5111개 통과, analyze 깨끗.
