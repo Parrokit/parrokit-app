@@ -256,6 +256,51 @@ void main() {
     });
   });
 
+  // 알림에 쓸 문장 고르기(정리 잡 반복 477). 고른 문장만 알림에 실려야 한다.
+  group('어떤 문장', () {
+    testWidgets('고르면 기기에 적고, 고른 문장으로만 다시 깔고, 고른 수를 보여 준다',
+        (tester) async {
+      await open(tester);
+      await tester.runAsync(() async {
+        await MySentenceStore.add('me', language: '영어', text: 'Pick me');
+        await MySentenceStore.add('me', language: '영어', text: 'Skip me');
+      });
+      final picked = (await tester.runAsync(() => MySentenceStore.load('me')))!
+          .firstWhere((s) => s.text == 'Pick me');
+
+      await tester.tap(find.byKey(const ValueKey('practice-reminder-sentences')));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pumpAndSettle();
+      expect(find.text('알림에 쓸 문장'), findsOneWidget);
+      await tester.tap(find.text('Pick me'));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('reminder-pick-done')));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pumpAndSettle();
+
+      expect(await PracticeReminder.loadChosen(), {picked.id});
+      expect(find.text('고른 1개'), findsOneWidget);
+      expect(scheduled, isNotEmpty);
+      expect(scheduled.every((s) => s.contains('Pick me')), isTrue);
+      expect(scheduled.any((s) => s.contains('Skip me')), isFalse);
+    });
+
+    testWidgets('고르기 창을 그냥 닫으면 아무것도 안 바꾼다', (tester) async {
+      await open(tester);
+      await tester.runAsync(() =>
+          MySentenceStore.add('me', language: '영어', text: 'Pick me'));
+      await tester.tap(find.byKey(const ValueKey('practice-reminder-sentences')));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pumpAndSettle();
+      await tester.tapAt(const Offset(10, 10)); // 창 밖
+      await tester.pumpAndSettle();
+
+      expect(await PracticeReminder.loadChosen(), isEmpty);
+      expect(find.text('내 문장 전부'), findsOneWidget);
+      expect(plugin, isEmpty);
+    });
+  });
+
   group('꺼져 있을 때', () {
     testWidgets('무엇을 하는지 적고, 아래 칸들은 눌리지 않는다', (tester) async {
       await open(tester, enabled: false);
