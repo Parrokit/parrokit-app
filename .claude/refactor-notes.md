@@ -14975,3 +14975,48 @@ Firebase 갈래의 폴더 치우기 지움·`rethrow`를 다른 예외로 바꿈
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **4703** 통과(+1; 커밋 안 한 작업의 테스트 포함).
+
+# 반복 446 — '아무도 안 쓰는 Provider 멤버' 재는 법이 겹친 꺾쇠를 못 읽던 것을 고친다(테스트만)
+
+## 먼저 잰 것
+
+- `clip_migration_repository_impl`에 남은 안 돈 줄(반복 445 메모)을 다시 봤다. `connectGoogleDrive`는 **부르는 화면이 없는 길**로 이미 적혀 있다(반복 299·
+  루프 파일 거리) - 묶을 거리가 아니다. 옛 출처 정리의 '같은 제공자·같은 계정이면 건너뜀'(908–912줄)은 **닿을 수 없다**: `previousSourceRef`는 지금
+  계정 것으로만 읽고(`getCurrentClipSourceRef`), 같은 저장 방식이면 앞에서 '이미 거기 있음'으로 돌아간다. 막아 두는 줄이라 그대로 둔다(지우지 않는다).
+  나머지는 로그·한 줄 위임이다. **이 파일은 끝.**
+- 전체 `--coverage`로 데이터 쪽 순위를 다시 쟀다(`ad_service` 81·`firebase_messaging_service` 75·DI 67·SSO 껍질들·`clip_provider` 24·…).
+  `sentence_assist`·`cloud_sentence_assist`는 사용자의 커밋 안 된 작업이라 뺐다.
+- `clip_provider`의 안 돈 줄을 보다가 `fetchAllCollections`(1140줄)가 **lib 어디서도 안 불리는데** `route_reachability_test`의 '아무도 안 쓰는
+  ClipProvider 멤버' 목록에 없었다.
+
+## 까닭과 고친 것
+
+그 테스트의 선언 정규식이 반환형을 `Future<[^>]*>`로 읽어 **첫 `>`에서 끝났다.** `Future<List<Collection>>`처럼 꺾쇠가 겹친 멤버, `int?`처럼
+물음표 붙은 기본 타입 멤버는 **아예 재지 않았다.** 타입 인자를 두 겹까지 읽는 `_typeArgs`로 바꾸고 모든 타입 뒤에 `?`를 허용했다.
+
+새로 잡힌 여덟을 grep으로 하나씩 확인했다(지우지 않았다, 목록에만 넣었다):
+
+| 멤버 | 어디 | 실제 |
+|---|---|---|
+| `fetchAllCollections` | ClipProvider | lib 어디서도 안 부름(테스트도 없음) |
+| `getCollectionIdsForGroup`·`getGroupIdsForCollection` | ClipProvider | lib 어디서도 안 부름(테스트만) |
+| `selectedGroupId` | ClipProvider | ClipProvider·믹스인 안에서만 씀 |
+| `fetchRecentClips` | ClipActivityProvider | lib 어디서도 안 부름(테스트만) |
+| `applyOrByTagNames`·`applyOrByTagIds`·`fetchItemsForCurrentFilter` | TagFilterProvider | 그 파일 안에서만 씀 |
+
+## 남은 결정(사용자 승인 필요)
+
+lib 어디서도 안 부르는 넷 - `ClipProvider.fetchAllCollections`·`getCollectionIdsForGroup`·`getGroupIdsForCollection`,
+`ClipActivityProvider.fetchRecentClips` - 을 지울지. 지우면 그 테스트(`clip_provider_library_test` 일부·`clip_activity_lists_test` 일부)도 함께 빠진다.
+
+## 묶음
+
+'재는 법' +1: ClipProvider 소스에 메모리에서 `Future<Map<String, List<int>>> probeNested()`와 `int? probeNullable`을 더하면 둘 다 잡힌다.
+
+## 일부러 망가뜨려 확인(3가지 다 깨짐)
+
+정규식을 예전 것으로(목록 셋+재는 법)·꺾쇠 한 겹만 읽게(재는 법)·`?` 허용 뺌(목록+재는 법).
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **4704** 통과(+1; 커밋 안 한 작업의 테스트 포함).

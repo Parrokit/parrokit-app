@@ -278,6 +278,13 @@ const _knownUnusedClipProviderMembers = {
   'updateCollectionsForGroup',
   'updateGroupsForCollection',
   'updateStorageTransfer',
+  // 반복 446에서 재는 법이 `Future<List<...>>`·`int?`를 읽게 되며 나왔다.
+  // 앞의 셋은 lib 어디서도 안 부른다(테스트만 있다). 지우지 않는다(승인 필요).
+  'fetchAllCollections',
+  'getCollectionIdsForGroup',
+  'getGroupIdsForCollection',
+  // 이것은 ClipProvider·믹스인 안에서만 쓴다.
+  'selectedGroupId',
 };
 
 const _clipActivityFile = 'lib/core/state/provider/clip_activity_provider.dart';
@@ -290,6 +297,9 @@ const _tagFilterFile =
 const _knownUnusedClipActivityMembers = {
   'markHeaderIntroShown',
   'invalidateThumb',
+  // 반복 446에서 재는 법이 겹친 꺾쇠를 읽게 되며 나왔다. lib 어디서도 안
+  // 부른다(테스트만 있다). 지우지 않는다(승인 필요).
+  'fetchRecentClips',
 };
 
 /// TagFilterProvider의 공개 멤버 가운데 다른 lib 파일이 안 쓰는 것(반복 405).
@@ -300,6 +310,11 @@ const _knownUnusedTagFilterMembers = {
   'showAll',
   'applyNow',
   'imageProviderFor',
+  // 반복 446에서 재는 법이 겹친 꺾쇠를 읽게 되며 나왔다. 셋 다 이 파일
+  // 안에서 쓴다.
+  'applyOrByTagNames',
+  'applyOrByTagIds',
+  'fetchItemsForCurrentFilter',
 };
 
 const _clipProviderFiles = [
@@ -312,6 +327,13 @@ bool _isClipProviderFile(String path) =>
 
 /// [owns] 파일(기본은 ClipProvider)의 공개 멤버 가운데 lib의 다른 파일이
 /// `.이름`으로 쓰지 않는 것.
+/// 꺾쇠 안의 타입 인자. 두 겹까지 겹쳐도 읽는다(`Future<List<Collection>>`).
+///
+/// 전에는 `Future<[^>]*>`이라 첫 `>`에서 끝났다. 그래서 `Future<List<...>>`를
+/// 돌려주는 멤버는 **아예 재지 않았고**, 아무도 안 부르는
+/// `fetchAllCollections`가 목록에 없었다(정리 잡 반복 446).
+const _typeArgs = r'<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>';
+
 Set<String> _unusedMembers(Map<String, String> sources,
     {bool Function(String path) owns = _isClipProviderFile}) {
   final code = {
@@ -319,7 +341,9 @@ Set<String> _unusedMembers(Map<String, String> sources,
   };
   final members = <String>{};
   final declaration = RegExp(
-      r'^\s{2}(?:@override\s*)?(?:Future<[^>]*>|void|bool|int|String\??|List<[^>]*>|Set<[^>]*>|Map<[^>]*>|[A-Z]\w*\??)\s+(?:get\s+)?([a-z]\w+)\s*(?:\(|=>|\{|;)',
+      r'^\s{2}(?:@override\s*)?(?:void|bool|int|double|String|[A-Z]\w*)(?:' +
+          _typeArgs +
+          r')?\??\s+(?:get\s+)?([a-z]\w+)\s*(?:\(|=>|\{|;)',
       multiLine: true);
   for (final e in code.entries) {
     if (!owns(e.key)) continue;
@@ -396,6 +420,23 @@ void main() {
       final members = _unusedMembers(changed);
       expect(members, isNot(contains('renameGroup')));
       expect(members, contains('createGroup'));
+    });
+
+    // 반복 446 전에는 꺾쇠가 겹친 반환형과 `int?`를 못 읽어 그런 멤버를 아예
+    // 재지 않았다. 두 겹까지 읽는지 메모리에서 하나 더해 본다.
+    test('재는 법: 꺾쇠가 겹친 반환형과 물음표 붙은 타입도 읽는다', () {
+      const owner = 'lib/core/state/provider/clip_provider.dart';
+      final source = sources[owner]!;
+      final at = source.lastIndexOf('}');
+      final changed = {
+        ...sources,
+        owner: '${source.substring(0, at)}'
+            '  Future<Map<String, List<int>>> probeNested() async => {};\n'
+            '  int? probeNullable;\n'
+            '${source.substring(at)}',
+      };
+      expect(_unusedMembers(changed),
+          containsAll(['probeNested', 'probeNullable']));
     });
   });
 
