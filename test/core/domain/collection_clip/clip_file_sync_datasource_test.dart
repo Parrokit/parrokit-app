@@ -307,6 +307,54 @@ void main() {
       expect(storage.downloads, isEmpty);
     });
 
+    // 드라이브 클립을 기기로 옮길 때는 드라이브에서 받는다(정리 잡 반복 457).
+    // 확장자는 저장 경로 → 파일 id → 주소 차례로 본다. 드라이브 파일 id에는
+    // 보통 확장자가 없어 그때는 '.mp4'다.
+    test('드라이브 원본은 드라이브에서 받고, 확장자는 저장 경로에서', () async {
+      final c = await clip(
+          storageMode: 'gdrive',
+          ownerScope: 'cloud_account',
+          ownerKey: 'me@x',
+          title: '여행');
+      await db.into(db.clipSourceRefs).insert(ClipSourceRefsCompanion.insert(
+          clipId: c.id,
+          provider: 'gdrive',
+          ownerScope: 'cloud_account',
+          ownerKey: 'me@x',
+          remoteDocId: 'd1',
+          storagePath: const Value('clips/d1/video.mov'),
+          remoteFileId: const Value('file-9'),
+          downloadUrl: const Value('https://drive/x.webm')));
+      final ref = (await db.select(db.clipSourceRefs).get()).single;
+
+      expect(await sync.ensureLocalSourcePath(target: c, sourceRef: ref),
+          'media/local/여행_d1.mov');
+      expect(drive.downloads, ['file-9']);
+      expect(storage.downloads, isEmpty, reason: '서버에서 받으면 안 된다');
+      expect(File('${docs.path}/media/local/여행_d1.mov').readAsStringSync(),
+          'drive');
+    });
+
+    test('저장 경로가 없으면 파일 id에서, 그것도 확장자가 없으면 .mp4', () async {
+      final c = await clip(
+          storageMode: 'gdrive',
+          ownerScope: 'cloud_account',
+          ownerKey: 'me@x',
+          title: '여행');
+      await db.into(db.clipSourceRefs).insert(ClipSourceRefsCompanion.insert(
+          clipId: c.id,
+          provider: 'gdrive',
+          ownerScope: 'cloud_account',
+          ownerKey: 'me@x',
+          remoteDocId: 'd1',
+          remoteFileId: const Value('file-9'),
+          downloadUrl: const Value('https://drive/x.webm')));
+      final ref = (await db.select(db.clipSourceRefs).get()).single;
+      expect(await sync.ensureLocalSourcePath(target: c, sourceRef: ref),
+          'media/local/여행_d1.mp4',
+          reason: '파일 id가 있으면 주소(.webm)까지 가지 않는다');
+    });
+
     test('받아 둔 캐시가 있으면 다시 안 받는다', () async {
       final c = await serverClip();
       await put('media/cache/r1/c.mov', 'cached');
