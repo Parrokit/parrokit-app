@@ -354,4 +354,72 @@ void main() {
       await s.attach(null);
     });
   });
+
+  // 남은 갈래(정리 잡 반복 550).
+  group('남은 갈래', () {
+    Future<Map<String, Object?>> docs(String who) async => {
+          for (final d in (await firestore
+                  .collection('users')
+                  .doc(who)
+                  .collection(ProgressCloudSync.collection)
+                  .get())
+              .docs)
+            d.id: decodeProgressValue(d.data()[ProgressCloudSync.valueField]),
+        };
+
+    test('최근 칸이 글(시각 글)이어도 더 늦은 쪽, 한쪽에만 있으면 그쪽', () {
+      final merged = mergeProgressValue(
+        reviewsKey,
+        jsonEncode({
+          'w1': {'step': 1, 'lastReviewedAt': '2026-12-01T09:00:00Z'},
+          'w2': {'step': 3, 'lastReviewedAt': '2026-12-03T09:00:00Z'},
+          'w3': {'step': 4},
+          'w4': {'step': 5, 'lastReviewedAt': '2026-12-01T00:00:00Z'},
+        }),
+        jsonEncode({
+          'w1': {'step': 2, 'lastReviewedAt': '2026-12-02T09:00:00Z'},
+          'w2': {'step': 1, 'lastReviewedAt': '2026-12-02T09:00:00Z'},
+          'w3': {'step': 9, 'lastReviewedAt': '2026-11-01T00:00:00Z'},
+          // 첫 칸(lastReviewedAt)이 이 기기에만 있으면 거기서 정한다. 뒤 칸만
+          // 보면 서버 쪽 updatedAt 때문에 서버로 갈 수 있다.
+          'w4': {'step': 8, 'updatedAt': '2026-12-09T00:00:00Z'},
+        }),
+      )! as String;
+      final words = jsonDecode(merged) as Map;
+      expect(words['w1']['step'], 2, reason: '서버 쪽 글이 더 늦다');
+      expect(words['w2']['step'], 3, reason: '이 기기 쪽 글이 더 늦다');
+      expect(words['w3']['step'], 9, reason: '시각이 서버에만 있다');
+      expect(words['w4']['step'], 5, reason: '시각이 이 기기에만 있다');
+    });
+
+    test('앱이 끝나도(detached) 바로 올리고, 앞으로 와서는(resumed) 안 올린다', () async {
+      SharedPreferences.setMockInitialValues({xpKey: 10});
+      final s = sync();
+      await s.attach(uid);
+      final prefs = await SharedPreferences.getInstance();
+
+      await prefs.setInt(xpKey, 11);
+      s.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      await pumpEventQueue();
+      expect((await docs(uid))['parrot.xp.v2'], 10, reason: '앞으로 와서는 안 올린다');
+
+      s.didChangeAppLifecycleState(AppLifecycleState.detached);
+      await pumpEventQueue();
+      expect((await docs(uid))['parrot.xp.v2'], 11);
+      await s.attach(null);
+    });
+
+    test('너무 큰 기록은 올리지 않고 나머지는 올린다', () async {
+      SharedPreferences.setMockInitialValues({
+        xpKey: 10,
+        logKey: 'x' * (ProgressCloudSync.maxEncodedBytes + 1),
+      });
+      final s = sync();
+      final count = await s.push(uid);
+      final server = await docs(uid);
+      expect(server['parrot.xp.v2'], 10);
+      expect(server.keys.where((k) => k.startsWith('practice_log')), isEmpty);
+      expect(count, 1);
+    });
+  });
 }
