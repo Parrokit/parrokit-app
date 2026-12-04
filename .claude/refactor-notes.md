@@ -15106,3 +15106,39 @@ null - 앞과 같다. 13줄이 6줄.
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **4709** 통과(+3; 커밋 안 한 작업의 테스트 포함).
+
+# 반복 450 — 백그라운드 소리 핸들러를 `as dynamic` 대신 타입으로 부른다
+
+## 잰 것
+
+반복 449의 `cast<dynamic>()`에서 자를 하나 더 들었다: lib에서 **타입을 버리고 부르는 곳**. 주석을 빼면 다섯 곳, 모두 백그라운드 소리 핸들러다.
+- `background_playback_provider`: `(handler as dynamic).prepareSourceLocal(...)`·`.loadSourceLocal(...)`·`.position as Duration? ?? zero`
+- `audio_mode_mixin`: `(h as dynamic).loadSourceLocal(...)`·`.position as Duration? ?? zero`
+
+부르는 곳은 `AudioHandler`만 알고, 이 셋은 `_BgAudioHandler`(비공개)에만 있다. 이름이나 이름 붙은 인자(`sourceReady` 등)를 틀려도 컴파일이 못 잡고,
+실행 중 `NoSuchMethodError`는 다섯 곳 모두의 넓은 `catch`에 묻혀 **소리만 조용히 안 난다.**
+
+## 고친 것(동작 같음)
+
+- `audio_bg.dart`에 공개 `abstract interface class LocalSourceAudioHandler implements AudioHandler`(미리 읽기·읽기·위치)를 두고 `_BgAudioHandler`가 따른다
+- 다섯 곳을 `(handler as LocalSourceAudioHandler)....`로 바꿨다. 다른 핸들러가 오면 전에는 NoSuchMethodError, 이제는 TypeError - 둘 다 같은 넓은 `catch`가
+  받아 같은 길로 간다. `position`은 null이 아니라 `?? zero`가 필요 없어졌다(위치 못 읽으면 0은 바깥 `catch`가 그대로 한다)
+- 테스트의 가짜 핸들러 셋(`background_playback_provider_test`·`audio_mode_mixin_test`·`clip_player_view_model_state_test`)이 이 타입을 따른다.
+  미리 읽기가 없던 둘에는 부른 것만 적는 칸을 더했다. 기존 60개 그대로 통과
+
+## 묶음
+
+`background_playback_provider_test` +1: lib(주석 밖)에 `as dynamic)`가 없고, 진짜 핸들러가 `implements LocalSourceAudioHandler`다.
+
+## 일부러 망가뜨려 확인(3가지 다 깨짐)
+
+한 곳을 `as dynamic`으로 되돌림(지킴이)·진짜 핸들러가 타입을 안 따름(컴파일)·이름 붙은 인자를 `isReady`로 틀림(**컴파일이 잡는다** - 전에는 실행 중 조용히 실패).
+
+## 기기 확인 못 함
+
+소리 길이라 기기에서 들어 보지는 않았다. 바뀐 것은 부르는 타입뿐이고 진짜 핸들러의 몸통은 그대로다. 플레이어 나가기(이어 듣기)·소리만 듣기 모드가
+앞과 같이 들리는지 다음 기기 확인 때 함께 보면 된다.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **4710** 통과(+1; 커밋 안 한 작업의 테스트 포함).

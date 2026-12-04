@@ -11,6 +11,39 @@ import 'package:just_audio/just_audio.dart';
 /// 시크를 돌려 볼 수 있다.
 typedef BgAudioHandlerOf = Future<AudioHandler> Function();
 
+/// 앱의 백그라운드 소리 핸들러가 [AudioHandler] 위에 더 가진 것(정리 잡 반복 450).
+///
+/// 전에는 부르는 곳 다섯이 `(handler as dynamic).loadSourceLocal(...)`처럼
+/// 불렀다. 이름이나 이름 붙은 인자를 틀려도 컴파일이 못 잡고, 실행 중에 난
+/// NoSuchMethodError는 부르는 곳의 넓은 catch에 묻혀 **조용히 안 들렸다.**
+/// 이제 이 타입으로 캐스팅해 부른다. 테스트의 가짜 핸들러도 이것을 따른다.
+abstract interface class LocalSourceAudioHandler implements AudioHandler {
+  /// 소리 없이 미리 읽어만 둔다. 알림은 띄우지 않는다.
+  Future<void> prepareSourceLocal({
+    required String absolutePath,
+    double speed = 1.0,
+    Duration? clipBegin,
+    Duration? clipEnd,
+    bool loop = false,
+  });
+
+  /// 기기 파일을 읽고 알림(지금 듣는 것)을 띄운다.
+  Future<void> loadSourceLocal({
+    required String absolutePath,
+    double speed = 1.0,
+    Duration? clipBegin,
+    Duration? clipEnd,
+    bool loop = false,
+    String? title,
+    String? subtitle,
+    Uri? artUri,
+    bool sourceReady = false,
+  });
+
+  /// 지금 재생 위치.
+  Duration get position;
+}
+
 /// 백그라운드 오디오를 위한 싱글톤 래퍼
 class BgAudio {
   BgAudio._();
@@ -54,7 +87,9 @@ class BgAudio {
   }
 }
 
-class _BgAudioHandler extends BaseAudioHandler with SeekHandler {
+class _BgAudioHandler extends BaseAudioHandler
+    with SeekHandler
+    implements LocalSourceAudioHandler {
   // 싱글톤 인스턴스
   static final _BgAudioHandler instance = _BgAudioHandler._internal();
 
@@ -125,6 +160,7 @@ class _BgAudioHandler extends BaseAudioHandler with SeekHandler {
   /// 쉰다. 화면을 보고 있는 동안 미리 읽어 두면 나갈 때는 틀기만 하면 된다.
   /// 알림(지금 듣는 것)은 아직 띄우지 않는다. 틀지도 않았는데 잠금 화면에
   /// 뜨면 안 된다.
+  @override
   Future<void> prepareSourceLocal({
     required String absolutePath,
     double speed = 1.0,
@@ -143,6 +179,7 @@ class _BgAudioHandler extends BaseAudioHandler with SeekHandler {
   }
 
   // 로컬 전용 로더
+  @override
   Future<void> loadSourceLocal({
     required String absolutePath,
     double speed = 1.0,
@@ -203,6 +240,7 @@ class _BgAudioHandler extends BaseAudioHandler with SeekHandler {
   @override
   Future<void> seek(Duration position) => _player.seek(position);
 
+  @override
   Duration get position => _player.position;
 
   bool get playing => _player.playing;

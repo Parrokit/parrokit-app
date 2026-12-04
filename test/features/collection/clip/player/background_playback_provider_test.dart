@@ -1,21 +1,25 @@
 // 플레이어를 나가도 이어 듣기(5차, 사용자 요청).
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:parrokit/core/shared/utils/audio_bg.dart';
 import 'package:parrokit/core/shared/utils/audio_focus.dart';
 import 'package:parrokit/core/state/provider/background_playback_provider.dart';
 
 /// 실제 소리를 내지 않고 부른 것만 적어 두는 가짜 핸들러.
-class _FakeHandler extends BaseAudioHandler {
+class _FakeHandler extends BaseAudioHandler implements LocalSourceAudioHandler {
   final calls = <String>[];
+  @override
   Duration position = const Duration(seconds: 7);
   bool loadFails = false;
 
   /// 읽기를 일부러 늦추고 싶을 때.
   Completer<void>? loadGate;
 
+  @override
   Future<void> prepareSourceLocal({
     required String absolutePath,
     double speed = 1.0,
@@ -27,6 +31,7 @@ class _FakeHandler extends BaseAudioHandler {
     calls.add('prepare:$absolutePath speed=$speed loop=$loop');
   }
 
+  @override
   Future<void> loadSourceLocal({
     required String absolutePath,
     double speed = 1.0,
@@ -280,4 +285,23 @@ void main() {
     expect(late_.isActive, isTrue, reason: '첫 진입에서도 줄이 떠야 한다');
   });
 
+  // 핸들러에만 있는 것(미리 읽기·읽기·위치)은 타입을 거쳐 부른다(정리 잡 반복 450).
+  // `as dynamic`으로 부르면 이름을 틀려도 컴파일이 못 잡고, 실행 중 오류는
+  // 넓은 catch에 묻혀 소리만 조용히 안 난다.
+  test('lib는 소리 핸들러를 dynamic으로 부르지 않는다', () {
+    final offenders = <String>[];
+    for (final file in Directory('lib').listSync(recursive: true)) {
+      if (file is! File || !file.path.endsWith('.dart')) continue;
+      final lines = file.readAsLinesSync();
+      for (var i = 0; i < lines.length; i++) {
+        final line = lines[i].trimLeft();
+        if (line.startsWith('//')) continue;
+        if (line.contains('as dynamic)')) offenders.add('${file.path}:${i + 1}');
+      }
+    }
+    expect(offenders, isEmpty);
+    final handler = File('lib/core/shared/utils/audio_bg.dart').readAsStringSync();
+    expect(handler, contains('implements LocalSourceAudioHandler'),
+        reason: '진짜 핸들러가 그 타입을 따라야 캐스팅이 산다');
+  });
 }

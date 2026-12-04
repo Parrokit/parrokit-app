@@ -16,6 +16,7 @@
 import 'dart:io';
 
 import 'package:audio_service/audio_service.dart';
+import 'package:parrokit/core/shared/utils/audio_bg.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/widgets.dart';
@@ -96,10 +97,22 @@ class _Engine extends ChangeNotifier implements ClipPlayerEngine {
 }
 
 /// 소리를 내지 않고 부른 것만 적는 가짜 핸들러.
-class _Handler extends BaseAudioHandler {
+class _Handler extends BaseAudioHandler implements LocalSourceAudioHandler {
   final calls = <String>[];
+  @override
   Duration position = Duration.zero;
 
+  @override
+  Future<void> prepareSourceLocal({
+    required String absolutePath,
+    double speed = 1.0,
+    Duration? clipBegin,
+    Duration? clipEnd,
+    bool loop = false,
+  }) async =>
+      calls.add('prepare');
+
+  @override
   Future<void> loadSourceLocal({
     required String absolutePath,
     double speed = 1.0,

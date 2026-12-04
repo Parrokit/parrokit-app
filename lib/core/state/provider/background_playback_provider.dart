@@ -94,7 +94,7 @@ class BackgroundPlaybackProvider extends ChangeNotifier {
     if (key == _readyKey) return;
     try {
       final handler = await _handlerOf();
-      await (handler as dynamic).prepareSourceLocal(
+      await (handler as LocalSourceAudioHandler).prepareSourceLocal(
         absolutePath: absolutePath,
         speed: speed,
         clipBegin: clipBegin,
@@ -144,7 +144,7 @@ class BackgroundPlaybackProvider extends ChangeNotifier {
           clipBegin: clipBegin,
           clipEnd: clipEnd,
           loop: loop);
-      await (handler as dynamic).loadSourceLocal(
+      await (handler as LocalSourceAudioHandler).loadSourceLocal(
         absolutePath: absolutePath,
         speed: speed,
         clipBegin: clipBegin,
@@ -174,7 +174,7 @@ class BackgroundPlaybackProvider extends ChangeNotifier {
     var position = Duration.zero;
     if (handler != null) {
       try {
-        position = (handler as dynamic).position as Duration? ?? Duration.zero;
+        position = (handler as LocalSourceAudioHandler).position;
       } catch (_) {/* 위치를 모르면 처음부터 */}
       try {
         await handler.stop();

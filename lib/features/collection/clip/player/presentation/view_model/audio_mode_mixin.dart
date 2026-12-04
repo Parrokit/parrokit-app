@@ -83,7 +83,7 @@ mixin AudioModeMixin on ChangeNotifier {
       final artUri = await resolvedThumbUri();
 
       final h = await bgAudioHandlerOf();
-      await (h as dynamic).loadSourceLocal(
+      await (h as LocalSourceAudioHandler).loadSourceLocal(
         absolutePath: src,
         speed: playbackRate,
         clipBegin: clipBegin,
@@ -119,7 +119,7 @@ mixin AudioModeMixin on ChangeNotifier {
       final h = await bgAudioHandlerOf();
       Duration bgPos;
       try {
-        bgPos = (h as dynamic).position as Duration? ?? Duration.zero;
+        bgPos = (h as LocalSourceAudioHandler).position;
       } catch (_) {
         bgPos = Duration.zero;
       }
