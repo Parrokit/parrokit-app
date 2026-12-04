@@ -231,9 +231,9 @@ void main() {
           () => MySentenceStore.add('me', language: '영어', text: 'Export me'));
       await importFile(tester,
           signedIn: true, until: '', action: 'study-export');
-      await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 50)));
-      await tester.pump();
+      // 파일 쓰기·공유는 진짜 비동기라 시간이 아니라 끝났는지를 보고 기다린다.
+      // 정해진 50ms만 기다렸더니 전체를 돌릴 때(부하) 가끔 못 미쳤다(반복 483).
+      await settle(tester, () => shared.isNotEmpty);
 
       expect(shared, hasLength(1));
       expect(shared.single['title'], 'Parrokit 문장·단어');

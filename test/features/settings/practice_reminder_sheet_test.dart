@@ -258,6 +258,19 @@ void main() {
 
   // 알림에 쓸 문장 고르기(정리 잡 반복 477). 고른 문장만 알림에 실려야 한다.
   group('어떤 문장', () {
+    // 문장 읽기·적기는 진짜 비동기라 시간이 아니라 끝났는지를 보고 기다린다
+    // (정해진 20ms는 전체를 돌릴 때 모자랄 수 있다, 반복 483).
+    Future<void> waitFor(WidgetTester tester, bool Function() done) async {
+      for (var i = 0; i < 200 && !done(); i++) {
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 10)));
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+      expect(done(), isTrue, reason: '기다린 일이 끝나지 않았다');
+    }
+
+    bool pickerOpen() => find.text('알림에 쓸 문장').evaluate().isNotEmpty;
     testWidgets('고르면 기기에 적고, 고른 문장으로만 다시 깔고, 고른 수를 보여 준다',
         (tester) async {
       await open(tester);
@@ -269,14 +282,12 @@ void main() {
           .firstWhere((s) => s.text == 'Pick me');
 
       await tester.tap(find.byKey(const ValueKey('practice-reminder-sentences')));
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
-      await tester.pumpAndSettle();
+      await waitFor(tester, pickerOpen);
       expect(find.text('알림에 쓸 문장'), findsOneWidget);
       await tester.tap(find.text('Pick me'));
       await tester.pump();
       await tester.tap(find.byKey(const ValueKey('reminder-pick-done')));
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
-      await tester.pumpAndSettle();
+      await waitFor(tester, () => scheduled.isNotEmpty);
 
       expect(await PracticeReminder.loadChosen(), {picked.id});
       expect(find.text('고른 1개'), findsOneWidget);
@@ -290,8 +301,7 @@ void main() {
       await tester.runAsync(() =>
           MySentenceStore.add('me', language: '영어', text: 'Pick me'));
       await tester.tap(find.byKey(const ValueKey('practice-reminder-sentences')));
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
-      await tester.pumpAndSettle();
+      await waitFor(tester, pickerOpen);
       await tester.tapAt(const Offset(10, 10)); // 창 밖
       await tester.pumpAndSettle();
 

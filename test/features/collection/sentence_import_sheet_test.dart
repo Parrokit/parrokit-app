@@ -16,6 +16,7 @@ Future<void> openSheet(
   required Future<String?> Function(ImportedSentence) addOne,
   required Future<void> Function(String) removeOne,
   required void Function(SentenceImportResult?) onResult,
+  Set<String> existingKeys = const {},
 }) async {
   await tester.pumpWidget(MaterialApp(
     home: Builder(
@@ -25,7 +26,7 @@ Future<void> openSheet(
             context,
             items: items,
             defaultLanguage: '영어',
-            existingKeys: const {},
+            existingKeys: existingKeys,
             addOne: addOne,
             removeOne: removeOne,
           )),
@@ -146,5 +147,86 @@ void main() {
     await tester.pumpAndSettle();
     expect(removed, isEmpty);
     expect(result?.added, 1);
+  });
+
+  // 고르는 단계(정리 잡 반복 483): 전체 선택·해제, 이미 있는 문장 빼기,
+  // 하나도 안 골랐을 때의 안내.
+  group('고르기', () {
+    bool checked(WidgetTester tester, int index) =>
+        tester
+            .widget<CheckboxListTile>(
+                find.byKey(ValueKey('import-item-$index')))
+            .value ??
+        false;
+
+    testWidgets('처음엔 모두 골라져 있고, 전체 해제·전체 선택이 오간다', (tester) async {
+      await openSheet(tester,
+          addOne: (_) async => 'id', removeOne: (_) async {}, onResult: (_) {});
+      expect([0, 1, 2].map((i) => checked(tester, i)), everyElement(isTrue));
+      expect(find.text('3개 가져오기'), findsOneWidget);
+
+      await tester.tap(find.text('전체 해제'));
+      await tester.pump();
+      expect([0, 1, 2].map((i) => checked(tester, i)), everyElement(isFalse));
+      expect(find.text('0개 가져오기'), findsOneWidget);
+
+      await tester.tap(find.text('전체 선택'));
+      await tester.pump();
+      expect([0, 1, 2].map((i) => checked(tester, i)), everyElement(isTrue));
+    });
+
+    testWidgets('하나를 풀면 그만큼 줄고, 하나도 없이 누르면 가져오지 않고 까닭을 적는다', (tester) async {
+      final added = <String>[];
+      await openSheet(tester, addOne: (item) async {
+        added.add(item.text);
+        return 'id';
+      }, removeOne: (_) async {}, onResult: (_) {});
+      await tester.tap(find.byKey(const ValueKey('import-item-1')));
+      await tester.pump();
+      expect(find.text('2개 가져오기'), findsOneWidget);
+      expect(find.text('전체 선택'), findsOneWidget, reason: '다 고르지 않았다');
+
+      // 전체 선택 → 전체 해제로 하나도 안 고른 상태로.
+      await tester.tap(find.byKey(const ValueKey('import-toggle-all')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('import-toggle-all')));
+      await tester.pump();
+      expect(find.text('0개 가져오기'), findsOneWidget);
+      expect(find.byKey(const ValueKey('import-pick-hint')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('import-start')));
+      await tester.pump();
+      expect(find.text(importNeedsPickHint), findsOneWidget);
+      expect(added, isEmpty);
+
+      // 하나를 고르면 안내는 사라진다.
+      await tester.tap(find.byKey(const ValueKey('import-item-0')));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('import-pick-hint')), findsNothing);
+    });
+
+    testWidgets('이미 있는 문장은 빼고 고를 수도 없고, 전체 선택도 그것을 빼고 센다', (tester) async {
+      await openSheet(tester,
+          addOne: (_) async => 'id',
+          removeOne: (_) async {},
+          onResult: (_) {},
+          existingKeys: {sentenceImportKey('영어', 'Two')});
+      expect(find.textContaining('이미 있는 1개는 제외돼요'), findsOneWidget);
+      expect(checked(tester, 1), isFalse);
+      expect(
+          tester
+              .widget<CheckboxListTile>(
+                  find.byKey(const ValueKey('import-item-1')))
+              .onChanged,
+          isNull);
+      expect(find.text('2개 가져오기'), findsOneWidget);
+      expect(find.text('전체 해제'), findsOneWidget, reason: '고를 수 있는 것은 다 골랐다');
+
+      await tester.tap(find.text('전체 해제'));
+      await tester.pump();
+      await tester.tap(find.text('전체 선택'));
+      await tester.pump();
+      expect(checked(tester, 1), isFalse, reason: '이미 있는 것은 전체 선택에도 안 들어간다');
+      expect(find.text('2개 가져오기'), findsOneWidget);
+    });
   });
 }
