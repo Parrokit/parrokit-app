@@ -7,6 +7,8 @@
 // 되거나, 고른 목소리가 아닌 것으로 만든다.
 //
 // 실행: flutter test test/features/content_studio/tts_voice_picker_test.dart
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parrokit/core/shared/theme/app_theme.dart';
@@ -21,6 +23,24 @@ class _User extends Fake implements UserProvider {}
 class _Repo implements TtsGenerationRepository {
   _Repo(this.voices);
   final List<Map<String, dynamic>> voices;
+
+  /// 미리 듣기 요청(목소리 id)마다 답을 늦춰 둘 자리(반복 475).
+  final previews = <String, Completer<String>>{};
+
+  @override
+  Future<String> generateTts({
+    required String text,
+    required String language,
+    TtsProviderType provider = TtsProviderType.google,
+    String? voiceId,
+    String? modelId,
+    double? speakingRate,
+    double? pitch,
+    ElevenLabsVoiceSettings? elevenLabsSettings,
+    bool serverCharge = false,
+    void Function(int chargedParrots)? onCharged,
+  }) =>
+      (previews[voiceId!] = Completer<String>()).future;
 
   @override
   Future<List<Map<String, dynamic>>> listVoices(String languageCode) async =>
@@ -46,6 +66,8 @@ final _voices = [
 ];
 
 void main() {
+  late _Repo repo;
+
   Future<TtsProvider> open(WidgetTester tester,
       {List<Map<String, dynamic>>? voices, String? current}) async {
     tester.view.physicalSize = const Size(440, 1400);
@@ -53,7 +75,7 @@ void main() {
     addTearDown(tester.view.reset);
     final vm = TtsProvider(
         userProvider: _User(),
-        useCase: GenerateTtsUseCase(_Repo(voices ?? _voices)));
+        useCase: GenerateTtsUseCase(repo = _Repo(voices ?? _voices)));
     addTearDown(vm.dispose);
     if (current != null) vm.updateVoiceId(current);
     await tester.runAsync(vm.fetchAvailableVoices);
@@ -139,5 +161,55 @@ void main() {
         voices: [_v('en-US-Chirp3-HD-A', 'FEMALE'), _v('broken', 'MALE')]);
     expect(find.text('고를 수 있는 목소리가 없어요.'), findsOneWidget);
     expect(find.byType(ListTile), findsNothing);
+  });
+
+  // 미리 듣기가 실패하면 시트 안에 적는다(토스트는 시트 뒤에 깔렸다, 5차 391).
+  // 기다리는 동안 다른 목소리를 누르면 늦게 온 앞 결과는 버린다(정리 잡 반복 475).
+  group('미리 듣기', () {
+    Finder previewOf(String label) => find.ancestor(
+        of: find.descendant(
+            of: find.widgetWithText(ListTile, label),
+            matching: find.byTooltip('목소리 미리 듣기')),
+        matching: find.byType(IconButton));
+
+    // 기다리는 줄은 빙글이가 돌아 pumpAndSettle이 안 끝난다. 몇 번만 흘린다.
+    Future<void> settle(WidgetTester tester) async {
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    testWidgets('기다리는 동안 그 줄 단추는 꺼지고, 실패하면 시트 안에 알린다', (tester) async {
+      await open(tester, current: 'en-US-Wavenet-D');
+      await tester.tap(previewOf('남성 B'));
+      await tester.pump();
+      expect(repo.previews.keys, ['en-US-Wavenet-B']);
+      expect(tester.widget<IconButton>(previewOf('남성 B')).onPressed, isNull);
+      expect(tester.widget<IconButton>(previewOf('남성 D')).onPressed, isNotNull);
+
+      repo.previews['en-US-Wavenet-B']!.completeError(StateError('서버'));
+      await settle(tester);
+      expect(find.text(voicePreviewFailed), findsOneWidget);
+      expect(tester.widget<IconButton>(previewOf('남성 B')).onPressed, isNotNull);
+    });
+
+    testWidgets('기다리는 동안 다른 목소리를 누르면 늦게 온 앞 결과는 버린다', (tester) async {
+      await open(tester, current: 'en-US-Wavenet-D');
+      await tester.tap(previewOf('남성 B'));
+      await tester.pump();
+      await tester.tap(previewOf('남성 D'));
+      await tester.pump();
+
+      repo.previews['en-US-Wavenet-B']!.completeError(StateError('늦은 실패'));
+      await settle(tester);
+      expect(find.text(voicePreviewFailed), findsNothing,
+          reason: '앞 목소리의 실패는 이제 상관없다');
+      expect(tester.widget<IconButton>(previewOf('남성 D')).onPressed, isNull,
+          reason: 'D는 아직 기다린다');
+
+      repo.previews['en-US-Wavenet-D']!.completeError(StateError('실패'));
+      await settle(tester);
+      expect(find.text(voicePreviewFailed), findsOneWidget);
+    });
   });
 }
