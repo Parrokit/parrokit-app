@@ -13,6 +13,7 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parrokit/core/content/my_sentence_store.dart';
 import 'package:parrokit/core/content/study_data_transfer.dart';
@@ -118,7 +119,9 @@ void main() {
   }
 
   Future<void> importFile(WidgetTester tester,
-      {required bool signedIn, String until = '불러왔어요'}) async {
+      {required bool signedIn,
+      String until = '불러왔어요',
+      String action = 'study-import'}) async {
     tester.view.physicalSize = const Size(800, 1400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -137,7 +140,7 @@ void main() {
 
     await tester.tap(find.text('문장·단어 주고받기'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('study-import')));
+    await tester.tap(find.byKey(ValueKey(action)));
     await tester.pumpAndSettle();
     if (until.isEmpty) {
       // 기다릴 글이 없으면(고르지 않고 닫음) 몇 번만 흘린다.
@@ -199,6 +202,56 @@ void main() {
       expect(find.textContaining('불러왔어요'), findsNothing);
       expect(find.textContaining('불러오지 못했어요'), findsNothing);
       expect(find.text(studyFileUnreadableMessage), findsNothing);
+    });
+  });
+
+  // 파일로 내보내기(정리 잡 반복 479). 임시 폴더에 문장·단어 파일을 쓰고
+  // 공유 창에 넘긴다. 공유 창은 채널을 가로채 받은 것만 적는다.
+  group('파일로 내보내기', () {
+    const share = MethodChannel('dev.fluttercommunity.plus/share');
+    late List<Map<Object?, Object?>> shared;
+    late bool shareFails;
+
+    setUp(() {
+      shared = [];
+      shareFails = false;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(share, (call) async {
+        if (shareFails) throw PlatformException(code: 'busy');
+        shared.add(call.arguments as Map<Object?, Object?>);
+        return 'dev.fluttercommunity.plus/share/success';
+      });
+    });
+    tearDown(() => TestDefaultBinaryMessengerBinding
+        .instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(share, null));
+
+    testWidgets('보는 계정의 문장을 파일로 써서 공유 창에 넘긴다(다시 불러올 수 있는 꼴)', (tester) async {
+      await tester.runAsync(
+          () => MySentenceStore.add('me', language: '영어', text: 'Export me'));
+      await importFile(tester,
+          signedIn: true, until: '', action: 'study-export');
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump();
+
+      expect(shared, hasLength(1));
+      expect(shared.single['title'], 'Parrokit 문장·단어');
+      final path = (shared.single['paths'] as List).single as String;
+      expect(path, startsWith('${root.path}/Caches/'));
+      // 그 파일을 다른 계정에 불러오면 같은 문장이 들어온다.
+      final count = await tester.runAsync(() async =>
+          importStudyData('other', await File(path).readAsString()));
+      expect(count!.sentences, 1);
+      final other = await tester.runAsync(() => MySentenceStore.load('other'));
+      expect(other!.map((s) => s.text), ['Export me']);
+    });
+
+    testWidgets('공유 창을 못 열면 다시 해 보라고 알린다', (tester) async {
+      shareFails = true;
+      await importFile(tester,
+          signedIn: true, until: '내보내지 못했어요', action: 'study-export');
+      expect(find.text('문장·단어를 내보내지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
     });
   });
 }
