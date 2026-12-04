@@ -16978,3 +16978,21 @@ lib 셋·테스트 넷으로 '파일 넷 이하'를 넘었다 - mixin에 추상 
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **5014** 통과(+4; 커밋 안 한 작업의 테스트 포함).
+
+# 반복 532 — 테마를 읽거나 적지 못할 때를 묶는다(테스트만)
+
+먼저 `profile_edit_screen`(172줄 중 4줄)을 쟀다. 남은 117·123은 `_saveProfile`의 '이름 빔'·'확인 안 함' 막기인데, 저장 단추가 `canSave`로 이미 같은 경우를 막아 화면으로는 닿지 않는 **겹친 지킴**이다(거리 아님). 4줄짜리는 이걸로 다 봤고 3줄짜리로 넓혔다.
+`theme_provider`(16줄 중 3줄)의 실패 갈래(35–36·49)를 골랐다. 읽기·적기·모르는 번호는 `theme_provider_test`가 본다. lib는 그대로 둔다.
+새 `theme_provider_failure_test` +2:
+- 못 읽으면 시스템 테마로 두고 한 번 알린다(테마 하나 때문에 앱이 안 켜지면 안 된다)
+- 못 적어도 이번 실행에는 바꾼 테마를 쓰고 알린다(적으려고는 했다)
+
+기기 저장소를 터뜨리려고 `shared_preferences_platform_interface`를 가져오면 `depend_on_referenced_packages`에 걸린다(`pubspec.yaml`은 손대지 않는다). 대신 기본 채널 `plugins.flutter.io/shared_preferences`를 가짜로 두고 메서드마다(`getAll`·`setInt`) 터뜨린다. 테스트 파일은 따로 도는 isolate라 여기서 처음 연다.
+
+## 일부러 망가뜨려 확인(4가지 다 깨짐)
+
+읽기 실패를 다시 던짐·읽기 실패 때 옛 테마 그대로·적기 실패를 다시 던짐·적은 뒤에야 바꿈.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **5016** 통과(+2; 커밋 안 한 작업의 테스트 포함).
