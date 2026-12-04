@@ -13,6 +13,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parrokit/core/app/router/app_routes.dart';
+import 'package:parrokit/core/content/my_sentence_store.dart';
 import 'package:parrokit/core/content/practice_reminder.dart';
 import 'package:parrokit/core/infrastructure/services/local_notification_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -227,6 +228,70 @@ void main() {
       final scheduled = of('zonedSchedule').toList();
       expect(scheduled, isNotEmpty);
       expect(args(scheduled.first)['body'], reminderContent('적어 둔 문장').body);
+    });
+
+    // 내 문장이 있으면 적어 둔 묵은 문장보다 지금 문장으로 깐다(정리 잡 반복 460).
+    test('앱을 열 때: 내 문장이 있으면 적어 둔 문장 대신 그것으로, 그 id를 싣는다', () async {
+      await PracticeReminder.save(on);
+      await PracticeReminder.saveLines(['적어 둔 문장']);
+      await PracticeReminder.saveLineIds(['old']);
+      await MySentenceStore.add('guest', language: '영어', text: 'See you soon.');
+      final id = (await MySentenceStore.load('guest')).single.id;
+
+      await refreshPracticeReminder('guest');
+
+      final scheduled = of('zonedSchedule').toList();
+      expect(scheduled, isNotEmpty);
+      expect(
+          args(scheduled.first)['body'], reminderContent('See you soon.').body);
+      expect(args(scheduled.first)['payload'], practiceReminderPayloadFor(id));
+      expect(await PracticeReminder.loadLines(), everyElement('See you soon.'));
+    });
+  });
+
+  // 오늘 크래커를 다 받으면 오늘 남은 알림을 지우고 내일부터 다시 깐다
+  // (5차 505). 테스트가 없었다(정리 잡 반복 460).
+  group('오늘 알림 건너뛰기', () {
+    // 하루 내내 한 시간마다. 오늘 창은 23:59에 끝나니 건너뛰면 내일 0시부터다.
+    const allDay = PracticeReminderSettings(
+        enabled: true,
+        hour: 0,
+        minute: 0,
+        intervalMinutes: 60,
+        endHour: 23,
+        endMinute: 59);
+
+    DateTime when(MethodCall call) {
+      final a = args(call);
+      final iso = (a['scheduledDateTimeISO8601'] ??
+          (a['scheduledDate'] as Map?)?['scheduledDateTimeISO8601']) as String;
+      return DateTime.parse(iso);
+    }
+
+    test('켜져 있으면 지우고 다시 까는데, 모두 내일 0시부터다', () async {
+      await PracticeReminder.save(allDay);
+      await PracticeReminder.saveLines(['적어 둔 문장']);
+      final now = DateTime.now();
+      final tomorrow = DateTime(now.year, now.month, now.day + 1);
+
+      await skipTodayPracticeReminders('guest');
+
+      expect(cancelledIds(), hasLength(PracticeReminder.maxPending));
+      final scheduled = of('zonedSchedule').toList();
+      expect(scheduled, isNotEmpty);
+      for (final call in scheduled) {
+        expect(when(call).isBefore(tomorrow), isFalse,
+            reason: '오늘 것은 빠져야 한다: ${when(call).toLocal()}');
+      }
+      // 내일을 통째로 건너뛰지도 않는다.
+      final first = scheduled.map(when).reduce((a, b) => a.isBefore(b) ? a : b);
+      expect(first.isBefore(tomorrow.add(const Duration(days: 1))), isTrue,
+          reason: '첫 알림은 내일이다: ${first.toLocal()}');
+    });
+
+    test('꺼져 있으면 알림 쪽을 건드리지 않는다', () async {
+      await skipTodayPracticeReminders('guest');
+      expect(calls, isEmpty);
     });
   });
 
