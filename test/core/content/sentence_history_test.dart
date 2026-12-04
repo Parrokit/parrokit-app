@@ -77,4 +77,27 @@ void main() {
         ['e5', 'e2', 'e4', 'e3', 'e1'],
         reason: '세 번 들은 문장도 후보다');
   });
+
+  // 홈 대시보드 '최근 연습'은 다섯 개까지다. 그 자르기를 없애도 다 통과했다
+  // (정리 잡 반복 569) - 기존 테스트는 연습한 문장이 둘뿐이었다.
+  test('최근 연습은 최신 것부터 기본 다섯 개, 연습 안 한 문장은 빼고', () {
+    final seven = [for (var i = 1; i <= 7; i++) sentence('r$i')];
+    final activities = {
+      for (var i = 1; i <= 6; i++)
+        'r$i': SentenceActivity(
+            practiceCount: 1, lastPracticedAt: DateTime(2026, 1, i)),
+      'r7': const SentenceActivity(listenCount: 4), // 듣기만 했다
+    };
+
+    expect(
+        SentenceHistorySummary.build(seven, activities)
+            .recent
+            .map((i) => i.sentence.id),
+        ['r6', 'r5', 'r4', 'r3', 'r2']);
+    expect(
+        SentenceHistorySummary.build(seven, activities, recentLimit: 2)
+            .recent
+            .map((i) => i.sentence.id),
+        ['r6', 'r5']);
+  });
 }
