@@ -14903,3 +14903,29 @@ Drive로 옮길 때 썸네일 올리기·캐시 지우기 위임. 다음 후보.
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **4700** 통과(+1; 커밋 안 한 작업의 테스트 포함).
+
+# 반복 443 — 드라이브로 옮기다 Firebase가 엎어질 때 만든 폴더 치우기를 묶는다(테스트만)
+
+반복 442의 드라이브 짝. `moveClipToGoogleDrive`도 실패를 `on fb.FirebaseException`과 그 밖(`catch`)으로 나눠 잡는다. 일반 갈래는 반복 199부터
+묶여 있었지만 **Firebase 갈래(603–609줄)는 한 번도 안 돌았다**(이번 반복 처음에 `--coverage`로 잼). 여기서 `_discardUploadedDriveFolder`를 빠뜨리면
+metadata.json이 든 폴더가 드라이브에 남아 **다음 클라우드 당겨 오기가 딴 클립으로 주워 온다**(중복).
+
+반복 441이 남긴 '드라이브로 옮길 때 썸네일 올리기'는 재 보니 이미 돈다(본길 테스트가 `clips/r1/thumbnail.jpg` 올림을 본다). 그 메모는 틀렸다.
+
+## 더한 것(lib는 안 고쳤다)
+
+`clip_move_to_drive_test` +1: metadata 쓰기에서 `FirebaseException(cloud_firestore/unavailable)`을 던지게 하면 **같은 예외**가 그대로 나오고,
+이번에 만든 폴더(`folder-r1`)를 지우고, 클립은 기기 것 그대로. 가짜 `_Drive`에 던질 것을 고르는 `jsonError` 칸을 더했다.
+
+## 일부러 망가뜨려 확인(2가지 다 깨짐)
+
+Firebase 갈래의 폴더 치우기 지움·`rethrow`를 다른 예외로 바꿈.
+
+## 남은 빈 곳(같은 파일, 잰 것)
+
+옮길 파일이 없을 때 드라이브 쪽 던지기(434)·이미 드라이브에 있을 때 건너뛰기 로그(442)·진행률 콜백 두 곳(483–485, 501–503)·폴더 치우기 실패 로그(400)·
+`clearRemoteClipCache` 위임(727–729)·`connectGoogleDrive` 취소(824)·옛 출처 정리 조건 하나(910–911). 진행률 콜백(`total <= 1` 거르기)이 다음 후보.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **4701** 통과(+1; 커밋 안 한 작업의 테스트 포함).

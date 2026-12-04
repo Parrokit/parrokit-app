@@ -13,6 +13,7 @@ import 'dart:io';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
+import 'package:firebase_core/firebase_core.dart' show FirebaseException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parrokit/core/domain/collection_clip/data/constants/clip_storage_constants.dart';
 import 'package:parrokit/core/domain/collection_clip/data/datasources/clip_cloud_metadata_datasource.dart';
@@ -47,6 +48,9 @@ class _Drive extends GoogleDriveStorageService {
   final deleted = <String>[];
   bool failJson = false;
 
+  /// 있으면 metadata 쓰기에서 이것을 던진다(Firebase 쪽 실패 흉내).
+  Object? jsonError;
+
   @override
   Future<String?> currentAccountKey() async => 'me@x';
 
@@ -79,6 +83,7 @@ class _Drive extends GoogleDriveStorageService {
     required Map<String, dynamic> content,
     Map<String, String>? appProperties,
   }) async {
+    if (jsonError != null) throw jsonError!;
     if (failJson) throw StateError('metadata를 못 썼다');
     json[storagePath] = (content, appProperties);
     return GoogleDriveJsonUploadResult(
@@ -250,6 +255,22 @@ void main() {
     drive.failJson = true;
     final (id, oldCollection) = await localClip();
     await expectLater(repo.moveClipToGoogleDrive(id), throwsStateError);
+    expect(drive.deleted, ['folder-r1']);
+    final clip = await row(id);
+    expect(clip.storageMode, ClipStorageConstants.storageModeLocal);
+    expect(clip.filePath, videoPath);
+    expect(await db.select(db.clipSourceRefs).get(), isEmpty);
+    expect(await db.collectionsDao.findById(oldCollection), isNotNull);
+  });
+
+  // Firebase 예외는 따로 잡는 갈래(code를 로그에 남긴다)로 간다. 그 갈래도
+  // 이번에 만든 폴더를 지우고 같은 예외를 그대로 던져야 한다(정리 잡 반복 443).
+  test('올린 뒤 Firebase가 엎어져도 이번에 만든 폴더를 지우고 그 예외를 그대로 던진다', () async {
+    final failure =
+        FirebaseException(plugin: 'cloud_firestore', code: 'unavailable');
+    drive.jsonError = failure;
+    final (id, oldCollection) = await localClip();
+    await expectLater(repo.moveClipToGoogleDrive(id), throwsA(same(failure)));
     expect(drive.deleted, ['folder-r1']);
     final clip = await row(id);
     expect(clip.storageMode, ClipStorageConstants.storageModeLocal);
