@@ -440,6 +440,32 @@ void main() {
           ['never', 'once-old', 'once-new', 'much']);
     });
 
+    // 같은 횟수일 때 갈래(정리 잡 반복 536). 위 테스트는 횟수가 갈리거나 둘 다
+    // 시각이 있는 때만 봤다.
+    test('횟수가 같으면 한 시각이 없는 문장이 앞, 저장 차례와 상관없이', () {
+      for (final input in [
+        [c('timed', count: 2, at: day), c('untimed', count: 2)],
+        [c('untimed', count: 2), c('timed', count: 2, at: day)],
+      ]) {
+        expect(orderReminderLines(input, ReminderPick.leastPracticed),
+            ['untimed', 'timed']);
+      }
+    });
+
+    test('횟수도 시각도 같으면 저장한 차례를 지킨다', () {
+      expect(
+          orderReminderLines([
+            c('b', count: 1, at: day),
+            c('a', count: 1, at: day),
+            c('c', count: 1, at: day),
+          ], ReminderPick.leastPracticed),
+          ['b', 'a', 'c']);
+      expect(
+          orderReminderLines(
+              [c('z'), c('y'), c('x')], ReminderPick.leastPracticed),
+          ['z', 'y', 'x']);
+    });
+
     test('랜덤은 차례만 바꾸고 문장을 빠뜨리지 않는다', () {
       final shuffled =
           orderReminderLines(candidates, ReminderPick.random, random: Random(1));
