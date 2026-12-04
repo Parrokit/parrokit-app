@@ -88,6 +88,41 @@ void main() {
     ]);
   });
 
+  // 위 목록은 날짜 없는 글이 **마지막**이라 정렬이 늘 그것을 오른쪽 자리로만
+  // 비교했다. 왼쪽 자리 갈래(`at == null`)를 뒤집어도, 공감·댓글이 같을 때
+  // 최신 순으로 넘기는 줄을 빼도 다 통과했다(정리 잡 반복 563). 날짜 없는 글을
+  // **먼저** 두고, 공감·댓글이 똑같은 두 글을 둔다.
+  group('날짜 없는 글이 먼저 오고 공감·댓글이 같을 때', () {
+    final tied = [
+      q('no-date-first'),
+      q('tie-old', likes: 3, comments: 2, at: day),
+      q('tie-new', likes: 3, comments: 2, at: day.add(const Duration(days: 1))),
+    ];
+    List<String> sorted(String sort) =>
+        ids(questionsFor(tied, status: '전체', sort: sort));
+
+    test('최신 순: 날짜 없는 글은 맨 뒤', () {
+      expect(sorted('최신 순'), ['tie-new', 'tie-old', 'no-date-first']);
+    });
+
+    test('오래된 순: 날짜 없는 글은 맨 뒤', () {
+      expect(sorted('오래된 순'), ['tie-old', 'tie-new', 'no-date-first']);
+    });
+
+    test('날짜 없는 글끼리는 읽은 차례 그대로', () {
+      final both = [q('x'), q('y'), q('dated', at: day)];
+      for (final sort in ['최신 순', '오래된 순']) {
+        expect(ids(questionsFor(both, status: '전체', sort: sort)),
+            ['dated', 'x', 'y'],
+            reason: sort);
+      }
+    });
+
+    test('공감 순: 공감·댓글이 같으면 최신 순', () {
+      expect(sorted('공감 순'), ['tie-new', 'tie-old', 'no-date-first']);
+    });
+  });
+
   test('원래 목록은 건드리지 않는다', () {
     final before = ids(posts);
     questionsFor(posts, status: '전체', sort: '공감 순');
