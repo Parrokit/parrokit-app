@@ -16996,3 +16996,20 @@ lib 셋·테스트 넷으로 '파일 넷 이하'를 넘었다 - mixin에 추상 
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **5016** 통과(+2; 커밋 안 한 작업의 테스트 포함).
+
+# 반복 533 — '전체 보기'가 커뮤니티 문장 탭으로 가는지 실제로 돌리고, 쓰는 곳 없는 것 하나를 적는다
+
+3줄짜리를 훑었다. `open_shared_sentences`(3줄 모두 안 돎)는 `community_sentence_tab_test`가 **소스 글자만** 본다(문장 탭·커뮤니티 길이 적혀 있는지). lib는 그대로 둔다.
+새 `open_shared_sentences_test` +1: 불러서 문장 탭을 열어 달라고 하고(`requestedTab` = `sentenceTab`) 커뮤니티로 **간다** - push가 아니라 go라 뒤에 쌓인 화면이 없다(`canPop()` false).
+
+## 쓰는 곳이 없는 것(지우지 않았다, 사용자 몫)
+
+`EditTagMixin.clearTags()`(`edit_tag_mixin.dart` 44–48): lib·test 어디서도 안 부른다. 자막 만들기는 태그를 `addTag`·`removeTag`로만 다룬다. 지워도 동작은 같다.
+
+## 일부러 망가뜨려 확인(4가지 다 깨짐)
+
+게시판 탭으로·탭 요청 뺌·push로·안 감.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **5017** 통과(+1; 커밋 안 한 작업의 테스트 포함).
