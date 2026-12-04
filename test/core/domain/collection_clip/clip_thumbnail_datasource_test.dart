@@ -30,6 +30,9 @@ class _PathProvider extends PathProviderPlatform
 
 class _Storage implements UserFileStorage {
   final downloads = <String>[];
+
+  /// 받기는 끝났는데 빈 파일만 남는 흉내.
+  bool emptyBody = false;
   @override
   Future<void> downloadToFile(
       {String? path,
@@ -38,7 +41,7 @@ class _Storage implements UserFileStorage {
       void Function(int received, int total)? onProgress}) async {
     downloads.add('${path ?? '-'} ${url ?? '-'}');
     await destination.parent.create(recursive: true);
-    await destination.writeAsBytes([7, 7]);
+    await destination.writeAsBytes(emptyBody ? const [] : [7, 7]);
   }
 
   @override
@@ -191,6 +194,61 @@ void main() {
         storageMode: 'server', ownerScope: 'app_account', ownerKey: 'u1');
     expect(await thumbs.loadThumbnailBytes(noRef), isNull);
     expect(storage.downloads, isEmpty);
+  });
+
+  // 원격 썸네일을 되살리는 길의 가장자리(정리 잡 반복 458).
+  group('원격 썸네일 받기의 가장자리', () {
+    Future<Clip> serverWith({String? path, String? url}) async {
+      final c = await clip(
+          storageMode: 'server', ownerScope: 'app_account', ownerKey: 'u1');
+      await db.into(db.clipSourceRefs).insert(ClipSourceRefsCompanion.insert(
+          clipId: c.id,
+          provider: 'server',
+          ownerScope: 'app_account',
+          ownerKey: 'u1',
+          remoteDocId: 'r1',
+          thumbnailStoragePath: Value(path),
+          thumbnailDownloadUrl: Value(url)));
+      return c;
+    }
+
+    test('서버 경로 없이 주소만 있으면 주소로 받는다', () async {
+      final c = await serverWith(url: 'https://r2/thumb.jpg');
+      expect(await thumbs.loadThumbnailBytes(c), [7, 7]);
+      expect(storage.downloads.single, '- https://r2/thumb.jpg');
+      expect(await storedPath(c.id), 'media/thumbnails/r1.jpg');
+    });
+
+    test('경로와 주소가 다 있으면 둘 다 넘긴다(저장소가 고른다)', () async {
+      final c = await serverWith(
+          path: 'users/u1/clips/r1/thumbnail.jpg', url: 'https://r2/thumb.jpg');
+      await thumbs.loadThumbnailBytes(c);
+      expect(storage.downloads.single,
+          'users/u1/clips/r1/thumbnail.jpg https://r2/thumb.jpg');
+    });
+
+    // 빈 파일을 썸네일로 적으면 다음부터 '있다'고 여겨 다시 받지 않는다.
+    test('받았는데 빈 파일이면 null이고 클립 줄에 안 적는다', () async {
+      storage.emptyBody = true;
+      final c = await serverWith(path: 'users/u1/clips/r1/thumbnail.jpg');
+      expect(await thumbs.loadThumbnailBytes(c), isNull);
+      expect(storage.downloads, hasLength(1));
+      expect(await storedPath(c.id), isNull);
+    });
+
+    test('드라이브 원본에 썸네일 파일 id가 없으면 받지 않고 조용히 null', () async {
+      final c = await clip(
+          storageMode: 'gdrive', ownerScope: 'cloud_account', ownerKey: 'me@x');
+      await db.into(db.clipSourceRefs).insert(ClipSourceRefsCompanion.insert(
+          clipId: c.id,
+          provider: 'gdrive',
+          ownerScope: 'cloud_account',
+          ownerKey: 'me@x',
+          remoteDocId: 'd1'));
+      expect(await thumbs.loadThumbnailBytes(c), isNull);
+      expect(drive.downloads, isEmpty);
+      expect(await storedPath(c.id), isNull);
+    });
   });
 
   test('만들기: 원격 id가 있으면 그 이름, 뽑기가 비면 null', () async {
