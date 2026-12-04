@@ -16788,3 +16788,32 @@ lib 셋·테스트 넷으로 '파일 넷 이하'를 넘었다 - mixin에 추상 
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **4979** 통과(+3; 커밋 안 한 작업의 테스트 포함).
+
+# 반복 523 — 바깥 enum을 '나머지'로 받는 곳을 재고, 커뮤니티 거르는 줄 고르기를 묶는다
+
+## 잣대: 패키지 enum을 `_ =>`·`default`로 받는 곳(반복 519에서 배운 꼴)
+
+`lib/`의 `switch`에서 `_ =>` 갈래를 모두 훑었다. 대상 거의 다가 글·숫자다. 패키지 enum은 `AuthorizationStatus`(519에서 함수로 꺼낸 곳)뿐이고, `audio_bg`의 `ProcessingState` → `AudioProcessingState`는 다섯을 다 적어 빈 곳이 없다. `== 값` 비교도 봤다.
+**같은 무리 하나 더(결함 후보, 사용자 몫)**: `firebase_messaging_service.syncUserToken`은 `authorizationStatus == AuthorizationStatus.denied`만 막는다. 안드로이드 '다시 묻지 않기'(`deniedPermanently`)면 지나가서 토큰을 받아 서버에 적는다. 서버가 보내도 기기에 안 뜬다. 519의 알림 설정 화면 건과 함께 정하면 된다.
+
+## 쓰는 곳이 없는 것(지우지 않았다, 사용자 몫)
+
+- `community_shell_filters_section`의 `'랜덤 보기'` → 첫 칸 바꾸기(112–115)와 화면 쪽 `_normalizedVoteFilter`의 같은 줄: 투표 거르기 값은 기본값('랜덤')이나 줄이 알린 목록 이름으로만 들어온다(저장해 두는 곳도 없다). 예전 이름이 들어올 길이 없다
+- `_BoardChip`의 `isDropdown`(`label == '최신'`, 아래 화살표): 게시판 칩 이름에 '최신'이 없다
+
+## 묶은 것
+
+새 `community_filters_pick_test` +5(탭마다 어떤 줄이 뜨는지는 `community_filter_row_test`가 본다. lib는 그대로 둔다):
+- 게시판 칩을 누르면 그 이름을 알리고, 고른 칩만 진하다(`onPrimary`)
+- 질문 상태 칸을 누르면 그 상태를 알린다(고른 상태가 골라져 보인다)
+- 투표 칸은 고른 것이 골라져 보이고 누르면 그 이름을 알린다
+- 투표 칸마다 정해진 그림(랜덤·전체·참여함·마감)
+- 목록에 없는 투표 이름이면 첫 칸을 고른 것으로 보인다
+
+## 일부러 망가뜨려 확인(6가지 다 깨짐)
+
+칩이 늘 첫 이름·칩 늘 안 골라짐·투표가 늘 첫 이름·투표 범위 묶기 뺌·투표 그림 바꿈·질문 상태가 정렬로 알림.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **4984** 통과(+5; 커밋 안 한 작업의 테스트 포함).
