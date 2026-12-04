@@ -17285,3 +17285,26 @@ lib 셋·테스트 넷으로 '파일 넷 이하'를 넘었다 - mixin에 추상 
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **5061** 통과(+4; 커밋 안 한 작업의 테스트 포함).
+
+# 반복 549 — 진짜 엑셀에서 저장한 xlsx 읽기를 묶고, 쓰는 곳 없는 로거 셋을 적는다
+
+## 쓰는 곳이 없는 것(지우지 않았다, 사용자 몫)
+
+`AppLogger.t`·`AppLogger.f`·`AppLogger.r`과 `r`만 쓰는 `_simpleLogger`(`app_logger.dart` 13–15·37–44): lib·test 어디서도 안 부른다(`grep`으로 셋 다 0). 지워도 동작은 같다.
+
+## 묶은 것
+
+`sentence_transfer`(141줄 중 6줄)에서 엑셀의 공유 글 표(248–250)·빈 칸 건너뛰기(260)·덮어쓰기(270)가 안 돌았다. 앱이 내보낸 xlsx(inlineStr)는 `sentence_transfer_test`가 본다. lib는 그대로 둔다.
+새 `sentence_transfer_excel_test` +4(엑셀처럼 `sharedStrings.xml`을 쓰는 xlsx를 만든다):
+- 공유 글 표의 번호(t="s")로 글을 찾아 읽는다
+- 빈 칸을 건너뛴 줄(A 다음 C)도 칸 자리대로 맞춘다 - 발음이 뜻 자리로 안 밀린다
+- 숫자 칸(종류 없음)은 값 그대로 글로 읽는다
+- 시트가 없으면 '시트를 찾지 못했어요.'
+
+## 일부러 망가뜨려 확인(5가지 다 깨짐)
+
+공유 글 표 무시·빈 칸 안 채움·번호 하나 밀림·숫자 비움·시트 없어도 빈 목록.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **5065** 통과(+4; 커밋 안 한 작업의 테스트 포함).
