@@ -299,6 +299,26 @@ void main() {
     expect(await db.collectionsDao.findById(oldCollection), isNotNull);
   });
 
+  // 서버 쪽 '올릴 파일이 없으면 올리기 전에 던진다'의 드라이브 짝(정리 잡 반복 445).
+  // 늦게 알아채면 폴더부터 만들고 엎어져 치울 거리가 생긴다.
+  test('올릴 파일이 없으면 올리기 전에 던지고 아무것도 안 바꾼다', () async {
+    final (id, oldCollection) = await localClip();
+    await File(videoPath).delete();
+    final seen = <String>[];
+    await expectLater(
+        repo.moveClipToGoogleDrive(id,
+            onProgress: (_, __, message) => seen.add(message)),
+        throwsStateError);
+    expect(drive.uploaded, isEmpty);
+    expect(drive.json, isEmpty);
+    expect(drive.deleted, isEmpty);
+    expect(seen, isEmpty, reason: '연결 확인 알림보다 먼저 막는다');
+    final clip = await row(id);
+    expect(clip.storageMode, ClipStorageConstants.storageModeLocal);
+    expect(clip.collectionId, oldCollection);
+    expect(await db.select(db.clipSourceRefs).get(), isEmpty);
+  });
+
   test('이미 드라이브에 있고 지금 계정 연결이 있으면 아무것도 안 한다', () async {
     final id = await db.into(db.clips).insert(ClipsCompanion.insert(
         title: 'c',
