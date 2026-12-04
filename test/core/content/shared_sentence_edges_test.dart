@@ -74,6 +74,20 @@ void main() {
     expect(list.map((s) => s.id), ['pending', 'new', 'old']);
   });
 
+  // 위 테스트는 시각 없는 문장을 **마지막에** 넣어서 정렬이 늘 그것을 오른쪽
+  // 자리로만 비교했다. 왼쪽 자리 갈래는 아무도 돌리지 않았고, 거기를 뒤집어도
+  // 통과했다(반복 557). 먼저 넣어 왼쪽 자리로도 비교되게 한다.
+  test('서버 시각이 없는 문장을 먼저 읽어도 맨 위', () async {
+    await seedSentence(fs, 'pending', visibility: 'public');
+    await fs.collection('sentences').doc('pending').update({'createdAt': null});
+    await seedSentence(fs, 'old',
+        visibility: 'public', createdAt: DateTime(2026, 11, 1));
+    await seedSentence(fs, 'new',
+        visibility: 'public', createdAt: DateTime(2026, 12, 1));
+    final list = await repo.list(language: '영어', viewerId: 'v');
+    expect(list.map((s) => s.id), ['pending', 'new', 'old']);
+  });
+
   test('둘 다 서버 시각이 없으면 서로 차례를 안 바꾼다', () async {
     for (final id in ['a', 'b']) {
       await seedSentence(fs, id, visibility: 'public');
