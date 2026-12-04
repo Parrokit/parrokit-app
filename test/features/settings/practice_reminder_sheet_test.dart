@@ -8,6 +8,7 @@
 // 알림 플러그인은 반복 348과 같은 꼴로 채널을 가로챈다.
 //
 // 실행: flutter test test/features/settings/practice_reminder_sheet_test.dart
+import 'package:flutter/cupertino.dart' show CupertinoPicker;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -184,6 +185,73 @@ void main() {
           tester, 'practice-reminder-interval', reminderIntervalLabel(1));
       expect(count('zonedSchedule'),
           lessThanOrEqualTo(PracticeReminder.maxPending));
+      expect(count('zonedSchedule'), greaterThan(0));
+    });
+  });
+
+  // 시각 고르기(정리 잡 반복 476). 시각 창의 시 칸을 한 칸 올려(+1시간)
+  // 고른 시각이 기기에 적히고 다시 깔리는지 본다.
+  group('시각 고르기', () {
+    Future<void> openTime(WidgetTester tester, String key) async {
+      await tester.tap(find.byKey(ValueKey(key)));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> nextHour(WidgetTester tester) async {
+      await tester.drag(
+          find.byType(CupertinoPicker).first, const Offset(0, -32));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('하루 한 번이면 \'알림 받을 시각\'을 묻고, 고른 시각을 적고 다시 깐다',
+        (tester) async {
+      await open(tester);
+      final before = await saved();
+      await openTime(tester, 'practice-reminder-time');
+      expect(find.text('알림 받을 시각'), findsOneWidget);
+      await nextHour(tester);
+      await tester.tap(find.byKey(const ValueKey('time-sheet-done')));
+      await tester.pumpAndSettle();
+
+      final after = await saved();
+      expect(after.hour, (before.hour + 1) % 24);
+      expect(after.minute, before.minute);
+      expect(count('zonedSchedule'), greaterThan(0));
+      expect(find.textContaining(after.whenLabel), findsOneWidget);
+    });
+
+    testWidgets('취소하면 아무것도 바꾸지 않는다', (tester) async {
+      await open(tester);
+      final before = await saved();
+      await openTime(tester, 'practice-reminder-time');
+      await nextHour(tester);
+      await tester.tap(find.byKey(const ValueKey('time-sheet-cancel')));
+      await tester.pumpAndSettle();
+      expect((await saved()).hour, before.hour);
+      expect(plugin, isEmpty);
+    });
+
+    testWidgets('간격으로 받으면 시작 시각은 \'받기 시작할\', 끝은 \'그만 받을\' 시각을 묻는다',
+        (tester) async {
+      await open(tester);
+      await choose(
+          tester, 'practice-reminder-interval', reminderIntervalLabel(60));
+      await openTime(tester, 'practice-reminder-time');
+      expect(find.text('알림을 받기 시작할 시각'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('time-sheet-cancel')));
+      await tester.pumpAndSettle();
+
+      final before = await saved();
+      plugin.clear();
+      await openTime(tester, 'practice-reminder-end');
+      expect(find.text('알림을 그만 받을 시각'), findsOneWidget);
+      await nextHour(tester);
+      await tester.tap(find.byKey(const ValueKey('time-sheet-done')));
+      await tester.pumpAndSettle();
+
+      final after = await saved();
+      expect(after.endHour, (before.endHour + 1) % 24);
+      expect(after.hour, before.hour, reason: '시작 시각은 그대로');
       expect(count('zonedSchedule'), greaterThan(0));
     });
   });
