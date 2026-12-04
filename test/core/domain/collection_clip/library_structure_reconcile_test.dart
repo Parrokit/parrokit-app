@@ -117,6 +117,37 @@ void main() {
       expect(groups.map((g) => g.name).toSet(), {'여행', '음악'});
     });
 
+    // 폴더도 그룹과 같다(정리 잡 반복 462). 이 기기에서 만들고 아직 안 올린
+    // 같은 이름 폴더가 있으면 새로 만들지 않고 서버 id를 붙인다. 안 그러면
+    // 같은 폴더가 둘이 된다. 이미 서버 id가 있는 같은 이름 폴더는 남의 것이다.
+    test('이름 같은 안 올린 폴더는 입양하고, 서버 id가 있는 같은 이름은 따로 만든다', () async {
+      final mine = await folder('여행');
+      final other = await folder('음악', remoteId: 'c-other');
+      await remote('collections', 'c1', {'name': '여행'});
+      await remote('collections', 'c2', {'name': '음악'});
+      await remote('collections', 'c-other', {'name': '음악'});
+
+      expect(await coordinator.pullServer('u1'), 1, reason: '새로 만든 것은 c2뿐');
+      final folders = await db.select(db.collections).get();
+      expect(folders.firstWhere((c) => c.id == mine).remoteId, 'c1');
+      expect(folders.firstWhere((c) => c.id == other).remoteId, 'c-other');
+      expect(folders.where((c) => c.name == '여행'), hasLength(1));
+      expect(
+          folders.where((c) => c.name == '음악').map((c) => c.remoteId).toSet(),
+          {'c-other', 'c2'});
+    });
+
+    test('안 올린 같은 이름 폴더라도 저장 방식이 다르면 입양하지 않는다', () async {
+      final local = await folder('여행', mode: 'local');
+      await remote('collections', 'c1', {'name': '여행'});
+
+      expect(await coordinator.pullServer('u1'), 1);
+      final folders = await db.select(db.collections).get();
+      expect(folders.firstWhere((c) => c.id == local).remoteId, isNull);
+      expect(
+          folders.where((c) => c.remoteId == 'c1').single.storageMode, _server);
+    });
+
     test('폴더를 서버가 적은 그룹에 잇는다(모르는 그룹은 건너뜀)', () async {
       await remote('groups', 'g1', {'name': '묶음'});
       await remote('collections', 'c1', {
