@@ -228,5 +228,25 @@ void main() {
       expect(checked(tester, 1), isFalse, reason: '이미 있는 것은 전체 선택에도 안 들어간다');
       expect(find.text('2개 가져오기'), findsOneWidget);
     });
+
+    // 고른 것은 집합(넣은 차례)이라 풀었다 다시 고른 문장은 맨 뒤로 간다.
+    // 가져오기는 그래도 **파일 차례**로 돌아야 한다(정리 잡 반복 566). 그
+    // 줄 세우기를 빼도 다른 테스트는 다 통과했다 - 모두 고른 차례 그대로였다.
+    testWidgets('풀었다 다시 고른 문장도 파일 차례대로 가져온다', (tester) async {
+      final added = <String>[];
+      await openSheet(tester, addOne: (item) async {
+        added.add(item.text);
+        return 'id-${item.text}';
+      }, removeOne: (_) async {}, onResult: (_) {});
+      await tester.tap(find.byKey(const ValueKey('import-item-0')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('import-item-0')));
+      await tester.pump();
+      expect(find.text('3개 가져오기'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('import-start')));
+      await tester.pumpAndSettle();
+      expect(added, ['One', 'Two', 'Three']);
+    });
   });
 }

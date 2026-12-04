@@ -17614,3 +17614,17 @@ lib은 손대지 않았다. 테스트 5092개 통과, analyze 깨끗.
 `sentence_import_sheet:178`(빼면 살아남음)과 `activity_repository_impl:394`(fake로 못 묶음, 반복 558)이다.
 
 lib은 손대지 않았다. 테스트 5094개 통과, analyze 깨끗.
+
+## 반복 566 — 문장 가져오기가 파일 차례로 도는지 묶는다 (테스트만)
+
+반복 565에서 남긴 `sentence_import_sheet:178`(`_selected.toList()..sort()`). 고른 것은 `Set<int>`(넣은 차례)라
+**풀었다 다시 고른 문장은 맨 뒤로 간다.** 줄 세우기를 빼면 그 문장이 마지막에 들어가는데, 다른 테스트는 모두
+고른 차례 그대로라 통과했다.
+
+`sentence_import_sheet_test.dart`의 '고르기'에 1개를 더했다: 첫 문장을 풀었다 다시 고르고 가져와도
+One·Two·Three 차례로 `addOne`이 불린다. 망가뜨려 본 것: 줄 세우기 빼기, 거꾸로 — 잡힌다.
+
+**정렬 점검 끝.** 반복 559~566에서 lib의 정렬을 모두 뒤집어 봤다. 남은 것은
+`activity_repository_impl:394`(fake Firestore가 진짜와 달라 못 묶음, 반복 558) 하나다.
+
+lib은 손대지 않았다. 테스트 5095개 통과, analyze 깨끗.
