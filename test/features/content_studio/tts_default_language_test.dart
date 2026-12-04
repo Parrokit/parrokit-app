@@ -22,4 +22,23 @@ void main() {
       expect(voices, contains(learning.code), reason: learning.label);
     }
   });
+
+  // 저장된 코드로 언어를 찾는다. 모르는 코드(옛 값·빈 글)면 목록의 첫
+  // 언어(한국어)로 - 화면과 미리 듣기 글이 이것을 쓴다(정리 잡 반복 455).
+  group('getLanguageByTtsCode', () {
+    test('아는 코드면 그 언어', () {
+      for (final language in supportedTtsLanguages) {
+        expect(getLanguageByTtsCode(language.ttsCode), same(language),
+            reason: language.ttsCode);
+      }
+    });
+
+    test('모르는 코드면 첫 언어(한국어)', () {
+      expect(supportedTtsLanguages.first.ttsCode, 'ko-KR');
+      for (final code in ['', 'xx-XX', 'en', 'EN-US']) {
+        expect(getLanguageByTtsCode(code), same(supportedTtsLanguages.first),
+            reason: code);
+      }
+    });
+  });
 }

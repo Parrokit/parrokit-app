@@ -69,13 +69,13 @@ TtsLanguage? getLanguageByMlKitCode(String code) {
   }
 }
 
-TtsLanguage getLanguageByTtsCode(String code) {
-  try {
-    return supportedTtsLanguages.firstWhere((lang) => lang.ttsCode == code);
-  } catch (e) {
-    return supportedTtsLanguages.first; // 기본값 한국어
-  }
-}
+/// 저장된 코드의 언어. 모르는 코드면 첫 언어(한국어).
+///
+/// 전에는 `firstWhere`가 못 찾아 던지는 것을 `catch`로 받아 기본값을 줬다
+/// (정리 잡 반복 455). 찾지 못한 것은 오류가 아니라 흔한 갈래라 그렇게 적는다.
+TtsLanguage getLanguageByTtsCode(String code) =>
+    supportedTtsLanguages.where((lang) => lang.ttsCode == code).firstOrNull ??
+    supportedTtsLanguages.first;
 
 /// 음성 만들기를 열었을 때 처음 고를 언어(5차 360).
 ///

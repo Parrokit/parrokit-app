@@ -15263,3 +15263,32 @@ lib의 `cast<`는 이제 둘이다: `NativePlayer`가 플랫폼 채널에서 받
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **4718** 통과(+1; 커밋 안 한 작업의 테스트 포함).
+
+# 반복 455 — 새 자: `firstWhere`가 던지는 것을 `catch`로 받는 흐름. 음성 언어 찾기부터
+
+## 잰 것
+
+'타입을 버린 곳' 자를 다 써서(반복 454) 다른 자를 들었다: **못 찾는 흔한 갈래를 예외로 처리하는 곳** - `try { …firstWhere(…) } catch`. lib에 셋.
+- `tts_language.getLanguageByTtsCode`: 못 찾으면 첫 언어(한국어). 화면 언어 줄·미리 듣기 글이 쓴다 - **이번 조각**
+- `tts_language.getLanguageByMlKitCode`: **lib·test 어디서도 안 부른다.** 적어 두고 손대지 않는다(지우기는 승인 필요)
+- `clip_player_view_model`의 썸네일 찾기: 그 파일은 커밋 안 한 작업이 있어 건드리지 않는다
+
+`orElse: () => 기본값`을 주는 `firstWhere` 다섯은 이미 바른 꼴이라 거리가 아니다.
+
+## 고친 것(동작 같음)
+
+`supportedTtsLanguages.where((lang) => lang.ttsCode == code).firstOrNull ?? supportedTtsLanguages.first`. 조건식이 던질 수 없어(문자열 비교) `catch`가 받던
+것은 '못 찾음' 하나뿐이었다.
+
+## 더한 것
+
+`tts_default_language_test` +2: 목록의 코드마다 그 언어(같은 객체) / 모르는 코드(빈 글·`xx-XX`·`en`·대문자 `EN-US`)면 첫 언어이고 그것이 `ko-KR`.
+**고치기 전 코드로도 통과.**
+
+## 일부러 망가뜨려 확인(4가지 중 3가지 깨짐)
+
+기본값을 마지막 언어로·ML Kit 코드로 찾음·대소문자 무시 - 깨짐. `firstOrNull`→`lastOrNull`은 살아남는다: 코드가 겹치지 않아 **같은 뜻인 변이**다.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **4720** 통과(+2; 커밋 안 한 작업의 테스트 포함).
