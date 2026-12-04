@@ -17380,3 +17380,19 @@ lib은 손대지 않았다. 테스트 5072개 통과, analyze 깨끗.
 그 파일은 **`dart format` 밖**이었다. 처음에 포맷을 돌려 다른 줄 8개가 바뀌어서, 사본으로 되돌리고
 덩이만 끼웠다(되돌린 뒤 diff가 비어 HEAD와 같음을 봤다). lib은 손대지 않았다. 테스트 5073개 통과,
 analyze 깨끗.
+
+## 반복 554 — 알림 화면이 불러오는 사이 꺼질 때를 묶는다 (테스트만)
+
+`community_notification_provider._initForUser`의 '불러오기가 끝났는데 화면이 꺼져 있으면'
+갈래(245–249줄)가 안 돌았다. 깨지면 알림 화면을 열자마자 닫았을 때 화면 없이 서버 문서를 계속 듣는다.
+
+`test/features/community/community_notification_provider_test.dart`에 1개를 더했다:
+불러오는 사이 `deactivate`하면 실시간 구독을 붙이지 않고 로딩을 끄되 받은 알림은 둔다.
+다시 켜면 그때 붙이고, 다시 끄면 끊는다.
+
+망가뜨려 본 것: 꺼짐 갈래 빼기, 꺼짐 갈래에서 받은 것 버리기, `deactivate`에서 구독 안 끊기 — 잡힌다.
+꺼짐 갈래의 `_isLoading = false` 빼기는 **살아남는다** — `deactivate`와 `finally`가 이미 끈다.
+겹치는 보장이라 그대로 둔다. `deactivate`의 구독 끊기는 처음엔 이 파일에서 안 잡혀서 '다시 끄면 끊는다'를
+더했다.
+
+lib은 손대지 않았다. 테스트 5074개 통과, analyze 깨끗.

@@ -124,4 +124,33 @@ void main() {
     expect(p.notifications, isEmpty);
     expect(p.isLoading, isFalse);
   });
+
+  // 알림 화면을 열자마자 닫으면(불러오는 사이 꺼짐) 실시간 구독을 붙이지
+  // 않는다. 붙이면 화면이 없는데도 서버 문서를 계속 듣는다(정리 잡 반복 554).
+  test('불러오는 사이 화면이 꺼지면 실시간 구독을 붙이지 않는다', () async {
+    final repo = _Repo();
+    final p = _provider(repo)..syncUser('a');
+    final activating = p.activate();
+    expect(p.isLoading, isTrue);
+
+    await p.deactivate();
+    repo.fetchOf('a').complete([_item('a1', 'a')]);
+    await activating;
+    await _settle();
+
+    expect(repo.streamOf('a').hasListener, isFalse);
+    expect(p.isLoading, isFalse);
+    // 받은 것은 버리지 않는다. 다시 열면 바로 보인다.
+    expect(p.notifications.map((n) => n.id), ['a1']);
+
+    // 다시 켜면 그때 붙인다.
+    await p.activate();
+    await _settle();
+    expect(repo.streamOf('a').hasListener, isTrue);
+
+    // 다시 끄면 끊는다.
+    await p.deactivate();
+    await _settle();
+    expect(repo.streamOf('a').hasListener, isFalse);
+  });
 }
