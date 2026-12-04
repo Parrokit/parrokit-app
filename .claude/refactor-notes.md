@@ -16665,3 +16665,27 @@ lib 셋·테스트 넷으로 '파일 넷 이하'를 넘었다 - mixin에 추상 
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **4960** 통과(+6; 커밋 안 한 작업의 테스트 포함).
+
+# 반복 517 — 쓰는 곳 없는 것 다섯을 재서 적고, 몫 사기 실패 글을 묶는다
+
+`clip_form_data`(39줄 중 6줄)와 `example_credits`(54줄 중 5줄)의 안 돈 줄을 쟀더니 대부분 **쓰는 곳이 없는 코드**였다. 이름을 잠깐 바꿔 `flutter analyze lib test`로 재고 곧바로 되돌렸다(`cmp`로 원본 확인). lib는 그대로 둔다.
+
+## 쓰는 곳이 없는 것(지우지 않았다, 사용자 몫)
+
+- `SegmentInput.isEmpty`(`clip_form_data.dart` 44–49): lib·test 어디서도 안 부른다(이름을 바꿔도 분석 깨끗)
+- `SegmentInput.copyWith`·`ClipFormData.copyWith`(+`_sentinel`): **테스트에서만** 쓴다(`clip_edit_dirty_test`·`clip_validator_message_test`). lib에서는 부르는 곳이 없다. 지우려면 그 테스트들이 값을 직접 만들게 바꿔야 한다
+- `exampleCreditBoughtMessage`·`assistCreditBoughtMessage`(`example_credits.dart` 71–72·100): 몫을 산 뒤 알리는 글이었는데 `ecd8cbfb`('보상을 받는 동안과 받은 뒤를 덮개로')부터 `assist_usage_section`이 축하 덮개(`showAssistCelebration`)를 띄워 아무도 안 부른다
+
+지워도 동작은 같다. 승인을 받으면 지운다.
+
+## 묶은 것
+
+새 `example_credits_failed_text_test` +2: 몫 사기 실패(`ExampleCreditsFailed`)를 글로 바꾸면 사용자에게 보일 말 그대로다(늦음·모자람). 실패 갈래 자체는 `example_credits_buy_test`가 본다.
+
+## 일부러 망가뜨려 확인(1가지 깨짐)
+
+`toString` 뺌(기본 글이 되면 두 테스트 다 깨짐).
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **4962** 통과(+2; 커밋 안 한 작업의 테스트 포함).
