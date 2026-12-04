@@ -16858,3 +16858,21 @@ lib 셋·테스트 넷으로 '파일 넷 이하'를 넘었다 - mixin에 추상 
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **4990** 통과(+3; 커밋 안 한 작업의 테스트 포함).
+
+# 반복 526 — 클립 고치기 저장이 받은 것을 그대로 넘기는지 묶는다(테스트만)
+
+`clip_action_mixin`(56줄 중 4줄)의 `updateClip`(109–130)이 안 돌았다. 자막 만들기 화면(`ClipSaveService`)이 부르는 곳인데, 그 테스트는 `ClipProvider`를 가짜로 둔다. 저장 자체(`updateMedia`)는 `clip_repository_media_test`·`clip_edit_keeps_path_test`가 본다. lib는 그대로 둔다.
+새 `clip_update_clip_test` +2:
+- 받은 것을 모두 저장에 넘긴다: 제목·길이·저장 방식(server)·콜렉션('여행' 만들어 잇기)·구간 둘·태그 둘. 끝난 뒤 알린다
+- 저장 방식을 안 주면 그대로(local), 콜렉션 없음이면 비운다
+
+저장 뒤 용량을 다시 세며 로그인 계정을 묻는다. Firebase 없이 `currentUid: () => null`로 둔다.
+
+## 일부러 망가뜨려 확인(6가지 중 5가지 깨짐, 하나는 같은 뜻)
+
+저장 방식·태그·콜렉션·길이·구간을 안 넘기면 깨진다.
+끝의 `notifyListeners()`를 빼도 살아남는다. 바로 앞 `refreshStorageUsage()`가 끝에서 늘 알린다(5차에 그렇게 맞췄다). 그래서 `addClip`·`updateClip`의 그 줄은 **두 번째 알림**이다. 빼면 알림이 한 번 줄 뿐 화면은 같다. 동작(알림 횟수)이 바뀌므로 정리하지 않고 적어만 둔다.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **4992** 통과(+2; 커밋 안 한 작업의 테스트 포함).
