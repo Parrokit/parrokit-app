@@ -582,6 +582,9 @@ Parrokit 6차 곁가지: **동작을 바꾸지 않고 코드를 정리한다.**
   lib 전체에서 잰다. 새로 찾은 것: `AutoNextButton`(쇼츠, 첫 커밋부터)·`PlaybackRates`(테스트만)·`WordExampleDialog`(11-17부터)·
   쇼츠 `FitMode.cover`(아무도 `fitMode:`를 안 넘긴다). 나머지(`TodayPracticeSummary`·`DailyGoalDialog`·`EditStep`·`PlayMode`·
   `RewardLedger`)는 전에 적은 것. 함수 단위(`rewardForecast`는 테스트만 쓴다)는 이 셈 밖이다
+- [ ] **게시판 글 보기의 주제 칩에 화살표가 있는데 누를 데가 없다**(반복 436, 결함 후보, 작음) — `board_post_meta_row`의 주제 칩이
+  `chevron_right`를 달고 있지만 `onTap`이 없다. 눌러도 아무 일이 없다. 화살표를 빼거나 그 주제 목록으로 보내면 화면이 바뀌어 사용자 몫.
+  `board_post_meta_row_test`가 지금 동작을 못 박았다
 - [ ] **음성 설정 줄의 '제목이 목소리면 화살표' 갈래에 닿는 곳이 없다**(반복 430, 지울 후보 — 승인 필요) — `tts_option_row`의
   `else if (title == '목소리')`. '목소리' 줄 셋이 모두 `onTap`을 넘긴다. 제목 글자로 모양을 가르는 갈래라 글을 바꾸면 조용히 달라진다.
   `tts_option_row_test`가 지금 동작을 적었다
