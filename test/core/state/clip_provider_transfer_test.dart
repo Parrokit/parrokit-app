@@ -38,6 +38,7 @@ class _Account implements GoogleSignInAccount {
 class _Drive extends GoogleDriveStorageService {
   bool connected = false;
   Object? connectError;
+  Object? quotaError;
   final calls = <String>[];
 
   @override
@@ -53,8 +54,12 @@ class _Drive extends GoogleDriveStorageService {
   @override
   Future<bool> hasConnectedAccount() async => connected;
   @override
-  Future<GoogleDriveStorageQuota?> fetchStorageQuota() async =>
-      connected ? GoogleDriveStorageQuota(usedBytes: 7, limitBytes: 70) : null;
+  Future<GoogleDriveStorageQuota?> fetchStorageQuota() async {
+    if (quotaError != null) throw quotaError!;
+    return connected
+        ? GoogleDriveStorageQuota(usedBytes: 7, limitBytes: 70)
+        : null;
+  }
   @override
   Future<void> disconnect() async {
     calls.add('disconnect');
@@ -265,6 +270,26 @@ void main() {
       expect(p.hasGoogleDriveLinked, isFalse);
       expect(p.googleDriveUsedBytes, 0);
       expect(p.cloudStorageQuotaBytes, isNull);
+    });
+
+    // 드라이브 용량은 네트워크로 읽어 잘 넘어진다. 넘어지면 지난 값을 남기지
+    // 않고 비우되, 나머지 숫자는 그대로 새로 세고 화면도 깨운다(정리 잡 반복 448).
+    test('드라이브 용량 읽기가 넘어지면 0·모름으로 비우고 나머지는 센다', () async {
+      drive.connected = true;
+      await p.refreshStorageUsage();
+      expect(p.googleDriveUsedBytes, 7);
+      expect(p.cloudStorageQuotaBytes, 70);
+
+      await addClip('a', bytes: 5);
+      drive.quotaError = StateError('네트워크가 끊겼다');
+      var notified = 0;
+      p.addListener(() => notified++);
+      await p.refreshStorageUsage();
+      expect(p.googleDriveUsedBytes, 0);
+      expect(p.cloudStorageQuotaBytes, isNull);
+      expect(p.hasGoogleDriveLinked, isTrue);
+      expect(p.localStorageUsedBytes, 5);
+      expect(notified, 1);
     });
   });
 }
