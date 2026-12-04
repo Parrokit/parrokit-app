@@ -38,4 +38,25 @@ void main() {
     await SentenceActivityStore.setLiked('a', 's1', false);
     expect((await SentenceActivityStore.load('a', 's1')).liked, isFalse);
   });
+
+  // 기기에 적힌 글이 깨져 있어도(앱이 쓰다 끊김 등) 문장 창이 터지면 안 된다.
+  // 빈 기록으로 읽고, 다음 기록은 새로 쌓인다(정리 잡 반복 552).
+  group('깨진 기록', () {
+    test('JSON이 아니면 빈 기록으로 읽고 다음 기록은 새로 쌓인다', () async {
+      SharedPreferences.setMockInitialValues(
+          {'${SentenceActivityStore.keyPrefix}a': '{깨진'});
+
+      expect(await SentenceActivityStore.loadAll('a'), isEmpty);
+      expect((await SentenceActivityStore.load('a', 's1')).listenCount, 0);
+
+      await SentenceActivityStore.incrementListen('a', 's1');
+      expect((await SentenceActivityStore.load('a', 's1')).listenCount, 1);
+    });
+
+    test('맵이 아닌 JSON도 빈 기록이다', () async {
+      SharedPreferences.setMockInitialValues(
+          {'${SentenceActivityStore.keyPrefix}a': '[1, 2]'});
+      expect(await SentenceActivityStore.loadAll('a'), isEmpty);
+    });
+  });
 }
