@@ -1,12 +1,18 @@
 // 보관함 검색(5차): 예전엔 입력칸만 있고 아무것도 찾지 않았다.
 import 'dart:io';
 
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parrokit/core/content/clip_sentence_match.dart';
 import 'package:parrokit/core/content/default_conversation_sentences.dart';
+import 'package:parrokit/core/content/my_sentence_store.dart';
 import 'package:parrokit/core/content/my_word_store.dart';
+import 'package:parrokit/core/state/provider/clip_provider.dart';
+import 'package:parrokit/data/local/app_database.dart';
 import 'package:parrokit/features/collection/shell/presentation/library_search.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 const _sentence = DefaultConversationSentence(
   id: 's1',
@@ -267,6 +273,15 @@ void main() {
       final onlyClips = filterByKind(all, LibrarySearchKind.clips);
       expect(onlyClips.clips, all.clips);
       expect(onlyClips.sentences, isEmpty);
+
+      // 문장만(정리 잡 반복 482). 잘렸다는 표시(more)도 함께 넘긴다.
+      final many = searchLibrary('요', _data, limit: 1); // 문장 둘 다 뜻에 '요'
+      final onlySentences = filterByKind(many, LibrarySearchKind.sentences);
+      expect(onlySentences.sentences, many.sentences);
+      expect(onlySentences.moreSentences, many.moreSentences);
+      expect(onlySentences.moreSentences, isTrue);
+      expect(onlySentences.words, isEmpty);
+      expect(onlySentences.clips, isEmpty);
     });
 
     test('칩에 보이는 수는 종류별 결과 수이고 전체는 그 합이다', () {
@@ -337,6 +352,83 @@ void main() {
       // 억양을 고를 때마다 목록을 다시 읽지 않도록 일을 들고 있는다.
       expect(code.contains('late Future<List<TtsElevenLabsVoice>> _voices'),
           isTrue);
+    });
+  });
+
+  // 불러올 함수를 안 주면 기기 저장(문장·단어)과 보관함 DB(클립·자막)에서 읽는다
+  // (정리 잡 반복 482). 앱은 늘 이 길이다 - 테스트는 지금까지 load를 줬다.
+  group('기본으로 불러오기', () {
+    Future<void> openDefault(WidgetTester tester,
+        {AppDatabase? db, ClipProvider? clips}) async {
+      Widget app = MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            height: 600,
+            child: LibrarySearchSheet(accountId: 'me', onOpenClip: (_) {}),
+          ),
+        ),
+      );
+      if (clips != null) {
+        app = ChangeNotifierProvider<ClipProvider?>.value(
+            value: clips, child: app);
+      }
+      if (db != null) app = Provider<AppDatabase?>.value(value: db, child: app);
+      await tester.pumpWidget(app);
+      for (var i = 0; i < 20; i++) {
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 10)));
+        await tester.pump();
+      }
+    }
+
+    Future<void> search(WidgetTester tester, String query) async {
+      await tester.enterText(find.byType(TextField), query);
+      await tester.pumpAndSettle();
+    }
+
+    setUp(() => SharedPreferences.setMockInitialValues({}));
+
+    testWidgets('그 계정의 문장·단어를 찾고 다른 계정 것은 안 찾는다(보관함 없이)',
+        (tester) async {
+      await tester.runAsync(() async {
+        await MySentenceStore.add('me', language: '영어', text: 'Mine sentence');
+        await MySentenceStore.add('guest',
+            language: '영어', text: 'Guest sentence');
+        await MyWordStore.add('me',
+            language: '영어', word: 'mineword', meaning: '내 단어 뜻');
+      });
+      await openDefault(tester);
+      await search(tester, 'sentence');
+      expect(find.text('Mine sentence'), findsOneWidget);
+      expect(find.text('Guest sentence'), findsNothing);
+      // 입력칸에도 같은 글이 있으니 결과 줄에만 있는 뜻으로 본다.
+      await search(tester, 'mineword');
+      expect(find.textContaining('내 단어 뜻'), findsOneWidget);
+    });
+
+    testWidgets('보관함이 있으면 보이는 클립의 자막도 찾는다', (tester) async {
+      final db = AppDatabase.withExecutor(NativeDatabase.memory());
+      final clips = ClipProvider(db, currentUid: () => null);
+      addTearDown(() async {
+        clips.dispose();
+        await db.close();
+      });
+      await tester.runAsync(() async {
+        final id = await db.into(db.clips).insert(ClipsCompanion.insert(
+            title: '공항 장면', filePath: '/x.mp4', durationMs: 5000));
+        await db.into(db.segments).insert(SegmentsCompanion.insert(
+            clipId: id,
+            startMs: 0,
+            endMs: 1000,
+            original: 'Boarding pass please',
+            pron: '',
+            trans: '탑승권 주세요'));
+      });
+      await openDefault(tester, db: db, clips: clips);
+      await search(tester, 'boarding');
+      expect(find.textContaining('Boarding pass please'), findsOneWidget);
+      await search(tester, '장면');
+      expect(find.text('공항 장면'), findsWidgets);
     });
   });
 }
