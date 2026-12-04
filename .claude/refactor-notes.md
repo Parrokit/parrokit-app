@@ -15236,3 +15236,30 @@ null - 앞과 같다. 13줄이 6줄.
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **4717** 통과(+3; 커밋 안 한 작업의 테스트 포함).
+
+# 반복 454 — 음성 만들기 화면의 목소리 성별 찾기를 `cast<…?>().firstWhere(orElse: null)` 대신 `where().firstOrNull`로
+
+반복 453이 남긴 후보. `tts_screen`이 고른 Google 목소리의 성별을 `availableVoices.cast<Map<String, dynamic>?>().firstWhere((v) => v?['name'] == …,
+orElse: () => null)?['ssmlGender']`로 찾았다. null을 돌려주려고 목록 타입을 nullable로 바꿔 끼운 꼴이다(반복 449와 같은 꼴).
+
+## 고친 것(동작 같음)
+
+`availableVoices.where((v) => v['name'] == provider.voiceId).firstOrNull?['ssmlGender']?.toString()`. 8줄이 5줄.
+
+## 더한 것
+
+`tts_screen_test`의 가짜 서버가 목소리 목록을 돌려줄 수 있게(`voices` 칸) +1: 처음 '기본 목소리' → B를 고르면 '남성 B' → A면 '여성 A' → 목록에 없는 Z면 'Z'.
+이 이름표의 성별 붙이기는 화면 테스트로 돈 적이 없었다(`tts_voice_label_test`는 이름 짓는 함수만 본다). **고치기 전 코드로도 통과.**
+
+## 일부러 망가뜨려 확인(3가지 다 깨짐)
+
+아무 목소리나 집음·이름 대신 다른 칸으로 찾음·성별 칸 이름 틀림.
+
+## 이 자는 끝
+
+lib의 `cast<`는 이제 둘이다: `NativePlayer`가 플랫폼 채널에서 받은 맵을 읽는 것, ElevenLabs JSON의 `labels`. 둘 다 받는 값이 정말 정해지지 않은 자리다.
+`as dynamic`(반복 450)·`dynamic` 칸(451·452)·`List<dynamic>`(453)까지 **'타입을 버린 곳' 자는 다 썼다.** 다음 반복은 다른 자를 든다.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **4718** 통과(+1; 커밋 안 한 작업의 테스트 포함).

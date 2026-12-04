@@ -252,13 +252,10 @@ class _TtsScreenContentState extends State<_TtsScreenContent> {
                                         : googleVoiceLabel(
                                             provider.voiceId,
                                             ssmlGender: provider.availableVoices
-                                                .cast<Map<String, dynamic>?>()
-                                                .firstWhere(
-                                                  (v) =>
-                                                      v?['name'] ==
-                                                      provider.voiceId,
-                                                  orElse: () => null,
-                                                )?['ssmlGender']
+                                                .where((v) =>
+                                                    v['name'] ==
+                                                    provider.voiceId)
+                                                .firstOrNull?['ssmlGender']
                                                 ?.toString(),
                                           )),
                             accentColor: theme.colorScheme.primary,

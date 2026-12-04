@@ -45,6 +45,7 @@ class _Server implements TtsGenerationRepository {
   Completer<String>? hold;
   bool voicesFail = false;
   int voiceCalls = 0;
+  List<Map<String, dynamic>> voices = const [];
 
   @override
   Future<String> generateTts({
@@ -74,7 +75,7 @@ class _Server implements TtsGenerationRepository {
   Future<List<Map<String, dynamic>>> listVoices(String languageCode) async {
     voiceCalls++;
     if (voicesFail) throw StateError('INTERNAL 목록 못 읽음');
-    return const [];
+    return voices;
   }
 }
 
@@ -321,6 +322,28 @@ void main() {
   });
 
   group('목소리 설정', () {
+    // 고른 목소리의 성별은 목록에서 이름으로 찾아 붙인다(정리 잡 반복 454).
+    testWidgets('고른 목소리는 목록의 성별을 붙여 짧게 적고, 목록에 없으면 이름 끝만', (tester) async {
+      server.voices = const [
+        {'name': 'en-US-Wavenet-A', 'ssmlGender': 'FEMALE'},
+        {'name': 'en-US-Wavenet-B', 'ssmlGender': 'MALE'},
+      ];
+      await open(tester);
+      expect(find.text('기본 목소리'), findsOneWidget);
+
+      tts.updateVoiceId('en-US-Wavenet-B');
+      await tester.pumpAndSettle();
+      expect(find.text('남성 B'), findsOneWidget);
+
+      tts.updateVoiceId('en-US-Wavenet-A');
+      await tester.pumpAndSettle();
+      expect(find.text('여성 A'), findsOneWidget);
+
+      tts.updateVoiceId('en-US-Wavenet-Z');
+      await tester.pumpAndSettle();
+      expect(find.text('Z'), findsOneWidget);
+    });
+
     testWidgets('언어 줄을 누르면 언어 고르기 창이 뜬다', (tester) async {
       await open(tester);
       await tapText(tester, '언어');
