@@ -274,4 +274,39 @@ void main() {
     expect(find.text('Take me'), findsNWidgets(2));
     expect(find.byType(BottomSheet), findsOneWidget);
   });
+
+  // 다른 곳에서 공유 문장이 바뀌면 조용히 다시 읽는다(정리 잡 반복 546).
+  // 조용히 읽다 실패하면 보던 목록을 그대로 둔다 - 실패 안내로 바꾸면 홈에서
+  // 멀쩡히 보이던 카드가 갑자기 사라진다.
+  group('조용히 다시 읽기', () {
+    testWidgets('다른 곳에서 바뀌면 다시 읽어 새 문장이 보인다', (tester) async {
+      await seedSentence(firestore, 'a',
+          visibility: 'public', text: 'First one', ownerId: 'mina');
+      await tester
+          .pumpWidget(app(_PopularFails(firestore: firestore)..failures = 0));
+      await tester.pumpAndSettle();
+      expect(find.text('First one'), findsOneWidget);
+
+      await seedSentence(firestore, 'b',
+          visibility: 'public', text: 'Second one', ownerId: 'mina');
+      SharedSentenceRepository.revision.value++;
+      await tester.pumpAndSettle();
+      expect(find.text('Second one'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+    });
+
+    testWidgets('조용히 읽다 실패하면 보던 목록을 그대로 둔다', (tester) async {
+      await seedSentence(firestore, 'a',
+          visibility: 'public', text: 'First one', ownerId: 'mina');
+      final repo = _PopularFails(firestore: firestore)..failures = 0;
+      await tester.pumpWidget(app(repo));
+      await tester.pumpAndSettle();
+
+      repo.failures = 1;
+      SharedSentenceRepository.revision.value++;
+      await tester.pumpAndSettle();
+      expect(find.text('First one'), findsOneWidget);
+      expect(find.text('공유된 문장을 불러오지 못했어요'), findsNothing);
+    });
+  });
 }
