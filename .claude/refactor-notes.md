@@ -14812,3 +14812,24 @@ DB 접근(`lib/data/local/dao/`)은 둘뿐이다. 컬렉션 쪽은 이미 `test/
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **4692** 통과(+5; 커밋 안 한 작업의 테스트 포함).
+
+# 반복 439 — 쇼츠 오른쪽 줄의 단추 하나를 묶는다(테스트만)
+
+'테스트 파일이 없는 파일'에서 `action_icon`의 `ActionIcon`을 골랐다. 쇼츠 오른쪽 줄의 단추 하나 - '자동 넘김'·'자막'은 켜고 끄는 단추라 화면 읽기가
+켜짐/꺼짐을 읽어야 하고, 켜지면 바탕이 주 색이다.
+
+**겹침을 늦게 알았다**: 줄 전체의 켜짐/꺼짐은 이미 `test/features/shorts/shorts_controls_test.dart`가 본다. 처음엔 `test/features/collection/shorts/`만 찾아서
+놓쳤다. 단추 하나 수준(누름·이름·바탕 색 포함)은 남기고, 처음 쓴 낡은 `hasFlag`(안내 7건)를 그 테스트와 같은 `flagsCollection`으로 맞췄다.
+
+## 더한 것(lib는 안 고쳤다)
+
+새 `test/features/collection/shorts/action_icon_test.dart`(4개): 이름을 아래 적고 누르면 알림 / 켜고 끄는 단추면 켜짐·꺼짐을 읽음 / 그냥 단추면 켜짐/꺼짐을
+읽지 않음(단추로는 읽음) / 켜지면 바탕이 주 색, 꺼지면 어두운 반투명.
+
+## 일부러 망가뜨려 확인(5가지 다 깨짐)
+
+그냥 단추도 켜짐을 읽음·켜고 끄는 단추가 켜짐을 안 읽음·단추로 안 읽음·누름 죽음·켜짐 바탕 색 무시.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **4696** 통과(+4; 커밋 안 한 작업의 테스트 포함).
