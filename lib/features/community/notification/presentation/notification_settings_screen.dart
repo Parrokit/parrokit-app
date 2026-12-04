@@ -16,6 +16,16 @@ import 'package:parrokit/core/shared/utils/user_error_message.dart';
 import 'package:parrokit/core/state/provider/user_provider.dart';
 import 'package:parrokit/features/community/notification/data/settings/notification_prefs.dart';
 
+/// 휴대폰(OS)이 알려 준 알림 허락을 '허용했는지'로 바꾼다. 아직 묻지 않았으면
+/// null(안내하지 않는다). 임시 허락(iOS provisional)도 허용으로 본다.
+///
+/// 전에는 FCM에 묻는 함수 안에 있어 테스트가 닿지 못했다(정리 잡 반복 519).
+bool? osPushAllowedFor(AuthorizationStatus status) => switch (status) {
+      AuthorizationStatus.denied => false,
+      AuthorizationStatus.notDetermined => null,
+      _ => true,
+    };
+
 /// 커뮤니티 알림 설정(5차, 사용자 요청). 종류마다 휴대폰 푸시를 켜고 끈다.
 /// 꺼도 알림 목록에는 남는다. 휴대폰 설정에서 앱 알림이 꺼져 있으면 알려 준다.
 class NotificationSettingsScreen extends StatefulWidget {
@@ -96,11 +106,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
 
   static Future<bool?> _askFcm() async {
     final settings = await FirebaseMessaging.instance.getNotificationSettings();
-    return switch (settings.authorizationStatus) {
-      AuthorizationStatus.denied => false,
-      AuthorizationStatus.notDetermined => null,
-      _ => true,
-    };
+    return osPushAllowedFor(settings.authorizationStatus);
   }
 
   /// 바로 바꿔 보이고 저장한다. 실패하면 되돌리고 알린다.
