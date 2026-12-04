@@ -32,6 +32,30 @@ void main() {
         [ClipMatchKind.exact, ClipMatchKind.contains, ClipMatchKind.similar]);
   });
 
+  // 같은 종류 안에서는 점수가 높은 것이 먼저다. '포함'은 점수가 곧 짧은
+  // 자막이라 길이 차례와 겹친다. 그래서 점수 차례를 뒤집어도 전체 테스트가
+  // 다 통과했다(정리 잡 반복 561). '비슷한 문장'에서 **더 길지만 더 비슷한**
+  // 자막을 두어 점수 차례만 가른다.
+  test('비슷한 문장끼리는 더 비슷한 것이 먼저다(길이보다 점수)', () {
+    final matches = matchClipSegments('I would like a cup of coffee', [
+      seg('I would love a cup of coffee', clip: 1), // 0.909, 22자
+      seg('I would liked a cup of coffees', clip: 2), // 0.917, 24자
+      seg('I would like a cup of coffe', clip: 3), // 0.955, 21자
+    ]);
+    expect(matches.map((m) => m.kind).toSet(), {ClipMatchKind.similar});
+    expect(matches.map((m) => m.segment.clipId), [3, 2, 1]);
+  });
+
+  // 종류도 점수도 같으면(같은 문장끼리는 늘 1) 원문이 짧은 자막이 먼저다.
+  test('종류·점수가 같으면 원문이 짧은 자막이 먼저다', () {
+    final matches = matchClipSegments('How was your day', [
+      seg('How... was... your day?!', clip: 1),
+      seg('how was your day', clip: 2),
+    ]);
+    expect(matches.map((m) => m.kind).toSet(), {ClipMatchKind.exact});
+    expect(matches.map((m) => m.segment.clipId), [2, 1]);
+  });
+
   test('공백, 문장부호, 대소문자는 무시한다', () {
     final matches =
         matchClipSegments('Hello there!', [seg('  HELLO,   there ')]);
