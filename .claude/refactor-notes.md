@@ -16229,3 +16229,24 @@ lib 셋·테스트 넷으로 '파일 넷 이하'를 넘었다 - mixin에 추상 
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **4842** 통과(+2; 커밋 안 한 작업의 테스트 포함).
+
+# 반복 495 — 자동 자막 요청이 파일이 없을 때 멈추는지 묶는다(테스트만)
+
+## 먼저 잰 것
+
+`community_notification_model`(안 돈 15줄)은 `toJson` 하나다 - 반복 211·279에서 '쓰는 곳 없음'으로 이미 적혔다. 넘겼다.
+
+## 더한 것(lib는 안 고쳤다)
+
+`remote_caption_draft_service`(73줄 중 안 돈 19줄)의 '파일이 없으면 멈춤'(90–91)과 예외의 글(37–38)이 안 돌았다. 나머지는 ffmpeg 변환 내부다.
+`remote_caption_draft_service_test` +2:
+- 고른 wav가 그새 없어졌으면 '자동 자막 파일을 찾을 수 없습니다.'로 멈추고 올리지도 부르지도 않는다(올리면 저장소에 빈 요청이 남고 패롯 깎는 서버를 부른다)
+- 자동 자막 실패 예외를 글로 바꾸면 말 그대로다(로그·문자열 사이에서 `RemoteCaptionDraftException: …`이 안 붙게). 화면은 `.message`를 쓴다
+
+## 일부러 망가뜨려 확인(2가지 다 깨짐)
+
+파일 확인 뺌·`toString` 뺌.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **4844** 통과(+2; 커밋 안 한 작업의 테스트 포함).

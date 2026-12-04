@@ -196,6 +196,25 @@ void main() {
     expect(functions.sent, isEmpty);
   });
 
+  // 정리 잡 반복 495: 고른 wav가 그새 없어졌으면 올리기 전에 멈춘다.
+  test('wav 파일이 없으면 올리지도 부르지도 않고 까닭을 말한다', () async {
+    await File(wav).delete();
+    await expectLater(
+        generate(),
+        throwsA(isA<ArgumentError>()
+            .having((e) => e.message, 'message', '자동 자막 파일을 찾을 수 없습니다.')));
+    expect(storage.uploaded, isEmpty);
+    expect(functions.sent, isEmpty);
+  });
+
+  // 화면은 .message를 쓰지만, 로그·문자열 사이에 넣으면 toString이 불린다.
+  // 그때도 말 그대로여야 한다('RemoteCaptionDraftException: …'가 아니게).
+  test('자동 자막 실패 예외는 글로 바꾸면 그 말 그대로다', () {
+    const e = RemoteCaptionDraftException('서버가 바빠요');
+    expect('$e', '서버가 바빠요');
+    expect(e.toString(), e.message);
+  });
+
   test('로그인 안 했으면 올리지도 부르지도 않는다', () async {
     auth.user = null;
     await expectLater(generate(), throwsArgumentError);
