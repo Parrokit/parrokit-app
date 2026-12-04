@@ -146,4 +146,46 @@ void main() {
     expect((await store.load('me')).map((s) => s.id),
         ['my-a', 'my-b', 'my-c', 'my-pending']);
   });
+
+  // 서버에 적는 글은 앞뒤 공백을 뗀다. 그 `trim` 일곱 곳을 하나씩 빼도
+  // 이 저장소를 부르는 테스트 여덟 파일이 다 통과했다(정리 잡 반복 570).
+  // 빠지면 공백 붙은 글이 서버에 남아 둘러보기·같은 문장 찾기가 어긋난다.
+  group('적는 글은 앞뒤 공백을 뗀다', () {
+    test('넣을 때: 문장·뜻·발음·원작자 이름', () async {
+      expect(
+          await store.add('me',
+              language: '영어',
+              text: '  Hello  ',
+              translation: ' 안녕 ',
+              pronunciation: ' 헬로 ',
+              author: ' 앵무 '),
+          isTrue);
+      final raw = await docOf(await firstId('me'));
+      expect([raw['text'], raw['translation'], raw['pronunciation']],
+          ['Hello', '안녕', '헬로']);
+      expect(raw['authorName'], '앵무');
+    });
+
+    test('고칠 때: 문장·뜻·발음', () async {
+      await store.add('me', language: '영어', text: 'Hi');
+      final id = await firstId('me');
+      await store.update(id,
+          text: ' Hey ',
+          language: '영어',
+          pronunciation: ' 헤이 ',
+          translation: ' 이봐 ');
+      final raw = await docOf(id);
+      expect([raw['text'], raw['translation'], raw['pronunciation']],
+          ['Hey', '이봐', '헤이']);
+    });
+
+    test('같은 문장 찾기는 서버에 공백 붙은 옛 글도 같다고 본다', () async {
+      await firestore.collection('sentences').doc('my-old').set({
+        'ownerId': 'me',
+        'language': '영어',
+        'text': ' Hello ',
+      });
+      expect(await store.add('me', language: '영어', text: 'Hello'), isFalse);
+    });
+  });
 }

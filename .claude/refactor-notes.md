@@ -17677,3 +17677,23 @@ lib은 손대지 않았다. 테스트 5100개 통과, analyze 깨끗.
 **`.take` 점검 끝.** 반복 567의 표에서 남은 것은 `clip_list_view:387`(목록 태그 칩 4개, 화면 꾸밈)뿐이다.
 
 lib은 손대지 않았다. 테스트 5101개 통과, analyze 깨끗.
+
+## 반복 570 — 앞뒤 공백 떼기(`.trim`)를 쟀다, 서버에 적는 내 문장의 공백 떼기를 묶는다 (테스트만)
+
+`.take` 다음으로 `.trim()`을 쟀다. 사용자 작업이 없는 `lib/core/content` 파일의 `.trim()` 92곳을 **하나씩 빼고**
+그 파일을 부르는 테스트만 돌렸다(뒤에서 스크립트로, 매번 사본으로 되돌림, 끝에 `git status`로 lib이 그대로임을 봄).
+**40곳은 잡히고 52곳이 살아남았다.**
+
+살아남은 곳(파일별 수): `add_sentence_controller` 11, `my_sentence_store` 8, `my_word_store` 7, `sentence_cloud_store` 7,
+`author_profile` 4, `sentence_transfer` 4, `study_data_transfer` 4, `word_base_form` 2, `word_search_url` 2,
+`sentence_activity_store` 1(메모), `shared_sentence_match` 1, `word_cloud_store` 1. 대부분 '적을 때 떼기'와
+'같은지 볼 때 떼기'다 — 테스트가 공백 붙은 입력을 거의 안 준다.
+
+이번 조각은 **서버에 적는 쪽**인 `sentence_cloud_store`(7곳). `sentence_cloud_store_test.dart`에 묶음 하나(3개):
+넣을 때 문장·뜻·발음·원작자 이름의 공백을 떼고, 고칠 때 문장·뜻·발음의 공백을 떼고, 같은 문장 찾기는 서버에
+공백 붙은 옛 글도 같다고 본다. 그 파일의 `.trim()` 여덟 곳을 하나씩 다시 빼 보니 **여덟 다 잡힌다.**
+
+다음 조각 후보(같은 꼴): `my_sentence_store`(기기에 적는 내 문장), `my_word_store`, `study_data_transfer`(백업 되돌리기),
+`add_sentence_controller`(문장 추가 화면).
+
+lib은 손대지 않았다. 테스트 5104개 통과, analyze 깨끗.
