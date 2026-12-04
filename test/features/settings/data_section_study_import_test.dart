@@ -117,7 +117,8 @@ void main() {
     expect(done(), isTrue, reason: '파일 일이 끝나지 않았다');
   }
 
-  Future<void> importFile(WidgetTester tester, {required bool signedIn}) async {
+  Future<void> importFile(WidgetTester tester,
+      {required bool signedIn, String until = '불러왔어요'}) async {
     tester.view.physicalSize = const Size(800, 1400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -138,8 +139,17 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('study-import')));
     await tester.pumpAndSettle();
+    if (until.isEmpty) {
+      // 기다릴 글이 없으면(고르지 않고 닫음) 몇 번만 흘린다.
+      for (var i = 0; i < 5; i++) {
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 10)));
+        await tester.pump();
+      }
+      return;
+    }
     await settle(
-        tester, () => find.textContaining('불러왔어요').evaluate().isNotEmpty);
+        tester, () => find.textContaining(until).evaluate().isNotEmpty);
   }
 
   testWidgets('로그인 안 했으면 손님 문장에 넣는다', (tester) async {
@@ -159,5 +169,36 @@ void main() {
     expect(mine!.map((s) => s.text), ['From file']);
     final guest = await tester.runAsync(() => MySentenceStore.load('guest'));
     expect(guest, isEmpty);
+  });
+
+  // 불러오기가 안 될 때(정리 잡 반복 478). 엉뚱한 파일이면 다시 해도 같으니
+  // 까닭을 그대로 알리고, 그 밖의 실패는 다시 해 보라고 한다.
+  group('불러오지 못할 때', () {
+    testWidgets('문장·단어가 없는 파일이면 그 까닭을 알리고 아무것도 안 넣는다', (tester) async {
+      final file = File('${root.path}/other.json')
+        ..writeAsStringSync('{"hello": "world"}');
+      picker.path = file.path;
+      await importFile(tester,
+          signedIn: false, until: studyFileUnreadableMessage);
+
+      expect(find.text(studyFileUnreadableMessage), findsOneWidget);
+      final guest = await tester.runAsync(() => MySentenceStore.load('guest'));
+      expect(guest, isEmpty);
+    });
+
+    testWidgets('파일을 못 읽으면(없어짐 등) 다시 해 보라고 한다', (tester) async {
+      picker.path = '${root.path}/gone.json';
+      await importFile(tester, signedIn: false, until: '불러오지 못했어요');
+      expect(find.text('문장·단어를 불러오지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+      expect(find.text(studyFileUnreadableMessage), findsNothing);
+    });
+
+    testWidgets('고르지 않고 닫으면 아무 말도 하지 않는다', (tester) async {
+      picker.path = null;
+      await importFile(tester, signedIn: false, until: '');
+      expect(find.textContaining('불러왔어요'), findsNothing);
+      expect(find.textContaining('불러오지 못했어요'), findsNothing);
+      expect(find.text(studyFileUnreadableMessage), findsNothing);
+    });
   });
 }
