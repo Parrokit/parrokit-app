@@ -239,6 +239,37 @@ void main() {
           'media/cache/r1/clip_${c.id}.mov');
       expect(storage.downloads, hasLength(1));
     });
+
+    // 서버 클립을 드라이브로 옮길 때 이미 받아 둔 파일이 있으면 그것을 올린다
+    // (정리 잡 반복 456). 안 그러면 옮길 때마다 서버에서 한 번 더 받는다.
+    test('원격 클립의 받아 둔 파일이 있으면 다시 안 받고 그 경로', () async {
+      final c = await serverClip();
+      await put('media/cache/r1/kept.mov', 'cached');
+      await refs.upsertClipCacheEntry(
+          clipId: c.id,
+          provider: 'server',
+          ownerScope: 'app_account',
+          ownerKey: 'u1',
+          filePath: 'media/cache/r1/kept.mov',
+          storageBytes: 1);
+      expect(await sync.resolveUploadSourcePath(c), 'media/cache/r1/kept.mov');
+      expect(storage.downloads, isEmpty);
+    });
+
+    test('캐시 줄만 있고 파일이 비었으면 다시 받는다', () async {
+      final c = await serverClip();
+      await put('media/cache/r1/empty.mov', '');
+      await refs.upsertClipCacheEntry(
+          clipId: c.id,
+          provider: 'server',
+          ownerScope: 'app_account',
+          ownerKey: 'u1',
+          filePath: 'media/cache/r1/empty.mov',
+          storageBytes: 1);
+      expect(await sync.resolveUploadSourcePath(c),
+          'media/cache/r1/clip_${c.id}.mov');
+      expect(storage.downloads, hasLength(1));
+    });
   });
 
   group('기기로 옮길 원본 자리', () {
@@ -250,6 +281,30 @@ void main() {
           'media/local/내_영상_1_r1.mov',
           reason: "제목 '내 영상 #1': 한글은 두고 공백·#는 '_'로");
       expect(exists('media/local/내_영상_1_r1.mov'), isTrue);
+    });
+
+    test('클립에 원본 자리가 있고 파일이 있으면 캐시보다 그것', () async {
+      final c = await serverClip();
+      await put('media/local/mine.mov', 'source');
+      await put('media/cache/r1/c.mov', 'cached');
+      await refs.upsertClipCacheEntry(
+          clipId: c.id,
+          provider: 'server',
+          ownerScope: 'app_account',
+          ownerKey: 'u1',
+          filePath: 'media/cache/r1/c.mov',
+          storageBytes: 1);
+      final ref = (await db.select(db.clipSourceRefs).get()).single;
+      final withSource =
+          c.copyWith(sourceFilePath: const Value('media/local/mine.mov'));
+      expect(
+          await sync.ensureLocalSourcePath(target: withSource, sourceRef: ref),
+          'media/local/mine.mov');
+      // 원본 자리가 비었으면(빈 글) 그다음 캐시로
+      final blank = c.copyWith(sourceFilePath: const Value(''));
+      expect(await sync.ensureLocalSourcePath(target: blank, sourceRef: ref),
+          'media/cache/r1/c.mov');
+      expect(storage.downloads, isEmpty);
     });
 
     test('받아 둔 캐시가 있으면 다시 안 받는다', () async {
