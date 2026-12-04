@@ -14833,3 +14833,26 @@ DB 접근(`lib/data/local/dao/`)은 둘뿐이다. 컬렉션 쪽은 이미 `test/
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **4696** 통과(+4; 커밋 안 한 작업의 테스트 포함).
+
+# 반복 440 — 챗봇 '답 만드는 중' 줄을 묶는다(테스트만), 테스트 없는 화면 목록은 거의 끝
+
+'테스트 파일이 없는 파일'에서 `typing_indicator`를 골랐다. 돌고 있는 표시와 'AI가 답변을 생성하고 있어요'를 두고, 앞 동그라미는 지금 대화 갈래
+(일반·음성·영상)의 색을 따른다(`watch`라 갈래가 바뀌면 다시 그린다).
+
+## 더한 것(lib는 안 고쳤다)
+
+새 `test/features/content_studio/typing_indicator_test.dart`(2개): 돌고 있는 표시와 말 / 동그라미가 지금 갈래의 색을 따르고 갈래를 바꾸면 따라 바뀜.
+
+## 일부러 망가뜨려 확인(3가지 다 깨짐)
+
+`watch` 대신 `read`(갈래를 바꿔도 안 바뀜)·색 고정·말 없음.
+
+## 테스트 없는 파일 목록의 남은 것
+
+반복 400·433의 목록에 남은 것은 테마·색 상수(`app_buttons_theme`·`app_input_theme`·`collection_tokens`·`collection_colors`·`app_shadows`·`app_radius`),
+개발용 화면(`native_player_test_screen`), Firebase 시작(`firebase_step`·`firebase_options`), 깃발로 꺼 둔 영상(`video_generation_repository_impl`), 쓰는 곳
+없는 `openai_api_exception`(적혀 있음), 꾸밈뿐인 `chat_bot_fab`·`shorts_badge`다 - **묶을 거리가 아니다.** 다음 반복은 다른 자를 든다.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **4698** 통과(+2; 커밋 안 한 작업의 테스트 포함).
