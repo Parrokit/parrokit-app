@@ -8,12 +8,13 @@
 //   '폴더를 지우지 못했어요…'·false·덮개 내림
 // - 클립 지우기: 저장소가 넘어지면 저장소가 삼켜 false를 돌려주고, Provider는 짧은 실패 글·덮개 내림 /
 //   다른 일이 도는 중이면 false. Provider의 `catch` 갈래는 지운 **뒤** 목록 다시 읽기가 넘어질 때만
-//   닿는다 — 여기서는 만들지 못했다
+//   닿는다 — 반복 447에서 클립 줄을 지운 뒤 첫 읽기만 넘어뜨리는 가로채기로 만들었다
 //
 // 실행: flutter test test/core/state/clip_provider_delete_overlay_test.dart
 import 'dart:io';
 
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart'
+    show ApplyInterceptor, QueryExecutor, QueryInterceptor, Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parrokit/core/domain/collection_clip/domain/repositories/clip_migration_repository.dart';
@@ -23,6 +24,27 @@ import 'package:parrokit/core/state/provider/clip_provider.dart';
 import 'package:parrokit/data/local/app_database.dart';
 
 class _Drive extends GoogleDriveStorageService {}
+
+/// 클립 줄을 지운 **뒤**의 첫 읽기만 넘어뜨린다(지운 뒤 목록 다시 읽기).
+class _FailReadAfterClipDelete extends QueryInterceptor {
+  bool _armed = false;
+
+  @override
+  Future<int> runDelete(QueryExecutor e, String statement, List<Object?> args) {
+    if (statement.startsWith('DELETE FROM "clips"')) _armed = true;
+    return super.runDelete(e, statement, args);
+  }
+
+  @override
+  Future<List<Map<String, Object?>>> runSelect(
+      QueryExecutor e, String statement, List<Object?> args) {
+    if (_armed) {
+      _armed = false;
+      throw StateError('목록을 못 읽었다');
+    }
+    return super.runSelect(e, statement, args);
+  }
+}
 
 class _Migration implements ClipMigrationRepository {
   @override
@@ -98,6 +120,29 @@ void main() {
       expect(await provider.deleteClipById(c), isFalse);
       expect(provider.storageTransferError, deleteFailedShortMessage);
       expect(provider.isStorageTransferRunning, isFalse);
+    });
+
+    test('지운 뒤 목록 다시 읽기가 넘어지면 짧은 실패 글·false·덮개 내림', () async {
+      final failing = AppDatabase.withExecutor(
+          NativeDatabase.memory().interceptWith(_FailReadAfterClipDelete()));
+      final p = ClipProvider(failing,
+          currentUid: () => null,
+          googleDriveStorageService: _Drive(),
+          clipMigrationRepository: _Migration());
+      addTearDown(() async {
+        await pumpEventQueue();
+        p.dispose();
+        await failing.close();
+      });
+      final c = await failing.into(failing.clips).insert(
+          ClipsCompanion.insert(title: 'c', filePath: '/x.mp4', durationMs: 1));
+      await pumpEventQueue();
+
+      expect(await p.deleteClipById(c), isFalse);
+      expect(p.storageTransferError, deleteFailedShortMessage);
+      expect(p.isStorageTransferRunning, isFalse, reason: '덮개가 영영 돌면 안 된다');
+      // 지우기 자체는 끝났다(넘어진 것은 그 뒤 다시 읽기다).
+      expect(await failing.select(failing.clips).get(), isEmpty);
     });
 
     test('다른 일이 도는 중이면 false', () async {

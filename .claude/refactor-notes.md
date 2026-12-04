@@ -15020,3 +15020,34 @@ lib 어디서도 안 부르는 넷 - `ClipProvider.fetchAllCollections`·`getCol
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **4704** 통과(+1; 커밋 안 한 작업의 테스트 포함).
+
+# 반복 447 — 클립 지운 뒤 목록 다시 읽기가 넘어질 때 덮개를 내리는지 묶는다(테스트만)
+
+`clip_provider`의 안 돈 줄(반복 446 순위 24줄) 가운데 가장 무거운 것: `deleteClipById`의 `catch` 갈래(465–472줄). 반복 272가 "지운 **뒤** 목록 다시
+읽기가 넘어질 때만 닿는다 — 여기서는 만들지 못했다"고 남겼다. 깨지면 원격 클립을 지우다 **'지우는 중' 덮개가 영영 돈다.**
+
+## 어떻게 만들었나
+
+drift `QueryInterceptor`로 `DELETE FROM "clips"` 뒤의 **첫 읽기만** 넘어뜨린다. 먼저 SQL을 찍어 보니 지우기는 클립 줄 지우기로 끝나고, 그다음 첫 읽기가
+Provider의 목록 다시 읽기(`collections`)다 - 그래서 저장소가 삼키는 갈래(반복 272가 묶은 false)가 아니라 Provider의 `catch`로 간다.
+
+## 더한 것(lib는 안 고쳤다)
+
+`clip_provider_delete_overlay_test` +1: 그때 `false`·짧은 실패 글(`deleteFailedShortMessage`)·덮개 내림. 지우기 자체는 끝나 있다(클립 줄 없음).
+머리 주석의 '만들지 못했다'를 고쳤다.
+
+참고(동작 그대로 둠): 이때 클립은 이미 지워졌는데 화면에는 '지우지 못했어요'가 뜬다. 목록 다시 읽기만 실패한 드문 경우라 결정 거리로 올리지 않는다.
+
+## 일부러 망가뜨려 확인(3가지 다 깨짐)
+
+`catch`에서 덮개 안 내림·`true` 돌려줌·다시 던짐.
+
+## 남은 빈 곳(`clip_provider`, 잰 것)
+
+`loadCollections`(948–953)·`fetchCachedRemoteClipItems`·`refreshServerStorageUsage`·`countClipsInCollection`·`fetchAllCollections`(앞의 넷은
+위임 한 줄, 뒤 셋은 안 쓰는 목록에 있음)·`migrationService` 게터·생성자 기본 uid·`refreshStorageUsage`의 드라이브 용량 실패 갈래(296–297)·여러 개 옮긴 뒤
+콜렉션 다시 고르기(766). 드라이브 용량 실패 갈래가 다음 후보.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **4705** 통과(+1; 커밋 안 한 작업의 테스트 포함).
