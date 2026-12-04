@@ -1,0 +1,150 @@
+// 회원가입 화면의 '가입하기'(정리 잡 반복 474).
+//
+// 닉네임 확인(`sign_up_nickname_test`)만 묶여 있었고 가입 단추를 누른 뒤의
+// 길(`_onSubmit`)은 한 줄도 안 돌았다. 깨지면 닉네임 중복 확인 없이 가입되거나,
+// 가입이 실패했는데 아무 말이 없거나, 성공했는데 화면에 남는다.
+//
+// 실행: flutter test test/features/auth/sign_up_submit_test.dart
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+
+import 'package:parrokit/core/shared/utils/nickname_rule.dart';
+import 'package:parrokit/core/shared/utils/show_toast.dart';
+import 'package:parrokit/core/state/provider/user_provider.dart';
+import 'package:parrokit/features/auth/auth_input_text.dart';
+import 'package:parrokit/features/auth/sign-up/sign_up_screen.dart';
+
+/// 가입 화면이 쓰는 것만 흉내 낸다. 가입 요청을 적는다.
+class _User extends ChangeNotifier implements UserProvider {
+  final signUps = <String>[];
+  Object? failWith;
+
+  @override
+  bool get isLoading => false;
+
+  @override
+  Future<bool> isNicknameAvailable(String nickname) async => true;
+
+  @override
+  Future<void> signUpWithEmail({
+    required String email,
+    required String password,
+    String? nickname,
+    bool sendEmailVerification = true,
+  }) async {
+    signUps.add('$email $password $nickname');
+    if (failWith != null) throw failWith!;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+void main() {
+  late _User user;
+
+  setUp(() => user = _User());
+
+  Future<void> open(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(440, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final router = GoRouter(routes: [
+      GoRoute(
+        path: '/',
+        builder: (context, _) => Scaffold(
+          body: TextButton(
+              onPressed: () => context.push('/sign-up'),
+              child: const Text('로그인 화면')),
+        ),
+      ),
+      GoRoute(path: '/sign-up', builder: (_, __) => const SignUpScreen()),
+    ]);
+    addTearDown(router.dispose);
+    await tester.pumpWidget(ChangeNotifierProvider<UserProvider>.value(
+      value: user,
+      child: MaterialApp.router(
+          routerConfig: router, scaffoldMessengerKey: scaffoldMessengerKey),
+    ));
+    await tester.tap(find.text('로그인 화면'));
+    await tester.pumpAndSettle();
+  }
+
+  Finder fieldLabeled(String label) =>
+      find.ancestor(of: find.text(label), matching: find.byType(TextFormField));
+
+  Future<void> fill(WidgetTester tester, {bool checkNickname = true}) async {
+    await tester.enterText(fieldLabeled('이메일'), '  me@x.com ');
+    await tester.enterText(fieldLabeled('닉네임'), ' 앵무 ');
+    await tester.enterText(fieldLabeled('비밀번호'), 'secret1');
+    await tester.enterText(fieldLabeled('비밀번호 확인'), 'secret1');
+    await tester.pump();
+    if (checkNickname) {
+      await tester.tap(find.text('중복 확인'));
+      await tester.pump();
+      await tester.pump();
+    }
+  }
+
+  Future<void> submit(WidgetTester tester) async {
+    await tester.tap(find.widgetWithText(ElevatedButton, '회원가입'));
+    await tester.pump();
+    await tester.pump();
+  }
+
+  testWidgets('닉네임 중복 확인 전이면 가입하지 않고 확인부터 하라고 알린다', (tester) async {
+    await open(tester);
+    await fill(tester, checkNickname: false);
+    await submit(tester);
+    expect(user.signUps, isEmpty);
+    expect(find.text(nicknameCheckNeededMessage), findsOneWidget);
+  });
+
+  testWidgets('다 맞으면 앞뒤 공백을 뗀 메일·닉네임으로 가입하고 알린 뒤 닫는다', (tester) async {
+    await open(tester);
+    await fill(tester);
+    await submit(tester);
+    expect(user.signUps, ['me@x.com secret1 앵무'],
+        reason: '비밀번호는 그대로(공백도 비밀번호다)');
+    await tester.pumpAndSettle();
+    expect(find.text('가입했어요. 보낸 인증 메일을 확인해 주세요.'), findsOneWidget);
+    expect(find.byType(SignUpScreen), findsNothing, reason: '로그인 화면으로 돌아간다');
+    expect(find.text('로그인 화면'), findsOneWidget);
+  });
+
+  testWidgets('비밀번호 확인이 다르면 가입하지 않는다', (tester) async {
+    await open(tester);
+    await fill(tester);
+    await tester.enterText(fieldLabeled('비밀번호 확인'), 'other12');
+    await submit(tester);
+    expect(user.signUps, isEmpty);
+    expect(find.text('비밀번호가 서로 달라요.'), findsOneWidget);
+  });
+
+  for (final (code, message) in [
+    ('email-already-in-use', '이미 사용 중인 이메일이에요.'),
+    ('weak-password', passwordShortMessage),
+    ('invalid-email', emailInvalidMessage),
+  ]) {
+    testWidgets('가입이 $code로 막히면 그 까닭을 알리고 화면에 남는다', (tester) async {
+      user.failWith = FirebaseAuthException(code: code);
+      await open(tester);
+      await fill(tester);
+      await submit(tester);
+      expect(find.text(message), findsOneWidget);
+      expect(find.byType(SignUpScreen), findsOneWidget);
+    });
+  }
+
+  testWidgets('인증 밖의 실패(문서 쓰기 등)도 알린다', (tester) async {
+    user.failWith = StateError('firestore down');
+    await open(tester);
+    await fill(tester);
+    await submit(tester);
+    expect(find.text('가입하지 못했어요. 잠시 뒤 다시 시도해 주세요.'), findsOneWidget);
+    expect(find.byType(SignUpScreen), findsOneWidget);
+  });
+}
