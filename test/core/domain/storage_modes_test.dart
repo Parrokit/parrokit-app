@@ -22,6 +22,11 @@ class _Host extends ChangeNotifier with EditAutocompleteMixin {
 
   @override
   final CollectionsDao collectionsDao;
+
+  /// 알림은 provider 쪽 showToast로 낸다(반복 489). 받은 것을 적는다.
+  final toasts = <String>[];
+  @override
+  void showToast(String msg) => toasts.add(msg);
 }
 
 /// 이름을 읽다가 터지는 DAO.
@@ -103,6 +108,7 @@ void main() {
 
       expect(host.allCollectionNames, ['있던 것']);
       expect(notified, 0);
+      expect(host.toasts, ['폴더 목록을 불러오지 못했어요. 새 폴더는 만들 수 있어요.']);
     });
   });
 

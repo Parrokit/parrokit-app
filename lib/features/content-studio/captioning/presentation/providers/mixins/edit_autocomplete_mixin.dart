@@ -13,13 +13,17 @@
 import 'package:parrokit/core/shared/utils/app_logger.dart';
 import 'package:flutter/material.dart';
 import 'package:parrokit/core/domain/collection_clip/data/constants/clip_storage_constants.dart';
-import 'package:parrokit/core/shared/utils/show_toast.dart';
 import 'package:parrokit/data/local/dao/collections_dao.dart';
 
 /// 자동완성 데이터 로드 mixin.
 mixin EditAutocompleteMixin on ChangeNotifier {
   // 의존성 (추상 getter)
   CollectionsDao get collectionsDao;
+
+  /// 알림은 provider의 [showToast]로 낸다(정리 잡 반복 489). 전에는 이 mixin만
+  /// 전역 showToast를 바로 불러, 같은 provider 안에서 알리는 길이 둘이었다 -
+  /// provider 쪽 알림은 테스트가 잡는데 이 mixin의 알림은 못 잡았다.
+  void showToast(String msg);
 
   // ─────────────────────────────────────────────────────────────────
   // 상태

@@ -113,6 +113,11 @@ class _Vm extends ChangeNotifier with EditFileMixin {
       PickVideoUseCase(files: files, gallery: gallery);
   @override
   final TextEditingController durationCtl = TextEditingController();
+
+  /// 알림은 provider 쪽 showToast로 낸다(반복 489). 받은 것을 적는다.
+  final toasts = <String>[];
+  @override
+  void showToast(String msg) => toasts.add(msg);
 }
 
 PickedVideo _picked(String path, String name) => PickedVideo(
@@ -196,6 +201,7 @@ void main() {
       expect(vm.picked, isNull);
       expect(vm.isVideoLoading, isFalse);
       expect(_log.where((l) => l.startsWith('thumb')), isEmpty);
+      expect(vm.toasts, ['오디오 파일을 열지 못했어요. 다른 파일로 다시 시도해 주세요.']);
     });
   });
 

@@ -20,7 +20,6 @@ import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit.dart';
 import 'package:ffmpeg_kit_flutter_new/return_code.dart';
 
 import 'package:parrokit/core/shared/utils/app_logger.dart';
-import 'package:parrokit/core/shared/utils/show_toast.dart';
 
 import '../../../data/adapters/video_picker_files.dart';
 import '../../../data/adapters/video_picker_gallery.dart';
@@ -41,6 +40,11 @@ mixin EditFileMixin on ChangeNotifier {
   ExtractDurationUseCase get extractDuration;
   PickVideoUseCase get pickVideo;
   TextEditingController get durationCtl;
+
+  /// 알림은 provider의 [showToast]로 낸다(정리 잡 반복 489). 전에는 이 mixin만
+  /// 전역 showToast를 바로 불러, 같은 provider 안에서 알리는 길이 둘이었다 -
+  /// provider 쪽 알림은 테스트가 잡는데 이 mixin의 알림은 못 잡았다.
+  void showToast(String msg);
 
   // ─────────────────────────────────────────────────────────────────
   // 상태

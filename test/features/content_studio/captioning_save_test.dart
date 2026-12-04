@@ -162,4 +162,36 @@ void main() {
     expect(vm.shouldClose, isFalse);
     expect(vm.closeResult, isNull, reason: '닫지 않으면 돌려줄 값도 없다');
   });
+
+  // 편집으로 열었는데 영상 파일이 없어졌을 때(정리 잡 반복 489). 고른 영상으로
+  // 치지 않고 '불러오는 중'도 풀고 까닭을 알린다. 깨지면 없는 파일을 고른
+  // 것처럼 남아 저장하다 넘어지거나, 빙글이가 영영 돈다.
+  test('예전 영상 파일이 없으면 고르지 않고 알린다', () async {
+    await vm.setExistingFile('${root.path}/gone.mp4');
+    expect(vm.picked, isNull);
+    expect(vm.isVideoLoading, isFalse);
+    expect(vm.toasts, ['예전 파일을 찾을 수 없어요.']);
+  });
+
+  test('문서 폴더 기준 상대 경로도 그 아래에서 찾는다', () async {
+    File('${root.path}/media/old.mp4')
+      ..createSync(recursive: true)
+      ..writeAsBytesSync([0, 1]);
+    await vm.setExistingFile('media/old.mp4');
+    expect(vm.picked?.path, '${root.path}/media/old.mp4');
+    expect(vm.picked?.name, 'old.mp4');
+    expect(vm.isVideoLoading, isFalse);
+  });
+
+  // 폴더 목록을 못 읽어도 새 폴더는 만들 수 있다고 알린다. 이 알림도 이제
+  // provider의 showToast로 간다(반복 489 전에는 전역으로 바로 가 못 잡았다).
+  test('폴더 목록을 못 읽으면 새 폴더는 만들 수 있다고 알린다', () async {
+    // 만들 때 한 번 읽는 것이 먼저 끝나게 둔다.
+    await pumpEventQueue();
+    expect(vm.toasts, isEmpty);
+    await db.close();
+    dbClosed = true;
+    await vm.loadCollectionNames();
+    expect(vm.toasts, ['폴더 목록을 불러오지 못했어요. 새 폴더는 만들 수 있어요.']);
+  });
 }

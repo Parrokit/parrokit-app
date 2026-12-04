@@ -16084,3 +16084,33 @@ DI·생성 코드·꺼진 영상 쪽을 빼고 위에서부터: `app_router` 71�
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **4827** 통과(+3; 커밋 안 한 작업의 테스트 포함).
+
+# 반복 489 — 자막 provider의 mixin 둘이 알림을 provider의 `showToast`로 내게 한다
+
+## 찾은 것
+
+`edit_file_mixin`의 '예전 파일을 찾을 수 없어요'(147–149줄)를 묶으려다 알았다. `CaptioningProvider`는 `void showToast(String msg)`를 두고 provider 안의
+알림을 그리로 보내는데(테스트는 이것을 바꿔 끼워 알림을 잡는다), **mixin 둘(`edit_file_mixin`·`edit_autocomplete_mixin`)은 전역 `showToast`를 바로
+불렀다.** 같은 provider 안에서 알리는 길이 둘이고, mixin의 알림은 테스트가 못 잡았다. (`edit_segment_mixin`도 같은데 커밋 안 한 사용자 작업이 있어 그대로 둔다.)
+
+## 고친 것(동작 같음)
+
+- 두 mixin에 `void showToast(String msg);`(추상)를 두고 `show_toast.dart` 가져오기를 뺐다 → 같은 이름이 provider의 것으로 풀린다
+- `CaptioningProvider.showToast`에 `@override`(이제 mixin 것을 채운다). 앱에서는 그대로 `utils.showToast`로 간다
+- mixin을 바로 쓰는 테스트 집 둘(`storage_modes_test._Host`·`edit_file_pick_test._Vm`)이 `showToast`를 채우고 받은 것을 적는다
+
+lib 셋·테스트 넷으로 '파일 넷 이하'를 넘었다 - mixin에 추상 멤버를 두면 그 mixin을 쓰는 테스트 집이 함께 바뀌어야 컴파일된다.
+
+## 더한 것
+
+- `captioning_save_test` +3: 예전 영상 파일이 없으면 고르지 않고 '불러오는 중'을 풀고 '예전 파일을 찾을 수 없어요.' / 문서 폴더 기준 상대 경로도 그 아래에서 찾는다 /
+  폴더 목록을 못 읽으면 '새 폴더는 만들 수 있어요' 알림
+- `storage_modes_test`·`edit_file_pick_test`: 이미 있던 실패 테스트에 그 알림 글까지 단언
+
+## 일부러 망가뜨려 확인(3가지 다 깨짐)
+
+파일 mixin을 다시 전역 알림으로·폴더 mixin을 다시 전역 알림으로·없는 파일에서 '불러오는 중'을 안 풂.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **4830** 통과(+3; 커밋 안 한 작업의 테스트 포함).

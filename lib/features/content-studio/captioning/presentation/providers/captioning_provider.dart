@@ -189,6 +189,7 @@ class CaptioningProvider extends ChangeNotifier
   // 초기화
   // ─────────────────────────────────────────────────────────────────
 
+  @override
   void showToast(String msg) => utils.showToast(msg);
 
   void _init() {
