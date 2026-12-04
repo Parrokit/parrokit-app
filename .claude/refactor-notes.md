@@ -16772,3 +16772,19 @@ lib 셋·테스트 넷으로 '파일 넷 이하'를 넘었다 - mixin에 추상 
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **4976** 통과(+3; 커밋 안 한 작업의 테스트 포함).
+
+# 반복 522 — 패롯이 모자랄 때 안내 창을 여는 길을 묶는다(테스트만)
+
+`not_enough_parrots_sheet`(37줄 중 4줄)에서 Provider가 부르는 길이 창으로 가는 갈래(44)와 여는 함수(47–56)가 안 돌았다. 창의 모양·단추는 `not_enough_parrots_test`가 창을 바로 그려서 본다. lib는 그대로 둔다.
+새 `not_enough_parrots_open_test` +3:
+- `showNotEnoughParrots`는 맨 위 화면(`rootNavigatorKey`)이 있으면 토스트가 아니라 창을 띄운다(필요 6·있음 3이 그대로)
+- 여는 함수는 숫자와 충전 길을 넘긴다: 충전을 누르면 창을 닫고 그 길로 간다
+- 여는 함수는 구독 길도 넘긴다
+
+## 일부러 망가뜨려 확인(5가지 다 깨짐)
+
+늘 토스트(처음 `if (true)`로 바꿨다가 null 승격이 풀려 컴파일이 깨졌다. `|| identical(1, 1)`로 다시 했다)·충전 길 안 넘김·구독 길 안 넘김·Provider 길이 숫자를 뒤바꿈·여는 함수가 숫자를 바꿈.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **4979** 통과(+3; 커밋 안 한 작업의 테스트 포함).
