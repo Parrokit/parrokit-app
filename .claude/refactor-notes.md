@@ -16841,3 +16841,20 @@ lib 셋·테스트 넷으로 '파일 넷 이하'를 넘었다 - mixin에 추상 
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **4987** 통과(+3; 커밋 안 한 작업의 테스트 포함. 네 번 중 첫 번만 하나 깨짐 - 위).
+
+# 반복 525 — 백업에 담을 것(BackupParts)의 값 짝을 묶는다(테스트만)
+
+`study_data_transfer`(104줄 중 4줄)에서 `BackupParts`의 `hashCode`(250–251)와 `toString`(253–254)이 안 돌았다. 고르기·manifest 읽기·겹치기는 `study_data_transfer_test`가 본다. lib는 그대로 둔다.
+새 `backup_parts_value_test` +3:
+- 같은 값이면 같고 해시도 같다(여덟 가지 모두, `names` → `fromManifest`로 되돌려 견준다)
+- 다른 값은 다르고, 집합에 넣으면 여덟으로 모인다
+- 로그 글은 담은 것의 이름을 차례대로 적는다(`BackupParts(clips,sentences,words)`, 빈 것은 `BackupParts()`)
+
+## 일부러 망가뜨려 확인(5가지 중 3가지 깨짐, 둘은 같은 뜻)
+
+같음에서 words 뺌·기본 로그 글·이름 사이 띄어쓰기는 깨진다.
+해시를 상수(0)로·words를 빼고 셈하는 둘은 **살아남는다**. 해시의 약속은 '같으면 같은 해시'뿐이라 둘 다 맞는 동작이다(집합·맵이 느려질 뿐). 서로 다른 값의 해시가 달라야 한다고 묶는 것은 약속보다 많이 묶는 것이라 하지 않았다.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **4990** 통과(+3; 커밋 안 한 작업의 테스트 포함).
