@@ -20,6 +20,9 @@ import 'package:parrokit/core/shared/theme/app_theme.dart';
 import 'package:parrokit/core/shared/utils/show_toast.dart';
 import 'package:parrokit/core/state/provider/user_provider.dart';
 import 'package:parrokit/features/content-studio/hub/presentation/studio_hub_provider.dart';
+import 'package:parrokit/features/content-studio/tts/data/data_sources/tts_remote_data_source.dart';
+import 'package:parrokit/features/content-studio/tts/data/repositories/tts_voice_cache.dart';
+import 'package:parrokit/features/content-studio/tts/domain/models/tts_gemini_models.dart';
 import 'package:parrokit/features/content-studio/tts/domain/repositories/tts_generation_repository.dart';
 import 'package:parrokit/features/content-studio/tts/domain/usecases/generate_tts_usecase.dart';
 import 'package:parrokit/features/content-studio/tts/domain/validators/tts_validator.dart';
@@ -77,6 +80,18 @@ class _Server implements TtsGenerationRepository {
     if (voicesFail) throw StateError('INTERNAL 목록 못 읽음');
     return voices;
   }
+}
+
+/// ElevenLabs 목소리 목록만 주는 서버(캐시를 채울 때 쓴다).
+class _ElevenVoices implements TtsRemoteDataSource {
+  @override
+  Future<List<Map<String, dynamic>>> listElevenLabsVoices() async => [
+        {'voice_id': 'v-rachel', 'name': 'Rachel', 'category': 'premade'},
+      ];
+
+  @override
+  dynamic noSuchMethod(Invocation i) =>
+      throw UnsupportedError('${i.memberName}');
 }
 
 void main() {
@@ -468,6 +483,57 @@ void main() {
       expect(hub.hasUnsavedWork, isTrue);
       await type(tester, '   ');
       expect(hub.hasUnsavedWork, isFalse, reason: '빈칸뿐이면 없는 것');
+    });
+  });
+
+  // ElevenLabs·Gemini의 목소리·모델 줄에 보이는 이름(정리 잡 반복 487).
+  // 고른 것이 목록에 없을 때 무엇을 보이는지가 안 돌았다.
+  group('엔진별 목소리 이름표', () {
+    testWidgets('ElevenLabs: 안 골랐으면 기본, 모르는 id는 그대로, 목록에 있으면 이름',
+        (tester) async {
+      await open(tester);
+      await tapText(tester, 'ElevenLabs');
+      Finder inEleven(String text) => find.descendant(
+          of: find.byKey(const ValueKey('elevenlabs_options')),
+          matching: find.text(text));
+      expect(inEleven('기본 목소리'), findsOneWidget);
+
+      tts.updateVoiceId('v-rachel');
+      await tester.pumpAndSettle();
+      // 목록을 아직 안 읽었으면(이 파일에서 처음) id를 그대로 보인다.
+      expect(TtsVoiceCache().elevenLabsVoices, isNull);
+      expect(inEleven('v-rachel'), findsOneWidget);
+
+      await tester.runAsync(
+          () => TtsVoiceCache().fetchElevenLabsVoicesIfNeeded(_ElevenVoices()));
+      // 다시 그리게 한 번 바꿨다 되돌린다.
+      tts.updateVoiceId('');
+      tts.updateVoiceId('v-rachel');
+      await tester.pumpAndSettle();
+      expect(inEleven('Rachel'), findsOneWidget);
+
+      tts.updateVoiceId('v-gone');
+      await tester.pumpAndSettle();
+      expect(inEleven('v-gone'), findsOneWidget, reason: '목록에 없으면 id 그대로');
+    });
+
+    testWidgets('Gemini: 안 골랐으면 Aoede, 모르는 목소리·모델은 목록의 첫 것', (tester) async {
+      await open(tester);
+      await tapText(tester, 'Gemini');
+      Finder inGemini(String text) => find.descendant(
+          of: find.byKey(const ValueKey('gemini_options')),
+          matching: find.text(text));
+      expect(inGemini('Aoede'), findsOneWidget);
+
+      tts.updateVoiceId('Puck');
+      await tester.pumpAndSettle();
+      expect(inGemini('Puck'), findsOneWidget);
+
+      tts.updateVoiceId('Nobody');
+      tts.updateModelId('no-such-model');
+      await tester.pumpAndSettle();
+      expect(inGemini(geminiVoices.first.name), findsOneWidget);
+      expect(inGemini(geminiModels.first.name), findsOneWidget);
     });
   });
 }
