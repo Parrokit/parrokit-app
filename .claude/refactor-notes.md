@@ -17591,3 +17591,26 @@ lib은 손대지 않았다(question 폴더의 다른 diff 셋은 처음부터 �
   화면 차례를 쓴다. 맞추려면 원래 자리를 들고 다녀야 한다(**동작 변경**, 사용자가 정할 일)
 
 lib은 손대지 않았다. 테스트 5092개 통과, analyze 깨끗.
+
+## 반복 565 — 인자 없는 정렬 다섯을 쟀다, 클립 태그 이름 차례를 묶는다 (테스트만)
+
+반복 562에서 남긴 `..sort()` 다섯 곳을 **거꾸로 세우기**와 **빼기**로 망가뜨렸다(그 파일을 부르는 테스트 기준):
+
+| 자리 | 거꾸로 | 빼기 |
+|---|---|---|
+| `clip_detail_query_datasource:45` 태그 이름 | **살아남음** | **살아남음** — 이번 조각 |
+| `sentence_import_sheet:178` 고른 차례 | 잡힘 | **살아남음** — 다음 조각 |
+| `tag_filter_provider:250` 거른 클립 id | 잡힘 | 잡힘 |
+| `edit_autocomplete_mixin:48` 폴더 이름 | 잡힘 | 잡힘 |
+| `tts_voice_selection_sheet:119` 성별 | 잡힘 | 잡힘 |
+
+`ClipDetailQueryDatasource`는 서버 메타데이터·드라이브 metadata.json·편집 화면 불러오기가 함께 쓰는데
+직접 묶은 테스트가 없었다. 새 `test/core/domain/collection_clip/clip_detail_query_test.dart`(2개):
+태그 이름은 이름 차례로, 빈 이름은 빼고, 겹친 이름은 하나로, 남의 클립 태그는 안 섞임 / 구간은 시작 시각 차례로
+그 클립 것만. 망가뜨려 본 6개(태그 거꾸로·정렬 빼기·빈 이름 남기기·겹침 안 빼기, 구간 거꾸로·클립 안 거르기)
+모두 잡힌다.
+
+이것으로 반복 559부터의 **정렬 뒤집기 점검이 lib 전체에서 한 바퀴 돌았다.** 남은 것은
+`sentence_import_sheet:178`(빼면 살아남음)과 `activity_repository_impl:394`(fake로 못 묶음, 반복 558)이다.
+
+lib은 손대지 않았다. 테스트 5094개 통과, analyze 깨끗.
