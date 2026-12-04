@@ -3,6 +3,7 @@
 // 내 문장과 공개 문장은 같은 문서이고 visibility로만 갈린다. 그 규칙이 조용히
 // 어긋나면 남의 문장이 보이거나 공개가 풀릴 수 있어 테스트로 묶어 둔다.
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parrokit/core/content/sentence_cloud_store.dart';
@@ -124,5 +125,25 @@ void main() {
     await store.add('me', language: '영어', text: 'Bye');
     await store.remove(await firstId('me'));
     expect(await store.load('me'), isEmpty);
+  });
+
+  // 내 문장 목록은 오래된 순이다. 정렬을 거꾸로 뒤집어도 전체 테스트 5080개가
+  // 다 통과했다(정리 잡 반복 560). 서버가 돌려주는 차례는 정해져 있지 않아서,
+  // 앱이 정렬하지 않으면 내 문장 차례가 열 때마다 바뀔 수 있다.
+  test('오래된 순으로 돌려주고 서버 시각이 아직 없는 것은 맨 뒤', () async {
+    Future<void> seed(String id, DateTime? at) =>
+        firestore.collection('sentences').doc(id).set({
+          'ownerId': 'me',
+          'language': '영어',
+          'text': id,
+          if (at != null) 'createdAt': Timestamp.fromDate(at),
+        });
+    await seed('my-b', DateTime(2026, 12, 2));
+    await seed('my-pending', null); // 방금 만들어 서버 시각이 아직 없다
+    await seed('my-a', DateTime(2026, 12, 1));
+    await seed('my-c', DateTime(2026, 12, 3));
+
+    expect((await store.load('me')).map((s) => s.id),
+        ['my-a', 'my-b', 'my-c', 'my-pending']);
   });
 }
