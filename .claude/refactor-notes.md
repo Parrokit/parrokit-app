@@ -16482,3 +16482,27 @@ lib 셋·테스트 넷으로 '파일 넷 이하'를 넘었다 - mixin에 추상 
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **4907** 통과(+7; 커밋 안 한 작업의 테스트 포함).
+
+# 반복 508 — 프로필 사진이 주소일 때의 그림을 묶는다(테스트만)
+
+`editable_avatar`(72줄 중 7줄)에서 앱 안 그림(`assets/avatars/`, 141–144)과 주소 사진의 실패 그림(169–173)이 안 돌았다. 창과 기기 파일은 `editable_avatar_test`가 본다. lib는 그대로 둔다.
+새 `editable_avatar_network_test` +3:
+- 주소면 그 주소를 받은 크기(가로세로)·`cover`로 그리고 사람 그림은 없다
+- 받는 동안 반짝이 자리(`Shimmer`), 못 받으면 칸의 0.55배 사람 그림(`onSurfaceVariant`)
+- 사진이 없을 때의 사람 그림도 칸 크기를 따른다(40이면 22)
+
+## 쓰는 곳이 없는 것(지우지 않았다, 사용자 몫)
+
+`photoUrl.startsWith('assets/avatars/')` 갈래(`SvgPicture.asset`): **`assets/avatars/` 폴더가 저장소에 한 번도 없었다**(`git log --all -- assets/avatars` 비어 있음). 이 길을 적는 코드도 없다(`lib/`·`functions/src`에 이 글자는 이 줄 하나, 처음 들어온 커밋 `ec83bf3e` '기본 프로필 삭제'). 그런 값이 오면 없는 그림을 찾다 깨진다. 지워도 지금 동작은 같다. 승인을 받으면 지운다.
+
+## 적어 둔다(바꾸지 않았다)
+
+`photoUrl.startsWith('file://')`이면 `Image.file(File(photoUrl))`로 그린다. `File('file:///…')`는 주소를 글자 그대로 길로 읽어 **파일을 못 찾는다**(`Uri.parse(...).toFilePath()`가 필요하다). 지금 사진 고르기는 맨 길(`/…`)만 돌려줘서 겪지는 않는다. 고치면 동작이 바뀌므로 정리 잡에서는 하지 않는다.
+
+## 일부러 망가뜨려 확인(6가지 다 깨짐)
+
+너비 뺌·`contain`·반짝이 없앰·실패 그림 크기 고정·실패 그림 색·빈 사진 그림 크기 고정.
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **4910** 통과(+3; 커밋 안 한 작업의 테스트 포함).
