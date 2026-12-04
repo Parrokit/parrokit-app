@@ -281,7 +281,7 @@ class _AudioWaveformBarState extends State<AudioWaveformBar> {
           ? (details) => _handleDrag(context, details)
           : null,
       onHorizontalDragEnd: _selectedOverlaySegmentIndex == null
-          ? (details) => _handleDragEnd(context, details)
+          ? (_) => _handleDragEnd(context)
           : null,
       onHorizontalDragCancel: _selectedOverlaySegmentIndex == null
           ? () => _handleDragEnd(context)
@@ -461,7 +461,9 @@ class _AudioWaveformBarState extends State<AudioWaveformBar> {
     _localTargetMs = c.value.position.inMilliseconds;
   }
 
-  void _handleDragEnd(BuildContext context, [dynamic details]) {
+  /// 놓거나 취소했을 때. 끌던 목표 자리를 비워 다음 끌기가 영상의 지금
+  /// 자리에서 새로 세게 한다.
+  void _handleDragEnd(BuildContext context) {
     _isDragging = false;
     _localTargetMs = null;
     _onVideoUpdate();
