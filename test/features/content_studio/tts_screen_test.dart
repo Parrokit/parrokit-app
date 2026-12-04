@@ -83,6 +83,7 @@ void main() {
   late _Server server;
   late _Wallet wallet;
   late TtsProvider tts;
+  late StudioHubProvider hub;
 
   setUp(() {
     server = _Server();
@@ -100,7 +101,7 @@ void main() {
         ChangeNotifierProvider<UserProvider>.value(value: wallet),
         ChangeNotifierProvider<TtsProvider>.value(value: tts),
         ChangeNotifierProvider<StudioHubProvider>(
-            create: (_) => StudioHubProvider()),
+            create: (_) => hub = StudioHubProvider()),
       ],
       child: MaterialApp(
         theme: AppTheme.light,
@@ -427,6 +428,46 @@ void main() {
       await tester.tap(find.byType(Switch));
       await tester.pumpAndSettle();
       expect(tts.elevenLabsUseSpeakerBoost, !before);
+    });
+  });
+
+  // 만든 뒤에 할 일과 허브에 알리기(정리 잡 반복 486).
+  group('만든 뒤', () {
+    Future<void> generate(WidgetTester tester, String path) async {
+      server.hold = Completer<String>();
+      await open(tester);
+      await type(tester, sentence);
+      await tester.tap(find.text('음성 만들기'));
+      await tester.pump();
+      server.hold!.complete(path);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('할 일 칸이 나오고, 클립 만들기는 그 파일을 자막 쪽으로 넘긴다', (tester) async {
+      await generate(tester, '/tmp/made.mp3');
+      expect(find.text('만든 음성으로 할 일'), findsOneWidget);
+      expect(hub.pendingCaptionFilePath, isNull);
+
+      await tester.tap(find.byKey(const ValueKey('tts-make-clip')));
+      await tester.pump();
+      expect(hub.pendingCaptionFilePath, '/tmp/made.mp3');
+    });
+
+    testWidgets('지우고 다시 만들기를 누르면 할 일 칸이 사라진다', (tester) async {
+      await generate(tester, '/tmp/made.mp3');
+      await tester.tap(find.byKey(const ValueKey('tts-clear')));
+      await tester.pumpAndSettle();
+      expect(tts.generatedFilePath, isNull);
+      expect(find.text('만든 음성으로 할 일'), findsNothing);
+    });
+
+    testWidgets('허브에는 글을 적거나 만든 음성이 있을 때만 있다고 알린다', (tester) async {
+      await open(tester);
+      expect(hub.hasUnsavedWork, isFalse);
+      await type(tester, sentence);
+      expect(hub.hasUnsavedWork, isTrue);
+      await type(tester, '   ');
+      expect(hub.hasUnsavedWork, isFalse, reason: '빈칸뿐이면 없는 것');
     });
   });
 }
