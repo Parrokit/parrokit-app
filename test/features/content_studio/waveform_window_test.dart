@@ -49,4 +49,18 @@ void main() {
     expect('/ widget.zoomFactor'.allMatches(code), isEmpty);
     expect('math.min(3000'.allMatches(code), isEmpty);
   });
+
+  // 영상 고른 뒤 화면(picked_state)의 미세 조정 막대도 같은 창 길이로 픽셀을
+  // ms로 바꾼다. 반복 306 때 이 일곱째 자리를 놓쳤다(정리 잡 반복 468).
+  test('미세 조정 막대도 같은 함수를 쓰고 3초를 손으로 적지 않는다', () {
+    final code = File(
+            'lib/features/content-studio/captioning/presentation/widgets/picked_state.dart')
+        .readAsLinesSync()
+        .where((l) => !l.trimLeft().startsWith('//'))
+        .join('\n');
+    expect(
+        'waveformWindowMs(durationMs, _zoomFactor)'.allMatches(code).length, 1);
+    expect('/ _zoomFactor'.allMatches(code), isEmpty);
+    expect(RegExp(r'3000(\.0)?\b').allMatches(code), isEmpty);
+  });
 }

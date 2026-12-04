@@ -89,12 +89,12 @@ class _PickedStateState extends State<PickedState> {
     if (c == null || !c.value.isInitialized) return;
 
     final durMs = c.value.duration.inMilliseconds.toDouble();
-    if (durMs <= 3000.0) {
+    if (durMs <= minWaveformWindowMs) {
       showToast('이 영상은 3초 미만이라 더 이상 확대할 수 없어요.');
       return;
     }
 
-    final maxZoom = durMs / 3000.0;
+    final maxZoom = durMs / minWaveformWindowMs;
     if (_zoomFactor >= maxZoom) {
       showToast('더 이상 확대할 수 없어요.');
       return;
@@ -454,9 +454,9 @@ class _PickedStateState extends State<PickedState> {
     if (c == null || !c.value.isInitialized) return 1.0;
     final durationMs = c.value.duration.inMilliseconds;
     if (durationMs <= 0) return 1.0;
-    final minDur = math.min(3000.0, durationMs.toDouble());
-    final windowDurMs =
-        (durationMs / _zoomFactor).clamp(minDur, durationMs.toDouble()).toInt();
+    // 파형과 같은 창 길이로 센다(반복 306에서 모은 함수). 이 자리만 식을
+    // 따로 적고 있었다(정리 잡 반복 468).
+    final windowDurMs = waveformWindowMs(durationMs, _zoomFactor);
     final actualWindowDurMs = math.min(windowDurMs, durationMs);
     final width = MediaQuery.sizeOf(context).width - 32;
     if (width <= 0) return 1.0;

@@ -15598,3 +15598,33 @@ lib의 `cast<`는 이제 둘이다: `NativePlayer`가 플랫폼 채널에서 받
 ## 결과
 
 `flutter analyze` 깨끗, `flutter test` **4764** 통과(+4; 커밋 안 한 작업의 테스트 포함).
+
+# 반복 468 — 고른 구간 미세 조정이 파형과 같은 창 길이 함수를 쓰게 한다
+
+## 찾은 것
+
+`picked_state._msPerPixel`(구간 A·B를 끌 때 픽셀을 ms로 바꾸는 비율)이 창 길이를 `math.min(3000.0, …)`·`(durationMs / _zoomFactor).clamp(…)`로 **따로 적고
+있었다.** 반복 306이 `audio_waveform_bar`의 여섯 자리를 `waveformWindowMs`로 모았는데 이 **일곱째 자리**를 놓쳤다. 한쪽만 바뀌면 끈 만큼과 옮겨 가는 만큼이 어긋난다.
+같은 파일 `_zoomIn`도 3초를 `3000.0`으로 두 번 손으로 적었다(`minWaveformWindowMs`와 같은 값).
+
+## 고친 것(동작 같음)
+
+- `_msPerPixel`: `final windowDurMs = waveformWindowMs(durationMs, _zoomFactor);` - 식이 글자 그대로 같다(아래 `math.min(windowDurMs, durationMs)`는 그대로)
+- `_zoomIn`: `durMs <= minWaveformWindowMs`, `maxZoom = durMs / minWaveformWindowMs`. 알림 글('3초 미만')은 그대로
+
+## 더한 것
+
+- `picked_state_test` +3(고른 구간 미세 조정): 고르기 전엔 막대가 없고 고르면 '구간 #1'·`00:01.000  -  00:02.500`, 고름을 풀면 사라진다 /
+  A를 끌면 시작·B를 끌면 끝을 `끈 px × 창 길이 / (폭-32)`만큼(1분·기본 크기·폭 600: 100px ≈ 10.6초) / 20배로 키우면 같은 100px가 ≈ 0.53초
+  (막대는 `AnimatedSize`로 자라며 나와 고른 뒤 `pumpAndSettle`을 해야 끌 수 있다)
+- `waveform_window_test` +1: `picked_state`도 `waveformWindowMs(durationMs, _zoomFactor)`를 한 번 쓰고 `/ _zoomFactor`·`3000`을 손으로 적지 않는다
+
+**고치기 전 코드로는 새 지킴이 하나만 깨지고 동작 테스트는 모두 통과**했다(동작 같음).
+
+## 일부러 망가뜨려 확인(4가지 다 깨짐)
+
+창 길이에 확대 무시·폭에서 여백 안 뺌·A가 끝을 옮김·식을 다시 손으로 적음(지킴이).
+
+## 결과
+
+`flutter analyze` 깨끗, `flutter test` **4768** 통과(+4; 커밋 안 한 작업의 테스트 포함).

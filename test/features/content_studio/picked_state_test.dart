@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parrokit/core/shared/theme/app_theme.dart';
 import 'package:parrokit/core/shared/utils/show_toast.dart';
+import 'package:parrokit/features/content-studio/captioning/presentation/models/edit_state.dart';
 import 'package:parrokit/features/content-studio/captioning/presentation/widgets/audio_waveform_bar.dart';
 import 'package:parrokit/features/content-studio/captioning/presentation/widgets/picked_state.dart';
 import 'package:video_player/video_player.dart';
@@ -55,7 +56,10 @@ void main() {
   setUp(() => removed = 0);
 
   Future<_Player> pump(WidgetTester tester,
-      {Duration duration = const Duration(minutes: 1)}) async {
+      {Duration duration = const Duration(minutes: 1),
+      List<SegmentFormData> segmentForms = const [],
+      void Function(int index, int deltaMs)? onStartAdjusted,
+      void Function(int index, int deltaMs)? onEndAdjusted}) async {
     // 조작 줄이 소수 초('3.5초 전')면 좁은 폭에서 넘친다(테스트 글꼴 기준,
     // 반복 467). 그 넘침은 결정 거리로 적고 여기서는 넓게 띄운다.
     tester.view.physicalSize = const Size(600, 1600);
@@ -76,6 +80,9 @@ void main() {
           onPlayInline: () {},
           onToggleInline: () {},
           onStopInline: () {},
+          segmentForms: segmentForms,
+          onOverlayStartAdjusted: onStartAdjusted,
+          onOverlayEndAdjusted: onEndAdjusted,
         ),
       ),
     ));
@@ -210,6 +217,82 @@ void main() {
       expect(find.text('재생 속도'), findsOneWidget);
       await nextItem(tester);
       expect(player.calls, contains('speed 1.01'));
+    });
+  });
+
+  // 파형에서 고른 구간의 A·B를 끌어 미세하게 옮긴다(정리 잡 반복 468).
+  // 끈 픽셀을 ms로 바꾸는 비율은 파형 창 길이 / (화면 폭 - 32)다. 창 길이는
+  // 파형과 같은 waveformWindowMs로 센다 - 다르게 세면 끈 만큼과 옮겨 가는
+  // 만큼이 어긋난다.
+  group('고른 구간 미세 조정', () {
+    late List<SegmentFormData> forms;
+    late List<(String, int, int)> moves;
+
+    setUp(() {
+      forms = [
+        SegmentFormData.empty()
+          ..startCtl.text = '00:01.000'
+          ..endCtl.text = '00:02.500',
+      ];
+      moves = [];
+    });
+    tearDown(() {
+      for (final f in forms) {
+        f.dispose();
+      }
+    });
+
+    Future<void> pumpWithSegment(WidgetTester tester) => pump(tester,
+        segmentForms: forms,
+        onStartAdjusted: (i, d) => moves.add(('A', i, d)),
+        onEndAdjusted: (i, d) => moves.add(('B', i, d)));
+
+    Future<void> select(WidgetTester tester, int? index) async {
+      tester
+          .widget<AudioWaveformBar>(find.byType(AudioWaveformBar))
+          .onOverlaySelectionChanged!(index);
+      await tester.pumpAndSettle(); // 막대가 자라며 나온다
+    }
+
+    int sum(String side) =>
+        moves.where((m) => m.$1 == side).fold(0, (a, m) => a + m.$3);
+
+    testWidgets('고르기 전에는 막대가 없고, 고르면 구간 번호와 시각을 보인다', (tester) async {
+      await pumpWithSegment(tester);
+      expect(find.text('구간 #1'), findsNothing);
+      await select(tester, 0);
+      expect(find.text('구간 #1'), findsOneWidget);
+      expect(find.text('00:01.000  -  00:02.500'), findsOneWidget);
+      await select(tester, null);
+      expect(find.text('구간 #1'), findsNothing);
+    });
+
+    testWidgets('A를 끌면 시작, B를 끌면 끝을 끈 만큼(창 길이 / (폭-32)) 옮긴다', (tester) async {
+      await pumpWithSegment(tester);
+      await select(tester, 0);
+      // 1분 영상, 기본 크기: 창 60초, 폭 600 → 60000 / 568 ≈ 105.6ms/px
+      await tester.drag(find.text('A'), const Offset(100, 0));
+      await tester.drag(find.text('B'), const Offset(-50, 0));
+      expect(moves.every((m) => m.$2 == 0), isTrue);
+      expect(sum('A'), closeTo(100 * 60000 / 568, 200));
+      expect(sum('B'), closeTo(-50 * 60000 / 568, 200));
+    });
+
+    testWidgets('확대하면 같은 거리를 끌어도 덜 옮긴다(파형 창을 따른다)', (tester) async {
+      await pumpWithSegment(tester);
+      // 20배까지 키운다(1분 영상의 창 하한 3초).
+      final column = find
+          .ancestor(of: find.text('확대'), matching: find.byType(Column))
+          .first;
+      for (var i = 0; i < 30; i++) {
+        await tester
+            .tap(find.descendant(of: column, matching: find.byType(Icon)));
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+      await select(tester, 0);
+      await tester.drag(find.text('A'), const Offset(100, 0));
+      // 창 3초 → 3000 / 568 ≈ 5.3ms/px
+      expect(sum('A'), closeTo(100 * 3000 / 568, 30));
     });
   });
 }
