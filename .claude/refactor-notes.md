@@ -17974,3 +17974,16 @@ lib은 손대지 않았다. 테스트 5151개 통과, analyze 깨끗.
 경계 점검에서 남은 것: `parrot_cost_text` 1, `practice_calendar` 1, `practice_goal_text` 2, `practice_reminder` 3, `word_base_form` 1.
 
 lib은 손대지 않았다. 테스트 5152개 통과, analyze 깨끗.
+
+## 반복 591 — 학습 캘린더의 단어 복습 수 글을 0에서 묶는다 (테스트만)
+
+반복 588의 경계 표에서 `practice_goal_text`(둘)·`parrot_cost_text`(하나).
+- `wordReviewMonthLabel`·`wordReviewDayLabel`(학습 캘린더 `study_garden_preview`가 쓴다)은 **직접 보는 테스트가 없었다.**
+  `<= 0`을 `< 0`으로 바꾸면 복습 안 한 달·날에도 '단어 0개'가 붙는다. 새 `test/core/content/word_review_label_test.dart`(2개):
+  0·음수면 null, 1·12면 '단어 N개'. 망가뜨려 보니 둘 다 잡힌다
+- `parrotShortfallLine`의 `cost <= 0`(#1)은 **같은 뜻**이다 — 비용 0이면 뒤쪽 `coins >= cost`가 어차피 null을 준다(패롯 수는 음수가
+  아니다). `parrot_cost_text_test`로 다시 재 봐도 통과
+
+경계 점검에서 남은 것: `practice_calendar` 1, `practice_reminder` 3, `word_base_form` 1.
+
+lib은 손대지 않았다. 테스트 5154개 통과, analyze 깨끗.
