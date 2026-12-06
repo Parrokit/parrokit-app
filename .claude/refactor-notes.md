@@ -18240,3 +18240,14 @@ lib·테스트는 손대지 않았다(노트만). Dart 코드를 안 바꿔서 `
 `storage_segment_flex_crowded_test.dart`에 1개를 더했다: 그 경우 `[5, 5]`, 합 10. 잡힌다.
 
 lib은 손대지 않았다. 테스트 5190개 통과, analyze 깨끗.
+
+## 반복 614 — 쇼츠 진행 표시줄 계산의 양 끝을 묶는다 (테스트만)
+
+반복 605의 `lib/features` 경계 표에서 `shorts_progress`의 둘. 바꾸면 **터지는** 자리인데 다 통과했다:
+- `pageSize <= 0` → `< 0`이면 한 묶음 크기 0에서 아래 `place % total`이 `% 0`이 된다
+- `currentIndex >= clipIds.length` → `>`이면 자리가 딱 목록 길이일 때 목록 밖을 읽는다
+
+기존 `shorts_progress_test`는 **`dart format` 밖**이라 새 `test/features/collection/shorts_progress_edges_test.dart`(2개): 묶음 크기 0이면
+(0, 0), 자리 3(목록 길이)이면 마지막 칸(2)을 3칸 중에 밝힌다. 둘 다 잡힌다.
+
+lib은 손대지 않았다. 테스트 5192개 통과, analyze 깨끗.
