@@ -40,6 +40,19 @@ void main() {
     expect(find.text('오후 8:00'), findsOneWidget);
   });
 
+  // 정오·자정 경계(정리 잡 반복 598). `hour >= 12`를 `> 12`로 바꿔도 다
+  // 통과했다 - 그러면 낮 12시가 '오전 12:00'으로 보인다.
+  for (final (hour, minute, label) in [
+    (12, 0, '오후 12:00'),
+    (11, 59, '오전 11:59'),
+    (0, 5, '오전 12:05'),
+  ]) {
+    testWidgets('$hour시 $minute분은 $label', (tester) async {
+      await open(tester, initial: TimeOfDay(hour: hour, minute: minute));
+      expect(find.text(label), findsOneWidget);
+    });
+  }
+
   testWidgets('이 시각으로를 누르면 고른 시각이 돌아온다', (tester) async {
     await open(tester, initial: const TimeOfDay(hour: 7, minute: 5));
     await tester.tap(find.byKey(const ValueKey('time-sheet-done')));

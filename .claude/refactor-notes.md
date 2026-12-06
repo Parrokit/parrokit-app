@@ -18056,3 +18056,15 @@ lib은 손대지 않았다. 테스트 5158개 통과, analyze 깨끗.
 `tiered_header`·`sheet_scroll_body`(화면 계산), `assist_icon`.
 
 lib은 손대지 않았다. 테스트 5160개 통과, analyze 깨끗.
+
+## 반복 598 — 시각 고르기의 정오·자정 경계를 묶는다 (테스트만)
+
+반복 595의 `lib/core` 경계 표에서 `app_time_picker_sheet`(딱 12시). 시트 위에 고른 시각을 '오후 8:00'처럼 적는데 `hour >= 12`를
+`> 12`로 바꿔도 다 통과했다 — 그러면 낮 12시가 '오전 12:00'으로 보인다. `app_time_picker_sheet_test.dart`에 셋을 더했다:
+12:00→'오후 12:00', 11:59→'오전 11:59', 0:05→'오전 12:05'. 망가뜨려 보니 `> 12`도, 12시를 12로 바꾸는 줄(`% 12 == 0 ? 12`) 빼기도
+잡힌다.
+
+다음 후보: `speech_practice_view`·`speech_match`(통과 점수 0.8), `theme_provider`(저장 값 범위), `tiered_header`·
+`sheet_scroll_body`(화면 계산), `assist_icon`.
+
+lib은 손대지 않았다. 테스트 5163개 통과, analyze 깨끗.
