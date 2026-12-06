@@ -17889,3 +17889,16 @@ lib은 손대지 않았다. 테스트 5145개 통과, analyze 깨끗.
 그래서 더할 테스트가 없다. 이름에 코드가 빠진 언어가 생기면 그때 코드 쪽이 혼자 일한다.
 
 lib·테스트는 손대지 않았다(노트만). Dart 코드를 안 바꿔서 `analyze`·전체 테스트는 다시 돌리지 않았다(직전 반복 5145개 통과).
+
+## 반복 584 — 자동 자막 올리기의 대문자 확장자를 묶는다 (테스트만)
+
+반복 579의 `.toLowerCase` 표에서 `remote_caption_draft_service`(둘). 'A.WAV'를 받을 때 `_ensureWav`(#2)는 wav로 보고 FFmpeg로
+다시 바꾸지 않게 하고, 서버 경로(#1)는 `source.wav`로 적게 한다. `remote_caption_draft_service_test.dart`에 1개를 더했다:
+대문자 확장자 wav도 바꾸지 않고 올리고 경로는 소문자, 원래 파일은 그대로. 망가뜨려 보니 **둘 다 잡힌다**(#2를 빼면 테스트에
+없는 FFmpeg를 부르다 깨진다).
+
+전체 테스트는 다시 3분 18초로 돌아왔다(반복 581·582의 5분대는 그때뿐).
+
+`.toLowerCase` 점검에서 남은 것: `backup_service`(`manifest.json`), `picked_state`(확장자 표시).
+
+lib은 손대지 않았다. 테스트 5146개 통과, analyze 깨끗.

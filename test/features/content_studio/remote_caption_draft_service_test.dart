@@ -241,4 +241,18 @@ void main() {
     expect(await messageFor('deadline-exceeded', 'INTERNAL'),
         EditStrings.sttFailedMessage);
   });
+
+  // 대문자 확장자(정리 잡 반복 584). `.toLowerCase()` 둘을 빼도 다 통과했다.
+  // 빠지면 'A.WAV'를 wav가 아닌 것으로 보고 FFmpeg로 다시 바꾸거나(시간이
+  // 들고 바꾸기가 실패하면 자막을 못 만든다), 서버 경로가 'source.WAV'가 된다.
+  test('확장자가 대문자인 wav도 바꾸지 않고 그대로 올리고 경로는 소문자로', () async {
+    final upper = '${dir.path}/A.WAV';
+    await File(upper).writeAsBytes([1, 2, 3]);
+    await generate(path: upper);
+
+    final id = requestIdOf(0);
+    expect(functions.sent.single['storagePath'],
+        'caption-inputs/u1/$id/source.wav');
+    expect(File(upper).existsSync(), isTrue, reason: '원래 wav는 지우지 않는다');
+  });
 }
