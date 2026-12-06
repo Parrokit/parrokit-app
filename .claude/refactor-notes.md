@@ -17834,3 +17834,17 @@ lib은 손대지 않았다. 테스트 5137개 통과, analyze 깨끗.
 `tts_language_selection_sheet`(검색), `backup_service`·`remote_caption_draft_service`·`picked_state`(확장자).
 
 lib은 손대지 않았다. 테스트 5139개 통과, analyze 깨끗.
+
+## 반복 580 — 오프라인·막힘 판단을 이름으로 묶는다 (테스트만)
+
+반복 579의 `.toLowerCase` 표에서 `network_error`(둘 다 살아남음). `looksOffline`·`looksPermissionDenied`는 커뮤니티·음성
+만들기 등이 함께 쓰는 공통 판단인데 **이름으로 직접 보는 테스트가 없었다.** 대소문자 맞추기를 빼면 `SocketException: ...`,
+gRPC의 `UNAVAILABLE`·`PERMISSION_DENIED`처럼 대문자로 오는 글을 놓쳐 인터넷이 끊겨도 '잠시 뒤 다시'만 뜬다.
+
+새 `test/core/shared/network_error_test.dart`(4개): 두 판단 모두 대문자로 오는 글을 알아보고, 다른 오류는 아니라고 한다.
+망가뜨려 본 9개(대소문자 맞추기 둘, 찾는 글귀 일곱을 하나씩 빼기) **모두 잡힌다.**
+
+다음 후보: `word_cloud_store`, `learning_language_picker`·`tts_language_selection_sheet`(검색), `backup_service`·
+`remote_caption_draft_service`·`picked_state`(확장자).
+
+lib은 손대지 않았다. 테스트 5143개 통과, analyze 깨끗.
