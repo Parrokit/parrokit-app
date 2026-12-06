@@ -17740,3 +17740,22 @@ lib은 손대지 않았다. 테스트 5111개 통과, analyze 깨끗.
 다음부터 flutter 명령이 2분 넘게 아무 말이 없으면 `ps`로 `git fetch`를 먼저 본다.
 
 lib은 손대지 않았다. 테스트 5114개 통과, analyze 깨끗.
+
+## 반복 574 — 내 단어의 공백 떼기 일곱 곳을 묶는다 (테스트만)
+
+반복 570의 `.trim` 표에서 `my_word_store`(일곱 살아남음). 줄 번호로 짚으면 569줄에 `.trim()`이 둘이라 차례가
+어긋난다 — `perl`로 차례대로 다시 짚었다.
+
+새 `test/core/content/my_word_trim_test.dart`(7개):
+- 공백뿐인 글은 읽을 때 버린다: 예문(`WordExample.fromJson`), 단어(`MyWord.fromJson`), 예전 한 칸 예문,
+  예문 하나만 넘기는 생성자
+- 예문 더하기는 공백만 다른 같은 예문을 막는다: 저장된 쪽에 공백이 있어도, 새로 넣는 쪽에 공백이 있어도
+- 공백뿐인 예문 칸에 뜻만 적었으면 그 칸을 짚는다(`wordExampleMissingTextAt`)
+
+망가뜨려 보니 **일곱 다 잡힌다.**
+
+**`.trim` 점검에서 남은 것**: `add_sentence_controller` 11(문장 추가 화면 컨트롤러), `sentence_transfer` 4,
+`word_base_form` 2, `word_search_url` 2, `sentence_activity_store` 1(메모), `shared_sentence_match` 1,
+`word_cloud_store` 1.
+
+lib은 손대지 않았다. 테스트 5121개 통과, analyze 깨끗.
