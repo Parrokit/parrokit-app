@@ -18080,3 +18080,19 @@ lib은 손대지 않았다. 테스트 5163개 통과, analyze 깨끗.
 다음 후보: `speech_practice_view`·`speech_match`(통과 점수 0.8), `tiered_header`·`sheet_scroll_body`(화면 계산), `assist_icon`.
 
 lib은 손대지 않았다. 테스트 5164개 통과, analyze 깨끗.
+
+## 반복 600 — 따라 말하기 화면의 통과선(딱 80점)을 묶는다 (테스트만)
+
+반복 595의 `lib/core` 경계 표에서 `speech_practice_view`(다섯)·`speech_match`(하나). 화면에 `score >= speechPassScore`가 다섯 번
+나오는데 테스트는 100점이나 한참 낮은 점수만 줘서 `>`로 바꿔도 통과했다 — 그러면 딱 80점이 통과를 못 하고 기록에도 실패로 남는다.
+
+새 `test/core/speech/speech_pass_boundary_test.dart`(4개). 목표 'Hello there!'(정리하면 10글자)에 'hello the'(8글자 일치)가 딱 0.8이다:
+그 점수가 맞는지, 딱 80점이면 잠깐 조용한 뒤 통과로 끝내는지(#1), 듣기가 끝나도 통과인지(#3·#4), 마이크를 눌러 멈춰도 성공으로
+기록하는지(#6). 넷 다 잡힌다.
+
+같은 뜻·꾸밈으로 둔 것: #2(`score >= 0.999` 즉시 끝내기 — 점수가 정확히 0.999일 때만 갈린다), #7(점수 글자 색, 꾸밈),
+`speech_match`의 `b.length <= allowed`(딱 같으면 바꾼 식도 `allowed / b.length = 1.0`).
+
+다음 후보: `tiered_header`·`sheet_scroll_body`(화면 계산), `assist_icon`. 그 뒤로는 구글 드라이브 `statusCode >= 300` 무리.
+
+lib은 손대지 않았다. 테스트 5168개 통과, analyze 깨끗.
