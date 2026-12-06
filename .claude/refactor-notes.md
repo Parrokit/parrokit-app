@@ -17776,3 +17776,15 @@ lib은 손대지 않았다. 테스트 5121개 통과, analyze 깨끗.
 `sentence_activity_store` 1(메모), `shared_sentence_match` 1, `word_cloud_store` 1.
 
 lib은 손대지 않았다. 테스트 5128개 통과, analyze 깨끗.
+
+## 반복 576 — 문장 파일 내보내기·가져오기의 공백 떼기를 묶는다 (테스트만)
+
+반복 570의 `.trim` 표에서 `sentence_transfer`(넷 다 살아남음). `sentence_transfer_test.dart`에 묶음 하나(4개):
+가져온 칸은 공백을 뗀다, 머리글 이름에 공백이 붙어도 알아본다, 공백뿐인 줄은 건너뛴다(머리글 자리를 차지하지
+않는다 — 빠지면 '문장' 머리글이 문장으로 들어온다), 내보낼 때 앞뒤 공백 있는 칸은 따옴표로 감싼다.
+망가뜨려 보니 **넷 다 잡힌다.**
+
+`.trim` 점검에서 남은 것: `word_base_form` 2, `word_search_url` 2, `sentence_activity_store` 1(메모),
+`shared_sentence_match` 1, `word_cloud_store` 1.
+
+lib은 손대지 않았다. 테스트 5132개 통과, analyze 깨끗.

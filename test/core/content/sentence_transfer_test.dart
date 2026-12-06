@@ -140,4 +140,40 @@ void main() {
           'From CSV');
     });
   });
+
+  // 칸과 줄의 앞뒤 공백. `.trim()` 넷을 하나씩 빼도 이 파일을 부르는 테스트가
+  // 다 통과했다(정리 잡 반복 576). 빠지면 공백 줄이 머리글 자리를 차지해
+  // '문장' 머리글이 문장으로 들어오거나, 공백 붙은 글이 그대로 들어온다.
+  group('앞뒤 공백', () {
+    List<ImportedSentence> parseCsv(String csv) =>
+        SentenceTransfer.parse(Uint8List.fromList(utf8.encode(csv)), 'a.csv');
+
+    test('가져온 칸은 공백을 뗀다', () {
+      final got = parseCsv('문장,뜻\n Hello , 안녕 \n').single;
+      expect([got.text, got.translation], ['Hello', '안녕']);
+    });
+
+    test('머리글 이름에 공백이 붙어도 알아본다', () {
+      final got = parseCsv(' 문장 , 뜻 \nHello,안녕\n');
+      expect(got.map((s) => s.text), ['Hello']);
+    });
+
+    test('공백뿐인 줄은 건너뛴다(머리글 자리를 차지하지 않는다)', () {
+      final got = parseCsv('  ,  \n문장,뜻\nHello,안녕\n');
+      expect(got.map((s) => s.text), ['Hello']);
+    });
+
+    test('내보낼 때 앞뒤 공백이 있는 칸은 따옴표로 감싼다', () {
+      const s = DefaultConversationSentence(
+          id: 'a',
+          language: '영어',
+          text: ' Hi ',
+          translation: '안녕',
+          pronunciation: '',
+          topic: '');
+      final csv = SentenceTransfer.exportCsv([s]);
+      expect(csv, contains('" Hi "'));
+      expect(csv, contains(',안녕,'));
+    });
+  });
 }
