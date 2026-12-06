@@ -18042,3 +18042,17 @@ lib은 손대지 않았다(`phrase_recognizer.dart`의 diff는 처음부터 있�
 `theme_provider`(저장 값 범위), `tiered_header`·`sheet_scroll_body`(화면 계산), `assist_icon`.
 
 lib은 손대지 않았다. 테스트 5158개 통과, analyze 깨끗.
+
+## 반복 597 — '며칠 전'과 날짜 사이의 경계를 묶는다 (테스트만)
+
+반복 595의 `lib/core` 경계 표에서 `time_ago_label`(딱 7일). 일주일이 지나면 'N일 전' 대신 날짜로 적는데 `>= 7`을 `> 7`로 바꿔도 다
+통과했다 — 그러면 딱 7일 된 글이 '7일 전'으로 나온다. 기존 테스트 둘(`calendar_date_label_test`·`sentence_age_label_test`)은
+**`dart format` 밖**이라 새 `test/core/shared/time_ago_label_test.dart`(2개)에 썼다: 딱 7일은 날짜·6일 23시간은 '6일 전',
+딱 1일·1시간·1분에서 단위가 넘어가고 59초는 '방금 전'.
+
+망가뜨려 본 4개(`> 7`, 일·시간·분을 2부터) 모두 잡힌다.
+
+다음 후보: `app_time_picker_sheet`(딱 12시), `speech_practice_view`·`speech_match`(통과 점수 0.8), `theme_provider`(저장 값 범위),
+`tiered_header`·`sheet_scroll_body`(화면 계산), `assist_icon`.
+
+lib은 손대지 않았다. 테스트 5160개 통과, analyze 깨끗.
