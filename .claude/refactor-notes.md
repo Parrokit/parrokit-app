@@ -17964,3 +17964,13 @@ lib은 손대지 않았다. 테스트 5148개 통과, analyze 깨끗.
 `practice_reminder` 3, `word_base_form` 1(`progress_cloud_sync` 둘은 같은 뜻).
 
 lib은 손대지 않았다. 테스트 5151개 통과, analyze 깨끗.
+
+## 반복 590 — 클립 문장 찾기의 두 문턱을 경계에서 묶는다 (테스트만)
+
+반복 588의 경계 표에서 `clip_sentence_match`(둘). `clip_sentence_match_test.dart`에 1개를 더했다: 내 문장이 딱 4글자(`Wait`)여도
+'포함'으로 보고, 점수가 딱 0.8(`hello`·`hellx` = 공통 4 / 5)이어도 '비슷한 문장'으로 본다. 점수 계산이 '순서 지킨 공통 글자 수 ÷
+긴 쪽 길이'라서 4/5가 정확히 0.8로 떨어진다. 망가뜨려 보니 둘 다 잡힌다.
+
+경계 점검에서 남은 것: `parrot_cost_text` 1, `practice_calendar` 1, `practice_goal_text` 2, `practice_reminder` 3, `word_base_form` 1.
+
+lib은 손대지 않았다. 테스트 5152개 통과, analyze 깨끗.

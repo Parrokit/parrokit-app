@@ -56,6 +56,19 @@ void main() {
     expect(matches.map((m) => m.segment.clipId), [2, 1]);
   });
 
+  // 두 문턱에 딱 맞을 때(정리 잡 반복 590). `>=`를 `>`로 바꿔도 다 통과했다.
+  // - '포함'은 내 문장이 딱 [clipContainsMinLength](4)글자여도 본다
+  // - '비슷한 문장'은 점수가 딱 [clipSimilarMinScore](0.8)여도 본다
+  //   (점수 = 순서 지킨 공통 글자 수 / 긴 쪽 길이 → hello·hellx는 4/5)
+  test('문턱에 딱 맞으면 포함·비슷한 문장으로 본다', () {
+    final contains = matchClipSegments('Wait', [seg('Wait for me', clip: 1)]);
+    expect(contains.single.kind, ClipMatchKind.contains);
+
+    final similar = matchClipSegments('hello', [seg('hellx', clip: 2)]);
+    expect(similar.single.kind, ClipMatchKind.similar);
+    expect(similar.single.score, clipSimilarMinScore);
+  });
+
   test('공백, 문장부호, 대소문자는 무시한다', () {
     final matches =
         matchClipSegments('Hello there!', [seg('  HELLO,   there ')]);
