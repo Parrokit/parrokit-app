@@ -18014,3 +18014,20 @@ lib은 손대지 않았다. 테스트 5155개 통과, analyze 깨끗.
 (`progress_cloud_sync` 2, `my_word_store.clipToLength`, `parrot_cost_text`, `practice_reminder` 3).
 
 lib은 손대지 않았다. 테스트 5156개 통과, analyze 깨끗.
+
+## 반복 594~595 — 경계 점검을 `lib/core` 나머지로 넓혔다, 바이트 크기 글의 경계를 묶는다 (테스트만)
+
+반복 593의 경계 점검을 `lib/core`의 `content` 밖으로 넓혔다(반복 594에 시작). 사용자 작업이 없는 파일의 ` >= `·` <= ` 45곳.
+이번 스크립트는 변이 하나에 **240초 한도**를 두고 넘으면 제가 띄운 테스트만 끈다(반복 588의 17분 멈춤을 겪고 넣었다).
+**8곳 잡히고 35곳 살아남고**, 하나는 시간 한도로 끊겼고(`speech_practice_view` #5, 자동 다시 듣기 횟수 — 끝없는 고리라 잡힌 것),
+하나는 부르는 테스트가 없다(`app_input_theme` 글자 수 색).
+
+살아남은 곳: `google_drive_storage_service` 15(대부분 `statusCode >= 300` — 딱 300 응답은 드물고 옛 드라이브 길이다),
+`r2_storage_service` 1(같은 꼴), `format_bytes` 3, `korean_josa` 2(가·힣 끝), `time_ago_label` 1(딱 7일), `app_time_picker_sheet` 1
+(딱 12시), `assist_icon` 1, `sheet_scroll_body` 2, `tiered_header` 2, `speech_practice_view` 5(점수 문턱 0.8), `speech_match` 1,
+`theme_provider` 1(저장 값 범위).
+
+이번 조각은 `format_bytes`. `format_bytes_test.dart`에 1개를 더했다: 1023→'1023 B', 1024→'1.0 KB', 10 KB→'10 KB', 1 MB→'1.0 MB'.
+`value >= 1024`(#2)·`value >= 10`(#3) 둘 다 잡힌다. `bytes <= 0`(#1)은 **같은 뜻** — 0이면 아래 계산도 '0 B'를 낸다.
+
+lib은 손대지 않았다(`phrase_recognizer.dart`의 diff는 처음부터 있던 사용자 작업). 테스트 5157개 통과, analyze 깨끗.
