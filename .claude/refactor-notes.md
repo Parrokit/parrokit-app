@@ -18357,3 +18357,19 @@ lib은 손대지 않았다. 테스트 5201개 통과, analyze 깨끗.
 넓히는 값이 적어 보인다.
 
 lib은 손대지 않았다. 테스트 5202개 통과, analyze 깨끗.
+
+## 반복 624~625 — 논리 연결(`&&`↔`||`)을 쟀다, 단어 원형 짐작의 거르는 조건을 묶는다 (테스트만)
+
+반복 624에 새 갈래로 `lib/core/content`(사용자 작업 없는 파일)의 ` && `·` || ` 89곳을 하나씩 바꿨다(변이당 240초 한도). **70곳 잡히고 18곳 살아남고**,
+하나는 끝없는 고리로 시간 한도에 걸렸다(`practice_reminder`의 `while (!at.isAfter(last) && …)` — 잡힌 것). 0초 `+0 -1`(컴파일 실패) 0곳.
+(`[COMPILE?]` 표시는 실패 글에 'Error: '만 있어도 붙어서 믿지 않았다.)
+
+살아남은 곳: `add_sentence_controller` 3(`_disposed || token != _fillToken` — 늦은 답 버리기), `my_sentence_store` 1, `my_word_store` 2(`is!` 셋 묶음),
+`practice_log` 2, `practice_reminder` 1, `progress_cloud_sync` 3(최근 쪽 고르기), `sentence_transfer` 1(xlsx 머리 바이트), `shared_sentence_repository` 1,
+`word_base_form` 4.
+
+이번 조각은 `word_base_form`. 낱말 23개를 원본과 각 변이에 넣어 견주고 가르는 낱말을 골랐다: `ats`·`bed`(네 글자 미만 — #1을 바꾸면 `[at]`·`[be]`),
+`needed`(같은 후보 한 번만 — #2·#3을 바꾸면 `need`가 두 번), `loved`·`needed`(겹자음 줄이기는 자음끼리만 — #6을 바꾸면 `lo`·`nee`).
+`word_base_form_test.dart`에 묶음 하나(3개)를 더했다. 넷 다 잡힌다.
+
+lib은 손대지 않았다. 테스트 5205개 통과, analyze 깨끗.

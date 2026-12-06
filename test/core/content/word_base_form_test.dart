@@ -125,4 +125,22 @@ void main() {
   test('두 글자 원형도 후보로 낸다', () {
     expect(guessBaseForms('axes'), ['ax', 'axe']);
   });
+
+  // 조건을 잇는 `&&`·`||`(정리 잡 반복 625). 넷을 하나씩 바꿔도 다 통과했다.
+  // 낱말 묶음으로 원본과 견줘 가르는 낱말을 골랐다.
+  group('후보를 거르는 조건', () {
+    test('네 글자보다 짧으면 짐작하지 않는다', () {
+      expect(guessBaseForms('ats'), isEmpty);
+      expect(guessBaseForms('bed'), isEmpty);
+    });
+
+    test('같은 후보를 두 번 내지 않는다', () {
+      expect(guessBaseForms('needed'), ['need', 'neede']);
+    });
+
+    test('겹자음 줄이기는 자음끼리일 때만(ee·ve는 줄이지 않는다)', () {
+      expect(guessBaseForms('loved'), ['lov', 'love']);
+      expect(guessBaseForms('stopped'), contains('stop'));
+    });
+  });
 }
