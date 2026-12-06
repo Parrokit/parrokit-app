@@ -18187,3 +18187,13 @@ lib은 손대지 않았다. 테스트 5180개 통과, analyze 깨끗.
 20초·0초→'10초쯤', 22초·21초→'11초쯤'(10.5초는 반올림). 둘 다 잡힌다.
 
 lib은 손대지 않았다. 테스트 5182개 통과, analyze 깨끗.
+
+## 반복 609 — 돌아왔을 때 영상 끝 200ms 경계를 묶는다 (테스트만)
+
+반복 605의 `lib/features` 경계 표에서 `resume_target`(`position >= duration - edge`). 끝에서 200ms 안쪽이면 처음으로 돌리는데, 기존
+`resume_target_test`는 끝 자체와 넉넉히 앞만 봐서 `>`로 바꿔도 통과했다 — 그러면 딱 200ms 앞에서 돌아온 영상이 끝에 붙은 채 멈춘다.
+
+기존 파일은 **`dart format` 밖**이라 새 `test/features/collection/clip/player/resume_edge_test.dart`(2개): 8초 영상에서 7800ms는 처음으로,
+7799ms는 그대로. 망가뜨려 본 3개(`>`, 폭 100ms, 폭 300ms) 모두 잡힌다.
+
+lib은 손대지 않았다. 테스트 5184개 통과, analyze 깨끗.
