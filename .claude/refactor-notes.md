@@ -17915,3 +17915,19 @@ DB·미디어를 되돌리고 임시 폴더를 치우고 앱을 다시 켠다. �
 `.toLowerCase` 점검에서 남은 것: `picked_state`(고른 파일의 확장자 표시) 하나.
 
 lib은 손대지 않았다. 테스트 5147개 통과, analyze 깨끗.
+
+## 반복 586 — 마지막 `.toLowerCase` 자리는 쓰지 않는 변수다 (기록만), 대소문자 점검 끝
+
+반복 579의 `.toLowerCase` 표에서 남은 `picked_state.dart:123`. 재 보니 그 값을 담는 `ext`와 바로 아래 `sizeMB`(125줄)는
+`// ignore: unused_local_variable`이 붙은 **쓰지 않는 지역 변수**다(2026-06-03부터, 화면이 확장자·크기를 안 보여 준 뒤로 남음).
+그래서 `.toLowerCase()`를 빼도 **같은 뜻**이고 더할 테스트가 없다.
+
+- [ ] **`picked_state.dart`의 `ext`·`sizeMB` 두 지역 변수와 그 위 `ignore` 두 줄을 지울지**(반복 586, 쓰는 곳 없음 —
+  지우려면 승인). 지워도 동작은 안 바뀐다
+
+**`.toLowerCase` 점검 끝(반복 579~586).** 21곳 중 13곳이 살아남았다. 묶은 것 열(`sentence_transfer` 2, `network_error` 2,
+`word_cloud_store` 1, `learning_language_picker` 1, `remote_caption_draft_service` 2, `backup_service` 1, 그리고 기존이 잡던
+`tts_language_selection_sheet` 둘을 함께 빼는 경우), 같은 뜻으로 적은 것 넷(`learning_language_picker` 목록 쪽,
+`tts_language_selection_sheet` 하나씩 빼기 둘, `picked_state`).
+
+lib·테스트는 손대지 않았다(노트만). Dart 코드를 안 바꿔서 `analyze`·전체 테스트는 다시 돌리지 않았다(직전 반복 5147개 통과).
