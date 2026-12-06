@@ -34,4 +34,13 @@ void main() {
         storageSegmentFlex([1, 1, 1, 1, 1], resolution: 2, minShare: 1);
     expect(flex, [1, 1, 1, 1, 1]);
   });
+
+  // 칸 수 × 최소 몫이 딱 해상도와 같을 때(정리 잡 반복 613). `>=`를 `>`로
+  // 바꿔도 다 통과했다 - 대개는 비례로 나눠도 모두 최소 몫으로 떨어져 같지만,
+  // 반올림이 남으면 합이 해상도를 넘는다(`[3, 1]`·10·5이면 `[6, 5]`, 합 11).
+  test('칸 수 × 최소 몫이 딱 해상도면 똑같이 나누고 합이 넘치지 않는다', () {
+    final flex = storageSegmentFlex([3, 1], resolution: 10, minShare: 5);
+    expect(flex, [5, 5]);
+    expect(flex.reduce((a, b) => a + b), 10);
+  });
 }
