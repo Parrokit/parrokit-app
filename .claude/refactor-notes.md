@@ -17725,3 +17725,18 @@ lib은 손대지 않았다. 테스트 5109개 통과, analyze 깨끗.
 다음 후보: `my_word_store` 7, `add_sentence_controller` 11, `author_profile` 4.
 
 lib은 손대지 않았다. 테스트 5111개 통과, analyze 깨끗.
+
+## 반복 573 — 올린 사람 프로필 사진의 uid·주소 공백 떼기를 묶는다 (테스트만)
+
+반복 570의 `.trim` 표에서 `author_profile`(넷 다 살아남음). `author_profile_test.dart`에 묶음 하나(3개)를 더했다:
+읽을 때 uid 공백을 떼고 같은 사람으로 든다, 기억할 때 uid·주소 공백을 떼고 공백뿐인 주소는 없음으로, 잊을 때도 uid
+공백을 떼고 다시 읽으라고 알린다(`revision`이 오른다). 망가뜨려 보니 **넷 다 잡힌다.** 다섯째(`?.trim()`)를 빼면
+`?`가 남아 컴파일이 깨진다 — 뜻 없는 변이라 셈하지 않는다.
+
+**멈춘 flutter 일.** 이 반복 중간에 `flutter analyze`가 두 번, flutter SDK의 `git fetch --tags`
+(`github.com/flutter/flutter.git`)에서 멈췄다(하나는 3시간). 배경으로 넘어간 명령을 `TaskStop`으로 꺼도
+**손자 프로세스(dartvm·git)는 남아 flutter 잠금을 쥐고** 그 뒤의 flutter 명령이 다 기다렸다. 부모가 제 셸(같은 PPID)인
+것을 보고 그것만 껐다. 사용자의 시뮬레이터 `flutter run`(4일째)은 건드리지 않았다. 끈 뒤에는 바로 돌았다.
+다음부터 flutter 명령이 2분 넘게 아무 말이 없으면 `ps`로 `git fetch`를 먼저 본다.
+
+lib은 손대지 않았다. 테스트 5114개 통과, analyze 깨끗.

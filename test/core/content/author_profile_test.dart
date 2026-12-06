@@ -41,4 +41,35 @@ void main() {
     expect(await AuthorProfiles.photoUrl('  '), isNull);
     expect(AuthorProfiles.cached(''), isNull);
   });
+
+  // uid·주소의 앞뒤 공백을 뗀다. 그 `trim` 넷을 하나씩 빼도 다 통과했다
+  // (정리 잡 반복 573). 빠지면 같은 사람을 공백 때문에 다른 사람으로 들고,
+  // 사진을 바꿔도 문장 쪽은 옛 사진이 남는다.
+  group('앞뒤 공백', () {
+    test('읽을 때 uid 공백을 떼고 같은 사람으로 든다', () async {
+      await firestore
+          .collection('users')
+          .doc('mina')
+          .set({'photoUrl': 'https://example.com/mina.jpg'});
+      expect(await AuthorProfiles.photoUrl(' mina '),
+          'https://example.com/mina.jpg');
+      expect(AuthorProfiles.cached('mina'), 'https://example.com/mina.jpg');
+    });
+
+    test('기억할 때 uid·주소 공백을 떼고, 공백뿐인 주소는 없음으로', () {
+      AuthorProfiles.remember(' mina ', ' https://example.com/new.jpg ');
+      expect(AuthorProfiles.cached('mina'), 'https://example.com/new.jpg');
+
+      AuthorProfiles.remember('mina', '   ');
+      expect(AuthorProfiles.cached('mina'), isNull);
+    });
+
+    test('잊을 때도 uid 공백을 떼고 다시 읽게 알린다', () {
+      AuthorProfiles.remember('mina', 'https://example.com/a.jpg');
+      final before = AuthorProfiles.revision.value;
+      AuthorProfiles.forget(' mina ');
+      expect(AuthorProfiles.revision.value, before + 1);
+      expect(AuthorProfiles.cached('mina'), isNull);
+    });
+  });
 }
