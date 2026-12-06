@@ -17818,3 +17818,19 @@ lib은 손대지 않았다. 테스트 5134개 통과, analyze 깨끗.
 컴파일이 깨져 뜻 없음), 기존 테스트가 이미 잡던 것으로 다시 잰 것 몇. 살아남은 채 남은 곳은 **없다.**
 
 lib은 손대지 않았다. 테스트 5137개 통과, analyze 깨끗.
+
+## 반복 579 — 대소문자 맞추기(`.toLowerCase`)를 쟀다, 문장 파일의 대문자 확장자·머리글을 묶는다 (테스트만)
+
+`.trim` 다음으로 `.toLowerCase()`를 쟀다. 사용자 작업이 없는 lib 파일의 21곳을 하나씩 빼고 그 파일을 부르는 테스트만
+돌렸다(뒤에서 스크립트로, 매번 사본으로 되돌림). **8곳 잡히고 13곳 살아남았다:**
+`sentence_transfer` 둘(#1 확장자, #3 머리글), `word_cloud_store` 1, `network_error` 2, `learning_language_picker` 2,
+`backup_service` 1(`manifest.json`), `remote_caption_draft_service` 2(확장자), `picked_state` 1(확장자),
+`tts_language_selection_sheet` 2(검색).
+
+이번 조각은 `sentence_transfer`의 둘. `sentence_transfer_test.dart`에 묶음 하나(2개): 'Sentences.XLSX'도 xlsx로 읽는다
+(빠지면 CSV로 읽어 깨진 글), 'TEXT,MEANING' 머리글도 알아본다. 망가뜨려 보니 **둘 다 잡힌다.**
+
+다음 후보: `word_cloud_store`(같은 단어 판단의 대소문자), `network_error`(오프라인 판단), `learning_language_picker`·
+`tts_language_selection_sheet`(검색), `backup_service`·`remote_caption_draft_service`·`picked_state`(확장자).
+
+lib은 손대지 않았다. 테스트 5139개 통과, analyze 깨끗.

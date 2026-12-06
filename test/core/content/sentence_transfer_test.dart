@@ -176,4 +176,30 @@ void main() {
       expect(csv, contains(',안녕,'));
     });
   });
+
+  // 대소문자(정리 잡 반복 579). `.toLowerCase()`를 빼도 다 통과했다. 빠지면
+  // 'Sentences.XLSX'를 CSV로 읽어 깨진 글이 들어오거나, 'TEXT' 머리글을 못
+  // 알아봐 머리글 줄이 문장으로 들어온다.
+  group('대소문자', () {
+    const s = DefaultConversationSentence(
+        id: 'a',
+        language: '영어',
+        text: 'Hello',
+        translation: '안녕',
+        pronunciation: '',
+        topic: '');
+
+    test('확장자가 대문자인 xlsx도 xlsx로 읽는다', () {
+      final bytes = SentenceTransfer.exportXlsx([s]);
+      final got = SentenceTransfer.parse(bytes, 'Sentences.XLSX').single;
+      expect([got.text, got.translation], ['Hello', '안녕']);
+    });
+
+    test('대문자 머리글도 알아본다', () {
+      final got = SentenceTransfer.parse(
+          Uint8List.fromList(utf8.encode('TEXT,MEANING\nHello,안녕\n')), 'a.csv');
+      expect(got.map((g) => g.text), ['Hello']);
+      expect(got.single.translation, '안녕');
+    });
+  });
 }
