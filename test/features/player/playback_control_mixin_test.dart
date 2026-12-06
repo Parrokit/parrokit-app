@@ -384,6 +384,22 @@ void main() {
       expect(engine.calls, ['looping false']);
     });
 
+    // 구간 양 끝(정리 잡 반복 619). 위 둘은 5000·1500만 봐서 `pos >= st`를
+    // `>`로, `pos < en`을 `<=`로 바꿔도 통과했다 - 딱 시작에서 쓸데없이 다시
+    // 옮기거나, 딱 끝(다음 구간 자리)을 구간 안으로 본다.
+    test('전체 → 구간: 딱 시작이면 그대로, 딱 끝이면 처음으로', () async {
+      host.scope = PlayScope.full;
+      engine.pos = const Duration(milliseconds: 1000);
+      await host.toggleScope();
+      expect(engine.calls, ['looping false']);
+
+      engine.calls.clear();
+      host.scope = PlayScope.full;
+      engine.pos = const Duration(milliseconds: 2000);
+      await host.toggleScope();
+      expect(engine.calls, ['seek 1000', 'looping false']);
+    });
+
     test('구간 → 전체: 반복 설정을 영상 반복에 싣는다', () async {
       host.loopSegment = true;
       await host.toggleScope();

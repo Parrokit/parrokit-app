@@ -18299,3 +18299,17 @@ lib은 손대지 않았다. 테스트 5197개 통과, analyze 깨끗.
 같은 파일에 1개를 더했다: 보기 [3, 4]에서 0번 투표 → [4, 4], 2번(보기 수) → 그대로. 둘 다 잡힌다.
 
 lib은 손대지 않았다(`community_provider.dart`의 diff는 처음부터 있던 사용자 작업, 투표 부분 파일은 깨끗). 테스트 5198개 통과, analyze 깨끗.
+
+## 반복 619 — 클립 재생을 구간 모드로 바꿀 때의 구간 양 끝을 묶는다 (테스트만)
+
+반복 605의 `lib/features` 경계 표에서 넷을 쟀다.
+- `video_generation_models.veo31GenerationCost`의 `durationSeconds <= 0`: **같은 뜻**(단가 × 0 = 0). 영상 만들기는 깃발로 꺼져 있기도 하다
+- `captioning_provider`의 `sttShortOfParrotsLine`(`durationMs <= 0`)·`captionParrotCost`(`seconds <= 0`): **둘 다 같은 뜻** — 길이 0이면 비용 0,
+  `parrotShortfallLine`은 비용 0에 null, `(0 + 9) ~/ 10 = 0`
+- `playback_control_mixin.toggleScope`의 `!(pos >= st && pos < en)`: 전체 → 구간으로 바꿀 때 구간 밖이면 처음으로 옮긴다. 기존 테스트는 5000·1500만
+  봐서 `> st`·`<= en`으로 바꿔도 통과했다 — 딱 시작에서 쓸데없이 다시 옮기거나, 딱 끝(다음 구간 자리)을 구간 안으로 본다
+
+`playback_control_mixin_test.dart`의 '모드'에 1개를 더했다: 구간 1000~2000에서 1000이면 그대로('looping false'만), 2000이면 'seek 1000'.
+둘 다 잡힌다.
+
+lib은 손대지 않았다. 테스트 5199개 통과, analyze 깨끗.
