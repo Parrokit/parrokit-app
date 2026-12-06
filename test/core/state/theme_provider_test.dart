@@ -25,6 +25,15 @@ void main() {
     expect(themeModeFromPref(99), ThemeMode.system);
   });
 
+  // 범위 바로 밖(정리 잡 반복 599). 위 테스트는 -1·99만 봐서 `>=`를 `>`로
+  // 바꿔도 통과했다 - 그러면 딱 모드 수(3)가 저장돼 있을 때 `values[3]`에서
+  // 터져 앱이 켜지다 멈춘다. 마지막 모드(2)는 그대로 읽는다.
+  test('딱 모드 수와 같은 번호는 범위 밖이라 시스템을 따른다', () {
+    expect(themeModeFromPref(ThemeMode.values.length), ThemeMode.system);
+    expect(
+        themeModeFromPref(ThemeMode.values.length - 1), ThemeMode.values.last);
+  });
+
   test('예전에 저장한 다크를 그대로 읽는다', () async {
     SharedPreferences.setMockInitialValues({themeModePrefKey: 2});
     final provider = ThemeProvider();

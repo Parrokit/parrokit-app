@@ -18068,3 +18068,15 @@ lib은 손대지 않았다. 테스트 5160개 통과, analyze 깨끗.
 `sheet_scroll_body`(화면 계산), `assist_icon`.
 
 lib은 손대지 않았다. 테스트 5163개 통과, analyze 깨끗.
+
+## 반복 599 — 저장된 테마 번호의 범위 바로 밖을 묶는다 (테스트만)
+
+반복 595의 `lib/core` 경계 표에서 `theme_provider`(`stored >= ThemeMode.values.length`). 범위 밖 확인이 -1·99뿐이라 `>`로 바꿔도
+통과했다 — 그러면 딱 모드 수(3)가 저장돼 있을 때 `values[3]`에서 터져 앱이 켜지다 멈춘다(5차 373에서 막은 바로 그 일).
+`theme_provider_test.dart`에 1개를 더했다: 3은 시스템, 2는 마지막 모드. 잡힌다.
+
+`stored < 0`을 `<= 0`으로 바꾸는 것은 **같은 뜻** — 0번이 바로 `ThemeMode.system`이다.
+
+다음 후보: `speech_practice_view`·`speech_match`(통과 점수 0.8), `tiered_header`·`sheet_scroll_body`(화면 계산), `assist_icon`.
+
+lib은 손대지 않았다. 테스트 5164개 통과, analyze 깨끗.
