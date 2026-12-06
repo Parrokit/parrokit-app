@@ -92,4 +92,37 @@ void main() {
     expect(isOpen(), isFalse);
     expect(changes, [true, false]);
   });
+
+  // 딱 절반에서 손을 떼면 연다(정리 잡 반복 617). `>= 0.5`를 `> 0.5`로
+  // 바꿔도 다 통과했다 - 위 테스트는 57과 102만 밀었다. 첫 움직임은 손가락
+  // 흔들림 문턱이 다 먹으므로(-30을 밀어도 0) 그 뒤로 정확히 민다. 잠깐 멈춰
+  // 빠르기를 0으로 만든 뒤 뗀다.
+  Future<double> releaseAfter(WidgetTester tester, double distance) async {
+    double shift() => tester
+        .widget<Transform>(
+            find.descendant(of: tile(), matching: find.byType(Transform)).first)
+        .transform
+        .getTranslation()
+        .x;
+    final gesture = await tester.startGesture(tester.getCenter(tile()));
+    await gesture.moveBy(const Offset(-30, 0));
+    await tester.pump();
+    await gesture.moveBy(Offset(-distance, 0));
+    await tester.pump();
+    final at = shift();
+    await tester.pump(const Duration(milliseconds: 500));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    return at;
+  }
+
+  testWidgets('딱 절반(80)에서 떼면 열리고, 그보다 1 모자라면 닫힌다', (tester) async {
+    await pump(tester);
+    expect(await releaseAfter(tester, 80), -80);
+    expect(isOpen(), isTrue);
+
+    await pump(tester);
+    expect(await releaseAfter(tester, 79), -79);
+    expect(isOpen(), isFalse);
+  });
 }
