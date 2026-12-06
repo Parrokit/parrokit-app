@@ -18031,3 +18031,14 @@ lib은 손대지 않았다. 테스트 5156개 통과, analyze 깨끗.
 `value >= 1024`(#2)·`value >= 10`(#3) 둘 다 잡힌다. `bytes <= 0`(#1)은 **같은 뜻** — 0이면 아래 계산도 '0 B'를 낸다.
 
 lib은 손대지 않았다(`phrase_recognizer.dart`의 diff는 처음부터 있던 사용자 작업). 테스트 5157개 통과, analyze 깨끗.
+
+## 반복 596 — 조사 고르기의 한글 음절 양 끝(가·힣)을 묶는다 (테스트만)
+
+반복 595의 `lib/core` 경계 표에서 `korean_josa`(둘). 한글 음절 범위가 `0xAC00`(가)~`0xD7A3`(힣)인데 양 끝을 `>`·`<`로 바꿔도 다
+통과했다 — 그러면 '가'·'힣'으로 끝나는 이름이 한글 밖으로 빠져 '을(를)'처럼 두 가지로 붙는다. `korean_josa_test.dart`에 1개를 더했다:
+'바가를'·'바가가'·'바힣을'·'바힣으로'. 둘 다 잡힌다.
+
+다음 후보: `time_ago_label`(딱 7일), `app_time_picker_sheet`(딱 12시), `speech_practice_view`·`speech_match`(통과 점수 0.8),
+`theme_provider`(저장 값 범위), `tiered_header`·`sheet_scroll_body`(화면 계산), `assist_icon`.
+
+lib은 손대지 않았다. 테스트 5158개 통과, analyze 깨끗.
