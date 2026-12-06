@@ -17759,3 +17759,20 @@ lib은 손대지 않았다. 테스트 5114개 통과, analyze 깨끗.
 `word_cloud_store` 1.
 
 lib은 손대지 않았다. 테스트 5121개 통과, analyze 깨끗.
+
+## 반복 575 — 문장 추가 화면 컨트롤러의 공백 떼기 열한 곳을 묶는다 (테스트만)
+
+반복 570의 `.trim` 표에서 `add_sentence_controller`(열여섯 중 열한 살아남음). `add_sentence_controller_test.dart`는
+**사용자 작업이 걸린 파일**(`M`)이라 손대지 않고 새 `test/core/content/add_sentence_trim_test.dart`(7개)에 썼다:
+공백만 친 원문·뜻으로는 저장 못 함, 저장할 값은 세 칸 다 공백 뗌, 공백뿐인 칸은 채울 재료 아님, 채우기는 세 칸 다
+공백 떼어 보냄, 자동 값에 공백만 붙어도 다시 채움, 공백만 있는 칸은 빈 칸으로 보고 채움, 자동으로 채웠다가 공백만
+남기고 지운 칸도 다시 채움.
+
+열여섯 곳을 다시 하나씩 빼 보니 **모두 잡힌다**(`?.trim()` 셋은 빼면 컴파일이 깨진다). `_isOverwritable`의 앞쪽
+`trim`(#15)은 처음에 살아남았다 — 자동으로 채운 적이 없으면 `lastAuto`가 `''`라 뒤쪽 비교가 대신 잡는다. 한 번
+채운 뒤 공백만 남긴 경우를 더해 갈랐다.
+
+`.trim` 점검에서 남은 것: `sentence_transfer` 4, `word_base_form` 2, `word_search_url` 2,
+`sentence_activity_store` 1(메모), `shared_sentence_match` 1, `word_cloud_store` 1.
+
+lib은 손대지 않았다. 테스트 5128개 통과, analyze 깨끗.
