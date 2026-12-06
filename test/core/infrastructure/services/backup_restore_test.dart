@@ -310,6 +310,24 @@ void main() {
     expectUntouched();
   });
 
+  // 압축을 다시 풀고 묶으면서 한 폴더 안에 들어가고 이름이 대문자가 된
+  // 백업(정리 잡 반복 585). 찾을 때 이름의 대소문자를 맞추는 줄을 빼도 다
+  // 통과했다 - 빠지면 'manifest.json을 못 찾았다'로 막힌다. 맨 위 폴더는
+  // 맥 파일 시스템이 대소문자를 안 가려서 하위 폴더에 둬야 이 줄이 일한다.
+  test('한 폴더 안에 대문자 이름의 manifest로 묶여도 찾아 되돌린다', () async {
+    final zip = makeBackup();
+    repack(
+        zip,
+        (name) =>
+            name == 'manifest.json' ? 'Backup/MANIFEST.JSON' : 'Backup/$name');
+    picker.path = zip;
+    await service.restoreBackup();
+    expect(read('app.db'), 'backup-db');
+    expect(read('media/clip.mp4'), 'clip');
+    expect(leftovers(), isEmpty);
+    expect(restarts, 1);
+  });
+
   test('manifest가 없으면 막는다', () async {
     final zip = makeBackup();
     repack(zip, (name) => name == 'manifest.json' ? null : name);

@@ -17902,3 +17902,16 @@ lib·테스트는 손대지 않았다(노트만). Dart 코드를 안 바꿔서 `
 `.toLowerCase` 점검에서 남은 것: `backup_service`(`manifest.json`), `picked_state`(확장자 표시).
 
 lib은 손대지 않았다. 테스트 5146개 통과, analyze 깨끗.
+
+## 반복 585 — 백업 되돌리기의 대문자 manifest 찾기를 묶는다 (테스트만)
+
+반복 579의 `.toLowerCase` 표에서 `backup_service`(`manifest.json` 찾기). 맨 위에 `manifest.json`이 없으면 풀어 둔 폴더를
+훑어 이름의 대소문자를 무시하고 찾는다. 압축을 다시 풀고 묶어 한 폴더 안에 들어가고 이름이 대문자가 된 백업이 그 경우다.
+
+`backup_restore_test.dart`에 1개를 더했다: 모든 파일을 `Backup/` 안에 넣고 manifest를 `Backup/MANIFEST.JSON`으로 바꿔도
+DB·미디어를 되돌리고 임시 폴더를 치우고 앱을 다시 켠다. 대소문자 맞추기를 빼면 잡힌다(manifest를 못 찾았다고 막는다).
+**맨 위 폴더에 두면 이 줄을 못 가른다** — 맥 파일 시스템이 대소문자를 안 가려서 첫 `exists`가 이미 찾는다.
+
+`.toLowerCase` 점검에서 남은 것: `picked_state`(고른 파일의 확장자 표시) 하나.
+
+lib은 손대지 않았다. 테스트 5147개 통과, analyze 깨끗.
