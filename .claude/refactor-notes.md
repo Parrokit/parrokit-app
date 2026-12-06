@@ -18208,3 +18208,15 @@ lib은 손대지 않았다. 테스트 5184개 통과, analyze 깨끗.
 `DateTime.now()`를 쓰지만 시간 단위로 잘라서 30분 여유를 두면 흔들리지 않는다. 망가뜨려 본 2개(`> 24`, `>= 23`) 모두 잡힌다.
 
 lib은 손대지 않았다. 테스트 5185개 통과, analyze 깨끗.
+
+## 반복 611 — 투표 선택지 번호의 양 끝을 묶는다 (테스트만)
+
+반복 605의 `lib/features` 경계 표에서 `community_repository_vote`(`optionIndex >= updatedOptions.length`). 번호가 딱 선택지 수인데 `>`로
+바꿔도 통과했다 — 그러면 막히지 않고 목록 밖을 건드려 `RangeError`로 끝나, '유효하지 않은 투표 항목'이라는 까닭 대신 엉뚱한 글이 나온다
+(모든 예외를 '투표 처리에 실패했습니다: …'로 감싼다. 트랜잭션이 깨져 적히는 것은 어느 쪽도 없다).
+
+새 `test/features/community/vote_option_range_test.dart`(4개, fake Firestore 위 진짜 `CommunityRepository`): 선택지 2개에서 번호 2는
+'유효하지 않은 투표 항목'으로 막고 아무것도 안 적음, 1번(마지막)·0번(처음)은 됨, -1은 막음. 망가뜨려 본 2개(`> length`, `<= 0`) 모두
+잡힌다 — `<= 0`은 처음에 살아남아 '0번도 된다'를 더했다.
+
+lib은 손대지 않았다(vote 폴더의 다른 diff 셋은 처음부터 있던 사용자 작업). 테스트 5189개 통과, analyze 깨끗.
