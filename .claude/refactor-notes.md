@@ -18096,3 +18096,16 @@ lib은 손대지 않았다. 테스트 5164개 통과, analyze 깨끗.
 다음 후보: `tiered_header`·`sheet_scroll_body`(화면 계산), `assist_icon`. 그 뒤로는 구글 드라이브 `statusCode >= 300` 무리.
 
 lib은 손대지 않았다. 테스트 5168개 통과, analyze 깨끗.
+
+## 반복 601 — 도우미 사용 횟수 한 쌍의 '다 씀' 색을 경계에서 묶는다 (테스트만)
+
+반복 595의 `lib/core` 경계 표에서 `assist_icon`(`used! >= total`). `AssistUsagePair`(문장 추가 앱바·단어 추가 시트 머리가 함께 쓰는
+'그림 + 쓴 횟수 / 한도')는 그려 보는 테스트가 없었다. 다 쓰면 숫자를 경고 색으로 칠하는데 `>`로 바꾸면 딱 다 쓴 '3/3'이 평소 색이다.
+
+새 `test/core/shared/assist_usage_pair_test.dart`(5개): 3/3 경고 색, 2/3 평소 색, 사 둔 몫은 분모에 더해 '3/4' 평소 색, 모르면 '—',
+한도 0이면 '0/0'을 다 쓴 것으로 칠하지 않음. 망가뜨려 본 3개(`>`, 사 둔 몫 빼기, `total > 0` 빼기) 모두 잡힌다 — 마지막은 처음에
+살아남아 '한도 0'을 더했다.
+
+다음 후보: `tiered_header`·`sheet_scroll_body`(화면 계산). 그 뒤 구글 드라이브·R2의 `statusCode >= 300` 무리.
+
+lib은 손대지 않았다. 테스트 5173개 통과, analyze 깨끗.
