@@ -17999,3 +17999,18 @@ lib은 손대지 않았다. 테스트 5154개 통과, analyze 깨끗.
 경계 점검에서 남은 것: `practice_reminder` 3, `word_base_form` 1.
 
 lib은 손대지 않았다. 테스트 5155개 통과, analyze 깨끗.
+
+## 반복 593 — 단어 원형의 두 글자 후보를 묶는다, 연습 알림 경계 셋은 같은 뜻, 경계 점검 끝 (테스트만)
+
+반복 588의 경계 표에서 남은 넷.
+- `practice_reminder` #3(`jitter <= 0`)·#5(`jitterMinutes <= 0`)·#6(`count <= 0`)은 **셋 다 같은 뜻**이다. 폭이 0이면 아래 식이
+  `h % 1 - 0 = 0`, `min(0, …) = 0`이 되고, 개수가 0이면 고리가 안 돌아 결과가 같다(다시 재 봐도 셋 다 통과)
+- `word_base_form`의 `candidate.length >= 2`: `word_base_form_test.dart`에 1개를 더했다 — `axes`는 `[ax, axe]`(`> 2`면 `ax`가 빠진다).
+  잡힌다. 반대로 `>= 1`(한 글자 허용)은 살아남는데, 한 글자 후보는 `aing`·`ying` 같은 **낱말이 아닌 글에서만** 나와 실제 낱말로는
+  못 가른다 — 테스트로 만들지 않았다
+
+**경계 점검 끝(반복 587~593).** 40곳 중 18곳 살아남음 → 묶은 것 열(`sentence_activity_store` 2, `my_word_store` 3,
+`clip_sentence_match` 2, `practice_goal_text` 2, `practice_calendar` 1, `word_base_form` 1 — 열하나), 같은 뜻으로 적은 것 일곱
+(`progress_cloud_sync` 2, `my_word_store.clipToLength`, `parrot_cost_text`, `practice_reminder` 3).
+
+lib은 손대지 않았다. 테스트 5156개 통과, analyze 깨끗.

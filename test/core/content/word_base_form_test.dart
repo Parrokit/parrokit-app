@@ -119,4 +119,10 @@ void main() {
     expect(canGuessBaseForm(' 영어 '), isTrue);
     expect(guessBaseForms(' Studies '), contains('study'));
   });
+
+  // 후보는 두 글자부터 낸다(정리 잡 반복 593). `>= 2`를 `> 2`로 바꿔도
+  // 다 통과했다 - 그러면 'axes'에서 'ax'를 못 짐작한다.
+  test('두 글자 원형도 후보로 낸다', () {
+    expect(guessBaseForms('axes'), ['ax', 'axe']);
+  });
 }
