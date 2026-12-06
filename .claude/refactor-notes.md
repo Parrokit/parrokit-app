@@ -17949,3 +17949,18 @@ lib·테스트는 손대지 않았다(노트만). Dart 코드를 안 바꿔서 `
 망가뜨려 본 4개(두 문턱을 `>`로, 문턱 값을 옮기기 둘) 모두 잡힌다.
 
 lib은 손대지 않았다. 테스트 5148개 통과, analyze 깨끗.
+
+## 반복 589 — 내 단어 예문의 개수 한도·자리 범위를 경계에서 묶는다 (테스트만)
+
+반복 588의 경계 표에서 `my_word_store`(넷 살아남음). 새 `test/core/content/my_word_bounds_test.dart`(3개):
+- 예문이 이미 `examplesMaxCount`(10)개면 더하지 않고 false — `>`면 열한 번째를 받아 잘라 낸 뒤 true를 돌려준다(화면은 더해진 줄 안다)
+- 하나 모자라면 더한다
+- 자리 번호가 딱 예문 개수면 빼기·고치기 둘 다 false(터지지 않는다), 마지막 자리는 된다 — `>`면 `removeAt`·`[index] =`가 터진다
+
+망가뜨려 보니 셋(#2·#3·#4) 다 잡힌다. `clipToLength`의 `text.length <= max`(#7)는 **같은 뜻**이다 — 딱 한도면 아래 고리가 같은 글을
+돌려준다.
+
+경계 점검에서 남은 것: `clip_sentence_match` 2, `parrot_cost_text` 1, `practice_calendar` 1, `practice_goal_text` 2,
+`practice_reminder` 3, `word_base_form` 1(`progress_cloud_sync` 둘은 같은 뜻).
+
+lib은 손대지 않았다. 테스트 5151개 통과, analyze 깨끗.
