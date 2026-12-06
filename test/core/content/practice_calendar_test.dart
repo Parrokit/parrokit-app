@@ -98,6 +98,24 @@ void main() {
     expect(data.counts, isEmpty);
   });
 
+  // 하루 수는 1~1000, 그날 목표는 1~100만 읽는다. 위쪽 끝(`<= max`)을
+  // `< max`로 바꿔도 다 통과했다(정리 잡 반복 592) - 그러면 딱 1000번 한 날,
+  // 목표를 딱 100으로 둔 날이 기록에서 사라진다.
+  test('범위 끝에 딱 맞는 기록은 읽고, 넘거나 모자라면 버린다', () async {
+    SharedPreferences.setMockInitialValues({
+      PracticeCalendar.historyKey('me'):
+          jsonEncode({'a': 1000, 'b': 1001, 'c': 1, 'd': 0}),
+      PracticeCalendar.goalsKey('me'): jsonEncode({'a': 100, 'b': 101}),
+      PracticeCalendar.wordHistoryKey('me'): jsonEncode({'a': 1000}),
+    });
+
+    final data = await PracticeCalendar.load('me');
+
+    expect(data.counts, {'a': 1000, 'c': 1});
+    expect(data.goals, {'a': 100});
+    expect(data.wordCounts, {'a': 1000});
+  });
+
   group('홈 목표와 같은 자리를 본다(5차 351)', () {
     test('홈이 적은 하루 목표를 그대로 읽는다', () async {
       // 홈의 '목표 바꾸기'가 적는 자리.

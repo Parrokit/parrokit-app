@@ -17987,3 +17987,15 @@ lib은 손대지 않았다. 테스트 5152개 통과, analyze 깨끗.
 경계 점검에서 남은 것: `practice_calendar` 1, `practice_reminder` 3, `word_base_form` 1.
 
 lib은 손대지 않았다. 테스트 5154개 통과, analyze 깨끗.
+
+## 반복 592 — 학습 캘린더 기록의 범위 끝을 묶는다 (테스트만)
+
+반복 588의 경계 표에서 `practice_calendar`(위쪽 끝 하나). 날짜별 하루 수는 1~1000, 그날 목표는 1~100만 읽는다(`_decodeCounts`).
+`<= max`를 `< max`로 바꾸면 딱 1000번 한 날, 목표를 딱 100으로 둔 날이 기록에서 사라지는데 다 통과했다.
+
+`practice_calendar_test.dart`에 1개를 더했다: 하루 수 1000·1은 읽고 1001·0은 버리고, 목표 100은 읽고 101은 버리고, 단어 복습
+1000은 읽는다. 망가뜨려 보니 아래쪽·위쪽 끝 둘 다 잡힌다.
+
+경계 점검에서 남은 것: `practice_reminder` 3, `word_base_form` 1.
+
+lib은 손대지 않았다. 테스트 5155개 통과, analyze 깨끗.
