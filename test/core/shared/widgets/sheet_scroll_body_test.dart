@@ -98,4 +98,30 @@ void main() {
       expect(source, contains('SheetScrollBody('), reason: path);
     }
   });
+
+  // 흐림 폭을 0으로 주면 흐림을 끈다(정리 잡 반복 602). `fade <= 0`을
+  // `< 0`으로 바꿔도 다 통과했다 - 그러면 0으로 나눠 굴리자마자 끝까지
+  // 흐려진다.
+  testWidgets('흐림 폭이 0이면 굴려도 흐리지 않는다', (tester) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SizedBox(
+          height: 200,
+          child: SheetScrollBody(
+            key: _key,
+            controller: controller,
+            fade: 0,
+            child: const SizedBox(height: 1200, child: Text('내용')),
+          ),
+        ),
+      ),
+    ));
+
+    controller.jumpTo(80);
+    await tester.pump();
+
+    expect(_fade(), 0);
+  });
 }

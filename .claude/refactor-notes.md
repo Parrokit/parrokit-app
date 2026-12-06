@@ -18109,3 +18109,17 @@ lib은 손대지 않았다. 테스트 5168개 통과, analyze 깨끗.
 다음 후보: `tiered_header`·`sheet_scroll_body`(화면 계산). 그 뒤 구글 드라이브·R2의 `statusCode >= 300` 무리.
 
 lib은 손대지 않았다. 테스트 5173개 통과, analyze 깨끗.
+
+## 반복 602 — 시트 흐림 폭 0을 묶는다, 머리 접힘 계산은 같은 뜻 (테스트만)
+
+반복 595의 `lib/core` 경계 표에서 화면 계산 넷.
+- `tiered_header.topOf`의 두 경계(`shrinkOffset <= before`, `<= before + after`)는 **같은 뜻**이다. 끊김 없는 꺾은선이라 경계에서
+  양쪽 식이 같은 값(0)을 낸다
+- `sheet_scroll_body`의 `rect.height <= 0`은 높이 0인 그림이라 보이는 것이 없어 같은 뜻으로 본다
+- `sheet_scroll_body`의 `widget.fade <= 0`: 흐림 폭을 0으로 주면 흐림을 끄는데 `< 0`으로 바꾸면 0으로 나눠 굴리자마자 끝까지 흐려진다.
+  `sheet_scroll_body_test.dart`에 1개를 더했다: `fade: 0`이면 80 굴려도 흐림 0. 잡힌다
+
+`lib/core` 경계 점검에서 남은 것: 구글 드라이브 15·R2 1(`statusCode >= 300` 무리, 딱 300 응답은 드물다), `app_input_theme`(부르는
+테스트 없음).
+
+lib은 손대지 않았다. 테스트 5174개 통과, analyze 깨끗.
