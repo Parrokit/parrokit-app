@@ -87,5 +87,27 @@ void main() {
       expect(await useCase.execute('post_8'), false);
       verifyNever(mockRepository.incrementViewCount('post_8'));
     });
+
+    // 하루가 지나면 다시 센다(정리 잡 반복 610). `inHours >= 24`를 `> 24`로
+    // 바꿔도 다 통과했다 - 그러면 딱 하루 만에 다시 본 글이 안 세지고 이틀째
+    // 가 돼야 센다. 시간 단위로 자르므로 24시간 30분 전이면 딱 24다.
+    test('IncrementViewCountUseCase - 딱 하루가 지나면 다시 세고, 그 전이면 안 센다', () async {
+      final useCase = IncrementViewCountUseCase(mockRepository);
+      when(mockRepository.incrementViewCount(any)).thenAnswer((_) async => {});
+      final now = DateTime.now();
+      SharedPreferences.setMockInitialValues({
+        'viewed_u1_day': now
+            .subtract(const Duration(hours: 24, minutes: 30))
+            .toIso8601String(),
+        'viewed_u1_soon': now
+            .subtract(const Duration(hours: 23, minutes: 30))
+            .toIso8601String(),
+      });
+
+      expect(await useCase.execute('day', userId: 'u1'), isTrue);
+      verify(mockRepository.incrementViewCount('day')).called(1);
+      expect(await useCase.execute('soon', userId: 'u1'), isFalse);
+      verifyNever(mockRepository.incrementViewCount('soon'));
+    });
   });
 }
