@@ -165,6 +165,19 @@ void main() {
       expect(counts('v1'), [3, 4]);
     });
 
+    // 범위의 양 끝(정리 잡 반복 618). 위 테스트는 1번과 5·-1만 봐서
+    // `>= 0`을 `> 0`으로, `< length`를 `<= length`로 바꿔도 통과했다 - 그러면
+    // 첫 보기에 투표해도 수가 안 오르거나, 딱 보기 수인 번호에서 터진다.
+    test('첫 보기(0번)도 수를 올리고, 딱 보기 수인 번호는 건드리지 않는다', () async {
+      await load([
+        _vote('v1', counts: [3, 4])
+      ]);
+      expect(await provider.votePost('v1', 0, 'me'), isTrue);
+      expect(counts('v1'), [4, 4]);
+      expect(await provider.votePost('v1', 2, 'me'), isTrue);
+      expect(counts('v1'), [4, 4]);
+    });
+
     test('목록에 없는 글이어도 넘어지지 않는다', () async {
       expect(await provider.votePost('nowhere', 0, 'me'), isTrue);
       expect(provider.myVotes['nowhere'], 0);
