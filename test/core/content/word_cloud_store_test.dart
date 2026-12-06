@@ -130,4 +130,14 @@ void main() {
     expect(await cloud.add('u1', _word('apple')), isFalse);
     expect((await firestore.collection('words').get()).docs, hasLength(1));
   });
+
+  // 대소문자도 같은 단어로 본다(정리 잡 반복 581). 넣는 쪽 `.toLowerCase()`를
+  // 빼도 다 통과했다 - 서버 쪽 글만 소문자로 바꾸면 'Apple'을 넣을 때
+  // 'apple'과 다르게 보여 같은 단어가 서버에 둘 생긴다.
+  test('대문자로 넣어도 서버의 소문자 단어와 같다고 본다', () async {
+    expect(await cloud.add('u1', _word('apple')), isTrue);
+    expect(await cloud.add('u1', _word('Apple')), isFalse);
+    expect(await cloud.add('u1', _word('APPLE')), isFalse);
+    expect((await firestore.collection('words').get()).docs, hasLength(1));
+  });
 }

@@ -17848,3 +17848,16 @@ gRPC의 `UNAVAILABLE`·`PERMISSION_DENIED`처럼 대문자로 오는 글을 놓�
 `remote_caption_draft_service`·`picked_state`(확장자).
 
 lib은 손대지 않았다. 테스트 5143개 통과, analyze 깨끗.
+
+## 반복 581 — 서버 단어의 같은 단어 판단에서 대소문자를 묶는다 (테스트만)
+
+반복 579의 `.toLowerCase` 표에서 `word_cloud_store` #1(넣는 쪽). 서버 쪽 글만 소문자로 바꾸고 넣는 쪽을 안 바꾸면
+'Apple'이 서버의 'apple'과 다르게 보여 같은 단어가 둘 생긴다. `word_cloud_store_test.dart`에 1개를 더했다:
+'apple'을 넣은 뒤 'Apple'·'APPLE'은 막히고 문서는 하나. 망가뜨려 보니 두 쪽 다 잡힌다.
+
+전체 테스트가 이번엔 5분 23초 걸렸다(평소 3분). 실패·시간 넘김은 없다.
+
+다음 후보: `learning_language_picker`·`tts_language_selection_sheet`(검색), `backup_service`·
+`remote_caption_draft_service`·`picked_state`(확장자).
+
+lib은 손대지 않았다. 테스트 5144개 통과, analyze 깨끗.
