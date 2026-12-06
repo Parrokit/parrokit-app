@@ -17931,3 +17931,21 @@ lib은 손대지 않았다. 테스트 5147개 통과, analyze 깨끗.
 `tts_language_selection_sheet` 하나씩 빼기 둘, `picked_state`).
 
 lib·테스트는 손대지 않았다(노트만). Dart 코드를 안 바꿔서 `analyze`·전체 테스트는 다시 돌리지 않았다(직전 반복 5147개 통과).
+
+## 반복 587~588 — 경계 비교(`>=`·`<=`)를 쟀다, 따라 말하기 점수 문턱을 묶는다 (테스트만)
+
+`.toLowerCase` 다음으로 경계 비교를 쟀다(반복 587에 시작). 사용자 작업이 없는 `lib/core/content` 파일의 ` >= `·` <= `
+40곳을 하나씩 `>`·`<`로 바꾸고 그 파일을 부르는 테스트만 돌렸다. **22곳 잡히고 18곳 살아남았다.**
+
+- `practice_reminder.dart` #4(`intervalMinutes <= 0` → `< 0`)는 간격 0에서 **끝나지 않는 고리**가 되어 `flutter test`가 17분
+  멈췄다. 스크립트가 띄운 그 프로세스만 끄니 '실패'로 적히고 다음으로 넘어갔다 — 테스트가 간격 0을 쓰고 있으니 잡힌 것이다.
+  다음 점검 스크립트는 한 변이에 시간 한도를 둔다
+- 살아남은 곳: `clip_sentence_match` 2(포함 최소 길이·비슷함 문턱), `my_word_store` 4(예문 개수 한도·자리 범위·자르기 길이),
+  `parrot_cost_text` 1, `practice_calendar` 1, `practice_goal_text` 2, `practice_reminder` 3, `progress_cloud_sync` 2(같은 값이면
+  어느 쪽이든 같아 **같은 뜻**), `sentence_activity_store` 2, `word_base_form` 1
+
+이번 조각은 `sentence_activity_store`의 `practiceGain`(85점 이상 3점, 60점 이상 2점). `practice_score_test.dart`가 0.9·0.7만 봐서
+문턱을 `>`로 바꿔도 통과했다 — 그러면 딱 85점·60점이 한 점 덜 쌓인다. 1개를 더했다: 0.85→3, 0.849→2, 0.60→2, 0.599→1.
+망가뜨려 본 4개(두 문턱을 `>`로, 문턱 값을 옮기기 둘) 모두 잡힌다.
+
+lib은 손대지 않았다. 테스트 5148개 통과, analyze 깨끗.

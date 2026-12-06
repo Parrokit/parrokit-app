@@ -15,6 +15,15 @@ void main() {
     expect(practiceGain(null), 1, reason: '점수를 모르면 하한');
   });
 
+  // 문턱에 딱 맞는 점수(정리 잡 반복 588). 위 테스트는 0.9·0.7만 봐서
+  // `>=`를 `>`로 바꿔도 통과했다 - 그러면 딱 85점·60점이 한 점 덜 쌓인다.
+  test('딱 85점은 세 점, 딱 60점은 두 점(문턱 포함)', () {
+    expect(practiceGain(0.85), 3);
+    expect(practiceGain(0.849), 2);
+    expect(practiceGain(0.60), 2);
+    expect(practiceGain(0.599), 1);
+  });
+
   test('점수 범위를 벗어나도 1~3점 안에 든다', () {
     expect(practiceGain(5), 3);
     expect(practiceGain(-1), 1);
