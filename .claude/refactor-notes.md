@@ -18373,3 +18373,18 @@ lib은 손대지 않았다. 테스트 5202개 통과, analyze 깨끗.
 `word_base_form_test.dart`에 묶음 하나(3개)를 더했다. 넷 다 잡힌다.
 
 lib은 손대지 않았다. 테스트 5205개 통과, analyze 깨끗.
+
+## 반복 626 — 진도 동기화의 최근 칸 고르기 조건 셋을 묶는다 (테스트만)
+
+반복 625의 논리 연결 표에서 `progress_cloud_sync._pickInner`의 셋(#9 `l is num && s is num`, #11 `l == null && s != null`, #12 `l != null && s == null`).
+각각 `||`로 바꿔도 통과했다:
+- #9를 바꾸면 숫자 시각이 한쪽에만 있을 때 없는 쪽(null)과 `>`로 견주다 터진다(값이 `dynamic`이라 컴파일은 된다)
+- #11·#12를 바꾸면 첫 칸이 양쪽 다 비었을 때 다음 칸을 보지 않고 서버·이 기기 것을 아무렇게나 고른다
+
+`progress_cloud_sync_test.dart`의 '남은 갈래'에 1개를 더했다: 숫자 `lastReviewedAt`이 이 기기에만 있으면 이 기기, 첫 칸이 둘 다 비면
+`lastPracticedAt`이 늦은 쪽(이 기기·서버 한 번씩). 셋 다 잡힌다.
+
+남은 논리 연결 후보: `add_sentence_controller` 3(늦은 답 버리기), `my_sentence_store` 1, `my_word_store` 2, `practice_log` 2, `practice_reminder` 1,
+`sentence_transfer` 1, `shared_sentence_repository` 1.
+
+lib은 손대지 않았다. 테스트 5206개 통과, analyze 깨끗.

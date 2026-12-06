@@ -392,6 +392,29 @@ void main() {
       expect(words['w4']['step'], 5, reason: '시각이 이 기기에만 있다');
     });
 
+    // 칸을 고르는 조건의 `&&`(정리 잡 반복 626). 셋을 각각 `||`로 바꿔도 다
+    // 통과했다 - 숫자 시각이 한쪽에만 있으면 없는 쪽과 견주다 터지고, 첫 칸이
+    // 양쪽 다 비었을 때 다음 칸을 보지 않고 아무 쪽이나 고른다.
+    test('숫자 시각이 한쪽에만 있거나 첫 칸이 둘 다 비면 다음 칸으로 정한다', () {
+      final merged = mergeProgressValue(
+        reviewsKey,
+        jsonEncode({
+          'n1': {'step': 1, 'lastReviewedAt': 100},
+          'n2': {'step': 2, 'lastPracticedAt': 900},
+          'n3': {'step': 3, 'lastPracticedAt': 100},
+        }),
+        jsonEncode({
+          'n1': {'step': 7},
+          'n2': {'step': 8, 'lastPracticedAt': 100},
+          'n3': {'step': 9, 'lastPracticedAt': 900},
+        }),
+      )! as String;
+      final words = jsonDecode(merged) as Map;
+      expect(words['n1']['step'], 1, reason: '숫자 시각이 이 기기에만 있다');
+      expect(words['n2']['step'], 2, reason: '첫 칸이 둘 다 비고 다음 칸은 이 기기 쪽이 늦다');
+      expect(words['n3']['step'], 9, reason: '첫 칸이 둘 다 비고 다음 칸은 서버 쪽이 늦다');
+    });
+
     test('앱이 끝나도(detached) 바로 올리고, 앞으로 와서는(resumed) 안 올린다', () async {
       SharedPreferences.setMockInitialValues({xpKey: 10});
       final s = sync();
