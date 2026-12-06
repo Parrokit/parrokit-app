@@ -93,4 +93,11 @@ void main() {
     }
     expect(bad, isEmpty, reason: bad.join('\n'));
   });
+
+  // 공유 문장 쪽 글의 앞뒤 공백도 뗀다(정리 잡 반복 578). 빼도 다 통과했다.
+  // 빠지면 공백 붙은 공유 문장을 이미 저장했는데도 '저장'이 다시 열린다.
+  test('공유 문장 쪽 글에 공백이 붙어도 같은 글로 본다', () {
+    final mine = _mine(text: 'Hello');
+    expect(savedCopyOfShared([mine], _shared(text: ' Hello ')), same(mine));
+  });
 }

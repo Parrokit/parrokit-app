@@ -59,4 +59,10 @@ void main() {
       expect(await SentenceActivityStore.loadAll('a'), isEmpty);
     });
   });
+
+  // 메모의 앞뒤 공백을 뗀다(정리 잡 반복 578). 빼도 다 통과했다.
+  test('메모는 앞뒤 공백을 떼어 적는다', () async {
+    await SentenceActivityStore.setMemo('a', 's1', '  다음엔 천천히  ');
+    expect((await SentenceActivityStore.load('a', 's1')).memo, '다음엔 천천히');
+  });
 }

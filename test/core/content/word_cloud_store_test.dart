@@ -118,4 +118,16 @@ void main() {
     expect(w.topic, '내 단어');
     expect(w.addedAt, isNotNull);
   });
+
+  // 서버에 공백 붙은 채 남은 옛 단어도 같은 단어로 본다(정리 잡 반복 578).
+  // 빼도 다 통과했다. 빠지면 같은 단어가 서버에 둘 생긴다.
+  test('서버에 공백 붙은 옛 단어가 있으면 또 넣지 않는다', () async {
+    await firestore.collection('words').doc('old').set({
+      'ownerId': 'u1',
+      'language': 'en',
+      'word': ' Apple ',
+    });
+    expect(await cloud.add('u1', _word('apple')), isFalse);
+    expect((await firestore.collection('words').get()).docs, hasLength(1));
+  });
 }

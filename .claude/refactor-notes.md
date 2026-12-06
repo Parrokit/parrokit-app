@@ -17802,3 +17802,19 @@ lib은 손대지 않았다. 테스트 5132개 통과, analyze 깨끗.
 `.trim` 점검에서 남은 것: `sentence_activity_store` 1(메모), `shared_sentence_match` 1, `word_cloud_store` 1.
 
 lib은 손대지 않았다. 테스트 5134개 통과, analyze 깨끗.
+
+## 반복 578 — 공백 떼기 마지막 세 곳을 묶는다, `.trim` 점검 끝 (테스트만)
+
+반복 570의 `.trim` 표에서 남은 셋을 한 조각으로 묶었다(테스트 파일 셋, 모두 포맷돼 있어 끝에 덧붙임):
+- `sentence_activity_store_test.dart`: 메모는 앞뒤 공백을 떼어 적는다(`setMemo`)
+- `shared_sentence_match_test.dart`: 공유 문장 쪽 글에 공백이 붙어도 같은 글로 본다 — 빠지면 이미 저장한 공유 문장에
+  '저장'이 다시 열린다
+- `word_cloud_store_test.dart`: 서버에 공백 붙은 채 남은 옛 단어가 있으면 또 넣지 않는다 — 빠지면 같은 단어가 둘
+
+세 파일의 `.trim()` 다섯 곳을 하나씩 빼 보니 **다 잡힌다.**
+
+**`.trim` 점검 끝(반복 570~578).** 처음 92곳 중 52곳이 살아남았다. 그중 묶은 것 마흔넷, **같은 뜻**으로 적은 것 넷
+(`my_sentence_store.idFor`, `study_data_transfer`의 글 둘, `author_profile`·`add_sentence_controller`의 `?.trim()` 빼기는
+컴파일이 깨져 뜻 없음), 기존 테스트가 이미 잡던 것으로 다시 잰 것 몇. 살아남은 채 남은 곳은 **없다.**
+
+lib은 손대지 않았다. 테스트 5137개 통과, analyze 깨끗.
