@@ -18164,3 +18164,14 @@ lib은 손대지 않았다. 테스트 5177개 통과, analyze 깨끗.
 모두 잡힌다.
 
 lib은 손대지 않았다. 테스트 5179개 통과, analyze 깨끗.
+
+## 반복 607 — 학습 그래프의 날짜 눈금 간격을 경계에서 묶는다 (테스트만)
+
+반복 605의 `lib/features` 경계 표에서 `study_trend_chart`(`days <= 7`·`days <= 14`). `studyTrendLabelStep`을 직접 보는 테스트가
+없어서 `<`로 바꿔도 통과했다 — 그러면 7일 그래프가 이틀마다, 14일 그래프가 닷새마다 날짜를 건너뛴다.
+`study_trend_chart_test.dart`에 1개를 더했다: 7→1, 8→2, 14→2, 15→5, 30→5. 둘 다 잡힌다.
+
+남은 `lib/features` 후보: `subtitle_burn`(10초 안내), `resume_target`(끝 가까이면 처음부터), `shorts_*`, `user_action_usecases`(조회
+24시간), 투표 선택지 범위 둘, `exchange_screen`(0 이하 막기), `storage_segment_bar` 셋.
+
+lib은 손대지 않았다. 테스트 5180개 통과, analyze 깨끗.

@@ -156,6 +156,17 @@ void main() {
       );
     });
   });
+
+  // 날짜 눈금 간격(정리 잡 반복 607). 직접 보는 테스트가 없어서 `<=`를
+  // `<`로 바꿔도 다 통과했다 - 그러면 7일 그래프가 이틀마다, 14일 그래프가
+  // 닷새마다 날짜를 건너뛴다.
+  test('7일까지는 매일, 14일까지는 이틀마다, 그 위는 닷새마다 적는다', () {
+    expect(studyTrendLabelStep(7), 1);
+    expect(studyTrendLabelStep(8), 2);
+    expect(studyTrendLabelStep(14), 2);
+    expect(studyTrendLabelStep(15), 5);
+    expect(studyTrendLabelStep(30), 5);
+  });
 }
 
 final _nov20 = DateTime(2026, 11, 20);
