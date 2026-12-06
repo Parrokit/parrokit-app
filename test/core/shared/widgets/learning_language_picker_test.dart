@@ -31,4 +31,23 @@ void main() {
     expect(selected, '중국어');
     expect(find.text('중국어'), findsOneWidget);
   });
+
+  // 검색어의 대소문자(정리 잡 반복 582). 입력을 소문자로 바꾸는 줄을 빼도
+  // 다 통과했다 - 'JAPANESE'나 'Japanese'로 치면 아무 언어도 안 나온다.
+  testWidgets('대문자로 쳐도 찾는다', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: LearningLanguagePicker(value: '영어', onChanged: (_) {}),
+      ),
+    ));
+    await tester.tap(find.text('영어'));
+    await tester.pumpAndSettle();
+
+    for (final query in ['JAPANESE', 'Japanese']) {
+      await tester.enterText(find.byType(TextField), query);
+      await tester.pump();
+      expect(find.text('일본어'), findsOneWidget, reason: query);
+      expect(find.text('중국어'), findsNothing, reason: query);
+    }
+  });
 }

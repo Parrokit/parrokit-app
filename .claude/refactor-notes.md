@@ -17861,3 +17861,18 @@ lib은 손대지 않았다. 테스트 5143개 통과, analyze 깨끗.
 `remote_caption_draft_service`·`picked_state`(확장자).
 
 lib은 손대지 않았다. 테스트 5144개 통과, analyze 깨끗.
+
+## 반복 582 — 학습 언어 검색의 대소문자를 묶는다 (테스트만)
+
+반복 579의 `.toLowerCase` 표에서 `learning_language_picker`(둘). `learning_language_picker_test.dart`에 1개를 더했다:
+'JAPANESE'·'Japanese'로 쳐도 일본어만 나온다. 입력 쪽(#1)을 빼면 잡힌다.
+
+목록 쪽(`searchTerms.toLowerCase()`, #2)은 **지금 데이터로는 같은 뜻**이다. `learning_languages.dart`의 검색어 글이 모두
+소문자다(처음에 `grep "[A-Z]"`가 셋을 냈는데 `searchTerms:`의 `T`였다 — 칸 이름까지 잡는 grep은 값만 따로 떼어 본다).
+대문자 검색어를 더하는 날에야 하는 일이 생긴다.
+
+전체 테스트가 또 5분대(5분 11초)였다. 실패·시간 넘김 없음. 두 번 이어서 길어 다음에도 보면 어느 파일이 늘었는지 잰다.
+
+다음 후보: `tts_language_selection_sheet`(검색), `backup_service`·`remote_caption_draft_service`·`picked_state`(확장자).
+
+lib은 손대지 않았다. 테스트 5145개 통과, analyze 깨끗.
