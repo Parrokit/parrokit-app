@@ -18313,3 +18313,21 @@ lib은 손대지 않았다(`community_provider.dart`의 diff는 처음부터 있
 둘 다 잡힌다.
 
 lib은 손대지 않았다. 테스트 5199개 통과, analyze 깨끗.
+
+## 반복 620 — `lib/features` 경계 점검을 맺는다 (기록만)
+
+반복 604의 `lib/features` 경계 표(71곳 살아남음)를 605~619에서 열둘 묶었다(마감 안내·학습 정원·학습 그래프·자막 굽기 어림·이어 보기·조회
+24시간·투표 번호 둘·저장 막대·쇼츠 진행·쇼츠 자막 줄·쇼츠 0개 버리기·밀어 열기·구간 모드). 남은 자리를 다시 훑으니 묶을 만한 것이 없다:
+
+- **같은 뜻**: `shorts_screen._maybeShowAdOnAdvance`의 `delta <= 0`(`AdProvider.incrementBy`가 스스로 `delta <= 0`이면 false), 앞 반복들에 적은
+  `exchange_screen` 둘·`captioning_provider` 둘·`video_generation_models`·`subtitle_burn`의 10초·`storage_segment_bar` 둘, 그리고 `<= 0`이면
+  바로 빠지는 화면 계산 대부분(`audio_waveform_bar` 16·`picked_state` 6·`segment_timeline`·`chat_bot_sheet`·`study_trend_chart`의 높이 둘)
+- **화면을 통째로 띄워야 갈린다(미룸)**: `shorts_screen`의 `i >= batchSize`(딱 10번째에서 앞 묶음 정리)·`isLast`(마지막이면 자동 넘김 멈춤),
+  `shorts_page`의 `pos >= dur - 300`(끝 직전 다음으로) — 영상 재생기·페이지 넘김이 얽혀 있다
+- **테스트로 못 돈다**: `web_document_screen`의 `indexOf(…) >= 0` 셋은 웹뷰 안에서 도는 자바스크립트 글이다
+- **값이 작다**: `activity_screen`의 `extentAfter <= 300`(남은 스크롤 딱 300px에서만 갈리고, 다음 쪽 불러오기는 그 앞뒤에서 어차피 다시 불린다),
+  `ad_reward_button`의 `next <= Duration.zero`(타이머 화면)
+
+경계 비교 점검은 `lib/core/content`(587~593)·`lib/core`(594~603)·`lib/features`(604~620)로 한 바퀴 돌았다.
+
+lib·테스트는 손대지 않았다(노트만). Dart 코드를 안 바꿔서 `analyze`·전체 테스트는 다시 돌리지 않았다(직전 반복 5199개 통과).
