@@ -112,4 +112,11 @@ void main() {
       expect(found.map((w) => w.word), containsAll(['run', 'runs']));
     });
   });
+
+  // 앞뒤 공백(정리 잡 반복 577). 빼도 다 통과했다. 빠지면 ' 영어 '로 넘어온
+  // 언어나 공백 붙은 낱말에서 원형을 못 짐작한다(공백이 있으면 구절로 본다).
+  test('언어와 낱말의 앞뒤 공백을 떼고 본다', () {
+    expect(canGuessBaseForm(' 영어 '), isTrue);
+    expect(guessBaseForms(' Studies '), contains('study'));
+  });
 }

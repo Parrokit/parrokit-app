@@ -29,4 +29,12 @@ void main() {
   test('제목에 어느 단어를 찾는지 적는다', () {
     expect(wordSearchTitle('huge'), contains('huge'));
   });
+
+  // 언어의 앞뒤 공백(정리 잡 반복 577). 빼도 다 통과했다. 빠지면 ' 일본어 '로
+  // 넘어온 언어가 사전에 없는 것으로 보여 늘 구글로 간다.
+  test('언어의 앞뒤 공백을 떼고 사전을 고른다', () {
+    expect(wordSearchUrl(language: ' 일본어 ', word: '猫'),
+        startsWith('https://ja.dict.naver.com/'));
+    expect(wordSearchSiteHasLanguage(WordSearchSite.daum, ' 영어 '), isTrue);
+  });
 }

@@ -17788,3 +17788,17 @@ lib은 손대지 않았다. 테스트 5128개 통과, analyze 깨끗.
 `shared_sentence_match` 1, `word_cloud_store` 1.
 
 lib은 손대지 않았다. 테스트 5132개 통과, analyze 깨끗.
+
+## 반복 577 — 단어 도우미 둘의 공백 떼기를 묶는다 (테스트만)
+
+반복 570의 `.trim` 표에서 `word_base_form`(둘)·`word_search_url`(셋 중 둘). 두 테스트 파일 끝에 하나씩 더했다:
+- `word_base_form_test.dart`: `canGuessBaseForm(' 영어 ')`, `guessBaseForms(' Studies ')`에 `study` — 빠지면 공백을
+  구절로 보고 원형을 못 짐작한다
+- `word_search_url_test.dart`: `' 일본어 '`도 네이버 일본어 사전으로, `wordSearchSiteHasLanguage(daum, ' 영어 ')` —
+  빠지면 늘 구글로 간다
+
+두 파일의 `.trim()` 다섯 곳을 다시 하나씩 빼 보니 **다 잡힌다.**
+
+`.trim` 점검에서 남은 것: `sentence_activity_store` 1(메모), `shared_sentence_match` 1, `word_cloud_store` 1.
+
+lib은 손대지 않았다. 테스트 5134개 통과, analyze 깨끗.
