@@ -18135,3 +18135,19 @@ lib은 손대지 않았다. 테스트 5174개 통과, analyze 깨끗.
 구글 드라이브의 `statusCode >= 300` 열넷은 `package:http`를 써서 이 사정이 다르다(예외를 안 던진다). 옛 길이라 뒤로 둔다.
 
 lib·테스트는 손대지 않았다(노트만). Dart 코드를 안 바꿔서 `analyze`·전체 테스트는 다시 돌리지 않았다(직전 반복 5174개 통과).
+
+## 반복 604~605 — 경계 점검을 `lib/features`로 넓혔다, 커뮤니티 마감 안내의 딱 24시간을 묶는다 (테스트만)
+
+반복 604에 `lib/features`의 ` >= `·` <= ` 116곳(파일 46)을 쟀다. 사용자 앵무새 작업 파일 셋(`parrot_frames`·`nest_preview`·
+`stage_preview_screen`)은 git 상태와 상관없이 뺐다. 변이당 240초 한도. **36곳 잡히고 71곳 살아남고**, 부르는 테스트가 없는 곳 하나,
+시간 한도 0.
+
+살아남은 곳은 대부분 `<= 0`처럼 0일 때 결과가 같은 자리다(파형 막대 16·`picked_state` 6 등 화면 계산). 뜻 있어 보이는 후보:
+`study_garden_preview`(학습 정원 단계 문턱 1·0.66·0.33, 목표 완료 `count >= goal`), `study_trend_chart`(7일·14일 묶음),
+`subtitle_burn`(10초 안내), `resume_target`(끝 가까이면 처음부터), `shorts_*`, `community_deadline`(딱 24시간),
+`user_action_usecases`(조회 24시간), 투표 선택지 범위 둘, `exchange_screen`(0 이하 막기), `storage_segment_bar` 셋.
+
+이번 조각은 `community_deadline`. 새 `test/features/community/community_deadline_test.dart`(3개): 딱 24시간은 '1일 뒤 마감', 23시간
+59분은 '23시간 59분 뒤 마감', 딱 1시간·1분·0분에서 넘어감. 망가뜨려 본 3개(`> 24`, 시간·분을 2부터) 모두 잡힌다.
+
+lib은 손대지 않았다. 테스트 5177개 통과, analyze 깨끗.
