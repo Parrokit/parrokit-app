@@ -77,4 +77,15 @@ void main() {
     expect(wordExampleMissingTextAt(['ok', '   '], ['', '뜻']), 2);
     expect(wordExampleMissingTextAt(['ok', '   '], ['', '   ']), isNull);
   });
+
+  // 주제 칸(정리 잡 반복 623). 비었거나 없으면 '내 단어'로 읽는다. 그 확인을
+  // 뒤집어도(`isEmpty` → `isNotEmpty`) 다 통과했다 - 그러면 적어 둔 주제가
+  // 모두 '내 단어'로 바뀌고, 빈 주제는 빈 채로 남는다.
+  test('주제는 적어 둔 대로, 비었거나 없으면 내 단어로 읽는다', () {
+    MyWord read(Map<String, Object> extra) => MyWord.fromJson(
+        {'id': 'w', 'language': '영어', 'word': 'apple', ...extra})!;
+    expect(read({'topic': '여행'}).topic, '여행');
+    expect(read({'topic': ''}).topic, '내 단어');
+    expect(read({}).topic, '내 단어');
+  });
 }
