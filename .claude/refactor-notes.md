@@ -18331,3 +18331,18 @@ lib은 손대지 않았다. 테스트 5199개 통과, analyze 깨끗.
 경계 비교 점검은 `lib/core/content`(587~593)·`lib/core`(594~603)·`lib/features`(604~620)로 한 바퀴 돌았다.
 
 lib·테스트는 손대지 않았다(노트만). Dart 코드를 안 바꿔서 `analyze`·전체 테스트는 다시 돌리지 않았다(직전 반복 5199개 통과).
+
+## 반복 621~622 — 빈 값 확인(`.isEmpty`↔`.isNotEmpty`)을 쟀다, CSV 마지막 줄 처리를 묶는다 (테스트만)
+
+반복 621에 새 갈래로 `lib/core/content`(사용자 작업 없는 파일)의 `.isEmpty`·`.isNotEmpty` 74곳을 하나씩 뒤집었다(변이당 240초 한도).
+**71곳 잡히고 3곳만 살아남았다** — 이 갈래는 이미 테스트가 촘촘하다. 살아남은 셋:
+- `my_word_store` #8: `MyWord.fromJson`의 `text('topic').isEmpty ? '내 단어' : …`
+- `sentence_transfer` #4·#5: `_csvRows`가 루프 뒤 남은 글을 마지막 줄로 넣는 `if (cell.isNotEmpty || row.isNotEmpty) endRow();`
+
+이번 조각은 `sentence_transfer`의 둘. 줄바꿈 없이 끝나는 파일에서만 갈린다(끝에 줄바꿈이 있으면 뒤집어도 빈 줄 하나가 생겼다가 걸러진다):
+칸이 하나뿐인 마지막 줄(`문장\nHello`)은 #4를, 쉼표로 끝나는 마지막 줄(`문장,뜻\nHello,`)은 #5를 뒤집으면 사라진다.
+`sentence_transfer_test.dart`에 묶음 하나(2개)를 더했다. 둘 다, 그리고 그 줄을 통째로 빼는 것도 잡힌다.
+
+다음 후보: `my_word_store`의 주제 기본값('내 단어').
+
+lib은 손대지 않았다. 테스트 5201개 통과, analyze 깨끗.

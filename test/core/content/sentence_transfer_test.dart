@@ -202,4 +202,22 @@ void main() {
       expect(got.single.translation, '안녕');
     });
   });
+
+  // 줄바꿈 없이 끝나는 파일의 마지막 줄(정리 잡 반복 622). 끝에 남은 글을
+  // 마지막 줄로 넣는 조건(`cell.isNotEmpty || row.isNotEmpty`)의 둘을 각각
+  // 뒤집어도 다 통과했다 - 칸이 하나뿐인 마지막 줄, 쉼표로 끝나는 마지막 줄이
+  // 사라진다.
+  group('줄바꿈 없이 끝나는 마지막 줄', () {
+    List<ImportedSentence> parseCsv(String csv) =>
+        SentenceTransfer.parse(Uint8List.fromList(utf8.encode(csv)), 'a.csv');
+
+    test('칸이 하나뿐이어도 읽는다', () {
+      expect(parseCsv('문장\nHello').map((s) => s.text), ['Hello']);
+    });
+
+    test('쉼표로 끝나도 읽는다(빈 뜻)', () {
+      final got = parseCsv('문장,뜻\nHello,').single;
+      expect([got.text, got.translation], ['Hello', '']);
+    });
+  });
 }
