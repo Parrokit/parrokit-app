@@ -19231,3 +19231,24 @@ lib은 손대지 않았다. 테스트 5302개 통과(+1), analyze 깨끗. 푸시
 계정 바뀜·자세히 보기 창), 안 쓰는 코드(`SegmentInput.isEmpty` — 남은 결정).
 
 lib은 손대지 않았다. 테스트 5303개 통과(+1), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 683~684 — 같음 검사(`==`↔`!=`)를 쟀다, 언어 찾기와 보상 상한 표시를 묶는다 (테스트만)
+
+반복 683에 새 갈래로 `lib/core/content`(사용자 작업 없는 26파일)의 ` == `·` != ` 189곳을 하나씩 뒤집었다. 이번엔 처음부터 그 파일을 import하는 테스트에 **그 파일을
+글로 읽는 테스트도** 넣었다(반복 660에서 배운 것). 결과는 scratchpad `m683_results_keep.txt`.
+
+**189곳 중 잡힘 162, 컴파일 실패 18, 살아남음 9.** 시간 한도·되돌리기 실패 0. 살아남은 아홉 중 셋은 주석 안의 글(`author_profile` #1·`sentence_cloud_store` #1·#2 —
+같은 뜻)이다.
+
+반복 684에 묶은 것(새 `test/core/content/content_equality_test.dart`, 2개):
+- `learning_languages` #2(`learningLanguageFor`의 `language.label == label`) — 첫 언어(영어)만 물어봐서 `!=`로 바꿔도 통과했다. 그러면 **일본어를 물어도 영어가
+  나온다.** 모든 언어 이름으로 그 언어가 나오고, 모르면 첫 언어. 잡힌다
+- `practice_reward` #1(`RewardGrant.capped => cap != null`) — 아무도 안 봐서 뒤집혀도 몰랐다. 상한 없으면 거짓, 있으면 참. 잡힌다
+
+같은 뜻으로 본 것: `practice_reminder` #8(덜 익숙한 순의 `at == null && bt != null`이면 -1) — `==`로 바꾸면 둘 다 한 번도 안 한 문장끼리 -1·-1로 비교가 엇갈리는데,
+Dart 정렬은 3개·40개(끼워 넣기·퀵정렬 둘 다) 모두 차례를 그대로 두었다. 흔들리는 테스트가 될 수 있어 두지 않았다.
+
+다음 후보: `my_word_store` #7(겹치는 id 고르기의 `w.id == next`), `progress_cloud_sync` #16(서버와 같아졌으면 다시 안 올림), `shared_sentence_repository` #4(최신 순에서
+서버 시각 없는 문장을 맨 위로).
+
+lib은 손대지 않았다. 테스트 5305개 통과(+2), analyze 깨끗. 푸시하지 않았다.
