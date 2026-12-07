@@ -18745,3 +18745,21 @@ lib은 손대지 않았다. 테스트 5248개 통과(+1), analyze 깨끗. 푸시
 남은 `lib/core` 후보(반복 630 표): `speech_practice_view` 열하나, `audio_bg` 하나(just_audio), `native_player` #1(플랫폼).
 
 lib은 손대지 않았다. 테스트 5251개 통과(+3), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 650 — 따라 말하기 화면이 멈춘 뒤 늦게 온 인식 소식을 버리는지 묶는다 (테스트만)
+
+반복 630 표의 `speech_practice_view` 열하나 중 다섯을 쟀다.
+- #14(`handleResult`의 `!mounted || !listening`) — 테스트가 듣는 중에만 결과를 줘서 `&&`로 바꿔도 통과했다. 그러면 **마이크를 눌러 멈춘 뒤 늦게 온 결과가
+  들은 말·점수를 바꾼다**
+- #18(`handleDone`의 같은 꼴) — 같은 까닭으로 살았다. 그러면 **멈춘 뒤 늦게 온 '끝'이 '다시 한번 말해볼까요?'를 새로 띄운다**(시도는 `attemptStart`가 비어
+  다시 적히지 않는다)
+- #13(기록 점수의 `manual && score == 0 ? null`) — 스스로 들은 0점을 안 봐서 `||`로 바꾸면 **그 시도의 점수가 비어 남는다**
+- #15(`completePass`의 같은 꼴) — **같은 뜻.** 부르는 곳이 듣는 중 결과(이미 막힘)와 `passTimer`뿐이고, 멈추기·끝이 그 타이머를 먼저 끈다
+- #17(`handleLevel`의 같은 꼴) — 화면에서는 갈리지 않는다. 막대는 `listening && level > 문턱`일 때만 켜져서 멈춘 뒤 값이 바뀌어도 안 보인다(같은 뜻으로 적음)
+
+새 `test/core/speech/speech_practice_late_events_test.dart`(3개): 멈춘 뒤 늦은 결과는 무시 / 멈춘 뒤 늦은 끝·소리 크기는 시도도 안내도 안 늘린다 /
+스스로 들은 0점은 0으로 적는다. #13·#14·#18 잡힌다.
+
+남은 것: `speech_practice_view`의 스스로 듣기 쪽 여섯(#7~#11 예약·`didUpdateWidget`, #16 넘어가기 타이머), `audio_bg` 하나(just_audio), `native_player` #1(플랫폼).
+
+lib은 손대지 않았다. 테스트 5254개 통과(+3), analyze 깨끗. 푸시하지 않았다.
