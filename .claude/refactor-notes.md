@@ -18496,3 +18496,17 @@ lib은 손대지 않았다. 테스트 5221개 통과(+1), analyze 깨끗. 푸시
 다음 후보: `clip_provider` #5·#7·#8·#9, `backup_service` #3·#6.
 
 lib은 손대지 않았다. 테스트 5222개 통과(+1), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 633 — 그룹을 안 고른 때의 '모든 클립'을 묶는다 (테스트만)
+
+반복 630 표의 `clip_provider` 넷을 쟀다.
+- #5(`selectCollection(-1)`의 `selectedGroupId == null || selectedGroupId == allGroupsId`) — 테스트가 그룹 루트(-1)와 그룹 안만 봐서
+  `&&`로 바꿔도, `null` 갈래를 통째로 빼도 통과했다. 그러면 **그룹을 안 고른 때 '모든 클립'이 그룹 밖 콜렉션 것만 보인다.**
+  `clip_provider_library_test.dart`의 '-1은 그룹 루트에서는 탭 전체…' 테스트에 세 줄을 더했다: 그룹 null에서 -1을 고르면 그룹 안·밖
+  클립이 다 나온다. 두 변이 다 잡힌다. 기존 테스트에 줄만 더해 테스트 수는 그대로다.
+- #7·#8·#9(`_setGoogleDriveLinkState`의 `isRunning && error == null` 셋) — 로그 수준(d/w)과 글만 가른다. 상태 칸 셋은 위에서 그대로 적고
+  알린다. 로그를 테스트로 묶지 않는다(같은 뜻으로 적음).
+
+다음 후보: `backup_service` #3·#6, `user_provider` #3, `ad_service` #1·#3.
+
+lib은 손대지 않았다. 테스트 5222개 통과(그대로), analyze 깨끗. 푸시하지 않았다.

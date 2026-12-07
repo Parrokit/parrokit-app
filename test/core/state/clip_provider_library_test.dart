@@ -158,6 +158,12 @@ void main() {
       await p.selectGroup(g);
       await p.selectCollection(-1);
       expect(titles(), ['a']);
+
+      // 그룹을 안 고른 때(null)도 탭 전체다. 그룹 루트(-1)만 보던 테스트라
+      // `||`를 `&&`로 바꿔도 통과했다(정리 잡 반복 633).
+      await p.selectGroup(null);
+      await p.selectCollection(-1);
+      expect(titles(), ['a', 'b']);
     });
 
     test('태그와 구간(시작 순)을 붙인다', () async {
