@@ -19095,3 +19095,16 @@ lib은 손대지 않았다. 테스트 5290개 통과(그대로), analyze 깨끗.
 `Post`에 한 줄짜리 읽기(예: 사진을 보일지)로 모으면 셋이 갈릴 일이 없다. 다만 `question_view_screen`은 사용자 작업이 걸려 있어 지금은 손대지 않는다.
 
 lib은 손대지 않았다. 테스트 5291개 통과(+1), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 673 — 연습 알림 줄이 켜는 동안 다시 못 눌리는지 묶는다 (테스트만)
+
+반복 661 목록의 `practice_reminder_tile` 둘(`settings == null || _busy`면 줄 `onTap`과 스위치 `onChanged`를 끔). 기존 테스트는 권한 묻기가 바로 끝나서 '켜는 동안'을
+볼 수 없었고 `&&`로 바꿔도 통과했다. 그러면 **권한을 묻는 중에 스위치를 또 눌러 켜기가 두 번 겹친다** — 스위치 손잡이(`_toggleFromTile`)는 `_busy`를 다시 보지 않는다.
+
+`practice_reminder_toggle_test.dart`의 가짜 알림 채널에 권한 묻기를 붙잡는 `permissionGate`를 더하고 1개: 켜는 동안 스위치·줄이 꺼지고, 권한을 주면 켜짐·다시 누를 수
+있음. 둘 다 잡힌다.
+
+함께 잰 것(다음): `post_list_paging` e#1(`depth != 0 || axis != vertical`면 무시) — `&&`면 목록 안의 안쪽 세로 스크롤이 끝에 닿아도 다음 쪽을 읽는다. 갈리는 길이 있다.
+`comment_list_scroll` #1(`!mounted || !hasClients`)·`captioning_screen` #7(`context.mounted && canPop`)·`sign_up_screen` 둘·`captioning_screen` e#1은 다음에 잰다.
+
+lib은 손대지 않았다. 테스트 5292개 통과(+1), analyze 깨끗. 푸시하지 않았다.

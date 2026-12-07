@@ -1,3 +1,5 @@
+import 'dart:async';
+
 // 더보기의 '연습 알림' 줄: 켜고 끄기(정리 잡 반복 348).
 //
 // `practice_reminder_tile.dart`는 241줄 중 2줄만 돌았다. 켜면 휴대폰 알림
@@ -45,19 +47,24 @@ void main() {
   late List<String> scheduled;
   late bool permissionGranted;
 
+  /// 채워 두면 권한 묻기가 이것이 끝날 때까지 기다린다.
+  Completer<bool>? permissionGate;
+
   setUpAll(AndroidFlutterLocalNotificationsPlugin.registerWith);
 
   setUp(() {
     plugin = [];
     scheduled = [];
     permissionGranted = true;
+    permissionGate = null;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
       plugin.add(call.method);
       if (call.method == 'zonedSchedule') scheduled.add('${call.arguments}');
       return switch (call.method) {
         'initialize' => true,
-        'requestNotificationsPermission' => permissionGranted,
+        'requestNotificationsPermission' =>
+          await (permissionGate?.future ?? Future.value(permissionGranted)),
         _ => null,
       };
     });
@@ -180,5 +187,38 @@ void main() {
       // 다음에 켤 때 묵은 문장으로 깔지 않게 적어 둔 문장도 비운다.
       expect(await PracticeReminder.loadLines(), isEmpty);
     });
+  });
+
+  // 켜는 동안(권한 묻는 중) 줄과 스위치를 다시 못 누른다. `settings == null ||
+  // _busy`의 `||`를 `&&`로 바꿔도 통과했다(정리 잡 반복 673) - 그러면 묻는 중에
+  // 또 눌러 켜기가 두 번 겹친다(스위치 쪽 손잡이는 _busy를 다시 보지 않는다).
+  testWidgets('켜는 동안은 줄과 스위치를 다시 못 누른다', (tester) async {
+    await open(tester);
+    permissionGate = Completer<bool>();
+    await tester.tap(find.byKey(const ValueKey('practice-reminder-switch')));
+    await tester.pump();
+
+    expect(
+        tester
+            .widget<Switch>(
+                find.byKey(const ValueKey('practice-reminder-switch')))
+            .onChanged,
+        isNull);
+    expect(
+        tester
+            .widget<InkWell>(
+                find.byKey(const ValueKey('practice-reminder-tile')))
+            .onTap,
+        isNull);
+
+    permissionGate!.complete(true);
+    await tester.pumpAndSettle();
+    expect(switchOn(tester), isTrue);
+    expect(
+        tester
+            .widget<Switch>(
+                find.byKey(const ValueKey('practice-reminder-switch')))
+            .onChanged,
+        isNotNull);
   });
 }
