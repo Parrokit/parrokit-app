@@ -38,6 +38,7 @@ class _Paths extends PathProviderPlatform with MockPlatformInterfaceMixin {
 
 class _Picker extends FilePicker with MockPlatformInterfaceMixin {
   String? path;
+  int calls = 0;
   @override
   Future<FilePickerResult?> pickFiles({
     String? dialogTitle,
@@ -53,6 +54,7 @@ class _Picker extends FilePicker with MockPlatformInterfaceMixin {
     bool lockParentWindow = false,
     bool readSequential = false,
   }) async {
+    calls++;
     final picked = path;
     if (picked == null) return null;
     return FilePickerResult(
@@ -253,5 +255,36 @@ void main() {
           signedIn: true, until: '내보내지 못했어요', action: 'study-export');
       expect(find.text('문장·단어를 내보내지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
     });
+  });
+
+  // 주고받기 창을 아무것도 안 고르고 닫으면 아무 일도 없다. 기존 테스트는
+  // 늘 한 줄을 골라서 `choice == null || !mounted`를 `&&`로 바꿔도 통과했다
+  // (정리 잡 반복 660) - 그러면 닫기만 해도 '불러오기'로 넘어가 파일 고르기가 뜬다.
+  testWidgets('주고받기 창을 고르지 않고 닫으면 파일 고르기를 띄우지 않는다', (tester) async {
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(ChangeNotifierProvider<ClipProvider>.value(
+      value: _Clips(),
+      child: MaterialApp(
+        theme: AppTheme.light,
+        scaffoldMessengerKey: scaffoldMessengerKey,
+        home: const Scaffold(body: SingleChildScrollView(child: DataSection())),
+      ),
+    ));
+    await settle(tester, () => CacheService.instance.sizeBytes.value != null);
+
+    await tester.tap(find.text('문장·단어 주고받기'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('study-import')), findsOneWidget);
+    await tester.tapAt(const Offset(400, 20));
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 5; i++) {
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)));
+      await tester.pump();
+    }
+    expect(find.byKey(const ValueKey('study-import')), findsNothing);
+    expect(picker.calls, 0);
   });
 }

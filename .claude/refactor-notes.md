@@ -18913,3 +18913,18 @@ lib은 손대지 않았다. 테스트 5269개 통과(+3), analyze 깨끗. 푸시
 다음 후보: `data_section` #2~#4, `profile_edit_screen` #1·#6·#10, `sentence_import_sheet` #1·#2·#4, `backup_progress_dialog` #5.
 
 lib은 손대지 않았다. 테스트 5271개 통과(+2), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 660 — 문장·단어 주고받기 창을 닫을 때를 묶는다, 점검이 놓친 '글을 읽는 테스트'를 적는다 (테스트만)
+
+반복 652 표의 `data_section` 셋.
+- #4(`_openStudyTransferSheet`의 `choice == null || !mounted`) — 기존 테스트는 늘 한 줄을 골라서 `&&`로 바꿔도 통과했다. 그러면 **창을 그냥 닫아도 '불러오기'로
+  넘어가 파일 고르기가 뜬다.** `data_section_study_import_test.dart`에 1개(가짜 고르기에 부른 수를 세는 칸을 더함): 창을 열고 바깥을 눌러 닫으면 고르기를 0번
+  부른다. 잡힌다
+- #2(`!mounted || !restoring`)·#3(`parts.sentences || parts.words`) — **이미 잡혀 있었다.** `restore_zero_added_test`가 `data_section.dart`를 글로 읽어 그 줄을
+  찾는데, 그 테스트는 파일을 import하지 않아 점검이 돌리지 않았다
+
+**점검의 빈틈:** 반복 624·630·637·652의 점검은 '그 파일을 import하는 테스트'만 돌렸다. lib 파일을 `File('lib/…')`로 글로 읽는 가드 테스트는 빠졌다. 반복 652에서
+살아남은 곳이 있는 파일 56개 중 44개를 그런 테스트가 경로로 짚는다. 살아남은 곳 일부는 실제로는 잡혀 있을 수 있다 — 다음에 그 테스트까지 넣어 살아남은
+곳만 다시 돌린다(묶기 전에 먼저 재 본다).
+
+lib은 손대지 않았다. 테스트 5272개 통과(+1), analyze 깨끗. 푸시하지 않았다.
