@@ -19066,3 +19066,18 @@ lib은 손대지 않았다. 테스트 5288개 통과(+3), analyze 깨끗. 푸시
 남은 하나씩: `practice_reminder_tile`·`captioning_screen`·`sign_up_screen` 둘씩, 그 밖 하나씩 스무 파일(화면 대부분).
 
 lib은 손대지 않았다. 테스트 5290개 통과(+2), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 671 — 알림 밀어 지우기의 '지웠어요'를 묶는다, 못 묶는 둘을 적는다 (테스트만)
+
+반복 661 목록에서 하나씩 남은 파일들을 쟀다.
+- `community_notification_list_section` #2(`confirmDismiss`의 `context.mounted && deleted`면 '알림을 지웠어요.') — `||`면 **지우기가 실패해도 '지웠어요'를 띄운다.**
+  기존 `notification_swipe_delete_test`는 앱에 토스트 열쇠(`scaffoldMessengerKey`)를 안 달아 토스트를 아예 못 봤다. 열쇠를 달고 기존 두 테스트에 한 줄씩
+  더했다(실패면 없음, 성공이면 있음). `||`도, `deleted`를 빼는 것도 잡힌다. 포맷 안 된 파일이라 통째 포맷하지 않았다. 테스트 수는 그대로다
+- `file_staging_service` #1(`finalize`의 `dest.exists() && dest.length() == sourceLength`) — **못 묶는다.** 잘린 복사를 막는 안전망인데, 복사(`_copyByStream`)를
+  바꿔 끼울 자리가 없어 테스트가 짧은 복사를 만들 수 없다. `||`면 잘린 파일을 받아들이고 임시 원본을 지운다 — 값이 큰 자리라 적어 둔다
+- `remote_caption_draft_service` e#2(WAV 변환 뒤 `returnCode.isValueSuccess() && 파일 있음`) — **못 묶는다.** 테스트는 `.wav`를 줘서 FFmpeg를 안 탄다. FFmpeg 채널을
+  흉내 내야 갈린다
+
+다음 후보: `question_screen` #3(`hasImage && imageUrls.isNotEmpty`), `notification_settings_screen` #3, `comment_list_scroll` #1, `post_list_paging` e#1.
+
+lib은 손대지 않았다. 테스트 5290개 통과(그대로), analyze 깨끗. 푸시하지 않았다.

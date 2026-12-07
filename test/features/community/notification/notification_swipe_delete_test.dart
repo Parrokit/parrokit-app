@@ -7,6 +7,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:parrokit/core/shared/utils/show_toast.dart';
 import 'package:parrokit/core/infrastructure/services/firebase/firebase_messaging_service.dart';
 import 'package:parrokit/features/community/notification/domain/entities/community_notification_item.dart';
 import 'package:parrokit/features/community/notification/domain/repositories/community_notification_repository.dart';
@@ -108,6 +109,7 @@ CommunityNotificationProvider _provider(_Repo repo) =>
 Future<void> _pumpList(
     WidgetTester tester, CommunityNotificationProvider vm) async {
   await tester.pumpWidget(MaterialApp(
+    scaffoldMessengerKey: scaffoldMessengerKey,
     home: Scaffold(
       body: AnimatedBuilder(
         animation: vm,
@@ -137,6 +139,9 @@ void main() {
     // 치워지지 않고 그대로 있어야 한다. 예전에는 사라졌다가 다시 그려지며 깨졌다.
     expect(find.text('알림 n1'), findsOneWidget);
     expect(tester.takeException(), isNull);
+    // 지운 것이 아니니 '지웠어요'도 띄우지 않는다. `context.mounted && deleted`를
+    // `||`로 바꿔도 통과했다(정리 잡 반복 671).
+    expect(find.text('알림을 지웠어요.'), findsNothing);
   });
 
   testWidgets('지워지면 목록에서 사라진다', (tester) async {
@@ -153,6 +158,7 @@ void main() {
 
     expect(repo.deleteCalls, 1);
     expect(find.text('알림 n1'), findsNothing);
+    expect(find.text('알림을 지웠어요.'), findsOneWidget);
   });
 
   test('지운 결과를 true/false로 돌려준다', () async {
