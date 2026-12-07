@@ -18661,3 +18661,15 @@ lib은 손대지 않았다. 테스트 5236개 통과(+1), analyze 깨끗. 푸시
 `audio_bg`·`app_shell`·`app_empty_state`·`assist_icon` 하나씩.
 
 lib은 손대지 않았다. 테스트 5240개 통과(+4), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 644 — 따라 말하기 점수가 빈 목표에서 0인지 묶는다 (테스트만)
+
+반복 630 표의 `speech_match` 둘.
+- #1(`speechMatchScore`의 `a.isEmpty || b.isEmpty`) — 테스트는 들은 말이 빈 쪽만 봐서 `&&`로 바꿔도 통과했다. 그러면 **목표가 비거나 문장부호뿐일 때
+  0을 0으로 나눠 NaN이 나온다**(NaN은 합격선 비교에서 늘 거짓이라 조용히 불합격). `speech_match_test.dart`에 1개: 목표 ''·'?!'에 'hello'를 들으면 0. 잡힌다
+- #2(`sentenceSimilarity`의 `x.isEmpty || y.isEmpty`) — **같은 뜻.** 한쪽만 비면 공통 길이 0을 긴 쪽 길이로 나눠 어차피 0이고, 둘 다 비면 변이도 0을 돌려준다
+
+남은 `lib/core` 후보(반복 630 표): `speech_practice_view` 열하나, `speak_controls` 넷, `author_avatar` 둘, `native_player` 둘, `audio_bg`·`app_shell`·
+`app_empty_state`·`assist_icon` 하나씩 — 모두 화면 조각이다.
+
+lib은 손대지 않았다. 테스트 5241개 통과(+1), analyze 깨끗. 푸시하지 않았다.

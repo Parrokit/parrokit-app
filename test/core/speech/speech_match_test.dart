@@ -36,4 +36,12 @@ void main() {
     expect(speechMatchScore('Can I get a coffee?', 'can I get a coffee please'),
         1);
   });
+
+  // 목표가 비거나 문장부호뿐이면(지운 문장·부호만 남은 문장) 0이다. 위 테스트는
+  // 들은 말이 빈 쪽만 봐서 `a.isEmpty || b.isEmpty`를 `&&`로 바꿔도 통과했다
+  // (정리 잡 반복 644) - 그러면 0을 0으로 나눠 NaN이 나온다.
+  test('목표가 비거나 문장부호뿐이면 들은 말이 있어도 0이다', () {
+    expect(speechMatchScore('', 'hello'), 0);
+    expect(speechMatchScore('?!', 'hello'), 0);
+  });
 }
