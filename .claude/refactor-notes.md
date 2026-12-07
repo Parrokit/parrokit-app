@@ -18805,3 +18805,20 @@ lib은 손대지 않았다. 테스트 5259개 통과(+5), analyze 깨끗. 푸시
 `community_notification_provider` 둘, `tag_filter_provider`, `library_search` 둘, 그리고 `part of` 파일 10곳 다시 재기.
 
 lib·테스트는 손대지 않았다(노트만). Dart 코드를 안 바꿔서 `analyze`·전체 테스트는 다시 돌리지 않았다(직전 반복 5259개 통과).
+
+## 반복 653 — 클립 저장 검사의 폴더 없음·길이 모름을 묶는다, 안 쓰는 `SegmentInput.isEmpty`를 적는다 (테스트만)
+
+반복 652 표의 데이터 쪽 둘을 쟀다.
+- `clip_form_data` 넷(`SegmentInput.isEmpty`의 `&&` 넷) — **안 쓰는 코드라서 살았다.** 이름을 잠깐 바꿔 `analyze`를 돌리니 lib·test 어디에서도 부르지 않는다
+  (사본으로 되돌림). 짝인 `isComplete`는 쓰이고 변이도 잡힌다. **지우지 않고 적는다 — 지우려면 승인이 필요하다.** 아래 '남은 결정'에 더한다
+- `clip_validator` #4·#5(`validateForm`의 `collectionName == null || …trim().isEmpty`, `durationMs == null || … <= 0`) — 기존 테스트는 폴더를 버튼 아래 안내
+  (`blockedReason`)로만 보고 저장 검사에는 폴더·길이를 늘 채워 줘서 `&&`로 바꿔도 통과했다. 그러면 **폴더 없이 저장이 지나가고, 길이를 모르는 영상은
+  `durationMs!`에서 넘어진다.** `clip_validator_message_test`는 포맷 안 된 파일이라 새 `test/features/content_studio/clip_validator_form_gaps_test.dart`(3개)에 썼다:
+  다 채우면 통과 / 폴더 null·''·공백이면 폴더 문구 / 길이 null·0·음수면 길이 문구. 둘 다 잡힌다
+
+**남은 결정(승인 필요)에 더함:** `SegmentInput.isEmpty`(`lib/features/content-studio/captioning/domain/models/clip_form_data.dart`) — 부르는 곳 없음(analyze로 확인).
+
+다음 후보: `captioning_provider` 둘, `activity_repository_impl`·`activity_provider`, `community_notification_provider` 둘, `tag_filter_provider`, `library_search` 둘,
+`part of` 파일 10곳 다시 재기.
+
+lib은 손대지 않았다. 테스트 5262개 통과(+3), analyze 깨끗. 푸시하지 않았다.
