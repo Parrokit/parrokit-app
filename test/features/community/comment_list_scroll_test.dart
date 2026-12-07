@@ -108,6 +108,12 @@ void main() {
     state(tester).scrollToBottom();
     await tester.pump();
     expect(state(tester).scrollController.hasClients, isFalse);
+    // 그린 것이 바뀌지 않으면 다음 그림이 예약되지 않아 위 pump로는 예약한 일이
+    // 돌지 않는다. 그림을 하나 더 그려 실제로 돌린다 - 전에는 이 검사가 빈
+    // 것이라 `!mounted || !hasClients`를 `&&`로 바꿔도 통과했다(정리 잡 반복 677).
+    tester.binding.scheduleFrame();
+    await tester.pump();
+    expect(tester.takeException(), isNull);
   });
 
   group('손으로 적어 둔 곳이 없다', () {

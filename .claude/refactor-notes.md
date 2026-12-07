@@ -19148,3 +19148,20 @@ lib은 손대지 않았다. 테스트 5297개 통과(+2), analyze 깨끗. 푸시
 다음 후보: `comment_list_scroll` #1, 그 밖 하나씩.
 
 lib은 손대지 않았다. 테스트 5298개 통과(+1), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 677 — 댓글 목록 내리기의 '목록이 아직 없으면' 테스트가 빈 것이었다, 고쳐 묶는다 (테스트만)
+
+반복 661 목록의 `comment_list_scroll` #1(`scrollToBottom`의 다음 그림 일 안 `!mounted || !scrollController.hasClients`). 이 자리를 보는 테스트('목록이 아직 없으면
+아무것도 하지 않는다')가 이미 있었는데 `&&`로 바꿔도 통과했다. 재 보니 **그 테스트가 빈 것이었다**: 그린 것이 바뀌지 않으면 다음 그림이 예약되지 않아서
+`tester.pump()` 한 번으로는 예약한 일이 돌지 않는다. 일이 돌았으면 '붙지 않은 ScrollController' 단언으로 터졌을 것이다.
+
+`comment_list_scroll_test.dart`의 그 테스트에 그림을 하나 더 예약해 그리고(`tester.binding.scheduleFrame()` + `pump`) 예외가 없는지 보는 세 줄을 더했다. `&&`도,
+`hasClients` 검사를 통째로 빼는 것도 잡힌다. 포맷 안 된 파일이라 통째 포맷하지 않았다. 테스트 수는 그대로다.
+
+**배운 것:** `addPostFrameCallback`로 미룬 일을 보는 테스트는 그림이 예약돼 있는지 먼저 확인한다. 바뀐 것 없이 `pump()`만 하면 그 일은 돌지 않고 테스트는 빈 채로
+통과한다.
+
+다음 후보: 하나씩 남은 파일들(`onboarding_screen`·`add_sentence_screen`·`study_trend_chart`·`assist_usage_section`·`ad_reward_button`·플레이어 엔진 셋·
+`video_provider`·`model_selector_sheet`·`tts_voice_selection_sheet`·`content_studio_hub_screen`·`edit_file_mixin`·`shorts_page_control_section`).
+
+lib은 손대지 않았다. 테스트 5298개 통과(그대로), analyze 깨끗. 푸시하지 않았다.
