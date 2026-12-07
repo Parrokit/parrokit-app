@@ -19180,3 +19180,14 @@ lib은 손대지 않았다. 테스트 5298개 통과(그대로), analyze 깨끗.
 있음), 그리고 단추 켜고 끄기·꾸밈 쪽(`onboarding_screen`·`add_sentence_screen`·`ad_reward_button`·`model_selector_sheet`·`content_studio_hub_screen`·`shorts_page_control_section`).
 
 lib은 손대지 않았다. 테스트 5299개 통과(+1), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 679 — 도움 사용 횟수 칸의 '다시 묻기'가 둘 다 모를 때만 붙는지 묶는다 (테스트만)
+
+반복 678에 적은 `assist_usage_section` #2(`unknown = !_loading && basicsUsed == null && examplesUsed == null`의 뒤 `&&`). 둘 다 읽은 때와 둘 다 못 읽은 때만 봐서 `||`로
+바꿔도 통과했다. 그러면 **뜻·발음은 읽었는데 예문만 모를 때도 '못 불러왔어요 · 다시 묻기'가 붙는다**(숫자가 보이는데 고장처럼 보인다).
+
+`assist_usage_section_test.dart`에 1개: 뜻·발음 쪽만 읽었으면 다시 묻기가 없다. 잡힌다(앞 `&&`는 원래 잡혔다). 포맷 안 된 파일이라 통째 포맷하지 않았다.
+
+다음 후보: `tts_voice_selection_sheet` #2, `study_trend_chart` #1, `playback_control_mixin` #8, `clip_player_engine` #1, `video_provider` #2.
+
+lib은 손대지 않았다. 테스트 5300개 통과(+1), analyze 깨끗. 푸시하지 않았다.

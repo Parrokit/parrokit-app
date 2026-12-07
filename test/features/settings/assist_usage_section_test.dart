@@ -71,6 +71,7 @@ class _FakeAssist implements SentenceAssist {
   Future<WordSuggestion> suggestWord({
     required String language,
     required String word,
+    String meaning = '',
     List<String> existingExamples = const [],
     int count = 1,
   }) async =>
@@ -289,6 +290,20 @@ void main() {
 
       expect(find.byKey(const ValueKey('assist-usage-retry')), findsNothing);
       expect(find.byKey(const ValueKey('assist-usage-hint')), findsOneWidget);
+    });
+
+    // 다시 묻기는 둘 다 못 읽었을 때만 둔다. 한쪽이라도 읽었으면 그 숫자가
+    // 보이니 고장으로 보이지 않는다. `basicsUsed == null && examplesUsed ==
+    // null`의 뒤 `&&`를 `||`로 바꿔도 통과했다(정리 잡 반복 679) - 그러면 예문만
+    // 모를 때도 '못 불러왔어요'가 붙는다.
+    testWidgets('한쪽만 읽었으면 다시 묻기를 두지 않는다', (tester) async {
+      await _pump(
+        tester,
+        _FakeAssist(dailyLimit: 15, remainingToday: 10),
+        tier: SubscriptionTier.light,
+      );
+
+      expect(find.byKey(const ValueKey('assist-usage-retry')), findsNothing);
     });
 
     testWidgets('무료 단계에는 구독 권유를 덧붙인다', (tester) async {
