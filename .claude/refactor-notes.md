@@ -19191,3 +19191,16 @@ lib은 손대지 않았다. 테스트 5299개 통과(+1), analyze 깨끗. 푸시
 다음 후보: `tts_voice_selection_sheet` #2, `study_trend_chart` #1, `playback_control_mixin` #8, `clip_player_engine` #1, `video_provider` #2.
 
 lib은 손대지 않았다. 테스트 5300개 통과(+1), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 680 — 학습 그래프의 날짜 글자 간격을 묶는다 (테스트만)
+
+반복 678 목록의 둘.
+- `study_trend_chart` #1(날짜 글자의 `i == 마지막 || (마지막 - i) % labelStep == 0`) — 날짜 글자를 그려 보는 테스트가 없어서 `&&`로 바꿔도 통과했다. 그러면 **오늘 날짜
+  하나만 남고 눈금 간격의 날짜가 다 사라진다.** `study_trend_chart_test.dart`에 1개: 14일(이틀 간격)에서 21·19·17·9일은 적고 20·18·8일은 안 적는다. 잡힌다.
+  (앞의 `i == 마지막`은 뒤 조건이 이미 참이라 덧붙인 것일 뿐이다 — 지우지 않는다)
+- `tts_voice_selection_sheet` #2(`_selectedTier == null || _selectedGender == null`이면 후보 없음) — **같은 뜻.** 등급은 목소리가 있는 것만 나와 고른 등급엔 늘 성별이
+  있고(`genders.first`), 둘이 함께 비는 것은 목소리가 하나도 없을 때뿐이다
+
+다음 후보: `playback_control_mixin` #8, `clip_player_engine` #1, `video_provider` #2.
+
+lib은 손대지 않았다. 테스트 5301개 통과(+1), analyze 깨끗. 푸시하지 않았다.

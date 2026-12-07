@@ -155,6 +155,19 @@ void main() {
         contains('따라 말하기 9번'),
       );
     });
+
+    // 날짜 글자는 오늘과, 오늘에서 눈금 간격(14일이면 이틀)마다 적는다. 오늘만
+    // 보는 테스트라 `i == last || (last - i) % step == 0`을 `&&`로 바꿔도
+    // 통과했다(정리 잡 반복 680) - 그러면 오늘 날짜 하나만 남는다.
+    testWidgets('날짜 글자는 오늘과 눈금 간격마다 적는다', (tester) async {
+      await pump(tester);
+      for (final day in ['21', '19', '17', '9']) {
+        expect(find.text(day), findsOneWidget, reason: day);
+      }
+      for (final day in ['20', '18', '8']) {
+        expect(find.text(day), findsNothing, reason: day);
+      }
+    });
   });
 
   // 날짜 눈금 간격(정리 잡 반복 607). 직접 보는 테스트가 없어서 `<=`를
