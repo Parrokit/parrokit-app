@@ -18608,3 +18608,19 @@ lib은 손대지 않았다. 테스트 5232개 통과(+1), analyze 깨끗. 푸시
 다음 후보: `clip_path_utils` #2, `apple_sso_service` #1, `add_sentence_controller` #1, `practice_reminder` #1, `clip_repository_impl` #1.
 
 lib은 손대지 않았다. 테스트 5233개 통과(+1), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 641 — 문장 추가 화면의 '바꿀 칸이 남았나'를 묶는다 (테스트만)
+
+반복 637 표의 다음 후보를 쟀다.
+- `clip_path_utils` #2(`absolutePathFor`의 빠른 길 `documentsRelativePart(…) == null || File(…).existsSync()`) — **같은 뜻.** 빠른 길을 안 타도
+  `resolveAgainstDocuments`가 같은 경로를 돌려준다(없고 Documents 조각도 없으면 그대로, 있으면 그대로). 다른 것은 앱 폴더를 한 번 더 묻는 것뿐이다
+- `apple_sso_service` #1(이름 붙이기의 `givenName != null || familyName != null`) — **못 묶는다.** `FirebaseAuth.instance`를 칸에 박아 두어서
+  가짜를 끼울 자리가 없다. 묶으려면 lib을 바꿔야 한다
+- `add_sentence_controller` #1 — `hasFillRoom`이 원문·뜻·발음을 줄마다 `||`로 잇는데 기존 테스트는 발음만 비었거나 셋 다 찬 때만 봐서 원문·뜻 사이를
+  `&&`로 바꿔도 통과했다. 그러면 **뜻·발음을 적어 두고 원문만 받으려 할 때 채우기 단추가 닫힌다.** `add_sentence_controller_test`는 사용자 작업이
+  걸려 있어 새 `test/core/content/add_sentence_fill_room_test.dart`(2개)에 썼다: 셋 다 찼으면 없음, 한 칸만 비어도(원문·뜻·공백뿐인 발음) 있음.
+  두 `||` 다 잡힌다
+
+다음 후보: `practice_reminder` #1, `clip_repository_impl` #1.
+
+lib은 손대지 않았다. 테스트 5235개 통과(+2), analyze 깨끗. 푸시하지 않았다.
