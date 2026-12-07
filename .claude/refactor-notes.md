@@ -19165,3 +19165,18 @@ lib은 손대지 않았다. 테스트 5298개 통과(+1), analyze 깨끗. 푸시
 `video_provider`·`model_selector_sheet`·`tts_voice_selection_sheet`·`content_studio_hub_screen`·`edit_file_mixin`·`shorts_page_control_section`).
 
 lib은 손대지 않았다. 테스트 5298개 통과(그대로), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 678 — 새 플레이어 엔진의 가로세로 비가 둘 다 알 때만 나오는지 묶는다 (테스트만)
+
+반복 661 목록에서 하나씩 남은 열네 파일을 훑었다. 이번 조각은 `native_clip_player_engine` #1(`aspectRatio`의 `_state.width > 0 && _state.height > 0`이면 비, 아니면 0).
+한쪽만 알려지는 때를 아무도 안 봐서 `||`로 바꿔도 통과했다. 그러면 **가로만 먼저 온 순간 상태 쪽의 16:9가 나와 영상 틀이 한 번 튄다**(video_player와 같은 뜻으로 0은
+'모름'이다). 반복 645의 `NativePlayerState.aspectRatio`와 같은 꼴의 바깥 한 겹이다.
+
+새 `test/features/collection/native_clip_engine_aspect_test.dart`(1개). 가짜 채널 플레이어(`clip_playback_holder_test`와 같은 꼴)에 상태 소식을 보내: 가로만·세로만이면 0,
+둘 다면 그 비. 잡힌다.
+
+훑은 나머지(다음 후보): `assist_usage_section` #2(`!_loading && 둘 다 모름`), `tts_voice_selection_sheet` #2(등급·성별 거르기), `study_trend_chart` #1(날짜 글자 띄우기),
+`playback_control_mixin` #8, `clip_player_engine` #1(`isReady && isPlaying`), `edit_file_mixin` #2(FFmpeg — 못 돎), `video_provider` #2(응답 코드 — Dio처럼 같은 뜻일 수
+있음), 그리고 단추 켜고 끄기·꾸밈 쪽(`onboarding_screen`·`add_sentence_screen`·`ad_reward_button`·`model_selector_sheet`·`content_studio_hub_screen`·`shorts_page_control_section`).
+
+lib은 손대지 않았다. 테스트 5299개 통과(+1), analyze 깨끗. 푸시하지 않았다.
