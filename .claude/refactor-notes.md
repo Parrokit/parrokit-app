@@ -18853,3 +18853,16 @@ lib은 손대지 않았다. 테스트 5264개 통과(+2), analyze 깨끗. 푸시
 다음 후보: `captioning_provider` #5·#6, `tag_filter_provider` e#1, `part of` 파일 10곳 다시 재기.
 
 lib은 손대지 않았다. 테스트 5265개 통과(+1), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 656 — 길이를 모르는 클립을 편집으로 열 때를 묶는다 (테스트만)
+
+반복 652 표의 `captioning_provider` 둘(`_loadForEdit`).
+- #5(`form.durationMs != null && form.durationMs! > 0`) — 불러오기(`ClipLoadService`)가 0을 '모름'(null)으로 넘기는데 그 길을 아무도 안 봐서 `||`로 바꿔도
+  통과했다. 그러면 **`null!`에서 넘어져 '클립을 불러오지 못했어요'를 띄우고, 그 뒤의 태그·구간·영상 파일을 채우지 못한다.** `captioning_dispose_test.dart`에
+  1개: 길이 0 클립을 열면 제목은 채우고, 길이 칸은 비우고, 영상 파일(`picked`)도 채운다. 잡힌다
+- #6(`form.filePath != null && …isNotEmpty`) — **이 자리까지 빈 경로가 오지 않는다.** 처음엔 빈 경로 로컬 클립으로 재려 했는데 `fetchClipById`가 먼저
+  '로컬 파일을 찾을 수 없습니다'로 던졌다(테스트를 원본에서 돌려 보고 알았다). 서버·드라이브 클립은 `fetchClipById`가 캐시 경로를 채워 준다. 같은 뜻으로 적는다
+
+다음 후보: `tag_filter_provider` e#1, `part of` 파일 10곳 다시 재기, 그 뒤 화면 쪽(`audio_waveform_bar`·`trending_sentences_preview`·`shorts_page` 등).
+
+lib은 손대지 않았다. 테스트 5266개 통과(+1), analyze 깨끗. 푸시하지 않았다.

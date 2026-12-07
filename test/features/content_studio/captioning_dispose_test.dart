@@ -108,4 +108,37 @@ void main() {
     expect(vm.isLoadingForEdit, isFalse);
     expect(vm.titleCtl.text, '여행');
   });
+
+  // 길이를 모르는(0) 클립을 편집으로 열 때. 불러오기는 0을 '모름'(null)으로
+  // 넘긴다. `durationMs != null && … > 0`을 `||`로 바꿔도 통과했다(정리 잡
+  // 반복 656) - 그러면 `null!`에서 넘어져 '클립을 불러오지 못했어요'를 띄우고,
+  // 그 뒤의 구간·영상 파일을 채우지 못한다.
+  test('길이를 모르는 클립을 열면 길이 칸은 비우고 영상은 채운다', () async {
+    final db = AppDatabase.withExecutor(NativeDatabase.memory());
+    addTearDown(db.close);
+    final clipId = await db.into(db.clips).insert(ClipsCompanion.insert(
+          title: '여행',
+          filePath: 'clips/a.mp4',
+          durationMs: 0,
+        ));
+
+    final clips = _GatedClipProvider(db);
+    final vm = CaptioningProvider(
+      clipProvider: clips,
+      userProvider: _User(),
+      collectionsDao: db.collectionsDao,
+      clipId: clipId,
+    );
+    addTearDown(vm.dispose);
+
+    clips.gate.complete();
+    for (var i = 0;
+        i < 100 && (vm.isLoadingForEdit || vm.isVideoLoading);
+        i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    expect(vm.titleCtl.text, '여행');
+    expect(vm.durationCtl.text, isEmpty);
+    expect(vm.picked?.name, 'a.mp4');
+  });
 }
