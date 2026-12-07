@@ -19264,3 +19264,17 @@ lib은 손대지 않았다. 테스트 5305개 통과(+2), analyze 깨끗. 푸시
 다음 후보: `progress_cloud_sync` #16, `shared_sentence_repository` #4.
 
 lib은 손대지 않았다. 테스트 5305개 통과(그대로), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 686 — 진도 받기 뒤 서버보다 큰 값을 다시 올리는지 묶는다, 같음 검사 점검 끝 (테스트만)
+
+반복 683 표의 남은 둘.
+- `progress_cloud_sync` #16(`pull`의 `mergedText == 서버`면 '올렸다'고 적어 둠) — 받아 합친 값이 서버와 다른 길을 아무도 안 봐서 `!=`로 바꿔도 통과했다. 그러면
+  **이 기기가 더 많이 한 값을 합친 뒤 '이미 올렸다'고 적어 두어, 다음 올리기가 건너뛰고 서버가 옛 값에 머문다**(다른 기기는 영영 못 받는다).
+  `progress_cloud_sync_test.dart`에 1개: 서버 XP 80, 이 기기 100 → 받은 뒤 올리면 1개를 올리고 서버가 100. 잡힌다
+- `shared_sentence_repository` #4(`_newestFirst`의 `left == null && right == null`면 0) — **같은 뜻(실제로는).** `!=`로 바꾸면 서버 시각 없는 쪽 비교가 -1에서 0으로
+  바뀌는데, 32개 아래 목록은 끼워 넣기 정렬이라 비교가 0보다 클 때만 옮겨서 결과가 같다. 반복 684의 `practice_reminder` #8과 같은 까닭이다
+
+**같음 검사 점검 끝(반복 683~686).** `lib/core/content` 189곳 중 살아남은 아홉: 묶음 넷(`learning_languages`·`practice_reward`·`my_word_store`·`progress_cloud_sync`),
+같은 뜻 다섯(주석 셋·정렬 비교 둘).
+
+lib은 손대지 않았다. 테스트 5306개 통과(+1), analyze 깨끗. 푸시하지 않았다.

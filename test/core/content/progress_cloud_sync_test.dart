@@ -171,6 +171,29 @@ void main() {
       expect(prefs.getString(historyKey), isNotNull, reason: '이 기기 기록은 남는다');
     });
 
+    // 받아 합친 값이 서버와 다르면(이 기기가 더 많이 했으면) 그 값은 아직 서버에
+    // 없다. 다음 올리기가 올려야 한다. 같을 때만 '올렸다'고 적어 둔다
+    // (`mergedText == 서버`). `!=`로 바꿔도 통과했다(정리 잡 반복 686) - 그러면
+    // 합친 값을 올린 것으로 적어 두어 서버가 옛 값에 머문다.
+    test('받아 합친 값이 서버보다 크면 다음 올리기가 그 값을 올린다', () async {
+      SharedPreferences.setMockInitialValues({xpKey: 80});
+      await sync().push(uid);
+
+      SharedPreferences.setMockInitialValues({xpKey: 100});
+      final s = sync();
+      await s.pull(uid);
+      expect(await s.push(uid), 1);
+
+      final doc = await firestore
+          .collection('users')
+          .doc(uid)
+          .collection(ProgressCloudSync.collection)
+          .doc('parrot.xp.v2')
+          .get();
+      expect(
+          decodeProgressValue(doc.data()![ProgressCloudSync.valueField]), 100);
+    });
+
     test('로그인 안 한 사람은 올리지도 받지도 않는다', () async {
       SharedPreferences.setMockInitialValues(
           {'parrokit.parrot.xp.v2.guest': 10});
