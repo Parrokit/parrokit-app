@@ -19009,3 +19009,18 @@ lib은 손대지 않았다. 테스트 5278개 통과(+3), analyze 깨끗. 푸시
 다음 후보: `folder_picker_sheet` #1·#2, `community_menu_tile` 둘, `chat_bot_provider` 둘, `chat_bubble` e#9·e#10, `tts_screen` e#3·e#4.
 
 lib은 손대지 않았다. 테스트 5280개 통과(+2), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 667 — 폴더 고르기 창의 새 폴더 취소와 '아직 안 생겼다' 안내를 묶는다 (테스트만)
+
+반복 661 목록의 `folder_picker_sheet` 둘.
+- #1(`_create`의 `!mounted || name == null`) — 새 폴더 이름 창을 취소하는 길을 아무도 안 봐서 `&&`로 바꿔도 통과했다. 그러면 **취소만 해도 고르기 창까지 null로
+  닫혀 아무 폴더도 고르지 않은 채 끝난다**
+- #2(이름 칸 도움말의 `createsNow || renaming`이면 '첫 클립을 넣으면 생겨요'를 안 붙임) — `&&`면 **보관함에서 바로 만들 때와 이름 바꿀 때도 붙어, 이미 생긴 폴더를
+  '아직 안 생겼다'고 한다**
+
+두 테스트 파일(`folder_picker_test`·`folder_name_rules_test`)이 포맷 안 된 파일이라 새 `test/features/collection/library/folder_picker_cancel_test.dart`(3개)에 썼다:
+취소하면 고르기 창이 남고 결과도 없다 / 고르기 창의 이름 정하기에만 안내 / 바로 만들기·이름 바꾸기엔 안내 없음. 둘 다 잡힌다.
+
+다음 후보: `community_menu_tile` 둘, `chat_bot_provider` 둘, `chat_bubble` e#9·e#10, `tts_screen` e#3·e#4.
+
+lib은 손대지 않았다. 테스트 5283개 통과(+3), analyze 깨끗. 푸시하지 않았다.
