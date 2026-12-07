@@ -18822,3 +18822,18 @@ lib·테스트는 손대지 않았다(노트만). Dart 코드를 안 바꿔서 `
 `part of` 파일 10곳 다시 재기.
 
 lib은 손대지 않았다. 테스트 5262개 통과(+3), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 654 — 보관함 검색의 예문 해석 찾기와 '전체' 더 있음을 묶는다 (테스트만)
+
+반복 652 표의 `library_search` 둘.
+- #5(단어 예문의 `has(e.text) || has(e.translation)`) — 기존 테스트는 예문 원문으로만 찾아서 `&&`로 바꿔도 통과했다. 그러면 **예문 해석으로는 단어를 못 찾는다**
+- #8(`kindHasMore`의 '전체' `moreSentences || moreWords || moreClips`) — 문장이 넘치는 때만 봐서 뒤 `||`를 `&&`로 바꿔도 통과했다. 그러면 **단어나 클립 하나만
+  넘칠 때 '전체' 칩에 '더 있음'이 안 켜진다**
+
+`library_search_limits_test.dart`에 2개: 예문 해석 '반가워'로 단어를 찾는다 / '전체'는 셋 중 하나만 넘쳐도 켜고 모두 아니면 끈다. 이 파일의 빈칸 꼴 아홉을
+다시 다 뒤집어 보니 모두 잡힌다(줄 끝 꼴은 반복 652에서 이미 잡혔다).
+
+다음 후보: `captioning_provider` #5·#6, `activity_repository_impl` #6, `activity_provider` #1·#2, `community_notification_provider` #11·#12, `tag_filter_provider` e#1,
+`part of` 파일 10곳 다시 재기.
+
+lib은 손대지 않았다. 테스트 5264개 통과(+2), analyze 깨끗. 푸시하지 않았다.

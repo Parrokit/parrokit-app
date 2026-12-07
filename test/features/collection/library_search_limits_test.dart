@@ -58,4 +58,30 @@ void main() {
       expect(result.moreClips, isFalse);
     });
   });
+
+  // 단어의 예문은 원문이나 해석 중 하나만 맞아도 찾는다. 기존 테스트는 예문
+  // 원문으로만 찾아서 `has(e.text) || has(e.translation)`을 `&&`로 바꿔도
+  // 통과했다(정리 잡 반복 654).
+  test('단어는 예문 해석만 맞아도 찾는다', () {
+    final data = LibrarySearchData(words: [
+      MyWord(id: 'w1', language: '영어', word: 'meet', examples: const [
+        WordExample(text: 'Nice to meet you', translation: '만나서 반가워요'),
+      ]),
+    ]);
+    expect(searchLibrary('반가워', data).words.map((w) => w.id), ['w1']);
+  });
+
+  // '전체' 칩의 '더 있음'은 셋 중 하나만 넘쳐도 켠다. 문장이 넘치는 때만 봐서
+  // `moreSentences || moreWords || moreClips`의 뒤 `||`를 `&&`로 바꿔도 통과했다.
+  test('전체의 더 있음은 단어나 클립 하나만 넘쳐도 켠다', () {
+    for (final results in const [
+      LibrarySearchResults(moreSentences: true),
+      LibrarySearchResults(moreWords: true),
+      LibrarySearchResults(moreClips: true),
+    ]) {
+      expect(kindHasMore(results, LibrarySearchKind.all), isTrue);
+    }
+    expect(kindHasMore(const LibrarySearchResults(), LibrarySearchKind.all),
+        isFalse);
+  });
 }
