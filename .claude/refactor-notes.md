@@ -18537,3 +18537,26 @@ lib은 손대지 않았다. 테스트 5222개 통과(그대로), analyze 깨끗.
 다음 후보: `ad_service` #1·#3, `firebase_messaging_service` #4, `apple_sso_service` #1.
 
 lib은 손대지 않았다. 테스트 5223개 통과(+1), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 636 — 푸시 토큰을 사람 문서에 적고 지우는 길을 묶는다 (테스트만)
+
+반복 630 표의 다음 후보를 쟀다.
+- `ad_service` #1·#3(불러오는 중이거나 광고가 있으면 다시 안 부르기) — **못 묶는다.** 광고 단위 ID는 안드로이드·iOS에서만 고르고 테스트는
+  macOS에서 돌아 늘 비어 있다. 불러오기 길에 들어가지 못한다
+- `firebase_messaging_service` #4(`clearUserToken`의 `userId.isEmpty || _currentToken == null`) — 재 보니 **이 서비스를 만드는 테스트가 하나도
+  없었다.** 반복 630에서 이 파일 변이가 '잡혔다'고 나온 #3·#5는 테스트가 아니라 컴파일 실패(`+0 -5`)였다. 계정을 바꿀 때 옛 토큰을 지우는
+  `_syncToken`의 조건은 줄 끝에 `&&`가 와서 점검(` && ` 꼴)에 걸리지도 않았다
+
+새 `test/core/infrastructure/fcm_token_sync_test.dart`(7개). 가짜 `FirebaseMessaging`(쓰는 넷만 `noSuchMethod`로 이름으로 받는다)과
+`FakeFirebaseFirestore` 위의 진짜 `FirebaseUserService`로 돌린다:
+처음 들어오면 적기 / 토큰이 바뀐 계정 전환은 옛 사람 문서에서 옛 토큰 지우기 / 지금 동작: 토큰이 같으면 옛 사람 문서에도 남는다 /
+거부·토큰 없음·빈 토큰이면 안 적기 / 빈 id로 안 적기 / 로그아웃은 그 사람 문서에서 지우고 빈 id면 아무 문서도 안 만들기 / 새 토큰은 더하기.
+
+손으로 변이 11개를 걸었다(옛 토큰 지우기 조건·지우기 호출·지금 사람 적기·빈 토큰·빈 id·거부·로그아웃 지우기·빈 id 로그아웃·새 토큰 반영).
+**9개 잡히고 2개는 같은 뜻이다**: `previousUserId.isNotEmpty`를 빼도(`syncUserToken('')`이 먼저 빠져서 지금 사람이 빈 글일 수 없다),
+`token.isEmpty`를 빼도(`addFcmToken`이 빈 토큰을 스스로 안 적는다).
+
+남은 `&&`/`||` 후보(반복 630 표): `apple_sso_service` #1, `clip_firestore_metadata_datasource` #1, `library_entity_*` 셋, `clip_repository_impl` #1,
+`r2_storage_service` #2, `speech_match` 둘, 화면 조각들.
+
+lib은 손대지 않았다. 테스트 5230개 통과(+7), analyze 깨끗. 푸시하지 않았다.
