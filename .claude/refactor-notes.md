@@ -18996,3 +18996,16 @@ lib은 손대지 않았다. 테스트 5275개 통과(+1), analyze 깨끗. 푸시
 다음 후보: `chat_bot_provider`·`tts_screen`·`tts_error_text`·`folder_picker_sheet`·`community_menu_tile`·`chat_bubble` 둘씩.
 
 lib은 손대지 않았다. 테스트 5278개 통과(+3), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 666 — 음성 만들기 실패 글의 두 갈래를 묶는다 (테스트만)
+
+반복 661 목록의 `tts_error_text` 둘.
+- #1(`message.contains('패롯') && message.contains('부족')`) — `||`면 **패롯이 들어간 다른 실패나 '부족'만 있는 실패도 '패롯이 모자라요'라고 잘못 말한다**
+- #2(`_serverMessage`의 `text.startsWith('[') && close > 0`) — `||`면 **대괄호로 시작하지 않는 글도 말 중간의 '] '에서 잘라 앞의 '패롯이 부족'을 버린다**
+
+`tts_error_text_test`는 포맷 안 된 파일이라 새 `test/features/content_studio/tts_error_text_edges_test.dart`(2개)에 썼다: '패롯'·'부족' 하나만 있는 서버 글은
+일반 실패 글 / `Exception('패롯이 부족합니다 [wallet] 확인')`은 '모자라요'. 둘 다 잡힌다.
+
+다음 후보: `folder_picker_sheet` #1·#2, `community_menu_tile` 둘, `chat_bot_provider` 둘, `chat_bubble` e#9·e#10, `tts_screen` e#3·e#4.
+
+lib은 손대지 않았다. 테스트 5280개 통과(+2), analyze 깨끗. 푸시하지 않았다.
