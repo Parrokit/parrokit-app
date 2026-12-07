@@ -119,10 +119,6 @@ class _PickedStateState extends State<PickedState> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
 
-    // ignore: unused_local_variable
-    final ext = (widget.picked.extension ?? 'file').toLowerCase();
-    // ignore: unused_local_variable
-    final sizeMB = (widget.picked.size / (1024 * 1024));
     final bool showPlayer = widget.isPlayingInline &&
         widget.playerController != null &&
         widget.playerController!.value.isInitialized;
