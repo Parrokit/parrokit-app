@@ -125,15 +125,22 @@ class ClipValidator {
       }
     }
 
-    final sorted = List<SegmentInput>.from(segments)
-      ..sort(
-          (a, b) => _parseTimecode(a.start).compareTo(_parseTimecode(b.start)));
+    // 시작 시각 차례로 줄 세워 이웃끼리 겹치는지 본다. 알려 주는 번호는
+    // 화면에 보이는 구간 번호다(2026-12-07, 사용자 승인). 전에는 줄 세운 뒤의
+    // 자리를 알려 줘서, 화면 차례와 시각 차례가 다르면 엉뚱한 구간을 짚었다.
+    final order = List<int>.generate(segments.length, (i) => i)
+      ..sort((a, b) => _parseTimecode(segments[a].start)
+          .compareTo(_parseTimecode(segments[b].start)));
 
-    for (int i = 1; i < sorted.length; i++) {
-      final prevEnd = _parseTimecode(sorted[i - 1].end);
-      final currStart = _parseTimecode(sorted[i].start);
+    for (int i = 1; i < order.length; i++) {
+      final prev = order[i - 1], curr = order[i];
+      final prevEnd = _parseTimecode(segments[prev].end);
+      final currStart = _parseTimecode(segments[curr].start);
       if (currStart < prevEnd) {
-        return ValidationResult.invalid('겹치는 구간이 있어요: $i번, ${i + 1}번');
+        final first = prev < curr ? prev : curr;
+        final second = prev < curr ? curr : prev;
+        return ValidationResult.invalid(
+            '겹치는 구간이 있어요: ${first + 1}번, ${second + 1}번');
       }
     }
 
