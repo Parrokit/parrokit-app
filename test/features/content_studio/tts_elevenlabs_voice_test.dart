@@ -138,4 +138,14 @@ void main() {
       }
     });
   });
+
+  // 용도 '캐릭터 연기'는 두 값(`characters_animation`·`characters`)을 한 갈래로
+  // 받는다(`'a' || 'b'`). 그 갈래를 아무도 안 봐서 `&&`로 바꿔도 통과했다
+  // (정리 잡 반복 670) - 그러면 두 값 다 용도 설명이 빠진다.
+  test('캐릭터 용도는 두 이름 모두 캐릭터 연기로 읽는다', () {
+    for (final useCase in ['characters_animation', 'characters']) {
+      expect(_v({'use_case': useCase}).friendlyDescription, '캐릭터 연기에 적합',
+          reason: useCase);
+    }
+  });
 }

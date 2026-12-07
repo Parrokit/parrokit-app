@@ -19052,3 +19052,17 @@ lib은 손대지 않았다. 테스트 5285개 통과(+2), analyze 깨끗. 푸시
 다음 후보: `chat_bubble` e#9·e#10, `tts_screen` e#3·e#4, 그 뒤 하나씩 남은 파일들.
 
 lib은 손대지 않았다. 테스트 5288개 통과(+3), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 670 — 목소리 용도 '캐릭터 연기'와 투표 마감 알림 따옴표를 묶는다 (테스트만)
+
+먼저 `chat_bubble` e#9·e#10(영상 쪽이면 청록 그러데이션·그림자)과 `tts_screen` e#3·e#4(제미나이 단추 그러데이션)를 쟀다 — **둘 다 색이라 묶지 않는다.**
+
+반복 661 목록에서 하나씩 남은 파일 중 순수 함수 둘.
+- `tts_elevenlabs_models` #5(`_translateUseCase`의 `'characters_animation' || 'characters'` 패턴) — `&&`면 두 값을 동시에 만족할 수 없어 **두 이름 다 용도 설명이
+  빠진다.** `tts_elevenlabs_voice_test.dart`에 1개: 두 이름 모두 '캐릭터 연기에 적합'. 잡힌다
+- `notification_text` #3(`displayNotificationBody`의 `startsWith("'") && endsWith("'")`면 이미 묶인 것) — `||`면 **끝만 따옴표인 제목('오늘의 '추천'')을 묶인 것으로
+  보고 안 묶는다.** `notification_text_test.dart`에 1개. 잡힌다
+
+남은 하나씩: `practice_reminder_tile`·`captioning_screen`·`sign_up_screen` 둘씩, 그 밖 하나씩 스무 파일(화면 대부분).
+
+lib은 손대지 않았다. 테스트 5290개 통과(+2), analyze 깨끗. 푸시하지 않았다.
