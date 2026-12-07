@@ -178,6 +178,26 @@ void main() {
     expect(leftovers(), isEmpty);
   });
 
+  // 위 테스트는 '..'만 본다. 절대 경로·빈 경로를 거르는 갈래는 아무도 안 봐서
+  // `||`를 `&&`로 바꿔도 통과했다(정리 잡 반복 630). 절대 경로가 지나가면
+  // 기기에 있는 아무 파일이나 백업 안 파일로 읽힌다.
+  test('manifest가 절대 경로나 빈 경로를 적어도 막는다', () async {
+    final outside = File(p.join(root.path, 'outside.txt'))
+      ..writeAsStringSync('기기 안 다른 파일');
+    for (final path in [outside.path, '']) {
+      final zip = makeBackup();
+      editManifest(zip, (m) => (m['entries'] as List).add({'path': path}));
+      picker.path = zip;
+      await expectLater(
+          service.restoreBackup(),
+          throwsA(isA<StateError>()
+              .having((e) => e.message, 'message', startsWith('Unsafe path'))),
+          reason: path);
+      expect(read('app.db'), 'now-db');
+      expect(leftovers(), isEmpty);
+    }
+  });
+
   test('manifest에 적힌 파일이 zip에 없으면 막는다', () async {
     final zip = makeBackup();
     editManifest(

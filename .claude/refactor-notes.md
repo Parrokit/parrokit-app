@@ -18440,3 +18440,30 @@ lib은 손대지 않았다. 테스트 5212개 통과, analyze 깨끗.
 것은 그 반복에 적음).
 
 lib은 손대지 않았다. 테스트 5219개 통과(+7), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 630 — `lib/core`(콘텐츠 밖) 논리 연결을 쟀다, 백업 목록의 절대·빈 경로 막기를 묶는다 (테스트만)
+
+반복 624의 논리 연결 점검을 `lib/core`의 `content` 밖으로 넓혔다(사용자 작업 없는 파일, 그 파일을 import하는 테스트만 돌림, 변이당 240초).
+**209곳 중 156곳 잡히고, 48곳 살아남고, 5곳은 부르는 테스트가 없다**(`kakao_step` 1·`revenuecat_step` 2·`app_input_theme` 1·`has_internet` 1).
+시간 한도·되돌리기 실패 0.
+
+살아남은 곳(파일별 번호):
+- 데이터·돈 쪽: `backup_service` #1·#3·#6·#8·#12, `google_drive_storage_service` #6·#9·#16·#18, `r2_storage_service` #2,
+  `clip_firestore_metadata_datasource` #1, `library_entity_remote_sync_datasource` #1·#2, `library_entity_sync_coordinator` #3,
+  `clip_repository_impl` #1, `clip_provider` #5·#7·#8·#9, `user_provider` #3, `ad_service` #1·#3
+- 로그인·알림: `apple_sso_service` #1, `firebase_messaging_service` #2·#4
+- 말하기: `speech_match` #1·#2, `speech_practice_view` #7~#11·#13~#18
+- 화면 조각: `app_shell` #1, `native_player` #1·#2, `audio_bg` #1, `app_empty_state` #1, `assist_icon` #1, `author_avatar` #1·#2,
+  `speak_controls` #1·#2·#3·#7
+
+이번 조각은 `backup_service` #8. 복원할 때 백업 목록(manifest)의 경로를 거르는 `rel.isEmpty || p.isAbsolute(rel) || rel.contains('..')` 중
+테스트는 `..`만 봤다. 첫 `||`를 `&&`로 바꾸면 **절대 경로가 지나가서 기기의 아무 파일이나 백업 안 파일로 읽힌다.** 절대 경로 검사를 통째로
+빼도 통과했다. `backup_restore_test.dart`에 1개: 백업 폴더 밖 파일의 절대 경로와 빈 경로를 적으면 둘 다 'Unsafe path'로 막고 DB·남은
+찌꺼기가 그대로다. #8·#9·절대 경로 검사 빼기 셋 다 잡힌다.
+
+같은 뜻으로 본 것: `safeExtractPath`의 #1(`p.isAbsolute(…) || startsWith('/')`) — 이 기기(posix)에서 둘은 같은 경우에만 참이고, 지나가도
+뒤의 `isWithin`이 막는다.
+
+다음 후보: 데이터 쪽 위부터(`backup_service` #12 예전 DB 이름 찾기·#3, `google_drive_storage_service` 넷, `clip_provider` 넷).
+
+lib은 손대지 않았다. 테스트 5220개 통과(+1), analyze 깨끗. 푸시하지 않았다.
