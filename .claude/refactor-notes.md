@@ -18597,3 +18597,14 @@ lib은 손대지 않았다. 테스트 5231개 통과(+1), analyze 깨끗. 푸시
 `clip_repository_impl` #1.
 
 lib은 손대지 않았다. 테스트 5232개 통과(+1), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 640 — 아이클라우드 공유 주소 알아보기의 세 조건을 묶는다 (테스트만)
+
+반복 637 표의 `sentence_url_import` #1·#2(`isICloudShare`의 `host == 'www.icloud.com' && pathSegments.length >= 2 && first == 'iclouddrive'`).
+테스트는 셋 다 맞는 주소와 셋 다 틀린 주소(`example.com/a`)만 줘서 하나를 `||`로 바꿔도 통과했다. 그러면 **다른 사이트 주소나 코드 없는 주소를
+아이클라우드로 풀려고 들어** 엉뚱한 곳에 묻는다.
+`sentence_url_import_test.dart`의 아이클라우드 묶음에 1개: 호스트만 다른 주소·코드 없는 주소·드라이브가 아닌 주소는 공유 주소가 아니다. 둘 다 잡힌다.
+
+다음 후보: `clip_path_utils` #2, `apple_sso_service` #1, `add_sentence_controller` #1, `practice_reminder` #1, `clip_repository_impl` #1.
+
+lib은 손대지 않았다. 테스트 5233개 통과(+1), analyze 깨끗. 푸시하지 않았다.

@@ -86,6 +86,20 @@ void main() {
           'www.icloud.com');
     });
 
+    // 세 조건(호스트·조각 수·첫 조각)을 줄마다 `&&`로 잇는데, 위 테스트는 셋 다
+    // 맞거나 셋 다 틀린 주소만 줘서 하나를 `||`로 바꿔도 통과했다(정리 잡
+    // 반복 640). 그러면 다른 사이트 주소를 아이클라우드로 풀려고 든다.
+    test('셋 중 하나만 어긋나도 공유 주소가 아니다', () {
+      for (final url in [
+        'https://example.com/iclouddrive/055f0x', // 호스트만 다르다
+        'https://www.icloud.com/iclouddrive', // 코드가 없다
+        'https://www.icloud.com/photos/055f0x', // 드라이브가 아니다
+      ]) {
+        expect(SentenceUrlImport.isICloudShare(Uri.parse(url)), isFalse,
+            reason: url);
+      }
+    });
+
     test('공유 코드로 파일 주소를 찾아 내려받는다', () async {
       final requests = <http.Request>[];
       final client = MockClient((request) async {
