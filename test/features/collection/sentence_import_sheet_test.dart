@@ -249,4 +249,44 @@ void main() {
       expect(added, ['One', 'Two', 'Three']);
     });
   });
+
+  // 반복 662: 아래 셋은 `&&`↔`||`를 바꿔도 통과했다.
+  group('표시와 닫기 막기', () {
+    // '이미 있어요'는 고르는 동안, 이미 있는 문장에만 붙는다. `selecting &&
+    // duplicate`를 `||`로 바꾸면 모든 줄에 붙는다.
+    testWidgets('이미 있어요는 이미 있는 문장 줄에만 붙는다', (tester) async {
+      await openSheet(tester,
+          addOne: (_) async => 'id',
+          removeOne: (_) async {},
+          onResult: (_) {},
+          existingKeys: {sentenceImportKey('영어', 'Two')});
+      expect(find.textContaining('이미 있어요'), findsOneWidget);
+      expect(find.text('둘 · 이미 있어요'), findsOneWidget);
+    });
+
+    // 옮기는 중에는 '멈추는 중'이 아니라 진행 수만 보인다. 그리고 옮기는 동안은
+    // 뒤로 가기로 닫히지 않는다(`_busy`가 `running || undoing`). 둘 다 바꿔도
+    // 통과했다 - 기존 테스트는 취소를 누른 뒤의 글만 봤다.
+    testWidgets('옮기는 중엔 진행 수만 보이고 뒤로 가기로 닫히지 않는다', (tester) async {
+      final gate = Completer<String?>();
+      var finished = false;
+      await openSheet(tester,
+          addOne: (_) => gate.future,
+          removeOne: (_) async {},
+          onResult: (_) => finished = true);
+      await tester.tap(find.byKey(const ValueKey('import-start')));
+      await tester.pump();
+
+      expect(find.textContaining('멈추는 중'), findsNothing);
+      expect(find.text('0 / 3'), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(find.byKey(const ValueKey('import-sheet')), findsOneWidget);
+      expect(finished, isFalse);
+
+      gate.complete('a');
+      await tester.pumpAndSettle();
+    });
+  });
 }

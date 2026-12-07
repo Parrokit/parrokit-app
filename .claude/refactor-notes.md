@@ -18942,3 +18942,17 @@ lib은 손대지 않았다. 테스트 5272개 통과(+1), analyze 깨끗. 푸시
 `time_triplet_field` 3, `stt_progress_card` 3, 그 밖 둘·하나씩.
 
 lib·테스트는 손대지 않았다(노트만). Dart 코드를 안 바꿔서 `analyze`·전체 테스트는 다시 돌리지 않았다(직전 반복 5272개 통과).
+
+## 반복 662 — 문장 가져오기 창의 '이미 있어요'·진행 표시·닫기 막기를 묶는다 (테스트만)
+
+반복 661 목록의 `sentence_import_sheet` 셋.
+- #2(줄 설명의 `selecting && duplicate`면 '이미 있어요') — `||`면 **고르는 동안 모든 줄에 '이미 있어요'가 붙는다**
+- #4(진행 글의 `_cancelRequested && running`면 '멈추는 중…') — `||`면 **멈추지 않았는데도 옮기는 내내 '멈추는 중'이라고 한다.** 기존 테스트는 취소를 누른 뒤만 봤다
+- #1(`_busy`의 `running || undoing`) — `&&`면 늘 거짓이라 **옮기는 도중에 뒤로 가기로 창이 닫힌다**(`PopScope(canPop: !_busy)`)
+
+`sentence_import_sheet_test.dart`에 묶음 하나(2개): 이미 있는 줄에만 '이미 있어요' / 옮기는 중엔 '0 / 3'만 보이고 뒤로 가기(`handlePopRoute`)로 안 닫힌다.
+셋 다 잡힌다.
+
+다음 후보: `profile_edit_screen` #1·#6·#10, `backup_progress_dialog` #5, `chat_bot_sheet`·`time_triplet_field`·`stt_progress_card` 셋씩.
+
+lib은 손대지 않았다. 테스트 5274개 통과(+2), analyze 깨끗. 푸시하지 않았다.
