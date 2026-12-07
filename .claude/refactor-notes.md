@@ -18717,3 +18717,18 @@ lib은 손대지 않았다. 테스트 5245개 통과(+3), analyze 깨끗. 푸시
 남은 `lib/core` 후보(반복 630 표): `speech_practice_view` 열하나, `speak_controls` 넷, `app_shell` 하나, `audio_bg` 하나, `native_player` #1(플랫폼).
 
 lib은 손대지 않았다. 테스트 5247개 통과(+2), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 648 — 듣기 단추의 켜진 색을 묶는다 (테스트만)
+
+반복 630 표의 `speak_controls` 넷.
+- #7(`style: _speaking && !_repeating ? onStyle() : null`) — 단추 색(`style`)을 아무도 안 봐서 `||`로 바꿔도 통과했다. 그러면 **쉬고 있을 때도 듣기 단추가
+  켜진 색으로 보인다**(같은 조건의 `isSelected`·`tooltip`은 이미 잡혔다). `speak_controls_repeat_test.dart`에 1개: 쉬는 중·다 읽음·반복으로 읽는 중엔 평소,
+  한 번 듣기로 읽는 중에만 켜진 색. 잡힌다
+- #1(`_stopSpeaking`의 `mounted && _repeating`) — **같은 뜻.** 붙어 있고 반복이 아니면 거짓을 거짓으로 다시 적을 뿐이고, 떨어진 뒤에는 `dispose`가 콜백을 빼서
+  불릴 일이 없다
+- #2·#3(`_scheduleRepeat` 바깥·타이머 안의 `!_repeating || !mounted`) — **같은 뜻.** 같은 검사를 두 번 해서 하나만 바꾸면 다른 하나가 막는다(타이머도 끄기·
+  `dispose`가 취소한다)
+
+남은 `lib/core` 후보(반복 630 표): `speech_practice_view` 열하나, `app_shell` 하나, `audio_bg` 하나(just_audio), `native_player` #1(플랫폼).
+
+lib은 손대지 않았다. 테스트 5248개 통과(+1), analyze 깨끗. 푸시하지 않았다.

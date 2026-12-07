@@ -159,4 +159,32 @@ void main() {
     await tapKey(tester, 'speak-text');
     expect(speaks(), 0);
   });
+
+  // 듣기 단추는 '한 번 듣기'로 읽는 중일 때만 켜진 색이다. 반복 중이면 반복
+  // 단추가 켜지고 듣기 단추는 평소대로다. 색(`style`)을 아무도 안 봐서
+  // `_speaking && !_repeating`을 `||`로 바꿔도 통과했다(정리 잡 반복 648) -
+  // 그러면 쉬고 있을 때도 듣기 단추가 켜진 색으로 보인다.
+  testWidgets('듣기 단추는 한 번 듣기로 읽는 동안에만 켜진 색이다', (tester) async {
+    ButtonStyle? speakStyle() => tester
+        .widget<IconButton>(find.byKey(const ValueKey('speak-text')))
+        .style;
+
+    await pump(tester);
+    expect(speakStyle(), isNull, reason: '쉬는 중');
+
+    await tapKey(tester, 'speak-text');
+    await _event('speak.onStart');
+    await tester.pump();
+    expect(speakStyle(), isNotNull, reason: '한 번 듣기로 읽는 중');
+
+    await _event('speak.onComplete');
+    await tester.pump();
+    expect(speakStyle(), isNull, reason: '다 읽음');
+
+    await tapKey(tester, 'repeat-text');
+    await _event('speak.onStart');
+    await tester.pump();
+    expect(speakStyle(), isNull, reason: '반복으로 읽는 중');
+    await tapKey(tester, 'repeat-text');
+  });
 }
