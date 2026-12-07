@@ -18700,3 +18700,20 @@ lib은 손대지 않았다. 테스트 5242개 통과(+1), analyze 깨끗. 푸시
 `native_player` #1(플랫폼).
 
 lib은 손대지 않았다. 테스트 5245개 통과(+3), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 647 — 작성자 사진이 늦게 온 옛 답을 버리는지 묶는다 (테스트만)
+
+반복 630 표의 `author_avatar` #1·#2(`_load`의 `!mounted || requested != widget.authorId || url == _url`). 가짜 Firestore가 늘 바로 답해서 두 `||`를
+`&&`로 바꾸거나 사람 비교를 빼도 통과했다. 그러면 **목록을 빨리 넘길 때 앞 사람 사진이 뒤 사람 자리에 그려지고, 화면에서 빠진 위젯에서 setState가 불린다.**
+
+`author_avatar_test.dart`에 묶음 하나(2개). 답을 테스트가 정한 때에 주는 Firestore(`collection`·`doc`·`get`만 받는다)를 끼우고:
+읽는 동안 같은 자리에서 다른 사람으로 바뀌면(`ValueNotifier`로 바꾼다 — `pumpWidget`을 새로 하면 위젯이 새로 만들어져 `didUpdateWidget`을 안 탄다)
+앞 사람 사진을 안 그린다 / 읽는 동안 화면에서 빠지면 아무 일도 없다. #1·#2·사람 비교 빼기 셋 다 잡힌다.
+
+배운 것: 답을 붙잡는 `Completer`는 위젯 테스트 안에서 만들어야 한다. `setUp`에서 만들면 답을 준 뒤 이어지는 일이 테스트의 가짜 시간 밖에서 돌아
+테스트가 끝난 뒤에야 불린다(처음에 변이가 살아남은 까닭). 가짜는 `DocumentReference` 등이 sealed라 `// ignore: subtype_of_sealed_class`를 붙였다
+(`subscription_provider_edges_test`와 같은 꼴).
+
+남은 `lib/core` 후보(반복 630 표): `speech_practice_view` 열하나, `speak_controls` 넷, `app_shell` 하나, `audio_bg` 하나, `native_player` #1(플랫폼).
+
+lib은 손대지 않았다. 테스트 5247개 통과(+2), analyze 깨끗. 푸시하지 않았다.
