@@ -19204,3 +19204,17 @@ lib은 손대지 않았다. 테스트 5300개 통과(+1), analyze 깨끗. 푸시
 다음 후보: `playback_control_mixin` #8, `clip_player_engine` #1, `video_provider` #2.
 
 lib은 손대지 않았다. 테스트 5301개 통과(+1), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 681 — video_player 엔진의 '재생 중'이 열기 전에 넘어지지 않는지 묶는다 (테스트만)
+
+반복 678 목록의 마지막 셋.
+- `clip_player_engine` #1(`VideoPlayerEngine.isPlaying => isReady && _controller!.value.isPlaying`) — 이 엔진은 아이폰 밖(새 플레이어를 못 쓰는 곳)에서 쓰인다
+  (`ClipPlayerViewModel`이 엔진을 안 받으면 만든다). 열기 전을 아무도 안 봐서 `||`로 바꿔도 통과했다. 그러면 **열기 전에 물으면 `_controller!`에서 넘어지고, 연 뒤에는
+  멈춰 있어도 늘 '재생 중'이 된다.** 새 `test/features/player/video_player_engine_fresh_test.dart`(1개): 열기 전엔 준비 안 됨·재생 안 함, 넘어지지 않음. 잡힌다
+- `playback_control_mixin` #8(`seekTo`의 `… || segments.isEmpty || !engine.isReady`) — 엔진이 준비 전인데 구간이 있는 때를 봐야 갈린다. 다음에 본다
+- `video_provider` #2(내려받기의 `statusCode < 200 || >= 300`) — `dart:io` `HttpClient`는 Dio와 달리 2xx 밖에서도 던지지 않아 **갈림이 있다**(오류 본문을 영상으로
+  저장한다). 다만 영상 스튜디오가 꺼져 있다(`kVideoStudioEnabled`). 값이 작아 미룬다
+
+`lib/features` 논리 연결의 살아남은 곳은 이로써 거의 다 쟀다. 남은 것은 꾸밈(색·그러데이션)과 못 묶는 것(FFmpeg·플랫폼·바꿔 끼울 자리 없음), 그리고 위 둘이다.
+
+lib은 손대지 않았다. 테스트 5302개 통과(+1), analyze 깨끗. 푸시하지 않았다.
