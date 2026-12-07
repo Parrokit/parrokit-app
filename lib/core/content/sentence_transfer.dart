@@ -255,7 +255,11 @@ class SentenceTransfer {
         in XmlDocument.parse(sheetXml).findAllElements('row')) {
       final row = <String>[];
       for (final c in rowElement.findElements('c')) {
-        final at = _columnIndex(c.getAttribute('r') ?? '');
+        // 칸 자리(r)는 적지 않아도 되는 속성이다. 없으면 앞 칸 바로 다음
+        // 자리로 둔다(2026-12-07, 사용자 승인). 전에는 0번 자리로 보아
+        // 모든 칸이 첫 칸을 덮어써서, 머리글을 못 알아보고 뜻이 문장으로 들어갔다.
+        final ref = c.getAttribute('r');
+        final at = ref == null || ref.isEmpty ? row.length : _columnIndex(ref);
         while (row.length < at) {
           row.add('');
         }

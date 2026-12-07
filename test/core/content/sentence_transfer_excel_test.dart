@@ -110,4 +110,21 @@ void main() {
         throwsA(isA<FormatException>()
             .having((e) => e.message, 'message', '시트를 찾지 못했어요.')));
   });
+
+  // 칸 자리(r)가 없는 시트(2026-12-07, 사용자 승인으로 고침). 엑셀·구글 시트는
+  // 자리를 적지만 다른 도구로 만든 파일은 아닐 수 있다. 전에는 모든 칸이 첫
+  // 칸을 덮어써서 '[뜻|, 안녕|]'처럼 읽었다.
+  test('칸 자리(r)가 없으면 차례대로 다음 칸에 넣는다', () {
+    String cell(String text) => '<c t="inlineStr"><is><t>$text</t></is></c>';
+    final sheet = '<?xml version="1.0" encoding="UTF-8"?>'
+        '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'
+        '<row>${cell('문장')}${cell('뜻')}</row>'
+        '<row>${cell('Hello')}${cell('안녕')}</row>'
+        '</sheetData></worksheet>';
+    final bytes = Uint8List.fromList(ZipEncoder().encode(
+        Archive()..add(ArchiveFile.string('xl/worksheets/sheet1.xml', sheet))));
+
+    final got = SentenceTransfer.parse(bytes, 'no-ref.xlsx').single;
+    expect([got.text, got.translation], ['Hello', '안녕']);
+  });
 }
