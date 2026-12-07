@@ -18970,3 +18970,16 @@ lib은 손대지 않았다. 테스트 5274개 통과(+2), analyze 깨끗. 푸시
 다음 후보: `chat_bot_sheet`·`time_triplet_field`·`stt_progress_card` 셋씩, `chat_bot_provider`·`tts_screen`·`tts_error_text`·`folder_picker_sheet`·`community_menu_tile` 둘씩.
 
 lib·테스트는 손대지 않았다(노트만). Dart 코드를 안 바꿔서 `analyze`·전체 테스트는 다시 돌리지 않았다(직전 반복 5274개 통과).
+
+## 반복 664 — 시각 세 칸이 다 떠날 때만 확정하는지 묶는다 (테스트만)
+
+반복 661 목록의 `time_triplet_field` 셋.
+- #2·#3(`_onFocusChange`의 `!(분 || 초 || 밀리초에 포커스)`) — 기존 테스트는 한 칸만 눌러 봐서 `||` 하나를 `&&`로 바꿔도 통과했다. 그러면 **분에서 초로 옮겨
+  가기만 해도 확정(`onCommitted`)이 불려 겹침 보정이 치는 도중에 값을 고친다.** `time_triplet_field_test`는 포맷 안 된 파일이라 새
+  `test/features/content_studio/time_triplet_commit_test.dart`(1개)에 썼다: 분→초→밀리초→분으로 옮겨 다녀도 0번, 바깥 칸을 누르면 1번. 둘 다 잡힌다
+- #1(전체 고르기 예약 안의 `mounted && fn.hasFocus`) — 결과가 같다. 다음 그림 전에 다른 칸으로 옮기면 떠난 칸의 글을 골라 둘 뿐이고, 다시 들어오면 그때
+  또 고른다
+
+다음 후보: `chat_bot_sheet` #3~#5, `stt_progress_card` #1(나머지 둘은 색).
+
+lib은 손대지 않았다. 테스트 5275개 통과(+1), analyze 깨끗. 푸시하지 않았다.
