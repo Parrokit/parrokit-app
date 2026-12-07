@@ -19024,3 +19024,18 @@ lib은 손대지 않았다. 테스트 5280개 통과(+2), analyze 깨끗. 푸시
 다음 후보: `community_menu_tile` 둘, `chat_bot_provider` 둘, `chat_bubble` e#9·e#10, `tts_screen` e#3·e#4.
 
 lib은 손대지 않았다. 테스트 5283개 통과(+3), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 668 — 커뮤니티 메뉴 줄의 다크 바탕색을 묶는다 (테스트만)
+
+반복 661 목록의 `community_menu_tile` 둘.
+- e#1(`_backgroundColorOf`의 `brightness == dark && menuAccentColorKeys.contains(colorKey)`) — 바탕색을 보는 테스트가 없어서 `||`로 바꿔도 통과했다. 그러면
+  **라이트에서도 파스텔 바탕 대신 옅은 아이콘 색이 깔리고, 다크의 설정 줄도 그렇게 된다.** `menu_color_key_test`는 포맷 안 된 파일이라 새
+  `test/features/community/menu/menu_tile_background_test.dart`(2개)에 썼다: 라이트의 게시판 줄은 파스텔 / 다크의 게시판 줄은 파스텔이 아니고 설정 줄은 불투명한
+  기본 바탕. 잡힌다
+- s#1(누르기의 `boardType != null && activityType != null`) — **같은 뜻.** 메뉴를 만드는 쪽(`community_menu_section_factory`)이 둘을 늘 함께 적거나 둘 다 비우고
+  `routePath`를 준다
+
+잰 것(다음 조각): `chat_bot_provider` e#1(`actionType == change_mode && actionData != null`) — `||`면 다른 동작의 `actionData`에 `targetMode`가 있으면 모드가 바뀐다.
+갈리는 길이 있다.
+
+lib은 손대지 않았다. 테스트 5285개 통과(+2), analyze 깨끗. 푸시하지 않았다.
