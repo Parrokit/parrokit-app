@@ -18467,3 +18467,16 @@ lib은 손대지 않았다. 테스트 5219개 통과(+7), analyze 깨끗. 푸시
 다음 후보: 데이터 쪽 위부터(`backup_service` #12 예전 DB 이름 찾기·#3, `google_drive_storage_service` 넷, `clip_provider` 넷).
 
 lib은 손대지 않았다. 테스트 5220개 통과(+1), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 631 — 옛 이름 DB 찾기의 이름 맞추기를 묶는다 (테스트만)
+
+반복 630 표의 `backup_service` #12. 복원 뒤 DB가 제자리에 없으면 zip에서 `app.db`·`paro.db`를 찾는 `f.isFile && f.name… == name`을
+`||`로 바꿔도 통과했다 — 그러면 **zip에서 처음 나온 아무 파일이나 DB로 놓는다.** 기존 테스트는 DB가 zip 맨 앞에 담겨서 처음 나온 파일이
+마침 DB였다.
+
+`backup_restore_test.dart`의 옛 이름 묶음에 1개: 옛 이름 DB를 zip 맨 뒤에 담아도 `app.db`에 그 DB 내용이 놓인다. `||` 변이가 잡힌다.
+`f.isFile`을 통째로 빼는 것은 살아남는다 — `app.db`라는 이름의 폴더 항목이 있어야 갈리는데 앱이 만든 zip에는 없다(같은 뜻으로 적음).
+
+다음 후보: `backup_service` #3(백업 만들 때 DB 크기를 갈래와 상관없이 더하는가)·#6(플랫폼), `google_drive_storage_service` 넷.
+
+lib은 손대지 않았다. 테스트 5221개 통과(+1), analyze 깨끗. 푸시하지 않았다.

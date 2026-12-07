@@ -423,5 +423,22 @@ void main() {
       expect(read('media/clip.mp4'), 'clip');
       expect(restarts, 1);
     });
+
+    // 옛 이름 DB를 zip 맨 뒤에 둔다. 위 테스트는 DB가 맨 앞이라 이름 맞추기를
+    // `||`로 바꿔도(처음 나온 아무 파일이나 DB로 씀) 통과했다(정리 잡 반복 631).
+    test('옛 이름 DB가 zip 뒤쪽에 있어도 이름이 맞는 파일만 DB로 놓는다', () async {
+      File(p.join(app.path, 'app.db')).deleteSync();
+      final zip = makeBackup();
+      repack(zip, (name) => name == 'app.db' ? null : name,
+          extra: {'paro.db': 'backup-db'});
+      editManifest(
+          zip,
+          (m) =>
+              (m['entries'] as List).removeWhere((e) => e['path'] == 'app.db'));
+      picker.path = zip;
+      await service.restoreBackup();
+      expect(read('app.db'), 'backup-db');
+      expect(restarts, 1);
+    });
   });
 }
