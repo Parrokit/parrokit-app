@@ -18422,3 +18422,21 @@ lib은 손대지 않았다. 테스트 5206개 통과, analyze 깨끗.
 `shared_sentence_repository` 1.
 
 lib은 손대지 않았다. 테스트 5212개 통과, analyze 깨끗.
+
+## 반복 629 — 남은 `&&`/`||` 여덟 곳을 묶는다 (테스트만)
+
+반복 625 표에서 남은 여덟 곳. 모두 조건 한쪽만 걸리는 값을 테스트가 주지 않아서 뒤집어도 통과했다. 새
+`test/core/content/content_and_or_test.dart`(7개)에 묶었다.
+
+- `my_sentence_store.update` #3 — 다른 문장이 하나라도 있으면 고치기가 막히는 변이. 두 문장 중 하나의 뜻만 고쳐 `true`
+- `MyWord.fromJson` #2·#3 — id·언어·단어 중 하나만 글이 아닐 때 `null`(변이는 형 오류를 던진다)
+- `PracticeAttempt.fromJson` #1 — 시각·문장 id 중 하나만 이상할 때 `null`
+- `PracticeLogSummary.isEmpty` #2 — 음성 시도나 직접 센 횟수 하나만 있어도 비지 않았다
+- `practice_reminder` 덜 익숙한 순 #9 — 횟수가 같으면 먼저 한 문장이 앞, 목록 뒤에 있어도
+- `SentenceTransfer.parseDownloaded` #3 — `OK…`·`PA…`로 시작하는 CSV는 CSV로 읽는다(변이는 xlsx로 보고 던진다)
+- `_blockedAuthorIds` #1 — 차단 목록에 글이 아닌 값(7, 빈 글)이 섞여도 나머지 차단은 듣는다(변이는 던져서 빈 목록이 되고 아무도 안 걸러진다)
+
+여덟 변이 모두 새 테스트 하나씩만 깨뜨린다. core/content의 `&&`/`||` 살아남은 변이 18개는 이로써 다 묶었다(625·626·628·629, 같은 뜻인
+것은 그 반복에 적음).
+
+lib은 손대지 않았다. 테스트 5219개 통과(+7), analyze 깨끗. 푸시하지 않았다.
