@@ -80,6 +80,22 @@ void main() {
       final (p, _) = await send(_ai(chatActionChangeMode, {}));
       expect(p.chatbotMode, 'general');
     });
+
+    // 모드는 change_mode일 때만 바꾼다. `actionType == change_mode &&
+    // actionData != null`을 `||`로 바꿔도 통과했다(정리 잡 반복 669) - 그러면
+    // 다른 할 일에 targetMode가 실려도 모드가 바뀌고, 데이터 없는 change_mode는
+    // `actionData!`에서 넘어져 실패 말이 뜬다.
+    test('다른 할 일에 대상 모드가 실려도 바꾸지 않는다', () async {
+      final (p, _) =
+          await send(_ai(chatActionTtsTrigger, {'targetMode': 'video'}));
+      expect(p.chatbotMode, 'general');
+    });
+
+    test('데이터 없는 모드 전환은 그대로 두고 넘어지지 않는다', () async {
+      final (p, _) = await send(_ai(chatActionChangeMode));
+      expect(p.chatbotMode, 'general');
+      expect(p.messages.first.text, '답');
+    });
   });
 
   test('안내 대기는 한 번 꺼내면 내려간다', () async {
@@ -159,6 +175,19 @@ void main() {
       }));
       expect(p.pendingVideoRecommendations, [
         {'script': 'a', 'prompt': 'a'},
+      ]);
+    });
+
+    // 짝 중 한쪽만 비어도 버리지 않는다(`script.isNotEmpty || prompt.isNotEmpty`).
+    // `&&`로 바꿔도 통과했다(정리 잡 반복 669).
+    test('짝짓기에서 한쪽만 빈 쌍은 남기고 둘 다 빈 쌍만 버린다', () async {
+      final (p, _) = await send(_ai(chatActionVideoPromptRecommendation, {
+        'scripts': ['a', '', ''],
+        'prompts': ['', 'p', ''],
+      }));
+      expect(p.pendingVideoRecommendations, [
+        {'script': 'a', 'prompt': ''},
+        {'script': '', 'prompt': 'p'},
       ]);
     });
 

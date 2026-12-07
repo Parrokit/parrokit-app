@@ -19039,3 +19039,16 @@ lib은 손대지 않았다. 테스트 5283개 통과(+3), analyze 깨끗. 푸시
 갈리는 길이 있다.
 
 lib은 손대지 않았다. 테스트 5285개 통과(+2), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 669 — 챗봇 답의 모드 전환과 영상 추천 짝짓기를 묶는다 (테스트만)
+
+반복 661 목록의 `chat_bot_provider` 둘.
+- e#1(`actionType == change_mode && actionData != null`) — `||`면 **다른 할 일에 `targetMode`가 실려도 모드가 바뀌고, 데이터 없는 change_mode는 `actionData!`에서
+  넘어져 실패 말이 뜬다**
+- s#3(영상 추천 짝짓기의 `script.isNotEmpty || prompt.isNotEmpty`) — `&&`면 **한쪽만 빈 쌍까지 버린다**(둘 다 빈 쌍만 버려야 한다)
+
+`chat_bot_provider_actions_test.dart`에 3개: 다른 할 일의 `targetMode`는 무시 / 데이터 없는 모드 전환은 그대로·답은 정상 / 짝짓기는 한쪽만 빈 쌍을 남긴다. 둘 다 잡힌다.
+
+다음 후보: `chat_bubble` e#9·e#10, `tts_screen` e#3·e#4, 그 뒤 하나씩 남은 파일들.
+
+lib은 손대지 않았다. 테스트 5288개 통과(+3), analyze 깨끗. 푸시하지 않았다.
