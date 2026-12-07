@@ -18956,3 +18956,17 @@ lib·테스트는 손대지 않았다(노트만). Dart 코드를 안 바꿔서 `
 다음 후보: `profile_edit_screen` #1·#6·#10, `backup_progress_dialog` #5, `chat_bot_sheet`·`time_triplet_field`·`stt_progress_card` 셋씩.
 
 lib은 손대지 않았다. 테스트 5274개 통과(+2), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 663 — 프로필 편집 셋·백업 진행 창 하나를 쟀다, 넷 다 같은 뜻 (기록만)
+
+반복 661 목록의 다음 넷. 테스트로 묶을 갈림이 없었다.
+- `profile_edit_screen` #1(`_saveProfile`의 `newNickname != _checkedNickname || !_isNicknameAvailable`) — 저장은 '완료'가 켜졌을 때만 불리고, 켜지는 조건
+  (`canSave`)이 이미 '확인한 이름 == 지금 이름 && 쓸 수 있음'을 요구한다. 그 앞 문이 같은 것을 먼저 막는다
+- 같은 파일 #6(`isNicknameValidToSave`의 `isVerified && _canChangeNickname`) — `||`로 바꿔 갈리는 두 경우 중, 쿨타임 중엔 이름 칸과 중복 확인 단추가 꺼져 이름을
+  바꿀 수 없고, 확인 안 한 이름은 `_saveProfile`이 다시 막아 같은 안내('중복 확인을 해 주세요')를 띄운다. 다른 것은 '완료' 글자 색뿐이다
+- 같은 파일 #10(`profileSaveBlockedReason`의 `hasNicknameChanged && !nicknameChecked`) — 이름이 그대로면 저장이 막힐 때가 '바꾼 것 없음'뿐이라 그 갈래에 오지 않는다
+- `backup_progress_dialog` #5(`!isSuccess && _errorMessage != null`이면 오류 글) — `_errorMessage`는 실패할 때만 함께 적혀서 성공에 값이 있을 수 없다
+
+다음 후보: `chat_bot_sheet`·`time_triplet_field`·`stt_progress_card` 셋씩, `chat_bot_provider`·`tts_screen`·`tts_error_text`·`folder_picker_sheet`·`community_menu_tile` 둘씩.
+
+lib·테스트는 손대지 않았다(노트만). Dart 코드를 안 바꿔서 `analyze`·전체 테스트는 다시 돌리지 않았다(직전 반복 5274개 통과).
