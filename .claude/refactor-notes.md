@@ -18763,3 +18763,22 @@ lib은 손대지 않았다. 테스트 5251개 통과(+3), analyze 깨끗. 푸시
 남은 것: `speech_practice_view`의 스스로 듣기 쪽 여섯(#7~#11 예약·`didUpdateWidget`, #16 넘어가기 타이머), `audio_bg` 하나(just_audio), `native_player` #1(플랫폼).
 
 lib은 손대지 않았다. 테스트 5254개 통과(+3), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 651 — 따라 말하기의 스스로 듣기 쪽을 묶는다, `lib/core` 논리 연결 점검 끝 (테스트만)
+
+반복 650에 남긴 `speech_practice_view`의 스스로 듣기 쪽 여섯.
+- #10·#11(듣기 예약 타이머 안의 `!mounted || !canAutoListen || listening`) — 예약이 걸린 뒤 내 차례가 끝나는 길을 아무도 안 봐서 `&&`로 바꿔도 통과했다.
+  그러면 **차례가 끝났는데 예약대로 마이크를 연다**
+- #16(넘어가기 타이머의 `!mounted || !canAutoListen`) — 같은 꼴. 그러면 **통과 뒤 넘어가기 전에 차례가 끝나도 다음 문장으로 넘긴다**
+- #7(`didUpdateWidget`의 `autoListen && !old.autoListen`이면 손 멈춤 풀기) — **같은 뜻.** 스스로 듣는 동안에는 마이크 단추가 없어(다시 하기 단추만) 손으로
+  멈추기는 차례가 아닐 때만 된다. 그러니 `autoListen`이 켜진 채 다시 그려질 때 손 멈춤이 걸려 있을 수 없고, 꺼진 채로 풀면 `canAutoListen`이 어차피 거짓이다
+- #8·#9(예약 바깥의 `!canAutoListen || listening || 예약 중`) — **같은 뜻.** 타이머 안에서 같은 검사를 다시 한다
+
+새 `test/core/speech/speech_practice_auto_listen_test.dart`(5개): 차례면 잠깐 뒤 스스로 듣기 / 차례 아닐 때 손으로 멈췄어도 차례가 되면 스스로 듣기 /
+예약 뒤 차례가 끝나면 안 듣기 / 통과 뒤 넘어가기 전에 차례가 끝나면 안 넘기기 / 통과하면 잠깐 뒤 넘기기. #10·#11·#16 잡힌다.
+
+**`lib/core` 논리 연결 점검 끝(반복 624~651).** 빈칸 꼴(624·630)과 줄 끝 꼴(637)로 `lib/core` 전체를 돌았다. 남은 것은 묶지 못하는 셋뿐이다:
+`audio_bg` #1(just_audio 플레이어를 띄워야 갈린다), `native_player` #1·`ad_service` 둘·`backup_service` #6(플랫폼 — 테스트는 macOS), `apple_sso_service` #1
+(`FirebaseAuth.instance`를 칸에 박아 둠). 다음 갈래로 `lib/features`를 같은 두 꼴로 잴 수 있다.
+
+lib은 손대지 않았다. 테스트 5259개 통과(+5), analyze 깨끗. 푸시하지 않았다.
