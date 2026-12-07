@@ -18687,3 +18687,16 @@ lib은 손대지 않았다. 테스트 5241개 통과(+1), analyze 깨끗. 푸시
 macOS 테스트에서 둘 다 갈리지 않음), `audio_bg`·`app_shell`·`app_empty_state` 하나씩.
 
 lib은 손대지 않았다. 테스트 5242개 통과(+1), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 646 — 빈 화면 단추가 글과 동작을 함께 줄 때만 나오는지 묶는다 (테스트만)
+
+반복 630 표의 `app_empty_state` #1(`actionLabel != null && onAction != null`). 부르는 쪽이 늘 둘 다 주거나 둘 다 안 줘서 `||`로 바꿔도 통과했다. 그러면
+**글만 주면 눌러도 안 되는 단추가 나오고, 동작만 주면 `actionLabel!`에서 넘어진다.** 새 `test/core/shared/app_empty_state_test.dart`(3개): 둘 다 주면
+단추가 나오고 누르면 부른다, 글만·동작만이면 단추가 없고 넘어지지 않는다. 잡힌다.
+
+같이 잰 것: `audio_bg` #1(`_clipStart != null || _clipEnd != null`이면 잘라 틀기) — `just_audio` 플레이어를 띄워야 갈려서 이번에는 미뤘다.
+
+남은 `lib/core` 후보(반복 630 표): `speech_practice_view` 열하나, `speak_controls` 넷, `author_avatar` 둘, `app_shell` 하나, `audio_bg` 하나,
+`native_player` #1(플랫폼).
+
+lib은 손대지 않았다. 테스트 5245개 통과(+3), analyze 깨끗. 푸시하지 않았다.
