@@ -18560,3 +18560,29 @@ lib은 손대지 않았다. 테스트 5223개 통과(+1), analyze 깨끗. 푸시
 `r2_storage_service` #2, `speech_match` 둘, 화면 조각들.
 
 lib은 손대지 않았다. 테스트 5230개 통과(+7), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 637~638 — 줄 바뀌는 자리의 논리 연결을 쟀다, 머리줄 다시 그리기 조건을 묶는다 (테스트만)
+
+반복 636에서 배운 것: 반복 624·630의 점검은 ` && `(앞뒤 빈칸) 꼴만 찾아서 **줄 끝이나 줄 머리에 오는 `&&`·`||`를 한 번도 안 뒤집었다.**
+또 '잡혔다'에 컴파일 실패(`+0 -N`)가 섞여 있었다 — 반복 630에서 66곳. 거의 다 `x == null || x.isEmpty` 꼴이라 뒤집으면 null 안전 검사에
+걸리는, 테스트로 갈리지 않는 변이다(그 자체로 묶을 거리는 아니다).
+
+반복 637에 줄 바뀌는 자리만 따로 점검했다(`lib/core` 전체, 사용자 작업 없는 파일, 줄 끝 ` &&`/` ||`와 줄 머리 `&& `/`|| `).
+**105곳(36파일) 중 84곳 잡히고, 19곳 살아남고, 2곳은 부르는 테스트가 없다**(`app_buttons_theme` 1·`app_bottom_navbar` 1). 컴파일 실패
+36곳. 시간 한도·되돌리기 실패 0.
+
+살아남은 곳: `add_sentence_controller` #1, `clip_migration_repository_impl` #3~#6, `tiered_header` #1~#4, `word_base_form` #3·#4,
+`apple_sso_service` #1, `clip_path_utils` #2, `sentence_url_import` #1·#2, `file_has_content` #1(주석 안의 `||` — 같은 뜻),
+`clip_repository_impl` #1, `practice_reminder` #1.
+
+반복 638에 잰 것:
+- `clip_migration_repository_impl` #3~#6 — **같은 뜻.** 예전 원격 사본 치우기의 '같은 자리면 건너뛰기'(`provider && ownerScope && ownerKey`)는
+  같은 저장 방식으로 옮기기가 맨 앞에서 막혀(`skip already-…`) provider가 같을 수 없다. 서버 문서 지우기의 `providerServer && ownerScopeAppAccount`는
+  서버 사본이 늘 앱 계정 몫이고 드라이브 사본이 늘 드라이브 계정 몫이라 두 조건이 같이 참이거나 같이 거짓이다
+- `tiered_header` #1~#4 — `shouldRebuild`가 단 수·바탕색·단마다 높이·붙기·내용을 `||`로 잇는데 아무도 안 봤다. 하나를 `&&`로 바꾸면 **바탕색이나
+  단 높이만 바뀐 때 머리줄이 옛 모습으로 남는다.** `tiered_header_test.dart`에 1개: 하나만 달라도 true, 다 같으면 false. 넷 다, 그리고 내용 비교를
+  빼는 것도 잡힌다
+
+다음 후보: `word_base_form` #3·#4, `sentence_url_import` #1·#2, `clip_path_utils` #2, `apple_sso_service` #1.
+
+lib은 손대지 않았다. 테스트 5231개 통과(+1), analyze 깨끗. 푸시하지 않았다.

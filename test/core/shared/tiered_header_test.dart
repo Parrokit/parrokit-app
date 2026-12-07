@@ -76,4 +76,32 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('탭'), findsOneWidget);
   });
+
+  // 다시 그릴지 가르는 조건이 줄마다 `||`로 이어져 있는데 아무도 안 봐서 하나를
+  // `&&`로 바꿔도 통과했다(정리 잡 반복 638). 그러면 바탕색이나 단 높이만 바뀐
+  // 때 머리줄이 옛 모습 그대로 남는다.
+  test('하나만 달라도 다시 그리고, 다 같으면 안 그린다', () {
+    const child = SizedBox();
+    TieredHeaderDelegate make({
+      double height = 48,
+      bool sticky = false,
+      Widget tierChild = child,
+      Color? background,
+      int count = 2,
+    }) =>
+        TieredHeaderDelegate(background: background, tiers: [
+          for (var i = 0; i < count; i++)
+            HeaderTier(height: height, sticky: sticky, child: tierChild),
+        ]);
+
+    final base = make();
+    expect(make().shouldRebuild(base), isFalse);
+    expect(make(background: Colors.red).shouldRebuild(base), isTrue,
+        reason: '바탕색');
+    expect(make(height: 50).shouldRebuild(base), isTrue, reason: '높이');
+    expect(make(sticky: true).shouldRebuild(base), isTrue, reason: '붙기');
+    expect(make(tierChild: const Text('x')).shouldRebuild(base), isTrue,
+        reason: '내용');
+    expect(make(count: 1).shouldRebuild(base), isTrue, reason: '단 수');
+  });
 }
