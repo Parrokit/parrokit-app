@@ -18866,3 +18866,18 @@ lib은 손대지 않았다. 테스트 5265개 통과(+1), analyze 깨끗. 푸시
 다음 후보: `tag_filter_provider` e#1, `part of` 파일 10곳 다시 재기, 그 뒤 화면 쪽(`audio_waveform_bar`·`trending_sentences_preview`·`shorts_page` 등).
 
 lib은 손대지 않았다. 테스트 5266개 통과(+1), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 657 — `part of` 파일 10곳을 다시 쟀다, 태그 거르기 기다림을 적는다 (기록만)
+
+반복 652에서 '부르는 테스트 없음'으로 나온 커뮤니티 `part of` 파일 여섯(10곳)을 본 라이브러리(`community_repository.dart` 48개, `community_provider.dart`
+32개 테스트 파일)를 부르는 테스트로 다시 뒤집었다. **10곳 다 잡힌다** — 테스트 실패 8, 컴파일 실패 1(`commentId.isNotEmpty`), 시간 한도 1(`community_provider_post`
+#2 — 끝없이 기다려 300초에 끊김, 잡힌 것으로 본다). 묶을 거리가 없다. (`community_provider.dart`는 사용자 작업이 걸려 있어 손대지 않았고, 조각 파일만 바꿨다가
+사본으로 되돌렸다. 처음 돌릴 때 본 라이브러리 경로에서 `features/`를 빠뜨려 10곳 모두 '테스트 없음'으로 나왔다 — 고쳐 다시 돌렸다.)
+
+`tag_filter_provider` e#1(`_getOrBuild`의 `while (_building.contains(clipId) && 500ms 안)`) — **결과는 같다.** `||`로 바꾸면 다른 쪽이 먼저 끝내도 500ms를 꼭
+채워 기다리거나, 다른 쪽이 끝나지 않으면 한없이 기다린다. 돌려받는 값은 같고 늦어질 뿐이라, 시각에 기대는 테스트는 흔들려서 두지 않았다.
+
+다음 후보: 화면 쪽 — `trending_sentences_preview` 7, `shorts_page` 7, `study_garden_preview` 3, `data_section` 3, `backup_progress_dialog` 3, `profile_edit_screen` 3,
+`sentence_import_sheet` 3 순. (`audio_waveform_bar` 17·`picked_state` 7은 그리기 계산이라 뒤로, `web_document_screen` 6은 웹뷰라 못 돈다.)
+
+lib·테스트는 손대지 않았다(노트만). Dart 코드를 안 바꿔서 `analyze`·전체 테스트는 다시 돌리지 않았다(직전 반복 5266개 통과).
