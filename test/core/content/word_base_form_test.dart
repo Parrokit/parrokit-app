@@ -143,4 +143,19 @@ void main() {
       expect(guessBaseForms('stopped'), contains('stop'));
     });
   });
+
+  // -es를 떼는 다섯 끝소리가 `||`로 이어져 있는데 테스트는 x만 봤다. z·ch를
+  // 잇는 `||`를 `&&`로 바꾸면 buzzes·watches에서 원형을 못 짐작하는데도
+  // 통과했다(정리 잡 반복 639).
+  test('-es는 s·x·z·ch·sh 뒤에서 뗀다', () {
+    for (final (word, base) in [
+      ('kisses', 'kiss'),
+      ('boxes', 'box'),
+      ('buzzes', 'buzz'),
+      ('watches', 'watch'),
+      ('wishes', 'wish'),
+    ]) {
+      expect(guessBaseForms(word), contains(base), reason: word);
+    }
+  });
 }

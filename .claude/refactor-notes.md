@@ -18586,3 +18586,14 @@ lib은 손대지 않았다. 테스트 5230개 통과(+7), analyze 깨끗. 푸시
 다음 후보: `word_base_form` #3·#4, `sentence_url_import` #1·#2, `clip_path_utils` #2, `apple_sso_service` #1.
 
 lib은 손대지 않았다. 테스트 5231개 통과(+1), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 639 — 단어 원형 짐작의 -es 끝소리 다섯을 묶는다 (테스트만)
+
+반복 637 표의 `word_base_form` #3·#4. -es를 떼는 끝소리 s·x·z·ch·sh가 줄마다 `||`로 이어져 있는데 테스트는 `boxes`(x)만 봤다. z·ch 앞뒤의
+`||`를 `&&`로 바꾸면 **`buzzes`·`watches`에서 원형을 못 짐작하는데도** 통과했다(그러면 단어장에 `watch`가 있어도 `watches`를 새 단어로 넣는다).
+`word_base_form_test.dart`에 1개: kisses·boxes·buzzes·watches·wishes가 각각 kiss·box·buzz·watch·wish를 후보로 낸다. 네 `||` 다 잡힌다.
+
+다음 후보: `sentence_url_import` #1·#2, `clip_path_utils` #2, `apple_sso_service` #1, `add_sentence_controller` #1, `practice_reminder` #1,
+`clip_repository_impl` #1.
+
+lib은 손대지 않았다. 테스트 5232개 통과(+1), analyze 깨끗. 푸시하지 않았다.
