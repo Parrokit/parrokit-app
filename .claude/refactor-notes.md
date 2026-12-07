@@ -18928,3 +18928,17 @@ lib은 손대지 않았다. 테스트 5271개 통과(+2), analyze 깨끗. 푸시
 곳만 다시 돌린다(묶기 전에 먼저 재 본다).
 
 lib은 손대지 않았다. 테스트 5272개 통과(+1), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 661 — 살아남은 134곳을 '글을 읽는 테스트'까지 넣어 다시 돌렸다 (기록만)
+
+반복 660에 적은 빈틈을 쟀다. 반복 652에서 살아남은 `lib/features` 134곳을, 그 파일을 import하는 테스트에 **그 파일 경로를 글로 짚는 테스트**를 더해 다시
+뒤집었다(결과는 scratchpad `m661_results_keep.txt`).
+
+**잡힘 15, 여전히 살아남음 119.** 잡힌 15곳 중 13곳은 반복 653~660에서 새로 묶은 자리이고, 글을 읽는 가드 덕에 원래부터 잡혀 있던 것은 **`data_section` #2·#3
+둘뿐**이다. 반복 652의 살아남은 목록은 거의 맞았다 — 빈틈은 작다. 되돌리기 실패·건너뜀 0.
+
+`lib/features`에 남은 살아남은 곳(반복 652 표에서 묶은 것·같은 뜻으로 적은 것을 뺀 나머지): `audio_waveform_bar` 17, `nest_preview` 8, `picked_state` 7,
+`shorts_page` 7, `web_document_screen` 6(웹뷰 자바스크립트), `profile_edit_screen` 3, `sentence_import_sheet` 3, `backup_progress_dialog` 3, `chat_bot_sheet` 3,
+`time_triplet_field` 3, `stt_progress_card` 3, 그 밖 둘·하나씩.
+
+lib·테스트는 손대지 않았다(노트만). Dart 코드를 안 바꿔서 `analyze`·전체 테스트는 다시 돌리지 않았다(직전 반복 5272개 통과).
