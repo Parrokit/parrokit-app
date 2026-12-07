@@ -19081,3 +19081,17 @@ lib은 손대지 않았다. 테스트 5290개 통과(+2), analyze 깨끗. 푸시
 다음 후보: `question_screen` #3(`hasImage && imageUrls.isNotEmpty`), `notification_settings_screen` #3, `comment_list_scroll` #1, `post_list_paging` e#1.
 
 lib은 손대지 않았다. 테스트 5290개 통과(그대로), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 672 — 질문 목록의 사진 칸이 표시·주소가 어긋난 글을 그리지 않는지 묶는다 (테스트만)
+
+반복 661 목록의 둘.
+- `question_screen` #3(`question.hasImage && question.imageUrls.isNotEmpty`) — 둘이 어긋난 문서를 아무도 안 봐서 `||`로 바꿔도 통과했다. 그러면 **주소 없이 표시만 있는
+  질문에서 `imageUrls.first`로 넘어지고, 표시가 꺼진 질문에도 사진이 뜬다.** `question_screen_test.dart`에 1개: 표시만·주소만 있는 질문 둘 다 사진 칸 없음, 넘어지지
+  않음. 잡힌다
+- `notification_settings_screen` #3(`_update`의 `… || next == previous`면 저장 안 함) — **같은 뜻.** 부르는 곳이 스위치 셋뿐이고 스위치는 늘 값을 뒤집어서 같은 값이
+  오지 않는다
+
+**적어 둠(정리 거리):** 같은 조건 `hasImage && imageUrls.isNotEmpty`가 화면 셋에 따로 있다 — `question_screen`, `question_view_screen`, `board_post_content_section`.
+`Post`에 한 줄짜리 읽기(예: 사진을 보일지)로 모으면 셋이 갈릴 일이 없다. 다만 `question_view_screen`은 사용자 작업이 걸려 있어 지금은 손대지 않는다.
+
+lib은 손대지 않았다. 테스트 5291개 통과(+1), analyze 깨끗. 푸시하지 않았다.

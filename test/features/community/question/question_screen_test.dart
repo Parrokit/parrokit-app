@@ -429,5 +429,38 @@ void main() {
           findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+
+    // 사진 칸은 표시(hasImage)와 주소가 둘 다 있을 때만 그린다. 둘이 어긋난
+    // 문서(옛 글·고친 글)를 아무도 안 봐서 `&&`를 `||`로 바꿔도 통과했다(정리
+    // 잡 반복 672) - 그러면 주소 없이 표시만 있는 질문에서 `imageUrls.first`로
+    // 넘어지고, 표시가 꺼진 질문에도 사진이 뜬다.
+    testWidgets('표시와 주소가 어긋난 질문은 사진 칸을 그리지 않는다', (tester) async {
+      Post post(String id,
+              {required bool hasImage, List<String> urls = const []}) =>
+          Post(
+            id: id,
+            postType: 'question',
+            category: 'Q&A',
+            title: '질문 $id',
+            content: '내용',
+            snippet: '내용',
+            authorId: 'other',
+            authorNickname: '이름',
+            questionStatus: 'waiting',
+            hasImage: hasImage,
+            imageUrls: urls,
+            createdAt: DateTime(2026, 11, 30),
+          );
+      repo.pages = [
+        [
+          post('flagOnly', hasImage: true),
+          post('urlsOnly', hasImage: false, urls: const ['https://x/1.png']),
+        ],
+      ];
+      await open(tester);
+      expect(tester.takeException(), isNull);
+      expect(inItem('flagOnly', find.byType(Image)), findsNothing);
+      expect(inItem('urlsOnly', find.byType(Image)), findsNothing);
+    });
   });
 }
