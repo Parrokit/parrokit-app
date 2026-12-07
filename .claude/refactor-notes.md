@@ -18782,3 +18782,26 @@ lib은 손대지 않았다. 테스트 5254개 통과(+3), analyze 깨끗. 푸시
 (`FirebaseAuth.instance`를 칸에 박아 둠). 다음 갈래로 `lib/features`를 같은 두 꼴로 잴 수 있다.
 
 lib은 손대지 않았다. 테스트 5259개 통과(+5), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 652 — `lib/features`의 논리 연결을 쟀다 (기록만)
+
+반복 651까지 `lib/core`를 돈 같은 점검을 `lib/features`로 넓혔다. 빈칸 꼴(` && `)과 줄 끝·줄 머리 꼴을 한 번에, 사용자 작업 없는 파일만, 그 파일을 import하는
+테스트만 돌렸다(변이당 300초). 결과는 scratchpad `m652_results_keep.txt`.
+
+**516곳(139파일): 잡힘 219, 컴파일 실패 114, 살아남음 134, 부르는 테스트 없음 49.** 시간 한도·되돌리기 실패 0. 컴파일 실패는 `lib/core`와 같이 거의 다
+`x == null || x.isEmpty` 꼴이다. (`nest_preview`·`parrot_frames`는 12-02에 사용자가 커밋해 이제 깨끗한 파일이라 점검에 들었고, 끝난 뒤 HEAD와 같다.
+`stage_preview_screen`은 사용자 작업이 걸려 있어 건너뛰었다.)
+
+살아남은 곳이 많은 파일: `audio_waveform_bar` 17, `nest_preview` 8, `trending_sentences_preview`·`picked_state`·`shorts_page` 7씩, `web_document_screen` 6(웹뷰 안
+자바스크립트 글 — 반복 620처럼 테스트로 못 돈다), `clip_form_data` 4, 셋씩: `backup_progress_dialog`·`data_section`·`profile_edit_screen`·`study_garden_preview`·
+`chat_bot_sheet`·`time_triplet_field`·`stt_progress_card`·`sentence_import_sheet`, 그 밖 둘·하나씩 40파일.
+
+부르는 테스트가 없다고 나온 15파일 중 **여섯은 거짓이다** — `community_repository_post`·`community_provider_post`·`community_repository_comment`·
+`community_provider_comment`·`community_repository_vote`·`community_provider_vote`는 `part of` 파일이라 테스트가 본 라이브러리를 import한다. 이 10곳은 본
+라이브러리를 부르는 테스트로 다시 재야 한다. 진짜 없는 것: `shorts_screen` 4, `openai_api_exception` 3, `video_picker_files` 1, `file_section` 3,
+`tts_audio_player_widget` 9, `video_validator` 1, `video_screen` 14, `dev/native_player_test_screen` 3(개발용 화면), `parrot_frames` 1.
+
+다음 조각: 데이터·로직 쪽부터 — `clip_form_data` 넷, `clip_validator` 둘, `captioning_provider` 둘, `activity_repository_impl`·`activity_provider`,
+`community_notification_provider` 둘, `tag_filter_provider`, `library_search` 둘, 그리고 `part of` 파일 10곳 다시 재기.
+
+lib·테스트는 손대지 않았다(노트만). Dart 코드를 안 바꿔서 `analyze`·전체 테스트는 다시 돌리지 않았다(직전 반복 5259개 통과).
