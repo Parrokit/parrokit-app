@@ -269,6 +269,19 @@ void main() {
     expect(engine.calls, isEmpty);
   });
 
+  // 위는 준비 안 된 때만 봐서 `!isInitialized || segments.isEmpty`의 `||`를
+  // `&&`로 바꿔도 통과했다(정리 잡 반복 682). 그러면 구간이 비었을 때 지금
+  // 구간을 찾다 넘어지고, 초기화 전에도 엔진을 옮긴다.
+  test('시크: 구간이 없거나 초기화 전이면 아무 일도 없다', () async {
+    host.segments = [];
+    await host.seekTo(const Duration(seconds: 1));
+    host
+      ..segments = [_seg(0, 1000, 2000)]
+      ..isInitialized = false;
+    await host.seekTo(const Duration(seconds: 1));
+    expect(engine.calls, isEmpty);
+  });
+
   // 반복 331: 소리 전용 모드(화면 대신 백그라운드 소리 핸들러가 튼다).
   group('백그라운드에서 재생·멈춤', () {
     setUp(() => host.isBackground = true);

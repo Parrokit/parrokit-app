@@ -19218,3 +19218,16 @@ lib은 손대지 않았다. 테스트 5301개 통과(+1), analyze 깨끗. 푸시
 `lib/features` 논리 연결의 살아남은 곳은 이로써 거의 다 쟀다. 남은 것은 꾸밈(색·그러데이션)과 못 묶는 것(FFmpeg·플랫폼·바꿔 끼울 자리 없음), 그리고 위 둘이다.
 
 lib은 손대지 않았다. 테스트 5302개 통과(+1), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 682 — 재생 화면 시크가 구간 없음·초기화 전이면 멈추는지 묶는다 (테스트만)
+
+반복 681에 남긴 `playback_control_mixin` #8(`seekTo`의 `!isInitialized || segments.isEmpty || !engine.isReady`의 앞 `||`). 기존 시크 테스트는 '준비 안 됨'만 봐서 `&&`로
+바꿔도 통과했다. 그러면 **구간이 빈 클립에서 시크하면 지금 구간을 찾다 넘어지고, 초기화 전에도 엔진을 옮긴다.**
+
+`playback_control_mixin_test.dart`에 1개: 구간이 없을 때와 초기화 전일 때 시크하면 엔진을 안 부른다. #8과 #9 둘 다 잡힌다.
+
+**`lib/features` 논리 연결 점검 끝(반복 652~682).** 살아남은 134곳을 다 쟀다. 남은 것: 꾸밈(색·그러데이션·테두리), 못 묶는 것(FFmpeg 둘·플랫폼·바꿔 끼울 자리 없는
+`file_staging_service`·`apple_sso_service`·저장 중을 붙잡을 자리 없는 `captioning_screen` e#1), 값이 작아 미룬 것(`video_provider` #2 — 스튜디오 꺼짐, `trending` 셋 —
+계정 바뀜·자세히 보기 창), 안 쓰는 코드(`SegmentInput.isEmpty` — 남은 결정).
+
+lib은 손대지 않았다. 테스트 5303개 통과(+1), analyze 깨끗. 푸시하지 않았다.
