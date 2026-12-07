@@ -18881,3 +18881,17 @@ lib은 손대지 않았다. 테스트 5266개 통과(+1), analyze 깨끗. 푸시
 `sentence_import_sheet` 3 순. (`audio_waveform_bar` 17·`picked_state` 7은 그리기 계산이라 뒤로, `web_document_screen` 6은 웹뷰라 못 돈다.)
 
 lib·테스트는 손대지 않았다(노트만). Dart 코드를 안 바꿔서 `analyze`·전체 테스트는 다시 돌리지 않았다(직전 반복 5266개 통과).
+
+## 반복 658 — 홈 공유 문장 미리보기가 언어를 바꿀 때를 묶는다 (테스트만)
+
+반복 652 표의 `trending_sentences_preview` 일곱 중 넷. 기존 테스트는 한 번 불러오고 끝나서 언어가 바뀌는 갈래를 `&&`↔`||`로 바꿔도 통과했다.
+- #4(`load`의 `silent && items.isNotEmpty`면 실패를 덮기) — `||`면 **언어를 바꿔 불러오다 실패할 때 돌기만 하고 실패를 안 알린다**
+- e#1·e#2(늦은 답 버리기의 `!mounted || requestedLanguage != widget.language || …`) — `&&`면 **불러오는 사이 언어가 바뀌어도 옛 언어 답이 새 목록을 덮는다**
+- #2(`didUpdateWidget`의 `language 바뀜 && accountId != null`) — `||`면 **같은 언어로 다시 그려지기만 해도 서버를 다시 부른다**
+
+새 `test/features/home/trending_sentences_reload_test.dart`(3개). 언어마다 답을 테스트가 정하는 저장소(`popular`만 받는다)를 끼우고, 언어는 `ValueNotifier`로
+같은 자리에서 바꾼다: 바꿔 불러오다 실패하면 실패 안내·도는 표시 없음 / 늦은 옛 언어 답 버림 / 같은 언어로 다시 그려지면 안 부름. 넷 다 잡힌다.
+
+남은 셋(#3 `reloadMine`·#9 가져온 수 세기·#10 저장 뒤의 계정 비교)은 불러오는 사이 계정이 바뀌는 길이라 다음에 본다.
+
+lib은 손대지 않았다. 테스트 5269개 통과(+3), analyze 깨끗. 푸시하지 않았다.
