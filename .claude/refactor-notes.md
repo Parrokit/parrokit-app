@@ -18732,3 +18732,16 @@ lib은 손대지 않았다. 테스트 5247개 통과(+2), analyze 깨끗. 푸시
 남은 `lib/core` 후보(반복 630 표): `speech_practice_view` 열하나, `app_shell` 하나, `audio_bg` 하나(just_audio), `native_player` #1(플랫폼).
 
 lib은 손대지 않았다. 테스트 5248개 통과(+1), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 649 — 앱 껍데기의 '듣는 중' 줄을 그려 보고 묶는다 (테스트만)
+
+반복 630 표의 `app_shell` #1(`_listeningBar`의 `held.isActive && !onPlayer`). 껍데기(`AppShell`)를 그려 보는 테스트가 없어서 `||`로 바꿔도 통과했다. 그러면
+**아무것도 안 듣는데 탭 화면에서 `held.clipId!`로 넘어지고, 플레이어 화면에 줄이 겹친다.**
+
+새 `test/core/app/router/app_shell_listening_bar_test.dart`(3개). `ShellRoute`로 `AppShell`을 띄우고 `ClipPlaybackHolder`는 가짜 채널 플레이어로 한 번 틀어
+'듣는 중'으로 만든다(`clip_playback_holder_test`와 같은 꼴): 안 들으면 탭 화면에 줄 없음 / 듣는 중이면 탭 화면에 줄(제목까지) / 듣는 중이어도 플레이어 화면엔 없음.
+`||`·`!onPlayer` 빼기·갈래 통째 끄기 셋 다 잡힌다.
+
+남은 `lib/core` 후보(반복 630 표): `speech_practice_view` 열하나, `audio_bg` 하나(just_audio), `native_player` #1(플랫폼).
+
+lib은 손대지 않았다. 테스트 5251개 통과(+3), analyze 깨끗. 푸시하지 않았다.
