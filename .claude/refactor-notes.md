@@ -18408,3 +18408,17 @@ lib은 손대지 않았다. 테스트 5206개 통과, analyze 깨끗.
 위 '남은 결정' 항목 넷(문장 활동 기록·xlsx 칸 자리·겹침 안내 번호·`picked_state` 변수)은 **끝났다.**
 
 테스트 5209개 통과(+3), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 628 — 문장 추가 화면이 늦게 온 '실패' 답을 버리는지 묶는다 (테스트만)
+
+반복 625의 논리 연결 표에서 `add_sentence_controller.fill`의 셋(#4·#5·#6, 실패 갈래마다 있는 `_disposed || token != _fillToken`).
+성공 답을 버리는 길은 기존 테스트가 보지만 실패로 끝나는 세 갈래(횟수 다 씀·쓸 수 없음·그 밖의 실패)는 아무도 보지 않아 `&&`로 바꿔도
+통과했다 — 언어를 바꾼 뒤 늦게 온 옛 실패가 새 화면 상태를 덮어쓴다.
+
+`add_sentence_controller_test`는 사용자 작업이 걸려 있어 새 `test/core/content/add_sentence_stale_failure_test.dart`(3개)에 썼다: 답을
+`Completer`로 붙잡고, 채우기 → 언어 바꾸기 → 옛 요청을 실패로 끝내도 상태가 `idle` 그대로. 셋 다 잡힌다.
+
+남은 논리 연결 후보: `my_sentence_store` 1, `my_word_store` 2, `practice_log` 2, `practice_reminder` 1, `sentence_transfer` 1,
+`shared_sentence_repository` 1.
+
+lib은 손대지 않았다. 테스트 5212개 통과, analyze 깨끗.
