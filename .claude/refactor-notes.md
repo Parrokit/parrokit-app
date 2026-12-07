@@ -18895,3 +18895,21 @@ lib·테스트는 손대지 않았다(노트만). Dart 코드를 안 바꿔서 `
 남은 셋(#3 `reloadMine`·#9 가져온 수 세기·#10 저장 뒤의 계정 비교)은 불러오는 사이 계정이 바뀌는 길이라 다음에 본다.
 
 lib은 손대지 않았다. 테스트 5269개 통과(+3), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 659 — 학습 캘린더의 달 넘기기와 그 달 밖 칸을 묶는다 (테스트만)
+
+먼저 반복 658에 남긴 `trending_sentences_preview` 셋을 쟀다 — **이번엔 묶지 않는다.** #9(가져간 수 세기의 `!counted || !mounted`)는 그 수가 미리보기 카드에 안
+나오고 자세히 보기 창에서만 보여서 창까지 띄워야 갈리고, #3·#10은 불러오는 사이 계정이 바뀌는 길이다. 값이 작아 미룬다.
+
+반복 652 표의 `study_garden_preview` 셋.
+- #1(`isCurrentMonth`의 `month.year == today.year && month.month == today.month`) — `||`면 **같은 해 지난 달이나 작년 같은 달에서도 '다음 달'이 막혀 이번 달로
+  못 돌아온다**
+- #2(`day < 1 || day > days`면 빈 칸) — `&&`면 **1일 앞·말일 뒤 칸에 앞뒤 달 날짜가 섞인다**
+- #3(테두리 색 `chosen || current`) — 오늘 칸 테두리 색만 갈린다. 꾸밈이라 묶지 않았다
+
+새 `test/features/home/study_garden_month_nav_test.dart`(2개): 2026-11-17 기준 이번 달엔 '다음 달'이 막히고 10월·작년 11월엔 열린다 / 11월 칸은 30개이고 모두
+'11월 …'. #1·#2 잡힌다. (처음에 `find.byTooltip`으로 단추를 바로 꺼냈다가 `Tooltip`이 나와 넘어졌다 — 조상 `IconButton`을 찾게 고쳤다.)
+
+다음 후보: `data_section` #2~#4, `profile_edit_screen` #1·#6·#10, `sentence_import_sheet` #1·#2·#4, `backup_progress_dialog` #5.
+
+lib은 손대지 않았다. 테스트 5271개 통과(+2), analyze 깨끗. 푸시하지 않았다.
