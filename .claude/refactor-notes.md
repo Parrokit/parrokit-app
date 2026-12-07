@@ -19135,3 +19135,16 @@ lib은 손대지 않았다. 테스트 5295개 통과(+3), analyze 깨끗. 푸시
 `shorts_page_control_section`).
 
 lib은 손대지 않았다. 테스트 5297개 통과(+2), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 676 — 클립 만들기 화면이 돌아갈 곳 없으면 닫지 않는지 묶는다 (테스트만)
+
+반복 661 목록의 `captioning_screen` 둘.
+- #7(`_close`의 `context.mounted && Navigator.of(context).canPop()`) — 기존 테스트는 늘 `onClose`를 줘서 이 줄에 오지 않았다. `||`로 바꾸거나 `canPop`을 빼도
+  통과했다. 그러면 **맨 아래 화면에서 뒤로를 누르면 그 화면을 꺼내 빈 화면이 된다.** `captioning_screen_test.dart`의 `open`에 `withOnClose`를 더하고 1개: 닫을 몫도
+  돌아갈 화면도 없으면 그대로 남고 넘어지지 않는다. 둘 다 잡힌다
+- e#1(저장 단추의 `isSaving || isSttProcessing || blocked`면 끔) — 저장 중 상태를 붙잡을 자리가 없어 이번엔 묶지 않았다. `||`를 `&&`로 바꾸면 저장하는 동안 단추가 다시
+  켜져 두 번 저장될 수 있다 — 저장(`vm.save`)을 붙잡는 가짜가 있으면 묶을 수 있다
+
+다음 후보: `comment_list_scroll` #1, 그 밖 하나씩.
+
+lib은 손대지 않았다. 테스트 5298개 통과(+1), analyze 깨끗. 푸시하지 않았다.

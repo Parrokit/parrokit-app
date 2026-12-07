@@ -47,6 +47,7 @@ void main() {
     bool showAppBar = true,
     String? folder,
     StudioHubProvider? hub,
+    bool withOnClose = true,
   }) async {
     tester.view.physicalSize = const Size(440, 2400);
     tester.view.devicePixelRatio = 1;
@@ -65,7 +66,7 @@ void main() {
         home: CaptioningScreen(
           showAppBar: showAppBar,
           initialCollectionName: folder,
-          onClose: (result) async => closed.add(result),
+          onClose: withOnClose ? (result) async => closed.add(result) : null,
         ),
       ),
     ));
@@ -141,6 +142,17 @@ void main() {
 
       expect(find.text('편집을 그만둘까요?'), findsNothing);
       expect(closed, [null]);
+    });
+
+    // 닫을 몫(onClose)이 없고 더 돌아갈 화면도 없으면(맨 아래 화면) 아무것도
+    // 하지 않는다. `context.mounted && canPop()`을 `||`로 바꿔도 통과했다(정리
+    // 잡 반복 676) - 그러면 맨 아래 화면을 꺼내 빈 화면이 된다.
+    testWidgets('돌아갈 화면이 없으면 닫지 않는다', (tester) async {
+      await open(tester, withOnClose: false);
+      await back(tester);
+
+      expect(find.text('새 클립'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('정해 두고 들어온 폴더는 건드린 것으로 치지 않는다', (tester) async {
