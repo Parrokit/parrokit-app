@@ -155,6 +155,9 @@ void main() {
       final words = await MyWordStore.load('guest');
       expect(words.length, 2);
       expect(words.map((w) => w.id).toSet().length, 2, reason: 'id가 겹쳤다');
+      // 새 id는 정해진 꼴(옛 id-2)이다. 겹침 찾기의 `w.id == next`를 `!=`로
+      // 바꿔도 통과했다(정리 잡 반복 685) - 그러면 -2를 건너뛰고 시각 꼬리가 붙는다.
+      expect(words.map((w) => w.id), contains('$id-2'));
     });
   });
 
