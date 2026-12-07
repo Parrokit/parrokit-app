@@ -18983,3 +18983,16 @@ lib·테스트는 손대지 않았다(노트만). Dart 코드를 안 바꿔서 `
 다음 후보: `chat_bot_sheet` #3~#5, `stt_progress_card` #1(나머지 둘은 색).
 
 lib은 손대지 않았다. 테스트 5275개 통과(+1), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 665 — 자막 만들기 진행 카드의 '번역 중' 수 붙이기를 묶는다 (테스트만)
+
+반복 661 목록의 다음 넷.
+- `stt_progress_card` #1(`sttTotal > 0 && sttState == translating`면 '번역 중 (n/전체)') — 이 카드를 그려 보는 테스트가 없어서 `||`로 바꿔도 통과했다. 그러면
+  **수를 모르는 번역 중엔 '(0/0)'이, 다른 단계에선 남은 수가 붙는다.** 새 `test/features/content_studio/stt_progress_label_test.dart`(3개): 알면 붙이고, 모르거나
+  다른 단계면 안 붙인다. 잡힌다. (같은 파일 #2·#3은 단계 동그라미 색이라 묶지 않았다)
+- `chat_bot_sheet` #3~#5(그린 뒤 예약 안의 `mounted && provider.pending…`) — **같은 뜻.** 예약은 그릴 때 하나씩 걸리고, 같은 그림 안에서 두 번 그려지지 않아 둘째
+  예약이 첫째가 치운 뒤에 도는 일이 없다. `||`가 갈리는 것은 떨어진 뒤(`mounted` 거짓)인데 그때는 `pending`이 이미 비어 있거나 창을 띄울 자리가 없다
+
+다음 후보: `chat_bot_provider`·`tts_screen`·`tts_error_text`·`folder_picker_sheet`·`community_menu_tile`·`chat_bubble` 둘씩.
+
+lib은 손대지 않았다. 테스트 5278개 통과(+3), analyze 깨끗. 푸시하지 않았다.
