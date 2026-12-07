@@ -177,6 +177,17 @@ void main() {
       expect(repo.calls.where((c) => c.startsWith('watch')), hasLength(1),
           reason: '같은 사람이면 지켜보기를 다시 켜지 않는다');
     });
+
+    // 위는 같은 사람만 본다. 다른 사람으로 바뀌면 옛 지켜보기를 끄고 새로
+    // 켜야 한다 — `&&`를 `||`로 바꾸면 옛 사람 문서를 계속 지켜보는데도
+    // 통과했다(정리 잡 반복 635).
+    test('다른 사람으로 바뀌면 그 사람으로 지켜보기를 다시 켠다', () async {
+      repo.current = _me;
+      await provider.init();
+      await provider.updateUser(const AppUser(id: 'u2', email: 'b@b.c'));
+      expect(repo.calls.where((c) => c.startsWith('watch')),
+          ['watch u1', 'watch u2']);
+    });
   });
 
   final ways = <String, Future<void> Function(UserProvider)>{

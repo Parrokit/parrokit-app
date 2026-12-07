@@ -18524,3 +18524,16 @@ lib은 손대지 않았다. 테스트 5222개 통과(그대로), analyze 깨끗.
 `ad_service` #1·#3.
 
 lib은 손대지 않았다. 테스트 5222개 통과(그대로), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 635 — 다른 사람으로 바뀌면 문서 지켜보기를 다시 켜는지 묶는다 (테스트만)
+
+반복 630 표의 `user_provider` #3(`_startUserSubscription`의 `_watchedUserId == userId && _userSubscription != null`). 테스트는 같은 사람이면
+다시 켜지 않는 쪽만 봐서 `||`로 바꾸거나 사람 비교를 빼도 통과했다. 그러면 **다른 사람으로 바뀌어도 옛 사람 문서를 계속 지켜보고**, 그
+문서가 오면 새 사람 자리에 옛 사람의 패롯·알림 수가 섞인다.
+
+`user_provider_sign_in_test.dart`의 앱 시작 묶음에 1개: u1로 시작한 뒤 u2로 바꾸면 지켜보기가 `watch u1`, `watch u2` 차례로 켜진다.
+두 변이 다 잡힌다. (포맷 안 된 파일이라 통째 포맷하지 않고, 더한 덩어리만 포맷 결과와 같은지 봤다.)
+
+다음 후보: `ad_service` #1·#3, `firebase_messaging_service` #4, `apple_sso_service` #1.
+
+lib은 손대지 않았다. 테스트 5223개 통과(+1), analyze 깨끗. 푸시하지 않았다.
