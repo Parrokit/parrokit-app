@@ -18643,3 +18643,21 @@ lib은 손대지 않았다. 테스트 5235개 통과(+2), analyze 깨끗. 푸시
 `r2_storage_service` 하나.
 
 lib은 손대지 않았다. 테스트 5236개 통과(+1), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 643 — 보관함 원격 문서의 빈 id 막기 넷을 묶는다 (테스트만)
+
+반복 630 표의 데이터 쪽 다섯을 쟀다.
+- `clip_firestore_metadata_datasource` #1(`deleteLibraryClipDoc`), `library_entity_remote_sync_datasource` #1·#2(`upsertServerEntity`·`deleteServerEntity`)의
+  `uid.isEmpty || id.isEmpty` — 테스트가 둘 다 찬 값만 줘서 `&&`로 바꿔도 통과했다. 그러면 **로그인이 풀린 채(uid '') 부른 지우기가 `users//…` 아래를
+  건드리고, 원격 id 없는 폴더 쓰기가 빈 이름 문서를 만든다**(진짜 Firestore는 빈 경로에서 던진다)
+- `library_entity_sync_coordinator` #3(`renamedFolderPath`의 `from.isEmpty || to.isEmpty`) — 새 경로가 빈 때를 안 봐서 `&&`로 바꾸면 '여행/일본'이 '/일본'이 된다
+- `r2_storage_service` #2(올리기 뒤 `status < 200 || status >= 300`) — **같은 뜻.** Dio의 기본 `validateStatus`가 2xx 밖이면 먼저 `DioException`을 던져서
+  이 줄까지 2xx 밖 값이 오지 않는다
+
+새 `test/core/domain/collection_clip/library_empty_id_guard_test.dart`(4개): 빈 uid·빈 id로 부른 클립 문서 지우기·폴더 문서 쓰기·지우기가 아무 문서도
+안 건드린다(빈 경로 문서를 미리 깔아 두고 남는지 본다), 새 경로·옛 경로가 비면 이름 계산이 null. 넷 다, 그리고 같은 줄의 둘째 `||`도 잡힌다.
+
+남은 `lib/core` 후보(반복 630 표): `speech_match` 둘, `speech_practice_view` 열하나, `speak_controls` 넷, `author_avatar` 둘, `native_player` 둘,
+`audio_bg`·`app_shell`·`app_empty_state`·`assist_icon` 하나씩.
+
+lib은 손대지 않았다. 테스트 5240개 통과(+4), analyze 깨끗. 푸시하지 않았다.
