@@ -126,4 +126,16 @@ void main() {
       expect(list.map((s) => s.id), ['mine']);
     });
   });
+
+  // 간격 알림의 칸 넣기는 '지금+여유 뒤인가'와 '앞 칸보다 뒤인가'를 줄 끝
+  // `&&`로 잇는다. 그 `&&`를 `||`로 바꿔도 통과했다(정리 잡 반복 642) — 그러면
+  // 시작 시각이 코앞이면 이미 지났을 시각에 첫 알림을 건다.
+  group('간격 알림의 첫 칸', () {
+    test('시작 시각이 여유(10초)보다 가까우면 그 칸은 건너뛴다', () {
+      final now = DateTime(2026, 12, 8, 8, 59, 55);
+      final times = reminderTimes(now, 9, 0,
+          days: 1, intervalMinutes: 60, endHour: 11, jitterMinutes: 0);
+      expect(times, [DateTime(2026, 12, 8, 10), DateTime(2026, 12, 8, 11)]);
+    });
+  });
 }

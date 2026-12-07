@@ -18624,3 +18624,22 @@ lib은 손대지 않았다. 테스트 5233개 통과(+1), analyze 깨끗. 푸시
 다음 후보: `practice_reminder` #1, `clip_repository_impl` #1.
 
 lib은 손대지 않았다. 테스트 5235개 통과(+2), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 642 — 간격 알림의 첫 칸이 '지금+여유' 앞이면 건너뛰는지 묶는다, 줄 끝 논리 연결 점검 끝 (테스트만)
+
+반복 637 표의 남은 둘.
+- `practice_reminder` #1(`reminderTimes`의 칸 넣기 `!kept.isBefore(earliest) && (times.isEmpty || kept.isAfter(times.last))`) — `&&`를 `||`로 바꾸거나
+  여유 검사를 통째로 빼도 통과했다. 그러면 **시작 시각이 코앞(10초 안)일 때 이미 지났을 시각에 첫 알림을 건다.** `content_and_or_test.dart`에 묶음
+  하나(1개): 8:59:55에 9시 시작·1시간 간격이면 9시를 건너뛰고 10시·11시. 둘 다 잡힌다
+- `clip_repository_impl` #1(클립 지우기의 `providerServer && ownerScopeAppAccount`) — **같은 뜻.** 반복 638의 옮기기 쪽과 같은 까닭이다(서버 사본은 늘
+  앱 계정 몫, 드라이브 사본은 늘 드라이브 계정 몫)
+
+**줄 끝 논리 연결 점검 끝(반복 637~642).** 살아남은 19곳 중 묶은 것 열(`tiered_header` 넷·`word_base_form` 둘·`sentence_url_import` 둘·
+`add_sentence_controller` 하나·`practice_reminder` 하나 — 변이 수로는 `add_sentence_controller` 둘째 `||`까지), 같은 뜻 일곱(`clip_migration_repository_impl` 넷·
+`clip_repository_impl`·`clip_path_utils`·`file_has_content` 주석), 못 묶는 것 하나(`apple_sso_service` — `FirebaseAuth.instance`를 칸에 박아 둠).
+
+남은 `lib/core` 논리 연결 후보(반복 630 표, 빈칸 꼴): `speech_match` 둘, `speech_practice_view` 열하나, `speak_controls` 넷, `author_avatar` 둘,
+`native_player` 둘, `audio_bg`·`app_shell`·`app_empty_state`·`assist_icon` 하나씩, 데이터 쪽 `clip_firestore_metadata_datasource`·`library_entity_*` 셋·
+`r2_storage_service` 하나.
+
+lib은 손대지 않았다. 테스트 5236개 통과(+1), analyze 깨끗. 푸시하지 않았다.
