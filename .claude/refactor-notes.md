@@ -19120,3 +19120,18 @@ lib은 손대지 않았다. 테스트 5292개 통과(+1), analyze 깨끗. 푸시
 다음 후보: `comment_list_scroll` #1, `captioning_screen` #7·e#1, `sign_up_screen` 둘, 그 밖 하나씩.
 
 lib은 손대지 않았다. 테스트 5295개 통과(+3), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 675 — 회원가입의 '이미 쓰는 닉네임'과 빈 칸 중복 확인 단추를 묶는다 (테스트만)
+
+반복 661 목록의 `sign_up_screen` 둘.
+- #1(`_onSubmit`의 `!_hasCheckedNickname || !_isNicknameAvailable`) — 기존 테스트는 확인을 아예 안 한 때만 봐서 `&&`로 바꿔도 통과했다. 그러면 **확인한 결과가 '이미
+  쓰는 이름'이어도 그 닉네임으로 가입이 지나간다**
+- e#1(중복 확인 단추의 `_isCheckingNickname || 빈 칸`이면 끔) — `&&`면 **닉네임 칸이 비어도 중복 확인 단추가 켜진다**
+
+`sign_up_submit_test.dart`의 가짜 사용자에 `available` 칸을 더하고 2개: 확인했는데 이미 쓰면 가입 안 함·확인하라고 알림 / 칸이 비면 단추 꺼짐, 적으면 켜짐. 둘 다 잡힌다.
+
+다음 후보: `captioning_screen` #7·e#1, `comment_list_scroll` #1, 그 밖 하나씩(`onboarding_screen`·`add_sentence_screen`·`study_trend_chart`·`assist_usage_section`·
+`ad_reward_button`·플레이어 엔진 셋·`video_provider`·`model_selector_sheet`·`tts_voice_selection_sheet`·`content_studio_hub_screen`·`edit_file_mixin`·
+`shorts_page_control_section`).
+
+lib은 손대지 않았다. 테스트 5297개 통과(+2), analyze 깨끗. 푸시하지 않았다.

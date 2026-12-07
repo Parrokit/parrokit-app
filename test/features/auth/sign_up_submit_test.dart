@@ -21,12 +21,13 @@ import 'package:parrokit/features/auth/sign-up/sign_up_screen.dart';
 class _User extends ChangeNotifier implements UserProvider {
   final signUps = <String>[];
   Object? failWith;
+  bool available = true;
 
   @override
   bool get isLoading => false;
 
   @override
-  Future<bool> isNicknameAvailable(String nickname) async => true;
+  Future<bool> isNicknameAvailable(String nickname) async => available;
 
   @override
   Future<void> signUpWithEmail({
@@ -103,6 +104,18 @@ void main() {
     expect(find.text(nicknameCheckNeededMessage), findsOneWidget);
   });
 
+  // 확인은 했는데 이미 쓰는 이름이면 가입하지 않는다. `!checked || !available`의
+  // `||`를 `&&`로 바꿔도 통과했다(정리 잡 반복 675) - 위 테스트는 확인을 아예
+  // 안 한 때만 봤다. 그러면 남이 쓰는 닉네임으로 가입이 지나간다.
+  testWidgets('확인한 닉네임을 누가 이미 쓰면 가입하지 않는다', (tester) async {
+    user.available = false;
+    await open(tester);
+    await fill(tester);
+    await submit(tester);
+    expect(user.signUps, isEmpty);
+    expect(find.text(nicknameCheckNeededMessage), findsOneWidget);
+  });
+
   testWidgets('다 맞으면 앞뒤 공백을 뗀 메일·닉네임으로 가입하고 알린 뒤 닫는다', (tester) async {
     await open(tester);
     await fill(tester);
@@ -146,5 +159,17 @@ void main() {
     await submit(tester);
     expect(find.text('가입하지 못했어요. 잠시 뒤 다시 시도해 주세요.'), findsOneWidget);
     expect(find.byType(SignUpScreen), findsOneWidget);
+  });
+
+  // 닉네임 칸이 비면 중복 확인 단추를 끈다(`checking || 빈 칸`). 그 `||`를
+  // `&&`로 바꿔도 통과했다(정리 잡 반복 675).
+  testWidgets('닉네임 칸이 비면 중복 확인 단추가 꺼져 있다', (tester) async {
+    await open(tester);
+    ElevatedButton check() => tester
+        .widget<ElevatedButton>(find.widgetWithText(ElevatedButton, '중복 확인'));
+    expect(check().onPressed, isNull);
+    await tester.enterText(fieldLabeled('닉네임'), '앵무');
+    await tester.pump();
+    expect(check().onPressed, isNotNull);
   });
 }
