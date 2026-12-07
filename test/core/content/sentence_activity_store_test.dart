@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parrokit/core/content/sentence_activity_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -51,6 +53,26 @@ void main() {
 
       await SentenceActivityStore.incrementListen('a', 's1');
       expect((await SentenceActivityStore.load('a', 's1')).listenCount, 1);
+    });
+
+    // 한 문장만 깨졌을 때(2026-12-07, 사용자 승인으로 고침). 전에는 맵
+    // 전체를 비워서, 다음 기록 한 번에 다른 문장 기록이 모두 덮여 사라졌다.
+    test('한 문장 기록만 깨졌으면 그것만 건너뛰고, 다음 기록 뒤에도 나머지는 남는다', () async {
+      SharedPreferences.setMockInitialValues({
+        '${SentenceActivityStore.keyPrefix}a': jsonEncode({
+          's1': {'listenCount': 5},
+          's2': {'liked': 'yes'}, // 타입이 틀렸다
+        }),
+      });
+
+      final all = await SentenceActivityStore.loadAll('a');
+      expect(all.keys, ['s1']);
+      expect(all['s1']!.listenCount, 5);
+
+      await SentenceActivityStore.incrementListen('a', 's3');
+      expect((await SentenceActivityStore.load('a', 's1')).listenCount, 5,
+          reason: '다른 문장 기록이 덮여 사라지면 안 된다');
+      expect((await SentenceActivityStore.load('a', 's3')).listenCount, 1);
     });
 
     test('맵이 아닌 JSON도 빈 기록이다', () async {

@@ -266,16 +266,26 @@ class SentenceActivityStore {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_key(accountId));
     if (raw == null) return {};
+    final Object? decoded;
     try {
-      final decoded = jsonDecode(raw);
-      if (decoded is! Map<String, dynamic>) return {};
-      return {
-        for (final entry in decoded.entries)
-          entry.key: SentenceActivity.fromJson(entry.value),
-      };
+      decoded = jsonDecode(raw);
     } catch (_) {
       return {};
     }
+    if (decoded is! Map<String, dynamic>) return {};
+    // 한 문장 기록이 깨져도 나머지는 읽는다(2026-12-07, 사용자 승인). 전에는
+    // 한 칸의 타입만 틀려도 맵 전체를 비웠고, 그 뒤 한 번 기록하면 빈 맵에 그
+    // 문장만 더해 덮어써서 다른 문장 기록이 모두 사라졌다(백업 되돌리기·기기
+    // 옮기기로 다른 판의 값이 들어올 때). 이제 깨진 문장만 건너뛴다.
+    final out = <String, SentenceActivity>{};
+    for (final entry in decoded.entries) {
+      try {
+        out[entry.key] = SentenceActivity.fromJson(entry.value);
+      } catch (_) {
+        // 이 문장만 건너뛴다.
+      }
+    }
+    return out;
   }
 
   static Future<SentenceActivity> load(
