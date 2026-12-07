@@ -18480,3 +18480,19 @@ lib은 손대지 않았다. 테스트 5220개 통과(+1), analyze 깨끗. 푸시
 다음 후보: `backup_service` #3(백업 만들 때 DB 크기를 갈래와 상관없이 더하는가)·#6(플랫폼), `google_drive_storage_service` 넷.
 
 lib은 손대지 않았다. 테스트 5221개 통과(+1), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 632 — 드라이브 목록이 이름·id 빠진 항목을 거르는지 묶는다 (테스트만)
+
+반복 630 표의 `google_drive_storage_service` 넷을 쟀다.
+- #6·#9(`listFilesInFolder`·`_listChildFolders`의 `f['name'] is String && f['id'] is String`) — 테스트 이름이 '이름이나 id가 없는 것은
+  뺀다'인데 가짜 드라이브가 늘 둘 다 채워서 그 갈래를 아무도 안 봤다. `||`로 바꾸면 한쪽만 있는 항목에서 형 오류로 던져 **목록 전체를
+  못 읽는다.** `google_drive_storage_service_test.dart`의 '폴더 목록'에 1개: 이름 없는 항목·id 없는 항목을 섞어도 클립 폴더 목록과 파일
+  목록이 나머지를 돌려준다. 둘 다 잡힌다. (이 테스트 파일은 포맷 안 된 파일이라 통째 포맷하지 않고, 더한 덩어리만 포맷 결과와 같은지 봤다.)
+- #16(`_findFileByName`의 `statusCode < 200 || >= 300`) — 같은 뜻으로 본다. `&&`로 바꾸면 실패 응답의 본문을 읽지만 오류 본문에는
+  `files` 목록이 없어서 어차피 null이다
+- #18(`method == 'PATCH' && fileId != null`) — 같은 뜻. 부르는 곳이 하나뿐이고 `fileId == null`이면 POST, 아니면 PATCH로 묶여 있어서
+  두 조건이 늘 같이 참이거나 같이 거짓이다
+
+다음 후보: `clip_provider` #5·#7·#8·#9, `backup_service` #3·#6.
+
+lib은 손대지 않았다. 테스트 5222개 통과(+1), analyze 깨끗. 푸시하지 않았다.

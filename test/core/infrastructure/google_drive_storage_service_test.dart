@@ -437,6 +437,31 @@ void main() {
         expect(await service.listFilesInFolder(folder), isEmpty);
       });
     });
+
+    // 위 테스트 이름은 '이름이나 id가 없는 것은 뺀다'인데 가짜 드라이브가 늘
+    // 둘 다 채워서 그 갈래를 아무도 안 봤다. `&&`를 `||`로 바꾸면 한쪽만 있는
+    // 항목에서 형 오류로 던져 목록 전체를 못 읽는다(정리 잡 반복 632).
+    test('이름이나 id 하나만 빠진 항목은 빼고 나머지를 돌려준다', () async {
+      final root = drive.add('Parrokit');
+      final clips = drive.add('clips', parent: root);
+      final doc = drive.add('doc1', parent: clips);
+      final file = drive.add('a.json', parent: clips, mime: 'application/json');
+      Map<String, dynamic> broken(String? id, String? name) => {
+            'id': id,
+            'name': name,
+            'parents': [clips],
+            'mimeType': _folderMime,
+            'trashed': false,
+            'content': '',
+          };
+      drive.items['noName'] = broken('noName', null);
+      drive.items['noId'] = broken(null, 'ghost');
+      await onDrive(() async {
+        expect(await service.listClipFolders(), [('doc1', doc)]);
+        expect(await service.listFilesInFolder(clips),
+            {'doc1': doc, 'a.json': file});
+      });
+    });
   });
 
   group('Parrokit 폴더 찾기·만들기', () {
