@@ -18837,3 +18837,19 @@ lib은 손대지 않았다. 테스트 5262개 통과(+3), analyze 깨끗. 푸시
 `part of` 파일 10곳 다시 재기.
 
 lib은 손대지 않았다. 테스트 5264개 통과(+2), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 655 — 알림 상태가 꺼져 있을 때 듣는 쪽을 깨우지 않는지 묶는다 (테스트만)
+
+반복 652 표의 커뮤니티 쪽 다섯을 쟀다.
+- `community_notification_provider` #12(`_notifyListenersSafe`의 `_isActive && hasListeners`) — 꺼진 채 계정이 바뀌는 길을 아무도 안 봐서 `||`로 바꿔도 통과했다.
+  그러면 **알림 화면이 없는데도 계정이 바뀔 때마다 듣는 쪽을 깨운다.** `community_notification_provider_test.dart`에 1개: 꺼진 채 a→로그아웃→b로 바꿔도 0번,
+  켜면 알린다. 잡힌다
+- 같은 파일 #11(실시간 구독 안의 `!_isActive || _currentUserId != userId`) — **같은 뜻.** 끄기(`deactivate`)와 계정 바꾸기(`syncUser`)가 둘 다 구독을 먼저 끊어
+  그 뒤 소식이 오지 않는다
+- `activity_provider` #1·#2(`_hasQuery`의 세 칸 `&&`) — **같은 뜻.** 세 칸을 `fetchActivities` 한 곳에서 함께 적어서 셋이 늘 같이 null이거나 같이 찼다
+- `activity_repository_impl` #6(공감한 댓글의 `postId == null || commentId == null`) — **같은 뜻.** 하나만 null이면 `doc(null)`이 새 무작위 id를 가리켜 그 문서가
+  없고, 바로 아래 `if (!commentDoc.exists) continue;`가 건너뛴다(읽기 한 번이 더 들 뿐)
+
+다음 후보: `captioning_provider` #5·#6, `tag_filter_provider` e#1, `part of` 파일 10곳 다시 재기.
+
+lib은 손대지 않았다. 테스트 5265개 통과(+1), analyze 깨끗. 푸시하지 않았다.

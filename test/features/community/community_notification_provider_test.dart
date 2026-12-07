@@ -153,4 +153,24 @@ void main() {
     await _settle();
     expect(repo.streamOf('a').hasListener, isFalse);
   });
+
+  // 화면이 꺼져 있으면(비활성) 계정이 바뀌어도 듣는 쪽을 깨우지 않는다. 켜
+  // 있을 때만 알린다. `_isActive && hasListeners`를 `||`로 바꿔도 통과했다
+  // (정리 잡 반복 655) - 그러면 알림 화면이 없는데도 계정이 바뀔 때마다 다시 그린다.
+  test('꺼져 있으면 계정이 바뀌어도 알리지 않고, 켜면 알린다', () async {
+    final repo = _Repo();
+    final p = _provider(repo);
+    var notified = 0;
+    p.addListener(() => notified++);
+
+    p.syncUser('a');
+    p.syncUser(null);
+    p.syncUser('b');
+    expect(notified, 0);
+
+    final activating = p.activate();
+    expect(notified, greaterThan(0));
+    repo.fetchOf('b').complete([]);
+    await activating;
+  });
 }
