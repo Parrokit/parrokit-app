@@ -143,10 +143,15 @@ void main() {
   test('문장·단어만 고르면 DB·미디어 없이 study·progress만', () async {
     write('app.db', 'DB');
     write('clips/a.mp4', 'VIDEO');
-    await service.createBackup(parts: const BackupParts(clips: false));
+    final progress = <BackupProgress>[];
+    await service.createBackup(
+        parts: const BackupParts(clips: false), onProgress: progress.add);
     final zip = savedZip();
     expect(zip.keys.toSet(),
         {'manifest.json', studyDataFileName, progressDataFileName});
+    // 담지 않는 DB·미디어는 진행 창의 총 용량에도 안 센다. DB 크기 더하기의
+    // `parts.clips &&`를 `||`로 바꿔도 통과했다(정리 잡 반복 634).
+    expect(progress[1].totalBytes, 0);
     final manifest = jsonDecode(zip['manifest.json']!) as Map<String, dynamic>;
     expect(manifest['parts'], ['sentences', 'words']);
     expect(zip[progressDataFileName], contains('parrokit.parrot.xp.v2.guest'));
