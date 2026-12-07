@@ -165,6 +165,12 @@ void main() {
 
   test('영상 크기를 모르면 16:9로 본다', () {
     expect(const NativePlayerState().aspectRatio, closeTo(16 / 9, 0.0001));
+    // 한쪽만 알 때도 16:9다. `width > 0 && height > 0`을 `||`로 바꾸면 무한대·0이
+    // 나오는데도 통과했다(정리 잡 반복 645).
+    expect(const NativePlayerState(width: 1080).aspectRatio,
+        closeTo(16 / 9, 0.0001));
+    expect(const NativePlayerState(height: 1920).aspectRatio,
+        closeTo(16 / 9, 0.0001));
   });
 
   test('영상을 못 열면 그 까닭을 들고 멈춘 것으로 본다', () async {

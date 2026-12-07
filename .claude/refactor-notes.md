@@ -18673,3 +18673,17 @@ lib은 손대지 않았다. 테스트 5240개 통과(+4), analyze 깨끗. 푸시
 `app_empty_state`·`assist_icon` 하나씩 — 모두 화면 조각이다.
 
 lib은 손대지 않았다. 테스트 5241개 통과(+1), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 645 — 사용 횟수 표시와 영상 가로세로 비가 '하나만 알 때'를 묶는다 (테스트만)
+
+반복 630 표의 화면 조각 둘.
+- `assist_icon` #1(`AssistUsagePair`의 `used == null || total == null ? '—'`) — 테스트는 둘 다 모르는 때만 봐서 `&&`로 바꿔도 통과했다. 그러면 **한도만 먼저
+  오면 'null/3'이 보인다.** `assist_usage_pair_test.dart`에 1개: 한도만·쓴 횟수만 알 때 '—'. 잡힌다
+- `native_player` #2(`aspectRatio`의 `width > 0 && height > 0`) — 테스트는 둘 다 0인 때만 봐서 `||`로 바꿔도 통과했다. 그러면 **한쪽만 먼저 알려지면
+  무한대나 0 비율로 그린다.** `native_player_test.dart`의 '영상 크기를 모르면 16:9' 테스트에 두 줄(가로만·세로만)을 더했다. 잡힌다. 포맷 안 된 파일이라
+  통째 포맷하지 않았다
+
+남은 `lib/core` 후보(반복 630 표): `speech_practice_view` 열하나, `speak_controls` 넷, `author_avatar` 둘, `native_player` #1(`!kIsWeb && Platform.isIOS` —
+macOS 테스트에서 둘 다 갈리지 않음), `audio_bg`·`app_shell`·`app_empty_state` 하나씩.
+
+lib은 손대지 않았다. 테스트 5242개 통과(+1), analyze 깨끗. 푸시하지 않았다.

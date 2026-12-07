@@ -55,4 +55,12 @@ void main() {
     final color = await colorOf(tester, used: 0, limit: 0, label: '0/0');
     expect(color, scheme(tester).onSurfaceVariant);
   });
+
+  // 쓴 횟수와 한도 중 하나만 알 때도 자리만 둔다. 위 테스트는 둘 다 모르는
+  // 때만 봐서 `used == null || total == null`을 `&&`로 바꿔도 통과했다(정리
+  // 잡 반복 645) - 그러면 'null/3'이 보인다.
+  testWidgets('하나만 알아도 자리만(—)', (tester) async {
+    await colorOf(tester, limit: 3, label: '—');
+    await colorOf(tester, used: 2, label: '—');
+  });
 }
