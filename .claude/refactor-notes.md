@@ -19108,3 +19108,15 @@ lib은 손대지 않았다. 테스트 5291개 통과(+1), analyze 깨끗. 푸시
 `comment_list_scroll` #1(`!mounted || !hasClients`)·`captioning_screen` #7(`context.mounted && canPop`)·`sign_up_screen` 둘·`captioning_screen` e#1은 다음에 잰다.
 
 lib은 손대지 않았다. 테스트 5292개 통과(+1), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 674 — 글 목록 이어 읽기가 안쪽·가로 스크롤을 무시하는지 묶는다 (테스트만)
+
+반복 673에 잰 `post_list_paging` e#1(`notification.depth != 0 || axis != vertical`면 무시). 목록 안에 든 스크롤을 아무도 안 봐서 `&&`로 바꿔도 통과했다. 그러면
+**목록 안 세로 스크롤이나 가로 줄이 끝에 닿기만 해도 다음 쪽을 읽는다.**
+
+새 `test/features/community/post_list_paging_depth_test.dart`(3개). 진짜 `CommunityProvider`에 읽기 수만 세는 저장소를 끼운다(`loadMorePosts`는 확장 메서드라
+바꿔 끼울 수 없다): 안쪽 세로 스크롤 끝 → 안 읽음 / 맨 바깥 가로 스크롤 끝 → 안 읽음 / 목록 자체 세로 스크롤 끝 → 읽음. `&&`도, 가로 검사 빼기도 잡힌다.
+
+다음 후보: `comment_list_scroll` #1, `captioning_screen` #7·e#1, `sign_up_screen` 둘, 그 밖 하나씩.
+
+lib은 손대지 않았다. 테스트 5295개 통과(+3), analyze 깨끗. 푸시하지 않았다.
