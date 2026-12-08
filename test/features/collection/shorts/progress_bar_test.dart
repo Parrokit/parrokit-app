@@ -24,4 +24,20 @@ void main() {
       }
     });
   }
+
+  // 반복 716: 칸 사이 틈(`i == total - 1`이면 마지막 칸은 틈 없음)을 `!=`로
+  // 바꿔도 통과했다. 그러면 마지막 칸만 틈이 붙고 나머지 칸은 붙어 버린다.
+  testWidgets('칸 사이에만 틈을 두고 마지막 칸 뒤엔 두지 않는다', (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+      home: Scaffold(body: ProgressBar(index: 0, total: 3)),
+    ));
+    final margins = tester
+        .widgetList<Container>(find.descendant(
+            of: find.byType(ProgressBar), matching: find.byType(Container)))
+        .map((c) => (c.margin! as EdgeInsets).right)
+        .toList();
+    expect(margins[0], greaterThan(0));
+    expect(margins[1], greaterThan(0));
+    expect(margins[2], 0);
+  });
 }

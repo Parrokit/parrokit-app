@@ -19661,3 +19661,18 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5358개 통과(+2).
   `share_my_sentence_sheet_test.dart`에 2개(새 묶음 '안내 줄 색': 처음엔 흐린 색·공유하면 성공 색 / 손님은 경고 색). 잡힌다
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5361개 통과(+3). 푸시하지 않았다.
+
+## 반복 716 — 쇼츠 화면이 지금 장만 틀고 최근 본 클립에 한 번만 남기는지, 진행 줄 틈을 묶는다 (테스트만)
+
+`ShortsScreen`을 띄우는 테스트가 없었다(있던 것은 소스 글을 읽는 테스트뿐). 쇼츠·최근 기록·보관함·광고 provider를 가짜로 두고, 오디오 세션 맞추기는
+`AudioFocus.instance.prepareSession`을 바꿔 끼운다. 영상 파일이 없어 한 장이 불러오기를 시도하면 그 클립을 보관함에 묻는다 — 물은 클립이 곧 튼 장이다.
+- `shorts_screen` #2(`isActive: index == current`) — 뒤집으면 **지금 보는 장은 검고 안 보이는 장을 튼다**
+- `shorts_screen` #1(`_logCurrentClip`의 `_loggedClipId == clipId`면 그만) — 뒤집으면 **최근 본 클립에 아무것도 안 남는다**
+- `progress_bar` #2(`i == total - 1`이면 마지막 칸 뒤엔 틈 없음) — 뒤집으면 칸끼리 붙고 마지막 칸 뒤에만 틈이 생긴다
+
+새 `shorts_screen_current_test.dart`에 2개(첫 장만 틂 / 다시 그려도 한 번만 남김), `shorts/progress_bar_test.dart`에 1개(포맷이 안 맞는 파일이라 넣을 조각이
+패키지 안에서 포맷에 안 걸리는지 따로 본 뒤 손으로 넣었다). 셋 다 잡힌다.
+
+못 묶음: `shorts_screen` #3(영상이 끝나면 `page == index`일 때만 다음 장으로)은 영상 끝 알림이 실제 영상 컨트롤러에서 와야 한다(반복 712와 같은 까닭).
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5364개 통과(+3). 푸시하지 않았다.
