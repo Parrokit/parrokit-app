@@ -226,6 +226,28 @@ void main() {
     expect(await routine(), isTrue);
   });
 
+  // 저장하지 않은 문장에서 앵무새를 누르면 먼저 내 문장에 저장하고 루틴을 켠다.
+  // 저장 여부를 뒤집으면 저장 없이 '다시 말해줘요'만 알린다(정리 잡 반복 769).
+  testWidgets('저장하지 않은 문장에 앵무새를 누르면 저장하고 루틴을 켠다', (tester) async {
+    await seedShared();
+    await tester.pumpWidget(exploreApp());
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Could I get this to go?'), 300,
+        scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(find.byTooltip('앵무새에게 보내기').first);
+    await tester.pumpAndSettle();
+    expect(await MySentenceStore.load('guest'), isEmpty);
+
+    await tester.tap(find.byTooltip('앵무새에게 보내기').first);
+    await tester.pumpAndSettle();
+
+    final saved = (await MySentenceStore.findByText(
+        'guest', '영어', 'Could I get this to go?'))!;
+    expect((await SentenceActivityStore.load('guest', saved.id)).routineEnabled,
+        isTrue);
+    expect(find.text('앵무새에게 보냈어요.'), findsOneWidget);
+  });
+
   testWidgets('문장 상세 시트의 마이크 버튼을 눌러도 안전하다', (tester) async {
     await seedSentences();
     await tester.pumpWidget(app());
