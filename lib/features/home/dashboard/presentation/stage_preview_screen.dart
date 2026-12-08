@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
+import 'package:parrokit/core/shared/utils/app_audio_session.dart';
 import 'package:parrokit/core/shared/utils/audio_focus.dart';
 import 'package:parrokit/core/shared/utils/show_toast.dart';
 import 'package:parrokit/core/shared/widgets/speak_controls.dart'
@@ -32,6 +33,7 @@ import 'package:parrokit/core/content/speaking_xp.dart';
 import 'package:parrokit/core/content/parrot_xp_day.dart';
 import 'package:parrokit/features/home/dashboard/presentation/widgets/xp_progress_bar.dart';
 import 'package:parrokit/features/home/dashboard/presentation/widgets/level_badge.dart';
+import 'package:parrokit/features/home/dashboard/presentation/widgets/level_tier_table.dart';
 
 enum _SpeakingMode { automatic, repeat }
 
@@ -375,13 +377,9 @@ class _StagePreviewScreenState extends State<StagePreviewScreen>
       });
       if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
         // 음성 인식이 마이크를 쓸 수 있도록 TTS 오디오 세션이 녹음을 막지 않게 한다.
-        await tts
-            .setIosAudioCategory(IosTextToSpeechAudioCategory.playAndRecord, [
-          IosTextToSpeechAudioCategoryOptions.defaultToSpeaker,
-          IosTextToSpeechAudioCategoryOptions.allowBluetooth,
-          IosTextToSpeechAudioCategoryOptions.allowBluetoothA2DP,
-          IosTextToSpeechAudioCategoryOptions.mixWithOthers,
-        ]);
+        // 설정은 앱이 내는 다른 소리와 같은 것을 쓴다(블루투스 통화용 길 없음).
+        await tts.setIosAudioCategory(
+            AppAudioSession.ttsCategory, AppAudioSession.ttsOptions);
       }
       await tts.setSpeechRate(0.45);
       ttsReady = true;
@@ -873,7 +871,7 @@ class _StagePreviewScreenState extends State<StagePreviewScreen>
   }
 
   Future<void> showHelp() => showDialog<void>(
-      context: context, builder: (context) => const _HomeHelpDialog());
+      context: context, builder: (context) => _HomeHelpDialog(level: level));
 
   @override
   void dispose() {
@@ -930,13 +928,16 @@ class _StagePreviewScreenState extends State<StagePreviewScreen>
             // 막대는 따로 그린다(xp_progress_bar.dart, 2026-12-01).
             // 숫자는 막대를 누르면 작게 뜬다(2026-12-02). 전에는 막대 아래에
             // 늘 적혀 있었다.
+            // 최고 레벨이면 막대는 가득 차고 숫자 대신 '최고 레벨'(2026-12-02).
             XpProgressBar(
                 value: xpInLevelOf(totalXp) / xpForLevel(level),
                 color: palette.primary,
                 track: palette.surfaceAlt,
-                label: xpReady
-                    ? '${xpInLevelOf(totalXp)} / ${xpForLevel(level)} XP'
-                    : 'XP 불러오는 중…'),
+                label: !xpReady
+                    ? 'XP 불러오는 중…'
+                    : isMaxParrotLevel(level)
+                        ? '최고 레벨 · 누적 $totalXp XP'
+                        : '${xpInLevelOf(totalXp)} / ${xpForLevel(level)} XP'),
           ])),
       Container(
           // 아래 아이콘 줄을 무대 밖 글자 달린 줄로 옮겨서 무대가 낮다(4차).
@@ -1366,7 +1367,10 @@ class _PhraseSettingsDialogState extends State<_PhraseSettingsDialog> {
 }
 
 class _HomeHelpDialog extends StatelessWidget {
-  const _HomeHelpDialog();
+  const _HomeHelpDialog({required this.level});
+
+  /// 지금 레벨. 레벨 표에서 그 구간에 '지금'을 붙인다.
+  final int level;
 
   // 4차에서 무대 버튼을 정리한 뒤의 모양에 맞춘다. 예전에는 지운 준비 중
   // 버튼(캐릭터 정보, 꾸미기, 쇼츠 학습 등)까지 설명하고 있었다.
@@ -1386,7 +1390,8 @@ class _HomeHelpDialog extends StatelessWidget {
           'XP와 레벨',
           'XP는 하루에 한 번 생기는 일에 쌓여요 - 오늘 첫 연습, 하루 목표 달성, '
               '하루 첫 단어 복습, 문장 단계가 오를 때요. 한 단계에 드는 XP는 '
-              '레벨이 오를수록 늘어나요(막대 옆 숫자가 지금 단계의 몫이에요).'
+              '레벨이 오를수록 늘어나요(막대 옆 숫자가 지금 단계의 몫이에요). '
+              '10레벨마다 배지 색이 바뀌어요.'
         ),
       ]
     ),
@@ -1460,6 +1465,11 @@ class _HomeHelpDialog extends StatelessWidget {
                                             .copyWith(color: palette.muted)),
                                   ])),
                             ])),
+                  // 레벨 표는 '레벨' 칸 바로 아래(2026-12-02, level_tier_table.dart).
+                  if (title == '레벨')
+                    Padding(
+                        padding: const EdgeInsets.only(top: 4, bottom: 6),
+                        child: LevelTierTable(level: level)),
                 ],
               ]))),
       actions: [

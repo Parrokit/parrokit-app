@@ -39,7 +39,8 @@ void main() {
       // 고치기 시트는 낱말이 고정이라 '뜻·발음 생성' 그대로다.
       expect(
           code.contains('wordFillBasicsLabel') ||
-              code.contains('Text(fillBasicsLabel)'),
+              code.contains('Text(fillBasicsLabel)') ||
+              code.contains('label: fillBasicsLabel'),
           isTrue,
           reason: path);
       expect(code.contains('wordFillExamplesLabel'), isTrue, reason: path);
@@ -49,9 +50,16 @@ void main() {
   test('단어 단추도 재화와 같은 그림을 쓴다', () {
     for (final path in _wordScreens) {
       final code = _code(path);
-      expect(code.contains('AssistIcon(AssistKind.meaning'), isTrue,
+      // AI 단추(assistFillButton)는 kind로 같은 그림을 그린다(2026-12-09).
+      expect(
+          code.contains('AssistIcon(AssistKind.meaning') ||
+              code.contains('kind: AssistKind.meaning'),
+          isTrue,
           reason: path);
-      expect(code.contains('AssistIcon(AssistKind.example'), isTrue,
+      expect(
+          code.contains('AssistIcon(AssistKind.example') ||
+              code.contains('kind: AssistKind.example'),
+          isTrue,
           reason: path);
     }
   });

@@ -47,6 +47,7 @@ class FakeAssist implements SentenceAssist {
   Future<WordSuggestion> suggestWord({
     required String language,
     required String word,
+    String meaning = '',
     List<String> existingExamples = const [],
     int count = 1,
   }) async =>

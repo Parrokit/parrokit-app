@@ -1,6 +1,4 @@
-import 'dart:convert';
-
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:parrokit/core/content/spaced_review_book.dart';
 
 import 'my_word_store.dart';
 
@@ -118,59 +116,21 @@ class WordReviewStore {
   /// 조용히 빠진다**(5차 566이 그 꼴이었다).
   static const String keyPrefix = 'parrokit.word_reviews.v1.';
 
-  static String _key(String accountId) => '$keyPrefix$accountId';
+  /// 기록 읽기·쓰기는 문장 복습과 함께 쓰는 [SpacedReviewBook]이 맡는다
+  /// (2026-12-02, "문장도 단어처럼 복습"). 키와 알림은 전과 같다.
+  static final SpacedReviewBook book =
+      SpacedReviewBook(keyPrefix: keyPrefix, revision: MyWordStore.revision);
 
-  static Future<Map<String, WordReview>> loadAll(String accountId) async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_key(accountId));
-    if (raw == null) return {};
-    try {
-      final decoded = jsonDecode(raw);
-      if (decoded is! Map) return {};
-      return {
-        for (final entry in decoded.entries)
-          if (entry.key is String && entry.value is Map)
-            entry.key as String: _fromJson(entry.value as Map),
-      };
-    } catch (_) {
-      return {};
-    }
-  }
-
-  static WordReview _fromJson(Map json) {
-    DateTime? time(String key) => json[key] is int
-        ? DateTime.fromMillisecondsSinceEpoch(json[key] as int)
-        : null;
-    return WordReview(
-      step: json['step'] is int ? json['step'] as int : 0,
-      dueAt: time('dueAt'),
-      lastReviewedAt: time('lastReviewedAt'),
-      ease: (json['ease'] as num?)?.toDouble(),
-      intervalDays: (json['intervalDays'] as num?)?.toInt(),
-    );
-  }
+  static Future<Map<String, WordReview>> loadAll(String accountId) =>
+      book.loadAll(accountId);
 
   /// [now] 기준으로 복습할 단어. 기한이 지난 것부터, 새 단어는 뒤에.
   static List<MyWord> dueWords(
     List<MyWord> words,
     Map<String, WordReview> reviews,
     DateTime now,
-  ) {
-    bool isDue(MyWord w) {
-      final due = reviews[w.id]?.dueAt;
-      return due == null || !due.isAfter(now);
-    }
-
-    final due = words.where(isDue).toList();
-    due.sort((a, b) {
-      final da = reviews[a.id]?.dueAt, db = reviews[b.id]?.dueAt;
-      if (da == null && db == null) return 0;
-      if (da == null) return 1;
-      if (db == null) return -1;
-      return da.compareTo(db);
-    });
-    return due;
-  }
+  ) =>
+      SpacedReviewBook.dueOf(words, (w) => w.id, reviews, now);
 
   /// [at]에서 [days]일 뒤 그날 0시(기기 시간). 예전엔 정확히 n일 뒤 같은
   /// 시각이라, 밤 11시에 '알아요'를 누른 단어는 다음 날 밤 11시가 돼야 다시
@@ -218,44 +178,6 @@ class WordReviewStore {
     String wordId, {
     required ReviewRating rating,
     DateTime? now,
-  }) async {
-    final at = now ?? DateTime.now();
-    final all = await loadAll(accountId);
-    final current = all[wordId] ?? const WordReview();
-    final ease = nextEase(current.easeOrDefault, rating);
-    final interval = nextInterval(
-      interval: current.intervalOrFromStep,
-      step: current.step,
-      ease: ease,
-      rating: rating,
-    );
-    final next = WordReview(
-      // '다시'면 단계가 처음으로 돌아간다. 화면의 점도 비워진다.
-      step: rating == ReviewRating.again ? 0 : current.step + 1,
-      dueAt: rating == ReviewRating.again ? at : dueDayAfter(at, interval),
-      lastReviewedAt: at,
-      ease: ease,
-      intervalDays: interval,
-    );
-    all[wordId] = next;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
-      _key(accountId),
-      jsonEncode({
-        for (final e in all.entries)
-          e.key: {
-            'step': e.value.step,
-            if (e.value.ease != null) 'ease': e.value.ease,
-            if (e.value.intervalDays != null)
-              'intervalDays': e.value.intervalDays,
-            if (e.value.dueAt != null)
-              'dueAt': e.value.dueAt!.millisecondsSinceEpoch,
-            if (e.value.lastReviewedAt != null)
-              'lastReviewedAt': e.value.lastReviewedAt!.millisecondsSinceEpoch,
-          },
-      }),
-    );
-    MyWordStore.revision.value++;
-    return next;
-  }
+  }) =>
+      book.record(accountId, wordId, rating: rating, now: now);
 }

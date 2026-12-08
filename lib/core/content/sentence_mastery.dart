@@ -69,8 +69,13 @@ class SentenceAffinity {
 
   static const maxLevel = 7;
 
-  /// 뱃지 그림은 아직 다섯 개뿐이다(assets/badges/affinity_1~5).
-  int get badgeLevel => level > 5 ? 5 : level;
+  /// 단계 이름을 Lv.1부터 차례로. 단어 등급이 같은 이름을 쓴다
+  /// (`word_grade.dart`, 사용자 요청 2026-12-03).
+  static List<String> get levelNames => [for (final step in _steps) step.$2];
+
+  /// 뱃지 그림 번호(assets/badges/affinity_1~7). 전에는 그림이 다섯 개뿐이라
+  /// Lv.6·7도 5번 그림을 썼다. 6·7번을 더했다(사용자 요청 2026-12-03).
+  int get badgeLevel => level > maxLevel ? maxLevel : level;
 }
 
 /// 이 단계부터 문장 카드에 금빛을 깐다.

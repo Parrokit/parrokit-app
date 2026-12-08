@@ -76,6 +76,22 @@ class _Migration implements ClipMigrationRepository {
       throw UnsupportedError('${i.memberName}');
 }
 
+/// 켜 두면 폴더 읽기가 넘어지는 ClipProvider.
+class _FlakyClips extends ClipProvider {
+  _FlakyClips(super.db,
+      {required super.googleDriveStorageService,
+      required super.clipMigrationRepository})
+      : super(currentUid: () => null);
+
+  bool fail = true;
+
+  @override
+  Future<List<Collection>> fetchVisibleCollectionsFor(String storageMode) {
+    if (fail) throw StateError('INTERNAL 못 읽음');
+    return super.fetchVisibleCollectionsFor(storageMode);
+  }
+}
+
 class _Activity extends ChangeNotifier implements ClipActivityProvider {
   @override
   List<(int, Uint8List?, String?, String?)> recent6 = const [];
@@ -393,11 +409,12 @@ void main() {
 
       await tapChip(tester, 'Drive에 있음');
       expect(shownClips(tester), ['Drive 하나']);
-      // 지금 동작: 위치로 거를 때는 '몇 개 중 몇 개'가 아니라 전체 수만 적는다.
-      expect(find.text('5개'), findsOneWidget);
+      // 위치로 걸러도 '몇 개 중 몇 개'로 적는다(전에는 전체 수만, 반복 377에서 찾음).
+      expect(find.text('1 / 5개'), findsOneWidget);
 
       await tapChip(tester, 'Drive에 있음');
       expect(shownClips(tester), hasLength(5));
+      expect(find.text('5개'), findsOneWidget);
 
       await tapChip(tester, '이 기기에만');
       expect(shownClips(tester), hasLength(4));
@@ -668,6 +685,31 @@ void main() {
               .tooltip,
           '모든 클립으로');
     });
+  });
+
+  // 전에는 읽다 넘어지면 말없이 빈 보관함을 보였다(반복 377에서 찾음,
+  // 2026-12-03 고침).
+  testWidgets('읽다 넘어지면 까닭과 다시 불러오기를 보이고, 누르면 다시 읽는다', (tester) async {
+    final flaky = _FlakyClips(db,
+        googleDriveStorageService: drive, clipMigrationRepository: migration);
+    final original = provider;
+    provider = flaky;
+    addTearDown(original.dispose);
+    await open(tester);
+
+    expect(find.byKey(const ValueKey('library-home-load-failed')),
+        findsOneWidget);
+    expect(find.text('모든 클립'), findsNothing);
+    expect(find.text('다시 불러오기'), findsOneWidget);
+
+    flaky.fail = false;
+    await tester.tap(find.text('다시 불러오기'));
+    await settle(tester, rounds: reloadRounds);
+
+    expect(find.byKey(const ValueKey('library-home-load-failed')),
+        findsNothing);
+    expect(find.text('모든 클립'), findsOneWidget);
+    expect(shownClips(tester), hasLength(4));
   });
 
   group('Drive에 남은 클립', () {

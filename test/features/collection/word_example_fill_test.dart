@@ -45,6 +45,7 @@ class _FakeAssist implements SentenceAssist {
   List<String>? sentExisting;
   int? sentCount;
   String? sentWord;
+  String? sentMeaning;
 
   @override
   int? get remainingToday => remaining;
@@ -100,10 +101,12 @@ class _FakeAssist implements SentenceAssist {
   Future<WordSuggestion> suggestWord({
     required String language,
     required String word,
+    String meaning = '',
     List<String> existingExamples = const [],
     int count = 1,
   }) async {
     sentWord = word;
+    sentMeaning = meaning;
     sentExisting = existingExamples;
     sentCount = count;
     return WordSuggestion(
@@ -125,6 +128,11 @@ Future<void> _openDetail(
   MyWord word,
   SentenceAssist assist,
 ) async {
+  // 고치기 시트 위에 '웹에서 찾기' 줄이 생겨(2026-12-03) 기본 600 높이에서는
+  // 예문 단추가 화면 밖으로 밀린다. 시트는 구르지만 여기서는 넉넉히 둔다.
+  tester.view.physicalSize = const Size(800, 1400);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
   await tester.pumpWidget(MaterialApp(
     home: Builder(
       builder: (context) => Scaffold(
@@ -154,6 +162,7 @@ class _ExampleQuotaAssist extends _FakeAssist {
   Future<WordSuggestion> suggestWord({
     required String language,
     required String word,
+    String meaning = '',
     List<String> existingExamples = const [],
     int count = 1,
   }) async {
@@ -239,6 +248,28 @@ void main() {
     expect(find.text('휴지'), findsOneWidget);
   });
 
+  // 사용자 요청(2026-12-02): 적어 둔 뜻으로 예문을 짓게 뜻도 보낸다. 뜻이 여럿인
+  // 낱말이 흔한 뜻 하나로만 예문을 받던 것을 막는다.
+  testWidgets('예문을 만들 때 적어 둔 뜻도 함께 보낸다', (tester) async {
+    await MyWordStore.add('guest',
+        language: '영어', word: 'run', meaning: '달리다; 운영하다');
+    final word = (await MyWordStore.loadFor('guest', '영어')).single;
+    final assist = _FakeAssist(
+      examples: const [SuggestedExample(text: 'I run a shop.')],
+    );
+
+    await _openDetail(tester, word, assist);
+    await tester.tap(find.byKey(const ValueKey('edit-word')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('edit-word-fill-examples')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('example-count-1')));
+    await tester.pumpAndSettle();
+
+    expect(assist.sentWord, 'run');
+    expect(assist.sentMeaning, '달리다; 운영하다');
+  });
+
   testWidgets('직접 적어 둔 뜻은 덮지 않는다', (tester) async {
     await MyWordStore.add('guest',
         language: '영어', word: 'huge', meaning: '내가 적은 뜻');
@@ -258,15 +289,20 @@ void main() {
     expect(find.text('휴지'), findsOneWidget);
   });
 
-  test('뜻·발음과 예문 채우기를 나눠 두고 설명도 따로 쓴다(5차 472)', () {
-    for (final path in [
-      'lib/features/collection/shell/presentation/widgets/word_collection_preview.dart',
-      'lib/features/collection/shell/presentation/widgets/word_edit_sheet.dart',
-    ]) {
-      final src = File(path).readAsStringSync();
-      expect(src.contains('wordFillBasicsHint'), isTrue, reason: path);
-      expect(src.contains('wordFillExamplesHint'), isTrue, reason: path);
-    }
+  // 5차 472에는 두 단추 아래에 할 일을 따로 풀어 적었다. 2026-12-09 사용자
+  // 요청으로 그 말('한 번만 채우면 돼요'·'겹치지 않는 예문을 받아요')을 뺐다.
+  // 막힌 까닭만 적는다.
+  test('단어 시트는 할 일을 풀어 적는 말을 띄우지 않는다(2026-12-09)', () {
+    final edit = File(
+            'lib/features/collection/shell/presentation/widgets/word_edit_sheet.dart')
+        .readAsStringSync();
+    expect(edit.contains('wordFillBasicsHint'), isFalse);
+    expect(edit.contains('wordFillExamplesHint'), isFalse);
+    final add = File(
+            'lib/features/collection/shell/presentation/widgets/word_collection_preview.dart')
+        .readAsStringSync();
+    expect(add.contains('_fillHint(wordFillBasicsHint)'), isFalse);
+    expect(add.contains('?? wordFillExamplesHint'), isFalse);
   });
 
   test('단추가 저마다 제 자리에 있다(5차 472, 556)', () {

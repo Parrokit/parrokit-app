@@ -7,6 +7,7 @@
 // Provider가 아니라 작은 싱글톤인 까닭: 소리를 내는 곳이 BuildContext 없이
 // 돌아가는 데(FlutterTts를 바로 쓰는 위젯)도 있어서다.
 
+import 'package:parrokit/core/shared/utils/app_audio_session.dart';
 import 'package:parrokit/core/shared/utils/app_logger.dart';
 
 typedef StopSound = Future<void> Function();
@@ -40,5 +41,12 @@ class AudioFocus {
         AppLogger.w('[AudioFocus] 듣던 소리를 멈추지 못했어요: $error');
       }
     }
+    // 이제 낼 소리가 다른 앱의 소리와 자연스럽게 겹치도록 세션을 맞춘다.
+    // 소리를 내는 곳마다 따로 적으면 한 곳만 빠져도 그 소리만 물먹은 소리로
+    // 난다(사용자 요청 2026-12-03). 모두가 부르는 이 길에 둔다.
+    await prepareSession();
   }
+
+  /// 낼 소리의 오디오 세션을 맞추는 길. 테스트에서 바꿔 끼운다.
+  Future<void> Function() prepareSession = AppAudioSession.useMixed;
 }

@@ -7,9 +7,13 @@ import 'package:parrokit/core/content/practice_log.dart';
 import 'package:parrokit/core/content/sentence_activity_store.dart';
 import 'package:parrokit/core/content/sentence_history.dart';
 import 'package:parrokit/core/content/sentence_mastery.dart';
+import 'package:parrokit/core/content/default_conversation_sentences.dart';
+import 'package:parrokit/core/content/sentence_review_store.dart';
+import 'package:parrokit/core/content/word_review_store.dart' show WordReview;
 import 'package:parrokit/core/shared/theme/app_radius.dart';
 import 'package:parrokit/features/collection/shell/presentation/widgets/sentence_collection_preview.dart'
     show showSentenceDetails;
+import 'package:parrokit/features/collection/shell/presentation/widgets/sentence_review_sheet.dart';
 
 /// 캐릭터 아래에서 내가 연습한 문장의 기록을 한눈에 보여주는 대시보드.
 class SentenceHistoryDashboard extends StatefulWidget {
@@ -43,11 +47,19 @@ class _SentenceHistoryDashboardState extends State<SentenceHistoryDashboard> {
   SentenceHistorySummary? summary;
   PracticeLogSummary? practice;
 
+  /// 오늘 다시 볼 문장과 복습 기록(사용자 요청 2026-12-03: "내 단어 기록에
+  /// 오늘 복습 n개 버튼 있는데, 내 문장 기록에도 만들어"). 보관함 문장 탭의
+  /// 덱과 같은 규칙으로 센다(`SentenceReviewStore.dueSentences`).
+  List<DefaultConversationSentence> due = const [];
+  Map<String, WordReview> reviews = const {};
+
   @override
   void initState() {
     super.initState();
     SentenceActivityStore.activityRevision.addListener(load);
     PracticeLogStore.revision.addListener(load);
+    // 복습 창에서 답할 때마다 오른다. 다 하면 버튼이 사라져야 한다.
+    SentenceReviewStore.revision.addListener(load);
     load();
   }
 
@@ -55,6 +67,7 @@ class _SentenceHistoryDashboardState extends State<SentenceHistoryDashboard> {
   void dispose() {
     SentenceActivityStore.activityRevision.removeListener(load);
     PracticeLogStore.revision.removeListener(load);
+    SentenceReviewStore.revision.removeListener(load);
     super.dispose();
   }
 
@@ -75,6 +88,7 @@ class _SentenceHistoryDashboardState extends State<SentenceHistoryDashboard> {
       final mine = await MySentenceStore.loadFor(accountId, language);
       final activities = await SentenceActivityStore.loadAll(accountId);
       final log = await PracticeLogStore.load(accountId);
+      final loadedReviews = await SentenceReviewStore.loadAll(accountId);
       if (!mounted ||
           accountId != widget.accountId ||
           language != widget.language) {
@@ -82,6 +96,9 @@ class _SentenceHistoryDashboardState extends State<SentenceHistoryDashboard> {
       }
       final sentences = mine;
       setState(() {
+        reviews = loadedReviews;
+        due = SentenceReviewStore.dueSentences(
+            sentences, loadedReviews, DateTime.now());
         summary = SentenceHistorySummary.build(sentences, activities);
         practice = PracticeLogSummary.build(
           log,
@@ -91,8 +108,10 @@ class _SentenceHistoryDashboardState extends State<SentenceHistoryDashboard> {
     } catch (_) {
       // 기록을 못 읽으면 빈 상태로 보여준다.
       if (mounted) {
-        setState(
-            () => summary = SentenceHistorySummary.build(const [], const {}));
+        setState(() {
+          due = const [];
+          summary = SentenceHistorySummary.build(const [], const {});
+        });
       }
     }
   }
@@ -134,13 +153,15 @@ class _SentenceHistoryDashboardState extends State<SentenceHistoryDashboard> {
         if (data == null)
           const SizedBox(
               height: 80, child: Center(child: CircularProgressIndicator()))
-        else if (data.isEmpty)
+        else if (data.isEmpty) ...[
           Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
               child: Text('아직 연습한 문장이 없어요. 앵무새를 따라 말하면 여기에 기록돼요.',
                   style: context.texts.labelMedium
-                      .copyWith(color: muted, height: 1.5)))
-        else ...[
+                      .copyWith(color: muted, height: 1.5))),
+          // 따라 말한 적이 없어도 담아 둔 문장은 복습할 수 있다.
+          if (due.isNotEmpty) _reviewButton(context),
+        ] else ...[
           _Stats(data: data),
           if (practice case final log?
               when !log.isEmpty && !widget.compact) ...[
@@ -149,6 +170,10 @@ class _SentenceHistoryDashboardState extends State<SentenceHistoryDashboard> {
           ],
           const SizedBox(height: 18),
           _MasteryBar(data: data),
+          if (due.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            _reviewButton(context),
+          ],
           if (data.recent.isNotEmpty) ...[
             const SizedBox(height: 20),
             const _SectionTitle('최근 연습한 문장'),
@@ -170,6 +195,19 @@ class _SentenceHistoryDashboardState extends State<SentenceHistoryDashboard> {
       ]),
     );
   }
+
+  /// '오늘 복습 N개'. 내 단어 기록의 버튼과 같은 모양이고, 보관함 문장 탭과
+  /// 같은 복습 창을 연다.
+  Widget _reviewButton(BuildContext context) => SizedBox(
+        width: double.infinity,
+        child: FilledButton.icon(
+          key: const ValueKey('sentence-history-review'),
+          onPressed: () => openSentenceReview(context,
+              accountId: widget.accountId, due: due, reviews: reviews),
+          icon: const Icon(Icons.style_rounded, size: 18),
+          label: Text('오늘 복습 ${due.length}개'),
+        ),
+      );
 }
 
 class _SectionTitle extends StatelessWidget {

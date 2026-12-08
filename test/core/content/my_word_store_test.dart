@@ -16,9 +16,11 @@ class FakeWordCloud implements WordCloud {
   }
 
   @override
-  Future<bool> add(String ownerId, MyWord word) async {
+  Future<bool> add(String ownerId, MyWord word,
+      {bool allowDuplicate = false}) async {
     if (fail) throw Exception('permission-denied');
-    if (stored.any((w) =>
+    if (!allowDuplicate &&
+        stored.any((w) =>
         w.language == word.language &&
         w.word.toLowerCase() == word.word.toLowerCase())) {
       return false;

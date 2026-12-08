@@ -505,6 +505,9 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('home-help')));
     await tester.pump();
     expect(find.text('XP와 레벨'), findsOneWidget);
+    // 레벨 표(2026-12-02): 구간과 최고 레벨이 함께 뜬다.
+    expect(find.byKey(const ValueKey('level-tier-table')), findsOneWidget);
+    expect(find.textContaining('최고 레벨은 Lv.50'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
   testWidgets('말하기 설정에서 듣기 횟수 기록을 끄면 저장된다', (tester) async {

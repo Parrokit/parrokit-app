@@ -177,7 +177,8 @@ class _FailingWordCloud implements WordCloud {
   Future<List<MyWord>> load(String ownerId) async => const [];
 
   @override
-  Future<bool> add(String ownerId, MyWord word) async =>
+  Future<bool> add(String ownerId, MyWord word,
+          {bool allowDuplicate = false}) async =>
       throw Exception('permission-denied');
 
   @override

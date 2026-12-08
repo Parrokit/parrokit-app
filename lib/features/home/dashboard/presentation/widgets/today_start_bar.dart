@@ -32,93 +32,227 @@ class TodayStartBar extends StatelessWidget {
     final safeGoal = goal < 1 ? 1 : goal;
     final done = completed >= safeGoal;
     final progress = (completed / safeGoal).clamp(0.0, 1.0);
+    final tone = done ? palette.good : palette.primary;
 
+    // 다시 그렸다(사용자 요청 2026-12-02 "오늘 목표 정하기도 너무 구린데",
+    // 2026-12-03 "이거 디자인좀 바꾸자"). 전에는 작은 글·가는 막대·파란
+    // 글자 링크가 한 줄에 붙어 있어 양식의 한 칸처럼 보였다. 이제 왼쪽
+    // 고리가 오늘 얼마나 했는지를 먼저 보여 주고, 목표 바꾸기는 누를 수
+    // 있어 보이는 알약 단추가 됐다. 적는 말과 세는 것은 그대로다.
     return Container(
-      padding: const EdgeInsets.fromLTRB(18, 14, 14, 14),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: palette.surface,
         borderRadius: BorderRadius.circular(AppRadius.xl),
       ),
-      child: Row(children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // 무엇을 세는지 적는다. 이 수는 무대에서 앵무새를 따라 말한
-              // 문장만 센다. 옆의 '학습하기'(영상 학습)는 세지 않아서, 영상을
-              // 보고 와도 그대로라 헷갈렸다(5차).
-              Row(children: [
-                Flexible(
-                  child: Text(done ? '오늘 목표 완료' : '오늘 목표 · 따라 말하기',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: context.texts.labelMedium.copyWith(
-                          color: done ? palette.good : palette.muted)),
-                ),
-                if (onEditGoal != null)
-                  GestureDetector(
-                    key: const ValueKey('edit-daily-goal'),
-                    onTap: onEditGoal,
-                    behavior: HitTestBehavior.opaque,
-                    child: Padding(
-                      padding:
-                          const EdgeInsets.only(left: 6, top: 2, bottom: 2),
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Icon(Icons.tune_rounded,
-                            size: 15, color: palette.primary),
-                        const SizedBox(width: 2),
-                        Text('목표 바꾸기',
-                            style: context.texts.labelSmall
-                                .copyWith(color: palette.primary)),
-                      ]),
+      child: LayoutBuilder(builder: (context, box) {
+        // 아주 좁은 화면(가로 320쯤)에서는 고리를 빼고 글과 단추에 자리를
+        // 준다. 고리는 꾸밈이고, 수와 '목표 바꾸기'는 꼭 보여야 한다.
+        final showRing = box.maxWidth >= _ringMinWidth;
+        // 가로 360쯤에서는 고리와 단추를 조금 줄여 '오늘 목표 · 따라
+        // 말하기'가 잘리지 않게 한다.
+        final tight = box.maxWidth < _roomyWidth;
+        return Row(children: [
+          if (showRing) ...[
+            _GoalRing(
+              progress: progress,
+              done: done,
+              tone: tone,
+              track: palette.surfaceAlt,
+              size: tight ? 42 : 48,
+            ),
+            SizedBox(width: tight ? 8 : 10),
+          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // 무엇을 세는지 적는다. 이 수는 무대에서 앵무새를 따라 말한
+                // 것만 센다. 옆의 '학습하기'(영상 학습)는 세지 않아서, 영상을
+                // 보고 와도 그대로라 헷갈렸다(5차).
+                Text(done ? '오늘 목표 완료' : '오늘 목표 · 따라 말하기',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.texts.labelMedium
+                        .copyWith(color: done ? palette.good : palette.muted)),
+                const SizedBox(height: 2),
+                LayoutBuilder(builder: (context, room) {
+                  final count = TextSpan(children: [
+                    TextSpan(
+                        text: '$completed',
+                        style: context.texts.headlineSmall.copyWith(
+                            color: palette.ink, fontWeight: FontWeight.w800)),
+                    TextSpan(
+                        text: ' / $safeGoal$practiceCountUnit',
+                        style: context.texts.bodyMedium
+                            .copyWith(color: palette.muted)),
+                  ]);
+                  // 수는 잘리면 안 된다. 글까지 든 단추가 옆에 못 들어가면
+                  // 단추를 아이콘만으로 줄인다. 그래도 모자라면(글자를 아주
+                  // 크게 쓰는 기기) 수를 줄여 그린다.
+                  final iconOnly = onEditGoal != null &&
+                      _widthOf(context, count) +
+                              8 +
+                              _EditGoalChip.fullWidthOf(context) >
+                          room.maxWidth;
+                  return Row(children: [
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text.rich(count, maxLines: 1, softWrap: false),
+                      ),
                     ),
-                  ),
-              ]),
-              const SizedBox(height: 2),
-              Text.rich(
-                TextSpan(children: [
-                  TextSpan(
-                      text: '$completed',
-                      style: context.texts.headlineSmall.copyWith(
-                          color: palette.ink, fontWeight: FontWeight.w800)),
-                  TextSpan(
-                      text: ' / $safeGoal$practiceCountUnit',
-                      style: context.texts.bodyMedium
-                          .copyWith(color: palette.muted)),
-                ]),
-              ),
-              const SizedBox(height: 8),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(AppRadius.track),
-                child: LinearProgressIndicator(
-                  value: progress,
-                  minHeight: 6,
-                  color: done ? palette.good : palette.primary,
-                  backgroundColor: palette.surfaceAlt,
-                ),
-              ),
-            ],
+                    if (onEditGoal != null) ...[
+                      const SizedBox(width: 8),
+                      _EditGoalChip(onTap: onEditGoal!, iconOnly: iconOnly),
+                    ],
+                  ]);
+                }),
+              ],
+            ),
+          ),
+          SizedBox(width: tight ? 6 : 8),
+          FilledButton.icon(
+            key: const ValueKey('today-start'),
+            onPressed: onStart,
+            style: FilledButton.styleFrom(
+              backgroundColor: palette.accent,
+              foregroundColor: palette.onAccent,
+              iconColor: palette.onAccent,
+              minimumSize: const Size(0, 52),
+              padding: tight
+                  ? const EdgeInsets.fromLTRB(8, 0, 12, 0)
+                  : const EdgeInsets.fromLTRB(12, 0, 16, 0),
+              shape: const StadiumBorder(),
+            ),
+            icon: const Icon(Icons.play_arrow_rounded),
+            label: Text(learningHubTitle,
+                style: context.texts.titleMedium
+                    .copyWith(color: palette.onAccent)),
+          ),
+        ]);
+      }),
+    );
+  }
+
+  static double _widthOf(BuildContext context, InlineSpan span) {
+    final painter = TextPainter(
+      text: span,
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width;
+  }
+
+  /// 이보다 좁으면 고리를 그리지 않는다(카드 안쪽 너비).
+  static const double _ringMinWidth = 270;
+
+  /// 이보다 넓으면 고리와 단추를 제 크기로 그린다(카드 안쪽 너비).
+  static const double _roomyWidth = 320;
+}
+
+/// 오늘 목표를 얼마나 채웠는지 보여 주는 고리. 가운데는 '따라 말하기'를 뜻하는
+/// 마이크, 다 채우면 체크다.
+class _GoalRing extends StatelessWidget {
+  const _GoalRing({
+    required this.progress,
+    required this.done,
+    required this.tone,
+    required this.track,
+    this.size = 48,
+  });
+
+  final double progress;
+  final bool done;
+  final Color tone;
+  final Color track;
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      key: const ValueKey('today-goal-ring'),
+      width: size,
+      height: size,
+      child: Stack(alignment: Alignment.center, children: [
+        SizedBox(
+          width: size - 6,
+          height: size - 6,
+          child: CircularProgressIndicator(
+            value: progress,
+            strokeWidth: 6,
+            strokeCap: StrokeCap.round,
+            color: tone,
+            backgroundColor: track,
           ),
         ),
-        const SizedBox(width: 14),
-        FilledButton.icon(
-          key: const ValueKey('today-start'),
-          onPressed: onStart,
-          style: FilledButton.styleFrom(
-            backgroundColor: palette.accent,
-            foregroundColor: palette.onAccent,
-            iconColor: palette.onAccent,
-            minimumSize: const Size(0, 52),
-            padding: const EdgeInsets.symmetric(horizontal: 18),
-            shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppRadius.lg)),
-          ),
-          icon: const Icon(Icons.play_arrow_rounded),
-          label: Text(learningHubTitle,
-              style:
-                  context.texts.titleMedium.copyWith(color: palette.onAccent)),
-        ),
+        Icon(done ? Icons.check_rounded : Icons.mic_rounded,
+            size: size * 0.46, color: tone),
       ]),
+    );
+  }
+}
+
+/// '목표 바꾸기'. 파란 글자 링크 대신 누를 수 있어 보이는 알약 단추.
+class _EditGoalChip extends StatelessWidget {
+  const _EditGoalChip({required this.onTap, this.iconOnly = false});
+
+  final VoidCallback onTap;
+
+  /// 자리가 좁을 때 글을 빼고 아이콘만 둔다(화면 읽기 이름은 그대로).
+  final bool iconOnly;
+
+  static const String label = '목표 바꾸기';
+
+  /// 글까지 넣었을 때의 너비. 글자 크기 설정을 따라 늘어난다.
+  static double fullWidthOf(BuildContext context) {
+    final painter = TextPainter(
+      text: TextSpan(text: label, style: _textStyle(context)),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return 8 + 14 + 3 + width + 10 + 1;
+  }
+
+  static TextStyle _textStyle(BuildContext context) =>
+      context.texts.labelSmall.copyWith(
+          color: HomeTokens.of(context).primary, fontWeight: FontWeight.w700);
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = HomeTokens.of(context);
+    return Semantics(
+      button: true,
+      label: label,
+      child: Material(
+        color: palette.surfaceAlt,
+        shape: const StadiumBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: const ValueKey('edit-daily-goal'),
+          onTap: onTap,
+          child: Padding(
+            padding: iconOnly
+                ? const EdgeInsets.all(7)
+                : const EdgeInsets.fromLTRB(8, 5, 10, 5),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.tune_rounded, size: 14, color: palette.primary),
+              if (!iconOnly) ...[
+                const SizedBox(width: 3),
+                Text(label, style: _textStyle(context)),
+              ],
+            ]),
+          ),
+        ),
+      ),
     );
   }
 }

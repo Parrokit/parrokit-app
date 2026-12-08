@@ -53,6 +53,25 @@ Future<void> showAssistCelebration(
       text: '${kind.label} +$amount',
     );
 
+/// 받은 것이 없는 마침도 같은 덮개로 띄운다(사용자 요청 2026-12-08).
+///
+/// 단어 복습을 끝내지 않고 닫을 때 'N문제 풀었어요'를 토스트 한 줄로
+/// 적었는데, 크래커 덮개와 꼴이 달라 눈에 덜 띄었다. 그림·제목·글만 바꾸고
+/// 크래커 덮개와 같은 꼴(어두운 막, 가운데, 3초 뒤 닫힘)로 띄운다.
+Future<void> showDoneCelebration(
+  BuildContext context, {
+  required String title,
+  required String text,
+  IconData icon = Icons.check_circle_rounded,
+}) =>
+    _celebrate(
+      context,
+      amount: 1,
+      icon: Icon(icon, size: _celebrationIconSize, color: Colors.white),
+      title: title,
+      text: text,
+    );
+
 /// 덮개 가운데 그림 크기.
 const double _celebrationIconSize = 56;
 
@@ -155,13 +174,14 @@ Future<void> _celebrate(
   required int amount,
   required Widget icon,
   required String text,
+  String title = '짜잔!',
 }) {
   if (amount <= 0) return Future.value();
   return showDialog<void>(
     context: context,
     barrierDismissible: true,
     barrierColor: Colors.black54,
-    builder: (_) => _RewardCelebration(icon: icon, text: text),
+    builder: (_) => _RewardCelebration(icon: icon, title: title, text: text),
   );
 }
 
@@ -172,9 +192,11 @@ String rewardCelebrationAmount(Currency currency, int amount) =>
         '${currency.label} +$amount';
 
 class _RewardCelebration extends StatefulWidget {
-  const _RewardCelebration({required this.icon, required this.text});
+  const _RewardCelebration(
+      {required this.icon, required this.title, required this.text});
 
   final Widget icon;
+  final String title;
   final String text;
 
   @override
@@ -240,7 +262,7 @@ class _RewardCelebrationState extends State<_RewardCelebration>
                 children: [
                   widget.icon,
                   const SizedBox(height: 12),
-                  Text('짜잔!',
+                  Text(widget.title,
                       key: const ValueKey('reward-celebration-title'),
                       style: context.texts.titleLarge.copyWith(
                         color: Colors.white,

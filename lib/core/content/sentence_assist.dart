@@ -60,9 +60,14 @@ abstract class SentenceAssist {
   ///
   /// [existingExamples]에 지금 들고 있는 예문을 넘기면 그것과 겹치지 않게
   /// 만든다. [count]는 만들 예문 수다(남은 자리보다 많이 오지 않는다).
+  ///
+  /// [meaning]은 사용자가 적어 둔 뜻이다(사용자 요청 2026-12-02). 주면 예문을
+  /// 그 뜻으로 짓는다 - 뜻이 여럿이면 고르게 나눈다. 전에는 보내지 않아서
+  /// 서버가 '가장 흔한 뜻' 하나로만 예문을 만들었다.
   Future<WordSuggestion> suggestWord({
     required String language,
     required String word,
+    String meaning,
     List<String> existingExamples,
     int count,
   });
@@ -190,6 +195,7 @@ class UnavailableSentenceAssist implements SentenceAssist {
   Future<WordSuggestion> suggestWord({
     required String language,
     required String word,
+    String meaning = '',
     List<String> existingExamples = const [],
     int count = 1,
   }) =>

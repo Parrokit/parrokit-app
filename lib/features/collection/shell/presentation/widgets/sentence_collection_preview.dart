@@ -11,8 +11,13 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
+import 'package:parrokit/core/content/sentence_review_store.dart';
+import 'package:parrokit/core/content/word_review_store.dart';
+import 'package:parrokit/features/collection/shell/presentation/widgets/sentence_review_sheet.dart';
+import 'package:parrokit/features/collection/shell/presentation/widgets/word_review_deck.dart';
 import 'package:parrokit/core/content/parrot_xp_day.dart';
 import 'package:parrokit/core/shared/widgets/assist_icon.dart';
+import 'package:parrokit/core/shared/widgets/assist_fill_button.dart';
 import 'package:parrokit/core/content/cloud_sentence_assist.dart';
 import 'package:parrokit/core/content/sentence_assist.dart';
 import 'package:parrokit/core/content/assist_usage_text.dart';
@@ -106,6 +111,9 @@ class _SentenceCollectionPreviewState extends State<SentenceCollectionPreview> {
   bool loadedOnce = false;
   List<DefaultConversationSentence> mine = [];
   Map<String, SentenceActivity> activities = {};
+
+  /// 문장 복습 기록(2026-12-02, "문장도 단어처럼 복습"). 오늘 볼 문장을 센다.
+  Map<String, WordReview> sentenceReviews = {};
   String authorName = '';
 
   /// 둘러보기에 공개된 문장.
@@ -128,6 +136,26 @@ class _SentenceCollectionPreviewState extends State<SentenceCollectionPreview> {
     // 상세에서 하트를 눌러도 목록은 앱을 다시 켤 때까지 그대로였다(5차).
     SentenceActivityStore.activityRevision.addListener(reloadActivities);
     SharedSentenceRepository.revision.addListener(reloadSharedQuietly);
+    SentenceReviewStore.revision.addListener(reloadReviews);
+  }
+
+  /// 문장 복습 기록만 다시 읽는다(복습 창에서 답할 때마다 오른다).
+  Future<void> reloadReviews() async {
+    final requested = accountId;
+    try {
+      final loaded = await SentenceReviewStore.loadAll(requested);
+      if (!mounted || requested != accountId) return;
+      setState(() => sentenceReviews = loaded);
+    } catch (_) {
+      // 못 읽으면 지금 값을 그대로 둔다.
+    }
+  }
+
+  /// 오늘 다시 볼 문장으로 복습 창을 연다.
+  Future<void> startSentenceReview(
+      List<DefaultConversationSentence> due) async {
+    await openSentenceReview(context,
+        accountId: accountId, due: due, reviews: sentenceReviews);
   }
 
   /// 문장 목록은 그대로 두고 활동 기록만 다시 읽는다.
@@ -165,6 +193,7 @@ class _SentenceCollectionPreviewState extends State<SentenceCollectionPreview> {
     SentenceActivityStore.revision.removeListener(reload);
     SentenceActivityStore.activityRevision.removeListener(reloadActivities);
     SharedSentenceRepository.revision.removeListener(reloadSharedQuietly);
+    SentenceReviewStore.revision.removeListener(reloadReviews);
     super.dispose();
   }
 
@@ -175,12 +204,14 @@ class _SentenceCollectionPreviewState extends State<SentenceCollectionPreview> {
         MySentenceStore.load(requested),
         SentenceActivityStore.loadAll(requested),
         MySentenceStore.publishedIds(requested),
+        SentenceReviewStore.loadAll(requested),
       ]);
       if (!mounted || requested != accountId) return;
       setState(() {
         mine = results[0] as List<DefaultConversationSentence>;
         activities = results[1] as Map<String, SentenceActivity>;
         publishedIds = results[2] as Set<String>;
+        sentenceReviews = results[3] as Map<String, WordReview>;
       });
     } catch (_) {
       // 읽지 못하면 기본 문장만 보여준다.
@@ -631,6 +662,11 @@ class _SentenceCollectionPreviewState extends State<SentenceCollectionPreview> {
     final routineCount = mySentences
         .where((item) => activities[item.id]?.routineEnabled ?? true)
         .length;
+    // 오늘 다시 볼 문장(2026-12-02). 단어 탭과 같은 덱을 띄운다. 둘러보기에는 없다.
+    final dueSentences = explore
+        ? const <DefaultConversationSentence>[]
+        : SentenceReviewStore.dueSentences(
+            mySentences, sentenceReviews, DateTime.now());
     // 언어·주제 줄과 둘러보기 줄. 보관함 안에서는 머리줄로 올라가고(5차 336),
     // 둘러보기 전용 화면에서는 예전처럼 목록 맨 위에 둔다.
     final filterRow = SentenceFilterRow(
@@ -673,7 +709,7 @@ class _SentenceCollectionPreviewState extends State<SentenceCollectionPreview> {
       });
     }
 
-    return RefreshIndicator(
+    final list = RefreshIndicator(
         onRefresh: refreshExplore,
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -847,6 +883,21 @@ class _SentenceCollectionPreviewState extends State<SentenceCollectionPreview> {
             ),
           ],
         ));
+    if (dueSentences.isEmpty) return list;
+    return Stack(children: [
+      list,
+      // 오늘 다시 볼 문장 덱. 단어 탭과 같은 자리·같은 모양이다.
+      Positioned(
+        right: 16,
+        bottom: MediaQuery.paddingOf(context).bottom + 24,
+        child: WordReviewDeck(
+          count: dueSentences.length,
+          noun: '문장',
+          deckKey: const ValueKey('sentence-review-deck'),
+          onTap: () => startSentenceReview(dueSentences),
+        ),
+      ),
+    ]);
   }
 }
 
@@ -1787,39 +1838,42 @@ class _SentenceEditDialogState extends State<SentenceEditDialog> {
               // 빈 칸은 서버가 채워 줄 수 있다(5차 565, 사용자 요청).
               // 문장 추가의 그 단추와 같은 일을 한다.
               const SizedBox(height: AppSpacing.md),
-              FilledButton.tonalIcon(
-                key: const ValueKey('edit-sentence-fill'),
-                style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(48)),
-                onPressed: _filling ||
-                        _usageLoading ||
-                        _exhausted ||
-                        !_hasBlank ||
-                        !_hasSource
-                    ? null
-                    : _fillBasics,
-                icon: _filling
-                    ? const SizedBox.square(
-                        dimension: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2))
-                    : const AssistIcon(AssistKind.meaning, size: 18),
-                label: const Text(fillBasicsLabel),
+              // 저장 단추와 헷갈리지 않게 가운데에 작게 둔다(2026-12-09,
+              // 사용자 요청). 문장 추가와 같은 단추다.
+              Center(
+                child: assistFillButton(
+                  context,
+                  key: const ValueKey('edit-sentence-fill'),
+                  kind: AssistKind.meaning,
+                  label: fillBasicsLabel,
+                  busy: _filling,
+                  onPressed: _filling ||
+                          _usageLoading ||
+                          _exhausted ||
+                          !_hasBlank ||
+                          !_hasSource
+                      ? null
+                      : _fillBasics,
+                ),
               ),
               const SizedBox(height: AppSpacing.xs + 2),
-              Text(
-                assistFillHint(
-                  loading: _usageLoading,
-                  whenReady: _exhausted
-                      ? assistQuotaExhaustedMessage
-                      : !_hasSource
-                          ? fillNeedsAnyFieldHint
-                          : !_hasBlank
-                              ? fillNothingLeftMessage
-                              : fillNeedsAnyFieldHint,
+              Center(
+                child: Text(
+                  assistFillHint(
+                    loading: _usageLoading,
+                    whenReady: _exhausted
+                        ? assistQuotaExhaustedMessage
+                        : !_hasSource
+                            ? fillNeedsAnyFieldHint
+                            : !_hasBlank
+                                ? fillNothingLeftMessage
+                                : fillNeedsAnyFieldHint,
+                  ),
+                  key: const ValueKey('edit-sentence-fill-hint'),
+                  textAlign: TextAlign.center,
+                  style: context.texts.bodySmall
+                      .copyWith(color: cs.onSurfaceVariant),
                 ),
-                key: const ValueKey('edit-sentence-fill-hint'),
-                style:
-                    context.texts.bodySmall.copyWith(color: cs.onSurfaceVariant),
               ),
               if (_fillNote case final note?) ...[
                 const SizedBox(height: AppSpacing.sm),
@@ -1897,78 +1951,161 @@ String? sentenceEditBlockedReason({
   return null;
 }
 
-/// 고른 낱말과 같거나 어형만 다른 단어가 단어장에 있을 때 묻는 창
-/// (5차, 사용자 요청). 어느 단어에 붙일지 고르거나, 새로 만든다.
-class _SameWordDialog extends StatelessWidget {
-  const _SameWordDialog({required this.picked, required this.candidates});
+/// 문장에서 단어를 고르면 늘 뜨는 창(2026-12-03, 사용자 요청).
+///
+/// 전에는 단어장에 같거나 규칙으로 짐작한 어형(projections → projection)이
+/// 있을 때만 물었다. 'drove'처럼 불규칙으로 바뀌는 낱말은 짐작하지 못해
+/// 'drive'가 있어도 묻지 않고 새 단어를 만들었다. 이제는 늘 띄우고 내 단어를
+/// 찾게 한다. 짐작한 단어는 검색 아래에 '추천'으로 둔다. 새로 만들기는 늘 있다.
+class _WordPickSheet extends StatefulWidget {
+  const _WordPickSheet({
+    required this.picked,
+    required this.words,
+    required this.suggested,
+  });
 
+  /// 문장에서 고른 낱말. '직접 추가'면 비어 있다.
   final String picked;
 
-  /// 같은 낱말이 먼저, 그다음 어형만 다른 것들.
-  final List<MyWord> candidates;
+  /// 이 언어의 내 단어 전부.
+  final List<MyWord> words;
 
-  bool get _exactOnly =>
-      candidates.length == 1 &&
-      candidates.first.word.trim().toLowerCase() == picked.trim().toLowerCase();
+  /// 같은 낱말이 먼저, 그다음 어형만 다른 것들.
+  final List<MyWord> suggested;
+
+  @override
+  State<_WordPickSheet> createState() => _WordPickSheetState();
+}
+
+class _WordPickSheetState extends State<_WordPickSheet> {
+  final _query = TextEditingController();
+
+  @override
+  void dispose() {
+    _query.dispose();
+    super.dispose();
+  }
+
+  /// 찾은 단어. 낱말이나 뜻에 든 글자로, 대소문자를 가리지 않는다.
+  List<MyWord> get _found {
+    final q = _query.text.trim().toLowerCase();
+    if (q.isEmpty) return const [];
+    return [
+      for (final w in widget.words)
+        if (w.word.toLowerCase().contains(q) ||
+            w.meaning.toLowerCase().contains(q))
+          w,
+    ];
+  }
+
+  Widget _row(MyWord word) {
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: OutlinedButton(
+        key: ValueKey('same-word-pick-${word.id}'),
+        onPressed: () => Navigator.pop(context, word),
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size.fromHeight(44),
+          alignment: Alignment.centerLeft,
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                word.meaning.trim().isEmpty
+                    ? word.word
+                    : '${word.word} · ${word.meaning}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            Text('예문 ${word.examples.length}',
+                style: context.texts.labelSmall
+                    .copyWith(color: colors.onSurfaceVariant)),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return AlertDialog(
+    final picked = widget.picked.trim();
+    final searching = _query.text.trim().isNotEmpty;
+    final found = _found;
+    final muted =
+        context.texts.bodySmall.copyWith(color: colors.onSurfaceVariant);
+    return SafeArea(
       key: const ValueKey('same-word-dialog'),
-      title: Text(
-          _exactOnly ? "'$picked'이(가) 이미 있어요" : "'$picked'과(와) 비슷한 단어가 있어요"),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            _exactOnly ? '이 문장을 예문으로 더할까요?' : '어느 단어에 이 문장을 예문으로 더할까요?',
-            style: context.texts.bodyMedium
-                .copyWith(color: colors.onSurfaceVariant),
-          ),
-          const SizedBox(height: 12),
-          for (final word in candidates)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: OutlinedButton(
-                key: ValueKey('same-word-pick-${word.id}'),
-                onPressed: () => Navigator.pop(context, word),
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(44),
-                  alignment: Alignment.centerLeft,
-                ),
-                child: Row(
+      top: false,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+            20, 4, 20, MediaQuery.viewInsetsOf(context).bottom + 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              picked.isEmpty ? '어느 단어에 넣을까요?' : "'$picked' 어디에 넣을까요?",
+              style: context.texts.titleLarge,
+            ),
+            const SizedBox(height: 4),
+            Text('내 단어에 이 문장을 예문으로 더하거나, 새 단어로 만들어요.', style: muted),
+            const SizedBox(height: AppSpacing.md),
+            TextField(
+              key: const ValueKey('word-pick-search'),
+              controller: _query,
+              textInputAction: TextInputAction.search,
+              onChanged: (_) => setState(() {}),
+              decoration: filledInputDecoration(
+                context,
+                label: '내 단어에서 찾기',
+                hint: '예: drive',
+              ).copyWith(prefixIcon: const Icon(Icons.search_rounded)),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(
-                      child: Text(
-                        word.meaning.trim().isEmpty
-                            ? word.word
-                            : '${word.word} · ${word.meaning}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    Text('예문 ${word.examples.length}',
-                        style: context.texts.labelSmall
-                            .copyWith(color: colors.onSurfaceVariant)),
+                    if (searching) ...[
+                      if (found.isEmpty)
+                        Text('찾는 단어가 없어요.',
+                            key: const ValueKey('word-pick-none'),
+                            style: muted)
+                      else
+                        for (final w in found) _row(w),
+                    ] else ...[
+                      Text('추천',
+                          key: const ValueKey('word-pick-suggested'),
+                          style: context.texts.labelMedium
+                              .copyWith(color: colors.onSurfaceVariant)),
+                      const SizedBox(height: 6),
+                      if (widget.suggested.isEmpty)
+                        Text('비슷한 단어를 못 찾았어요. 위에서 찾아보세요.',
+                            key: const ValueKey('word-pick-no-suggestion'),
+                            style: muted)
+                      else
+                        for (final w in widget.suggested) _row(w),
+                    ],
                   ],
                 ),
               ),
             ),
-        ],
+            const SizedBox(height: AppSpacing.md),
+            FilledButton(
+              key: const ValueKey('same-word-add-new'),
+              onPressed: () => Navigator.pop(context, _addNewWord),
+              style:
+                  FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+              child: Text(picked.isEmpty ? '새 단어 만들기' : "'$picked' 새로 만들기"),
+            ),
+          ],
+        ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('취소'),
-        ),
-        FilledButton(
-          key: const ValueKey('same-word-add-new'),
-          onPressed: () => Navigator.pop(context, _addNewWord),
-          child: Text("'$picked' 새로 만들기"),
-        ),
-      ],
     );
   }
 }
@@ -2395,34 +2532,38 @@ class _SentenceDetailSheetState extends State<_SentenceDetailSheet>
   /// 이 문장의 단어를 내 단어로 저장한다. 문장이 예문으로 붙는다(5차 6번).
   /// [word]가 비어 있으면 직접 입력.
   Future<void> saveWord(String word) async {
-    // 'projections'를 골랐는데 단어장에 'projection'이 있으면, 어느 단어에
-    // 붙일지 묻는다. 자동으로 바꾸지 않는다(5차, 사용자 요청).
-    final related = await MyWordStore.findRelatedWords(
-      widget.accountId,
-      language: widget.sentence.language,
-      word: word,
-    );
+    // 늘 어느 단어에 넣을지 묻는다(2026-12-03, 사용자 요청). 규칙으로 짐작한
+    // 어형(projections → projection)은 추천으로 두고, 'drove'처럼 짐작하지
+    // 못하는 것은 내 단어에서 찾게 한다. 자동으로 바꾸지 않는다.
+    final language = widget.sentence.language;
+    final words = await MyWordStore.loadFor(widget.accountId, language);
+    final related = word.trim().isEmpty
+        ? const <MyWord>[]
+        : await MyWordStore.findRelatedWords(
+            widget.accountId,
+            language: language,
+            word: word,
+          );
     if (!mounted) return;
-    if (related.isNotEmpty) {
-      final choice = await showDialog<Object>(
-        context: context,
-        builder: (_) => _SameWordDialog(picked: word, candidates: related),
+    final choice = await showAppSheet<Object>(
+      context: context,
+      builder: (_) =>
+          _WordPickSheet(picked: word, words: words, suggested: related),
+    );
+    if (!mounted || choice == null) return;
+    if (choice is MyWord) {
+      final added = await MyWordStore.addExample(
+        widget.accountId,
+        choice.id,
+        WordExample(
+          text: widget.sentence.text,
+          translation: widget.sentence.translation,
+          sourceSentenceId: widget.sentence.id,
+        ),
       );
-      if (!mounted || choice == null) return;
-      if (choice is MyWord) {
-        final added = await MyWordStore.addExample(
-          widget.accountId,
-          choice.id,
-          WordExample(
-            text: widget.sentence.text,
-            translation: widget.sentence.translation,
-            sourceSentenceId: widget.sentence.id,
-          ),
-        );
-        if (!mounted) return;
-        showNotice(added ? "'${choice.word}'에 예문을 더했어요." : '이미 같은 예문이 있어요.');
-        return;
-      }
+      if (!mounted) return;
+      showNotice(added ? "'${choice.word}'에 예문을 더했어요." : '이미 같은 예문이 있어요.');
+      return;
     }
 
     final result = await showAppSheet(

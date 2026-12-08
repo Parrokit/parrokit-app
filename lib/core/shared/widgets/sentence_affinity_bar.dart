@@ -12,7 +12,8 @@ import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme
     (Color(0xFFA8F0E6), Color(0xFF0B6B66)),
     (Color(0xFFB9C8FF), Color(0xFF2E32A8)),
     (Color(0xFFFFE7A0), Color(0xFF8A4B00)),
-    // Lv.6·7은 5차 566에서 얹었다. 뱃지 그림은 아직 5개라 칩 색만 는다.
+    // Lv.6·7은 5차 566에서 얹었다. 뱃지 그림(affinity_6·7.svg)도 이 색에
+    // 맞춰 더했다(2026-12-03).
     (Color(0xFFFFD1B3), Color(0xFF8A3A00)),
     (Color(0xFFE6C9FF), Color(0xFF5B2E8A)),
   ];

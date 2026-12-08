@@ -1,0 +1,154 @@
+// 홈 '내 단어 기록' 카드(사용자 요청 2026-12-02).
+//
+// 실행: flutter test test/features/home/word_history_dashboard_test.dart
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:parrokit/core/content/my_word_store.dart';
+import 'package:parrokit/core/content/word_review_store.dart';
+import 'package:parrokit/core/shared/theme/app_tokens.dart';
+import 'package:parrokit/features/home/dashboard/presentation/widgets/word_history_dashboard.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+MyWord _word(String id, {DateTime? added, String meaning = ''}) =>
+    MyWord(id: id, language: '영어', word: id, meaning: meaning, addedAt: added);
+
+void main() {
+  final now = DateTime(2026, 12, 2, 12);
+
+  group('익숙함', () {
+    test('복습 안 한 단어는 새 단어, 간격이 두 주를 넘으면 익힘, 그 사이는 익히는 중', () {
+      expect(familiarityOf(null), WordFamiliarity.fresh);
+      expect(familiarityOf(const WordReview()), WordFamiliarity.fresh);
+      final reviewed = now;
+      expect(
+          familiarityOf(
+              WordReview(step: 2, lastReviewedAt: reviewed, intervalDays: 3)),
+          WordFamiliarity.learning);
+      expect(
+          familiarityOf(WordReview(
+              step: 4,
+              lastReviewedAt: reviewed,
+              intervalDays: masteredIntervalDays)),
+          WordFamiliarity.mastered);
+      expect(
+          familiarityOf(WordReview(
+              step: 0,
+              lastReviewedAt: reviewed,
+              intervalDays: masteredIntervalDays)),
+          WordFamiliarity.learning,
+          reason: '방금 틀린(step 0) 단어는 간격이 남아 있어도 익힘이 아니다');
+    });
+  });
+
+  group('요약', () {
+    test('모은 수·오늘 복습·익힘 수와 최근 셋(넣은 날 최근부터)', () {
+      final words = [
+        _word('a', added: DateTime(2026, 11, 1)),
+        _word('b', added: DateTime(2026, 11, 3)),
+        _word('c', added: DateTime(2026, 11, 2)),
+        _word('d', added: DateTime(2026, 11, 4)),
+      ];
+      final reviews = {
+        'a': WordReview(
+            step: 5,
+            lastReviewedAt: DateTime(2026, 11, 20),
+            intervalDays: 20,
+            dueAt: DateTime(2026, 12, 10)),
+        'b': WordReview(
+            step: 1,
+            lastReviewedAt: DateTime(2026, 11, 30),
+            intervalDays: 1,
+            dueAt: DateTime(2026, 12, 1)),
+      };
+      final s = WordHistorySummary.build(words, reviews, now: now);
+      expect(s.total, 4);
+      expect(s.mastered, 1);
+      expect(s.counts[WordFamiliarity.learning], 1);
+      expect(s.counts[WordFamiliarity.fresh], 2);
+      // 기한 지난 b와 아직 안 본 c·d가 오늘 볼 것, a는 12/10이라 아니다.
+      expect({for (final w in s.due.words) w.id}, {'b', 'c', 'd'});
+      expect([for (final w in s.recent) w.id], ['d', 'b', 'c']);
+    });
+
+    test('넣은 날이 없으면 저장된 차례의 뒤쪽이 최근', () {
+      final s = WordHistorySummary.build(
+          [_word('x'), _word('y'), _word('z'), _word('w')], const {},
+          now: now);
+      expect([for (final w in s.recent) w.id], ['w', 'z', 'y']);
+    });
+
+    test('빈 목록', () {
+      final s = WordHistorySummary.build(const [], const {}, now: now);
+      expect(s.isEmpty, isTrue);
+      expect(s.due.isEmpty, isTrue);
+    });
+  });
+
+  group('카드', () {
+    setUp(() => SharedPreferences.setMockInitialValues({}));
+
+    Future<void> pump(WidgetTester tester, {VoidCallback? onViewAll}) async {
+      await tester.pumpWidget(MaterialApp(
+          theme: ThemeData(extensions: [HomeTokens.light]),
+          home: Scaffold(
+              body: SingleChildScrollView(
+                  child: WordHistoryDashboard(
+                      accountId: 'guest',
+                      language: '영어',
+                      onViewAll: onViewAll)))));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('단어가 없으면 안내 한 줄', (tester) async {
+      await pump(tester);
+      expect(find.text('내 단어 기록'), findsOneWidget);
+      expect(find.textContaining('아직 모은 단어가 없어요'), findsOneWidget);
+      expect(find.byKey(const ValueKey('word-history-review')), findsNothing);
+    });
+
+    testWidgets('단어가 있으면 숫자·최근 단어·오늘 복습 버튼, 다른 언어는 안 센다', (tester) async {
+      await tester.runAsync(() async {
+        await MyWordStore.add('guest',
+            language: '영어', word: 'apple', meaning: '사과');
+        await MyWordStore.add('guest', language: '영어', word: 'banana');
+        await MyWordStore.add('guest', language: '일본어', word: 'りんご');
+      });
+      await pump(tester);
+      expect(find.text('apple'), findsOneWidget);
+      expect(find.text('사과'), findsOneWidget);
+      expect(find.text('りんご'), findsNothing);
+      expect(find.text('모은 단어'), findsOneWidget);
+      expect(find.text('2'), findsNWidgets(2), reason: '모은 2, 오늘 복습 2');
+      expect(find.text('오늘 복습 2개'), findsOneWidget);
+    });
+
+    testWidgets('다 복습해 오늘 볼 것이 없으면 복습 버튼이 없다', (tester) async {
+      await tester.runAsync(() async {
+        await MyWordStore.add('guest', language: '영어', word: 'apple');
+        final id = (await MyWordStore.loadFor('guest', '영어')).single.id;
+        await WordReviewStore.record('guest', id, rating: ReviewRating.known);
+      });
+      await pump(tester);
+      expect(find.byKey(const ValueKey('word-history-review')), findsNothing);
+      expect(find.text('익히는 중 1'), findsOneWidget);
+    });
+
+    testWidgets('단어를 더하면 저절로 다시 센다', (tester) async {
+      await pump(tester);
+      expect(find.textContaining('아직 모은 단어가 없어요'), findsOneWidget);
+      await tester.runAsync(
+          () => MyWordStore.add('guest', language: '영어', word: 'kiwi'));
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pumpAndSettle();
+      expect(find.text('kiwi'), findsOneWidget);
+    });
+
+    testWidgets('전체 보기를 누르면 넘겨준 일을 한다', (tester) async {
+      var opened = 0;
+      await pump(tester, onViewAll: () => opened++);
+      await tester.tap(find.text('전체 보기'));
+      expect(opened, 1);
+    });
+  });
+}

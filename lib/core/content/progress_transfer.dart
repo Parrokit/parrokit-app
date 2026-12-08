@@ -26,6 +26,8 @@ const String progressDataFileName = 'progress.json';
 const List<String> sentenceProgressPrefixes = [
   // 문장별 친밀도·연습·듣기·메모·좋아요
   'parrokit.sentence_activity.v1.',
+  // 문장 간격 반복 복습 진도(2026-12-02)
+  'parrokit.sentence_reviews.v1.',
   // 캐릭터 XP와 레벨 보따리
   'parrokit.parrot.xp.v2.',
   'parrokit.parrot.xp_day.v1.',

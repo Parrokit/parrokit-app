@@ -16,6 +16,7 @@ import 'package:parrokit/core/content/practice_log.dart';
 import 'package:parrokit/core/content/progress_transfer.dart';
 import 'package:parrokit/core/content/sentence_activity_store.dart';
 import 'package:parrokit/core/content/speaking_xp.dart';
+import 'package:parrokit/core/content/sentence_review_store.dart';
 import 'package:parrokit/core/content/word_review_store.dart';
 
 void main() {
@@ -35,6 +36,9 @@ void main() {
       // 반복 127에서 앞머리를 열어 묶었다. 저장소가 판을 올리면(v1 → v2)
       // 여기서 잡힌다.
       'WordReviewStore.keyPrefix': '${WordReviewStore.keyPrefix}$account',
+      // 문장 복습(2026-12-02). 단어와 같은 권을 쓰고 앞머리만 다르다.
+      'SentenceReviewStore.keyPrefix':
+          '${SentenceReviewStore.keyPrefix}$account',
       'PracticeLogStore.keyPrefix': '${PracticeLogStore.keyPrefix}$account',
       'SentenceActivityStore.keyPrefix':
           '${SentenceActivityStore.keyPrefix}$account',
@@ -62,6 +66,13 @@ void main() {
       final key = '${WordReviewStore.keyPrefix}$account';
       expect(isProgressKey(key, sentences: true, words: false), isFalse);
       expect(isProgressKey(key, sentences: false, words: true), isTrue);
+    });
+
+    // 문장 복습 진도는 **문장과 함께만** 담는다(2026-12-02).
+    test('문장 복습 진도는 문장 갈래에만 든다', () {
+      final key = '${SentenceReviewStore.keyPrefix}$account';
+      expect(isProgressKey(key, sentences: true, words: false), isTrue);
+      expect(isProgressKey(key, sentences: false, words: true), isFalse);
     });
 
     // 연습 기록과 문장별 친밀도는 문장 쪽이다.
@@ -110,6 +121,8 @@ void main() {
   test('앞머리를 연 셋이 그 앞머리로 키를 만든다', () {
     final files = {
       'lib/core/content/word_review_store.dart': WordReviewStore.keyPrefix,
+      'lib/core/content/sentence_review_store.dart':
+          SentenceReviewStore.keyPrefix,
       'lib/core/content/practice_log.dart': PracticeLogStore.keyPrefix,
       'lib/core/content/sentence_activity_store.dart':
           SentenceActivityStore.keyPrefix,
@@ -119,10 +132,17 @@ void main() {
           .readAsLinesSync()
           .where((line) => !line.trimLeft().startsWith('//'))
           .join('\n');
-      expect(source, contains(r"'$keyPrefix$accountId'"), reason: path);
+      // 복습 기록은 문장 복습과 함께 쓰는 SpacedReviewBook이 키를 만든다
+      // (2026-12-02). 그 권에 제 앞머리를 넘기는지 본다.
+      final buildsKey = source.contains(r"'$keyPrefix$accountId'") ||
+          source.contains('SpacedReviewBook(keyPrefix: keyPrefix');
+      expect(buildsKey, isTrue, reason: path);
       // 앞머리를 두 번 적지 않는다(선언 한 줄뿐).
       expect("'$prefix'".allMatches(source).length, 1, reason: path);
     });
+    final book = File('lib/core/content/spaced_review_book.dart')
+        .readAsStringSync();
+    expect(book, contains(r"'$keyPrefix$accountId'"));
   });
 
   // 담는 목록에 **만드는 곳이 없는 앞머리 둘**이 남아 있다(정리 잡 반복 128).

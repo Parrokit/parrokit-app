@@ -208,6 +208,8 @@ final class NativePlayer: NSObject, FlutterTexture, FlutterStreamHandler {
   }
 
   func play() {
+    // 읽어 주기나 따라 말하기가 그 사이 세션을 바꿔 놓았을 수 있다.
+    activatePlaybackSession()
     // 구간 밖에서 누르면 구간 처음부터. 끝에 붙어 있을 때 눌러도 돈다.
     if let begin = clipBegin, let end = clipEnd {
       let now = player.currentTime()
@@ -289,15 +291,28 @@ final class NativePlayer: NSObject, FlutterTexture, FlutterStreamHandler {
 
   /// 앱을 내려도 소리가 나려면 오디오 세션이 playback이어야 한다.
   private func configureAudioSession() {
-    let session = AVAudioSession.sharedInstance()
-    try? session.setCategory(.playback, mode: .moviePlayback)
-    try? session.setActive(true)
+    activatePlaybackSession()
 
     // iOS 17부터는 이것까지 켜야 앱을 내렸을 때 영상 플레이어가 안 멈춘다.
     // 기본값(.automatic)은 '영상이니까 멈춘다'이다.
     if #available(iOS 17.0, *) {
       player.audiovisualBackgroundPlaybackPolicy = .continuesIfPossible
     }
+  }
+
+  /// 이 플레이어가 소리의 주인공일 때의 세션. 틀 때마다 다시 맞춘다.
+  ///
+  /// 겹쳐 나는 소리(읽어 주기·따라 말하기·쇼츠)는 다른 앱과 섞이는 세션을
+  /// 쓴다(AppAudioSession). 그 뒤에 이 플레이어를 다시 틀면 섞이는 세션이
+  /// 남아 있어서 잠금화면 조작이 듣지 않는다. 이미 맞으면 건드리지 않는다.
+  private func activatePlaybackSession() {
+    let session = AVAudioSession.sharedInstance()
+    if session.category != .playback || session.mode != .moviePlayback
+      || !session.categoryOptions.isEmpty
+    {
+      try? session.setCategory(.playback, mode: .moviePlayback)
+    }
+    try? session.setActive(true)
   }
 
   private func observeAppState() {

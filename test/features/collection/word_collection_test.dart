@@ -78,6 +78,7 @@ class FakeAssist implements SentenceAssist {
   Future<WordSuggestion> suggestWord({
     required String language,
     required String word,
+    String meaning = '',
     List<String> existingExamples = const [],
     int count = 1,
   }) async {
@@ -122,6 +123,9 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byKey(const ValueKey('word-input')), 'huge');
+    // 칸이 바닥의 저장 줄 아래에 깔리면 enterText가 앞 칸에 적는다.
+    await tester.ensureVisible(find.byKey(const ValueKey('add-synonym')));
+    await tester.pumpAndSettle();
     // 쉼표 대신 '추가'로 하나씩 넣는다(5차, 사용자 요청).
     await tester.enterText(find.byKey(const ValueKey('word-synonyms')), 'big');
     await tester.tap(find.byKey(const ValueKey('add-synonym')));
@@ -176,19 +180,25 @@ void main() {
         findsNothing);
   });
 
-  testWidgets('웹에서 찾기는 단어를 적어야 열린다', (tester) async {
+  testWidgets('웹에서 찾기는 단어를 적어야 켜진다', (tester) async {
     await openWordTab(tester);
     await tester.tap(find.byKey(const ValueKey('add-word')));
     await tester.pumpAndSettle();
 
-    // 단어가 비었으면 웹 화면을 열지 않는다(까닭은 토스트로 알린다 —
-    // 토스트는 앱 전역 messenger를 쓰므로 여기서는 열리지 않는 것만 본다).
+    // 단어가 비었으면 단추를 흐리게 둔다(2026-12-09, 사용자 요청 - 채우기
+    // 단추와 같다). 눌러도 웹 화면을 열지 않는다.
+    ButtonStyleButton search() => tester.widget<ButtonStyleButton>(
+        find.byKey(const ValueKey('search-word-web')));
+    expect(search().onPressed, isNull);
     await tester.tap(find.byKey(const ValueKey('search-word-web')));
     await tester.pumpAndSettle();
     expect(find.byType(WebDocumentScreen), findsNothing);
     // 시트는 그대로 열려 있다.
     expect(find.byKey(const ValueKey('word-input')), findsOneWidget);
-    expect(wordSearchNeedsWordHint, isNotEmpty);
+
+    await tester.enterText(find.byKey(const ValueKey('word-input')), 'bold');
+    await tester.pump();
+    expect(search().onPressed, isNotNull);
   });
 
   testWidgets('유의어가 없으면 상세에 그 칸을 두지 않는다', (tester) async {
@@ -302,8 +312,10 @@ void main() {
             of: find.byKey(const ValueKey('word-review-deck')),
             matching: find.text('1')),
         findsOneWidget);
-    // 점만으로는 무엇을 세는지 알 수 없어 글자도 함께 보여 준다(5차).
-    expect(find.text('복습 전'), findsOneWidget);
+    // 복습 전 단어는 문장처럼 등급 Lv.1로 적는다(사용자 요청 2026-12-03.
+    // 전에는 '복습 전'이라는 글과 점 다섯 개였다).
+    expect(find.text('Lv.1 낯선'), findsOneWidget);
+    expect(find.text('복습 전'), findsNothing);
     expect((await MyWordStore.load('guest')).single.word, 'nuance');
   });
 
@@ -325,8 +337,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('finish-word-review')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('word-review-deck')), findsNothing);
-    // 한 단계 올라간 것이 목록에도 글자로 보인다.
-    expect(find.text('복습 1단계'), findsOneWidget);
+    // 한 단계 올라간 것이 목록에도 등급으로 보인다.
+    expect(find.text('Lv.2 익숙한'), findsOneWidget);
     final reviews = await WordReviewStore.loadAll('guest');
     expect(reviews.values.single.step, 1);
   });
@@ -346,10 +358,17 @@ void main() {
 
     await tester.tap(find.text('subtle'));
     await tester.pumpAndSettle();
+    // 목록과 같은 등급을 뱃지·막대로 적는다(사용자 요청 2026-12-03).
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('word-detail-grade')),
+            matching: find.text('등급 Lv.2 · 익숙한')),
+        findsOneWidget);
+    expect(find.textContaining('복습에서 1번 연달아 맞혔어요'), findsOneWidget);
     final meta = tester.widget<Text>(
         find.byKey(const ValueKey('word-detail-meta')));
-    // 목록과 같은 말로 적는다.
-    expect(meta.data, contains('복습 1단계'));
+    expect(meta.data, isNot(contains('복습 1단계')),
+        reason: '등급과 단계를 두 숫자로 적지 않는다');
   });
 
   // 한 번도 복습 안 한 단어인데 기한이 있으면, 상세에서 '복습 전'이 통째로
@@ -361,9 +380,16 @@ void main() {
 
     await tester.tap(find.text('subtle'));
     await tester.pumpAndSettle();
+    // 복습 전 단어도 상세에 등급(Lv.1)과 오를 길을 적는다.
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('word-detail-grade')),
+            matching: find.text('등급 Lv.1 · 낯선')),
+        findsOneWidget);
+    expect(find.text('복습에서 맞히면 한 단계씩 올라요'), findsOneWidget);
     final meta = tester.widget<Text>(
         find.byKey(const ValueKey('word-detail-meta')));
-    expect(meta.data, contains('복습 전'));
+    expect(meta.data, contains('오늘 복습할 단어'));
   });
 
   testWidgets('복습 중에 닫기로 그만둘 수 있고 고른 답은 남는다', (tester) async {
@@ -479,12 +505,15 @@ void main() {
     expect(find.text('미묘한 차이'), findsOneWidget);
   });
 
-  testWidgets('단어가 없어 막혔으면 그 까닭을 적는다(5차 474)', (tester) async {
+  testWidgets('단어가 없으면 단추만 흐리고 까닭은 적지 않는다(2026-12-09)', (tester) async {
     await openAddSheet(tester, FakeAssist());
     await tester.pumpAndSettle();
 
-    // 단추가 흐린데 까닭이 없으면 쓸 수 없는 기능인 줄 안다.
-    expect(find.text(wordFillNeedsWordHint), findsWidgets);
+    // 전에는 '단어를 적으면 채울 수 있어요'를 적었다(5차 474). 써 보면 아는
+    // 것이라 뺐다(2026-12-09, 사용자 요청).
+    expect(find.text(wordFillNeedsWordHint), findsNothing);
+    expect(find.byKey(const ValueKey('word-autofill-hint')), findsNothing);
+    expect(find.byKey(const ValueKey('word-examples-hint')), findsNothing);
     for (final key in ['fill-word-meaning', 'fill-word-examples']) {
       final button = tester.widget<ButtonStyleButton>(find.byKey(ValueKey(key)));
       expect(button.onPressed, isNull, reason: key);
@@ -493,10 +522,16 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('word-input')), 'nuance');
     await tester.pump();
 
-    // 적고 나면 무엇을 채우는지로 바뀐다.
+    // 적고 나면 단추가 켜진다. 할 일을 풀어 적는 말은 뺐다(2026-12-09,
+    // 사용자 요청).
+    for (final key in ['fill-word-meaning', 'fill-word-examples']) {
+      final button =
+          tester.widget<ButtonStyleButton>(find.byKey(ValueKey(key)));
+      expect(button.onPressed, isNotNull, reason: key);
+    }
     expect(find.text(wordFillNeedsWordHint), findsNothing);
-    expect(find.text(wordFillBasicsHint), findsOneWidget);
-    expect(find.text(wordFillExamplesHint), findsOneWidget);
+    expect(find.text(wordFillBasicsHint), findsNothing);
+    expect(find.text(wordFillExamplesHint), findsNothing);
   });
 
   // 두 한도를 시트 머리 오른쪽에 나란히 적는다(5차 558, 사용자 요청).

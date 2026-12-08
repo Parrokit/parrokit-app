@@ -148,8 +148,10 @@ void main() {
         .join('\n');
     expect(stage, contains('XpProgressBar('));
     expect(stage, contains('LevelBadge('));
-    // 숫자 줄은 막대 아래에서 빠지고 말풍선 글이 됐다.
-    expect(stage, contains("label: xpReady"));
+    // 숫자 줄은 막대 아래에서 빠지고 말풍선 글이 됐다. 최고 레벨이면 숫자 대신
+    // '최고 레벨'(2026-12-02).
+    expect(stage, contains("label: !xpReady"));
+    expect(stage, contains("최고 레벨 · 누적"));
     // 5px 막대로 되돌아가지 않는다.
     expect(stage.contains('LinearProgressIndicator('), isFalse);
   });

@@ -89,6 +89,10 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byKey(const ValueKey('word-input')), 'huge');
+    // 칸이 바닥의 저장 줄 아래에 깔리면 enterText가 앞 칸에 적는다.
+    await tester
+        .ensureVisible(find.byKey(const ValueKey('word-example-meaning-0')));
+    await tester.pumpAndSettle();
     await tester.enterText(
         find.byKey(const ValueKey('word-example-0')), 'It is huge.');
     await tester.enterText(
@@ -145,6 +149,7 @@ class _SilentAssist implements SentenceAssist {
   Future<WordSuggestion> suggestWord({
     required String language,
     required String word,
+    String meaning = '',
     List<String> existingExamples = const [],
     int count = 1,
   }) async =>

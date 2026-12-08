@@ -260,13 +260,18 @@ class CloudSentenceAssist extends ChangeNotifier implements SentenceAssist {
   Future<WordSuggestion> suggestWord({
     required String language,
     required String word,
+    String meaning = '',
     List<String> existingExamples = const [],
     int count = 1,
   }) async {
+    final trimmedMeaning = meaning.trim();
     final map = await _call({
       'mode': 'word',
       'language': language,
       'text': word,
+      // 적어 둔 뜻(사용자 요청 2026-12-02). 비었으면 보내지 않는다 -
+      // 서버가 전처럼 흔한 뜻으로 짓는다.
+      if (trimmedMeaning.isNotEmpty) 'meaning': trimmedMeaning,
       // 이미 들고 있는 예문을 함께 보낸다. 서버가 이것과 겹치지 않게 만든다.
       'existingExamples': existingExamples,
       'count': count,

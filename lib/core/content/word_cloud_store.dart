@@ -53,17 +53,9 @@ class FirestoreWordCloud implements WordCloud {
   }
 
   @override
-  Future<bool> add(String ownerId, MyWord word) async {
-    final same = await _words
-        .where(ownerIdField, isEqualTo: ownerId)
-        .where(languageField, isEqualTo: word.language)
-        .get();
-    final normalized = word.word.trim().toLowerCase();
-    if (same.docs.any((d) =>
-        (d.data()['word'] as String? ?? '').trim().toLowerCase() ==
-        normalized)) {
-      return false;
-    }
+  Future<bool> add(String ownerId, MyWord word,
+      {bool allowDuplicate = false}) async {
+    if (!allowDuplicate && await _hasSame(ownerId, word)) return false;
     await _words.doc().set({
       ownerIdField: ownerId,
       languageField: word.language,
@@ -82,6 +74,16 @@ class FirestoreWordCloud implements WordCloud {
       'createdAt': FieldValue.serverTimestamp(),
     });
     return true;
+  }
+
+  Future<bool> _hasSame(String ownerId, MyWord word) async {
+    final same = await _words
+        .where(ownerIdField, isEqualTo: ownerId)
+        .where(languageField, isEqualTo: word.language)
+        .get();
+    final normalized = word.word.trim().toLowerCase();
+    return same.docs.any((d) =>
+        (d.data()['word'] as String? ?? '').trim().toLowerCase() == normalized);
   }
 
   @override

@@ -1,6 +1,6 @@
-import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
 import 'package:speech_to_text/speech_to_text.dart';
+import 'package:parrokit/core/shared/utils/app_audio_session.dart';
 import 'package:parrokit/core/shared/utils/app_logger.dart';
 import 'package:parrokit/core/shared/utils/audio_focus.dart';
 
@@ -80,22 +80,10 @@ class SpeechToTextRecognizer implements PhraseRecognizer {
     return true;
   }
 
-  /// 앱의 배경 오디오(재생 전용) 설정이 마이크 입력을 막지 않도록 녹음 가능한 세션으로 맞춘다.
-  Future<void> _prepareAudioSession() async {
-    try {
-      final session = await AudioSession.instance;
-      await session.configure(AudioSessionConfiguration(
-        avAudioSessionCategory: AVAudioSessionCategory.playAndRecord,
-        avAudioSessionCategoryOptions:
-            AVAudioSessionCategoryOptions.defaultToSpeaker |
-                AVAudioSessionCategoryOptions.allowBluetooth,
-        avAudioSessionMode: AVAudioSessionMode.defaultMode,
-      ));
-      AppLogger.d('[stt] audio session: playAndRecord');
-    } catch (e) {
-      AppLogger.w('[stt] 오디오 세션 설정 실패: $e');
-    }
-  }
+  /// 마이크를 쓸 수 있는 세션으로 맞춘다. 읽어 주기와 같은 설정이라
+  /// 블루투스 이어폰이 통화용으로 넘어가지 않는다(AppAudioSession).
+  Future<void> _prepareAudioSession() =>
+      AppAudioSession.useMixed(everyPlatform: true);
 
   DateTime _lastLevelLog = DateTime.fromMillisecondsSinceEpoch(0);
 

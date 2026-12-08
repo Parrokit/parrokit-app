@@ -8,6 +8,7 @@ import 'package:parrokit/core/shared/theme/components/inputs/app_input_theme.dar
 import 'package:parrokit/core/shared/theme/app_radius.dart';
 import 'package:parrokit/core/shared/theme/app_spacing.dart';
 import 'package:parrokit/core/shared/widgets/assist_icon.dart';
+import 'package:parrokit/core/shared/widgets/assist_fill_button.dart';
 
 import 'package:parrokit/core/shared/theme/app_tokens.dart';
 import 'package:parrokit/core/state/provider/user_provider.dart';
@@ -311,29 +312,26 @@ class _FillButton extends StatelessWidget {
     // 죽어만 있으면 고장으로 보인다.
     final busy = status == AssistStatus.loading ||
         controller.usageStatus == UsageStatus.loading;
-    return FilledButton.tonal(
-      key: const ValueKey('auto-fill-now'),
-      // 횟수를 읽는 동안에는 누르지 못하게 한다(5차 516). 다 썼는지
-      // 모르는 채로 눌리면, 이미 바닥난 사람이 서버에 한 번 더
-      // 부딪히고 나서야 '다 썼어요'를 본다.
-      onPressed: !controller.hasFillSource ||
-              controller.hasRivalSources ||
-              busy ||
-              exhausted ||
-              !controller.hasFillRoom
-          ? null
-          : controller.fill,
-      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-      child: busy
-          ? const SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(strokeWidth: 2))
-          : Row(mainAxisSize: MainAxisSize.min, children: [
-              const AssistIcon(AssistKind.meaning, size: 18),
-              const SizedBox(width: 8),
-              Text(status == AssistStatus.failed ? '다시 생성' : fillBasicsLabel),
-            ]),
+    // 저장 단추와 헷갈리지 않게 가운데에 작게 둔다(2026-12-09, 사용자 요청).
+    // 단어 추가·고치기와 같은 단추다.
+    return Center(
+      child: assistFillButton(
+        context,
+        key: const ValueKey('auto-fill-now'),
+        kind: AssistKind.meaning,
+        label: status == AssistStatus.failed ? '다시 생성' : fillBasicsLabel,
+        busy: busy,
+        // 횟수를 읽는 동안에는 누르지 못하게 한다(5차 516). 다 썼는지
+        // 모르는 채로 눌리면, 이미 바닥난 사람이 서버에 한 번 더
+        // 부딪히고 나서야 '다 썼어요'를 본다.
+        onPressed: !controller.hasFillSource ||
+                controller.hasRivalSources ||
+                busy ||
+                exhausted ||
+                !controller.hasFillRoom
+            ? null
+            : controller.fill,
+      ),
     );
   }
 }
@@ -435,6 +433,7 @@ class _AutoFillCard extends StatelessWidget {
           padding: const EdgeInsets.only(top: 6),
           child: Text(note,
               key: const ValueKey('auto-fill-message'),
+              textAlign: TextAlign.center,
               style: context.texts.bodySmall.copyWith(
                   // 빨강은 '다 썼다'에만 쓴다. 아직 안 적어서 막힌 것은
                   // 그냥 안내다(5차 475).

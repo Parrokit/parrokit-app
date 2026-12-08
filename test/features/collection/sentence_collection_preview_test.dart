@@ -364,6 +364,10 @@ void main() {
     expect(find.byKey(const ValueKey('pick-word-there')), findsOneWidget);
     await tester.tap(chip);
     await tester.pumpAndSettle();
+    // 어느 단어에 넣을지 먼저 묻는다(2026-12-03). 단어장이 비어 새로 만든다.
+    expect(find.byKey(const ValueKey('same-word-dialog')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('same-word-add-new')));
+    await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('word-example-0')), findsOneWidget);
     // 예문 뜻 칸이 생겨 저장 단추가 화면 밖으로 밀렸다(5차 344).
     await tester.ensureVisible(find.byKey(const ValueKey('save-word')));
@@ -374,6 +378,121 @@ void main() {
     expect(saved.example, 'Hello there!');
     expect(saved.sourceSentenceId, isNotEmpty);
     expect(find.text('단어를 저장했어요.'), findsOneWidget);
+  });
+
+  group('문장에서 고른 단어를 어디에 넣을지(2026-12-03)', () {
+    /// 'Hello there!' 상세를 열고 낱말 칩을 누른다.
+    Future<void> pick(WidgetTester tester, String token) async {
+      await tester.pumpWidget(app());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('내 문장'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Hello there!'));
+      await tester.pumpAndSettle();
+      final chip = find.byKey(
+          ValueKey(token.isEmpty ? 'pick-word-custom' : 'pick-word-$token'));
+      await tester.ensureVisible(chip);
+      await tester.tap(chip);
+      await tester.pumpAndSettle();
+    }
+
+    Future<String> addWord(String word, {String meaning = ''}) async {
+      await MyWordStore.add('guest',
+          language: '영어', word: word, meaning: meaning);
+      return (await MyWordStore.loadFor('guest', '영어'))
+          .firstWhere((w) => w.word == word)
+          .id;
+    }
+
+    Future<void> search(WidgetTester tester, String query) async {
+      await tester.enterText(
+          find.byKey(const ValueKey('word-pick-search')), query);
+      await tester.pump();
+    }
+
+    testWidgets('비슷한 단어가 없어도 늘 창이 뜨고 추천이 없다고 적는다', (tester) async {
+      await seedSentences();
+      MyWordStore.cloud = null;
+      await addWord('drive', meaning: '운전하다');
+      await pick(tester, 'there');
+
+      expect(find.text("'there' 어디에 넣을까요?"), findsOneWidget);
+      expect(find.byKey(const ValueKey('word-pick-no-suggestion')),
+          findsOneWidget);
+      expect(find.text("'there' 새로 만들기"), findsOneWidget);
+    });
+
+    testWidgets('같은 낱말은 검색 아래에 추천으로 뜬다', (tester) async {
+      await seedSentences();
+      MyWordStore.cloud = null;
+      final id = await addWord('hello', meaning: '안녕');
+      await pick(tester, 'Hello');
+
+      expect(find.byKey(const ValueKey('word-pick-suggested')), findsOneWidget);
+      expect(find.byKey(ValueKey('same-word-pick-$id')), findsOneWidget);
+      expect(find.text('hello · 안녕'), findsOneWidget);
+    });
+
+    testWidgets('짐작 못 하는 어형은 내 단어에서 찾아 그 단어에 예문으로 더한다', (tester) async {
+      await seedSentences();
+      MyWordStore.cloud = null;
+      final drive = await addWord('drive', meaning: '운전하다');
+      await addWord('dream');
+      await pick(tester, 'there');
+
+      await search(tester, 'dri');
+      expect(find.byKey(ValueKey('same-word-pick-$drive')), findsOneWidget);
+      expect(find.text('dream'), findsNothing);
+      // 찾는 동안에는 추천 줄을 접는다.
+      expect(find.byKey(const ValueKey('word-pick-suggested')), findsNothing);
+
+      await tester.tap(find.byKey(ValueKey('same-word-pick-$drive')));
+      await tester.pumpAndSettle();
+
+      final saved = (await MyWordStore.loadFor('guest', '영어'))
+          .firstWhere((w) => w.id == drive);
+      expect(saved.examples.map((e) => e.text), contains('Hello there!'));
+      expect(find.text("'drive'에 예문을 더했어요."), findsOneWidget);
+      // 새 단어는 만들지 않았다.
+      expect(await MyWordStore.loadFor('guest', '영어'), hasLength(2));
+    });
+
+    testWidgets('뜻으로도, 대소문자 없이 찾는다', (tester) async {
+      await seedSentences();
+      MyWordStore.cloud = null;
+      final drive = await addWord('Drive', meaning: '운전하다');
+      await pick(tester, 'there');
+
+      await search(tester, '운전');
+      expect(find.byKey(ValueKey('same-word-pick-$drive')), findsOneWidget);
+      await search(tester, 'DRIVE');
+      expect(find.byKey(ValueKey('same-word-pick-$drive')), findsOneWidget);
+      await search(tester, 'zzz');
+      expect(find.byKey(const ValueKey('word-pick-none')), findsOneWidget);
+    });
+
+    testWidgets('창을 그냥 닫으면 아무것도 안 바꾼다', (tester) async {
+      await seedSentences();
+      MyWordStore.cloud = null;
+      await addWord('drive');
+      await pick(tester, 'there');
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('same-word-dialog')), findsNothing);
+      expect(find.byKey(const ValueKey('word-example-0')), findsNothing);
+      expect(
+          (await MyWordStore.loadFor('guest', '영어')).single.examples, isEmpty);
+    });
+
+    testWidgets('직접 추가도 같은 창을 띄우고 새 단어 만들기를 둔다', (tester) async {
+      await seedSentences();
+      MyWordStore.cloud = null;
+      await pick(tester, '');
+
+      expect(find.text('어느 단어에 넣을까요?'), findsOneWidget);
+      expect(find.text('새 단어 만들기'), findsOneWidget);
+    });
   });
 
   testWidgets('내 문장을 누르면 상세가 열린다', (tester) async {

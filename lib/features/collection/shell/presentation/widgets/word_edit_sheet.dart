@@ -21,6 +21,7 @@ import 'package:parrokit/features/collection/shell/presentation/widgets/word_exa
 import 'package:parrokit/core/content/assist_error_note.dart';
 import 'package:flutter/material.dart';
 import 'package:parrokit/core/shared/widgets/assist_icon.dart';
+import 'package:parrokit/core/shared/widgets/assist_fill_button.dart';
 import 'package:parrokit/core/content/assist_usage_text.dart';
 import 'package:provider/provider.dart';
 import 'package:parrokit/core/content/cloud_sentence_assist.dart';
@@ -38,6 +39,7 @@ import 'package:parrokit/core/shared/widgets/learning_language_picker.dart';
 import 'package:parrokit/core/shared/widgets/sheet_scroll_body.dart';
 import 'package:parrokit/features/collection/shell/presentation/widgets/example_count_sheet.dart';
 import 'package:parrokit/features/collection/shell/presentation/widgets/word_collection_preview.dart';
+import 'package:parrokit/features/collection/shell/presentation/widgets/word_web_search_row.dart';
 
 /// 고치기 시트를 연다. 저장했으면 바뀐 낱말을 돌려준다.
 Future<MyWord?> showWordEditSheet(
@@ -219,17 +221,22 @@ class _WordEditSheetState extends State<WordEditSheet> {
     return at == null ? null : wordExampleNeedsTextMessage(at);
   }
 
-  /// 꼬리말 끝에 오늘 쓴 횟수를 잇는다(6차 반복 72).
+  /// 뜻·발음 단추 아래에 적을 말. 적을 것이 없으면 null.
   ///
-  /// 추가 시트와 문장 고치기 창은 횟수를 머리에 띄워 주는데 **이 창만 안
-  /// 보여 줬다.** 다 쓰고 나서야 '다 썼어요'를 보니, 그 전에 몇 번 남았는지
-  /// 알 길이 없었다. 줄을 새로 더하지 않고 있는 꼬리말에 잇는다 - 시트가
-  /// 한 줄 길어지면 작은 화면에서 아래 단추가 접히는 자리로 밀려난다
-  /// (반복 71에서 겪었다).
-  String _withUsage(String hint, {required int? used, required int? limit}) {
-    final label = assistUsageLabel(used: used, limit: limit);
-    return label == null ? hint : '$hint · $label';
-  }
+  /// 막힌 까닭과 '횟수 확인 중'만 적는다(2026-12-09, 사용자 요청). 전에는
+  /// '한 번만 채우면 돼요 · 오늘 1/3회'처럼 할 일과 쓴 횟수를 풀어 적었다.
+  String? get _basicsHint => _usageLoading
+      ? assistUsageLoadingLabel
+      : _basicsFilled
+          ? wordFillBasicsDoneHint
+          : _exhausted
+              ? assistQuotaExhaustedMessage
+              : null;
+
+  /// 예문 단추 아래에 적을 말. 적을 것이 없으면 null(2026-12-09, 사용자
+  /// 요청 - '겹치지 않는 예문을 받아요 · 오늘 N회'를 뺐다).
+  String? get _examplesHint =>
+      _usageLoading ? assistUsageLoadingLabel : _examplesBlocked;
 
   /// 적는 대로 단추와 안내가 따라 바뀐다.
   void _watchExample(TextEditingController text, TextEditingController meaning) {
@@ -400,6 +407,8 @@ class _WordEditSheetState extends State<WordEditSheet> {
       final suggestion = await _assist.suggestWord(
         language: _language,
         word: _word.text.trim(),
+        // 적어 둔 뜻으로 예문을 짓게 한다(2026-12-02).
+        meaning: _meaning.text,
         existingExamples: filledExampleTexts(_exampleTexts),
         count: count,
       );
@@ -575,6 +584,45 @@ class _WordEditSheetState extends State<WordEditSheet> {
                 ],
               ),
             ),
+            // 오늘 쓴 횟수. 추가 시트 머리와 같은 배지다(2026-12-09).
+            //
+            // 전에는 두 단추 아래 꼬리말 끝에 '오늘 1/3회 사용'을 이었다
+            // (6차 반복 72 - 이 창만 횟수를 안 보여 줬다). 사용자 요청으로
+            // 꼬리말을 뺀 뒤로 여기 둔다. 꼬리말 두 줄이 빠져 시트는 짧아졌다.
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, AppSpacing.xs, 20, 0),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: context.tokens.surfaceContainer,
+                    borderRadius: BorderRadius.circular(AppRadius.full),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AssistUsagePair(
+                        kind: AssistKind.meaning,
+                        used: _assistUsed,
+                        limit: _assist.dailyLimit,
+                        credits: _assist.assistCredits ?? 0,
+                        key: const ValueKey('edit-word-assist-usage'),
+                      ),
+                      const SizedBox(width: 10),
+                      AssistUsagePair(
+                        kind: AssistKind.example,
+                        used: _examplesUsed,
+                        limit: _assist.exampleDailyLimit,
+                        credits: _assist.exampleCredits ?? 0,
+                        key: const ValueKey('edit-word-examples-usage'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
             Flexible(
               child: SheetScrollBody(
                 padding: const EdgeInsets.fromLTRB(
@@ -583,6 +631,22 @@ class _WordEditSheetState extends State<WordEditSheet> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    // 웹 사전으로 찾아보는 줄. 추가 시트와 같은 줄을 칸
+                    // 위에 둔다(2026-12-03, 사용자 요청). 언어는 지금 고른
+                    // 언어를 따른다.
+                    WordWebSearchRow(
+                      key: const ValueKey('edit-word-web-search'),
+                      language: _language,
+                      word: () => _word.text,
+                      onNeedsWord: () =>
+                          setState(() => _notice = wordSearchNeedsWordHint),
+                      onOpen: () {
+                        if (_notice == wordSearchNeedsWordHint) {
+                          setState(() => _notice = null);
+                        }
+                      },
+                    ),
+                    const SizedBox(height: AppSpacing.md),
                     // 낱말 칸. 추가 시트와 같은 차례로 둔다 - 단어, 뜻,
                     // 발음(6차 반복 70). 길이도 추가 시트와 같게 80자다.
                     TextField(
@@ -617,48 +681,37 @@ class _WordEditSheetState extends State<WordEditSheet> {
                     // 문장 추가와 같은 차례로 둔다(5차 556, 사용자 요청).
                     // 단어 - 뜻 - 발음 - 단추. 전에는 낱말 옆에 있었다(470).
                     const SizedBox(height: AppSpacing.xl),
-                    FilledButton.tonalIcon(
-                      key: const ValueKey('edit-word-fill'),
-                      style: FilledButton.styleFrom(
-                          minimumSize: const Size.fromHeight(48)),
-                      onPressed: _filling ||
-                              _saving ||
-                              _usageLoading ||
-                              _exhausted ||
-                              _basicsFilled
-                          ? null
-                          : _fillBasics,
-                      icon: _filling
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const AssistIcon(AssistKind.meaning, size: 18),
-                      label: const Text(wordFillBasicsLabel),
-                    ),
-                    // 무엇을 채우는지 적는다. 추가 시트와 같은 말이다(5차 472).
-                    const SizedBox(height: AppSpacing.xs + 2),
-                    Text(
-                      assistFillHint(
-                        loading: _usageLoading,
-                        whenReady: _basicsFilled
-                            ? wordFillBasicsDoneHint
-                            : _exhausted
-                                ? assistQuotaExhaustedMessage
-                                // 다 썼거나 할 일이 없을 때는 붙이지 않는다.
-                                // 그 두 말은 이미 사정을 적고 있고, 숫자가
-                                // 필요한 때는 아직 남아 있을 때다.
-                                : _withUsage(
-                                    wordFillBasicsHint,
-                                    used: _assistUsed,
-                                    limit: _assist.dailyLimit,
-                                  ),
+                    // 저장 단추와 헷갈리지 않게 가운데에 작게 둔다
+                    // (2026-12-09, 사용자 요청). 추가 시트와 같은 단추다.
+                    Center(
+                      child: assistFillButton(
+                        context,
+                        key: const ValueKey('edit-word-fill'),
+                        kind: AssistKind.meaning,
+                        label: wordFillBasicsLabel,
+                        busy: _filling,
+                        onPressed: _filling ||
+                                _saving ||
+                                _usageLoading ||
+                                _exhausted ||
+                                _basicsFilled
+                            ? null
+                            : _fillBasics,
                       ),
-                      key: const ValueKey('edit-word-autofill-hint'),
-                      style: context.texts.bodySmall
-                          .copyWith(color: colors.onSurfaceVariant),
                     ),
+                    // 막힌 까닭만 적는다. 추가 시트와 같다(2026-12-09).
+                    if (_basicsHint case final hint?) ...[
+                      const SizedBox(height: AppSpacing.xs + 2),
+                      Center(
+                        child: Text(
+                          hint,
+                          key: const ValueKey('edit-word-autofill-hint'),
+                          textAlign: TextAlign.center,
+                          style: context.texts.bodySmall
+                              .copyWith(color: colors.onSurfaceVariant),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: AppSpacing.xl),
                     Text(wordSynonymLabel, style: context.texts.titleMedium),
                     const SizedBox(height: AppSpacing.sm),
@@ -704,51 +757,51 @@ class _WordEditSheetState extends State<WordEditSheet> {
                       _exampleCard(index),
                     // 예문 단추는 예문 칸 아래에 둔다. 추가 시트와 같은
                     // 자리다(5차 472·565).
-                    Row(
-                      children: [
-                        if (_exampleTexts.length < examplesMaxCount)
-                          TextButton.icon(
-                            key: const ValueKey('edit-word-example-add'),
-                            onPressed: _addExampleField,
-                            icon: const Icon(Icons.add_rounded, size: 18),
-                            label: const Text('예문 더 넣기'),
-                          ),
-                        const Spacer(),
-                        TextButton.icon(
-                          key: const ValueKey('edit-word-fill-examples'),
-                          onPressed: _fillingExamples ||
-                                  _saving ||
-                                  _usageLoading ||
-                                  _examplesBlocked != null
-                              ? null
-                              : _fillExamples,
-                          icon: _fillingExamples
-                              ? const SizedBox(
-                                  width: 16,
-                                  height: 16,
-                                  child:
-                                      CircularProgressIndicator(strokeWidth: 2),
-                                )
-                              : const AssistIcon(AssistKind.example, size: 18),
-                          label: const Text(wordFillExamplesLabel),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      assistFillHint(
-                        loading: _usageLoading,
-                        whenReady: _examplesBlocked ??
-                            _withUsage(
-                              wordFillExamplesHint,
-                              used: _examplesUsed,
-                              limit: _assist.exampleDailyLimit,
+                    // 두 단추를 같은 모양·색·키로 가운데에 나란히 둔다
+                    // (2026-12-09, 사용자 요청). 추가 시트와 같다.
+                    SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        alignment: WrapAlignment.center,
+                        spacing: AppSpacing.sm,
+                        runSpacing: AppSpacing.sm,
+                        children: [
+                          if (_exampleTexts.length < examplesMaxCount)
+                            assistAddButton(
+                              context,
+                              key: const ValueKey('edit-word-example-add'),
+                              kind: AssistKind.example,
+                              label: '예문 더 넣기',
+                              onPressed: _addExampleField,
                             ),
+                          assistFillButton(
+                            context,
+                            key: const ValueKey('edit-word-fill-examples'),
+                            kind: AssistKind.example,
+                            label: wordFillExamplesLabel,
+                            busy: _fillingExamples,
+                            onPressed: _fillingExamples ||
+                                    _saving ||
+                                    _usageLoading ||
+                                    _examplesBlocked != null
+                                ? null
+                                : _fillExamples,
+                          ),
+                        ],
                       ),
-                      key: const ValueKey('edit-word-examples-hint'),
-                      style: context.texts.bodySmall
-                          .copyWith(color: colors.onSurfaceVariant),
                     ),
+                    if (_examplesHint case final hint?) ...[
+                      const SizedBox(height: AppSpacing.xs + 2),
+                      Center(
+                        child: Text(
+                          hint,
+                          key: const ValueKey('edit-word-examples-hint'),
+                          textAlign: TextAlign.center,
+                          style: context.texts.bodySmall
+                              .copyWith(color: colors.onSurfaceVariant),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),

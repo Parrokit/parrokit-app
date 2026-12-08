@@ -53,6 +53,7 @@ class _CountingAssist implements SentenceAssist {
   Future<WordSuggestion> suggestWord({
     required String language,
     required String word,
+    String meaning = '',
     List<String> existingExamples = const [],
     int count = 1,
   }) async {
@@ -81,9 +82,11 @@ Future<void> _open(WidgetTester tester, MyWord word, SentenceAssist assist) asyn
   await tester.pumpAndSettle();
 }
 
-String _hint(WidgetTester tester) => tester
-    .widget<Text>(find.byKey(const ValueKey('edit-word-autofill-hint')))
-    .data!;
+/// 뜻·발음 단추 아래 말. 막힌 까닭이 없으면 줄이 없다(2026-12-09).
+String? _hint(WidgetTester tester) {
+  final found = find.byKey(const ValueKey('edit-word-autofill-hint'));
+  return found.evaluate().isEmpty ? null : tester.widget<Text>(found).data;
+}
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -111,7 +114,7 @@ void main() {
     final word = await _addWord(meaning: '경향');
     await _open(tester, word, _CountingAssist());
 
-    expect(_hint(tester), startsWith(wordFillBasicsHint));
+    expect(_hint(tester), isNull);
     expect(
       tester
           .widget<FilledButton>(find.byKey(const ValueKey('edit-word-fill')))
@@ -124,7 +127,7 @@ void main() {
     final word = await _addWord();
     await _open(tester, word, _CountingAssist());
 
-    expect(_hint(tester), startsWith(wordFillBasicsHint));
+    expect(_hint(tester), isNull);
     expect(
       tester
           .widget<FilledButton>(find.byKey(const ValueKey('edit-word-fill')))
@@ -138,7 +141,7 @@ void main() {
     final assist = _CountingAssist();
     await _open(tester, word, assist);
 
-    expect(_hint(tester), startsWith(wordFillBasicsHint));
+    expect(_hint(tester), isNull);
     await tester.tap(find.byKey(const ValueKey('edit-word-fill')));
     await tester.pumpAndSettle();
 

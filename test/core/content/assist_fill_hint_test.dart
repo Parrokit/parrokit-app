@@ -38,7 +38,9 @@ void main() {
     final source = File(
       'lib/features/collection/shell/presentation/widgets/word_edit_sheet.dart',
     ).readAsStringSync();
-    expect('assistFillHint('.allMatches(source).length, 2);
+    // 할 일을 풀어 적는 말을 뺀 뒤로는(2026-12-09) 두 줄이 기다리는 말을
+    // 바로 쓴다.
+    expect('assistUsageLoadingLabel'.allMatches(source).length, 2);
   });
 
   test('추가 시트의 예문 줄도 이 말을 쓴다', () {
@@ -46,6 +48,10 @@ void main() {
       'lib/features/collection/shell/presentation/widgets/'
       'word_collection_preview.dart',
     ).readAsStringSync();
-    expect(source.contains('assistFillHint('), isTrue);
+    // 할 일을 풀어 적는 말을 뺀 뒤로는(2026-12-09) 기다리는 말을 바로 쓴다.
+    expect(
+        source.contains('assistFillHint(') ||
+            source.contains('return assistUsageLoadingLabel;'),
+        isTrue);
   });
 }

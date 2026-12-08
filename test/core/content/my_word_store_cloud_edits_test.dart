@@ -31,7 +31,8 @@ class _Cloud implements WordCloud {
   @override
   Future<List<MyWord>> load(String ownerId) async => words;
   @override
-  Future<bool> add(String ownerId, MyWord word) async {
+  Future<bool> add(String ownerId, MyWord word,
+      {bool allowDuplicate = false}) async {
     await _do('add ${word.word}');
     return true;
   }

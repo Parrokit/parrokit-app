@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:parrokit/core/content/my_word_store.dart';
 import 'package:parrokit/core/content/word_review_store.dart';
 import 'package:parrokit/core/shared/widgets/app_bottom_sheet.dart';
+import 'package:parrokit/core/shared/widgets/reward_celebration.dart';
 import 'package:parrokit/features/collection/shell/presentation/widgets/word_collection_preview.dart';
 
 /// 오늘 다시 볼 단어와 그 복습 기록.
@@ -41,16 +42,25 @@ DueWords dueFrom({
 ///
 /// 보관함 단어 탭과 홈의 덱이 같이 쓴다. 창을 띄우는 꼴(바텀시트인지, 어떤
 /// 값을 넘기는지)이 두 곳에 적히면 한쪽만 고쳐져 갈라진다.
+///
+/// 끝내지 않고 닫으면 푼 문제 수를 크래커 덮개와 같은 꼴로 띄운다(사용자
+/// 요청 2026-12-08). 전에는 토스트 한 줄이었다.
 Future<void> openWordReview(
   BuildContext context, {
   required String accountId,
   required DueWords due,
-}) =>
-    showAppSheet<void>(
-      context: context,
-      builder: (_) => WordReviewSheet(
-        accountId: accountId,
-        words: due.words,
-        reviews: due.reviews,
-      ),
-    );
+}) async {
+  final progress = WordReviewProgress();
+  await showAppSheet<void>(
+    context: context,
+    builder: (_) => WordReviewSheet(
+      accountId: accountId,
+      words: due.words,
+      reviews: due.reviews,
+      progress: progress,
+    ),
+  );
+  final message = progress.unfinishedMessage;
+  if (message == null || !context.mounted) return;
+  await showDoneCelebration(context, title: '수고했어요!', text: message);
+}

@@ -33,6 +33,8 @@ const _viaOwner = {
   'lib/features/collection/clip/shorts/presentation/sections/shorts_page_control_section.dart',
   // 이어 듣기 쪽: BackgroundPlaybackProvider가 claim·register를 맡는다.
   'lib/core/shared/utils/audio_bg.dart',
+  // 오디오 세션 설정 값만 든다(읽어 주기에 넘길 옵션 이름 때문에 가져온다).
+  'lib/core/shared/utils/app_audio_session.dart',
   // 영상 길이·썸네일만 읽고 소리를 내지 않는다.
   'lib/features/content-studio/captioning/data/services/video_meta_service.dart',
   // 영상 만들기는 입구가 숨겨져 있다(kVideoStudioEnabled).

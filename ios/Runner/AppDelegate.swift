@@ -12,6 +12,10 @@ import UserNotifications
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    // 플러그인들이 오디오 세션을 만지기 전에 건다. 블루투스 이어폰이 통화용
+    // (물먹은 소리)으로 넘어가지 않게 한다.
+    AudioSessionGuard.install()
+
     GeneratedPluginRegistrant.register(with: self)
 
     // 영상과 소리를 한 플레이어로 다루는 네이티브 플레이어(5차).

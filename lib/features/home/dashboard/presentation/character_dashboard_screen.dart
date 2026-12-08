@@ -20,7 +20,9 @@ import 'package:parrokit/core/shared/theme/app_tokens.dart';
 import 'widgets/study_garden_preview.dart';
 import 'widgets/study_trend_chart.dart';
 import 'widgets/sentence_history_dashboard.dart';
-import 'widgets/today_practice_summary.dart';
+import 'widgets/word_history_dashboard.dart';
+import 'widgets/daily_goal_sheet.dart';
+import 'package:parrokit/core/shared/widgets/app_bottom_sheet.dart';
 import 'widgets/today_start_bar.dart';
 import 'widgets/trending_sentences_preview.dart';
 import 'stage_preview_screen.dart';
@@ -158,9 +160,13 @@ class _CharacterDashboardScreenState extends State<CharacterDashboardScreen> {
   }
 
   Future<void> editDailyGoal() async {
-    final next = await showDialog<int>(
+    // 숫자 칸 하나짜리 대화상자에서 바텀시트로(2026-12-02, daily_goal_sheet.dart).
+    final next = await showAppSheet<int>(
       context: context,
-      builder: (context) => DailyGoalDialog(initialGoal: dailyGoal),
+      builder: (_) => DailyGoalSheet(
+        initialGoal: dailyGoal,
+        completedToday: practiceCounts[dateKey(DateTime.now())] ?? 0,
+      ),
     );
     if (!mounted || next == null || next == dailyGoal) return;
     final accountId = loadedAccountId ?? 'guest';
@@ -257,6 +263,16 @@ class _CharacterDashboardScreenState extends State<CharacterDashboardScreen> {
                     // 문장 기록이라 보관함 문장 탭을 연다(마지막에 본 탭이 아니라, 5차).
                     onViewAll: () {
                       CollectionShellScreen.openTab(CollectionShellScreen.sentenceTab);
+                      context.go(AppRoutes.collectionPath);
+                    },
+                  ),
+                  // 단어도 한눈에(사용자 요청 2026-12-02). 문장 카드와 같은 언어를 본다.
+                  const SizedBox(height: 16),
+                  WordHistoryDashboard(
+                    accountId: accountId,
+                    language: language,
+                    onViewAll: () {
+                      CollectionShellScreen.openTab(CollectionShellScreen.wordTab);
                       context.go(AppRoutes.collectionPath);
                     },
                   ),

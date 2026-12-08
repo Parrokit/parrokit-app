@@ -211,7 +211,10 @@ abstract class WordCloud {
   Future<List<MyWord>> load(String ownerId);
 
   /// 같은 언어에 같은 단어가 이미 있으면 false.
-  Future<bool> add(String ownerId, MyWord word);
+  ///
+  /// [allowDuplicate]면 겹쳐도 넣는다. 단어 추가에서 '이미 있는 단어예요'를
+  /// 보고도 새로 저장하겠다고 고른 경우다(2026-12-08, 사용자 요청).
+  Future<bool> add(String ownerId, MyWord word, {bool allowDuplicate = false});
 
   /// 낱말이 어느 언어에 있는지 고친다(6차 반복 71, 사용자 요청).
   /// 규칙(validWord)은 language의 길이(20)만 보므로 update가 된다.
@@ -255,6 +258,10 @@ enum WordAddResult {
 
   /// 같은 언어에 같은 단어가 이미 있다.
   duplicate,
+
+  /// 단어 추가에서 이미 있는 단어를 불러와 그 단어를 고쳐 저장했다
+  /// (2026-12-08, 사용자 요청).
+  updated,
 
   /// 서버에 저장하지 못해 이 기기에만 저장했다(규칙 배포 전이거나 오프라인).
   savedOnDevice,
@@ -360,6 +367,10 @@ class MyWordStore {
     List<String> synonyms = const [],
     String topic = '내 단어',
     DateTime? now,
+
+    /// 같은 단어가 있어도 하나 더 넣는다. 사용자가 '정말 새로 저장할까요?'에
+    /// 새로 저장을 고른 경우에만 쓴다(2026-12-08, 사용자 요청).
+    bool allowDuplicate = false,
   }) async {
     final trimmed = word.trim();
     if (trimmed.isEmpty) return WordAddResult.duplicate;
@@ -367,7 +378,8 @@ class MyWordStore {
     // (반복 92): 언어를 옮긴 낱말은 옛 언어의 id를 그대로 들고 있다.
     final all = await load(accountId);
     final existing = all.where((w) => w.language == language);
-    if (existing.any((w) => _normalize(w.word) == _normalize(trimmed))) {
+    if (!allowDuplicate &&
+        existing.any((w) => _normalize(w.word) == _normalize(trimmed))) {
       return WordAddResult.duplicate;
     }
     // 서버 규칙(firestore.rules의 validWord) 길이 안으로 줄인다. 문장에서
@@ -396,7 +408,8 @@ class MyWordStore {
     var result = WordAddResult.added;
     if (_useCloud(accountId)) {
       try {
-        final added = await cloud!.add(accountId, entry);
+        final added =
+            await cloud!.add(accountId, entry, allowDuplicate: allowDuplicate);
         if (!added) return WordAddResult.duplicate;
         revision.value++;
         return WordAddResult.added;
@@ -647,6 +660,22 @@ class MyWordStore {
       }
     }
     return [...same, ...related];
+  }
+
+  /// 그 언어에 **같은 낱말**(앞뒤 빈칸·대소문자 무시)이 이미 있으면 그 단어.
+  /// 어형만 다른 것은 보지 않는다. 단어 추가가 '이미 있는 단어예요'를 물을 때
+  /// 쓴다 - add가 막는 기준과 같다(2026-12-08, 사용자 요청).
+  static Future<MyWord?> findSame(
+    String accountId, {
+    required String language,
+    required String word,
+  }) async {
+    final typed = _normalize(word);
+    if (typed.isEmpty) return null;
+    for (final w in await loadFor(accountId, language)) {
+      if (_normalize(w.word) == typed) return w;
+    }
+    return null;
   }
 
   /// 같은 단어 하나만 필요할 때. 없으면 null.

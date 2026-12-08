@@ -281,6 +281,21 @@ void main() {
     expect(assist.examplesRemainingToday, isNull);
   });
 
+  test('적어 둔 뜻이 있으면 다듬어 함께 보내고, 비었으면 안 보낸다(2026-12-02)', () async {
+    final functions = _FakeFunctions((_) => {'examples': []});
+    final assist = CloudSentenceAssist(functions: functions);
+
+    await assist.suggestWord(
+        language: '영어', word: 'run', meaning: '  달리다; 운영하다 ', count: 2);
+    expect(functions.calls.last['meaning'], '달리다; 운영하다');
+    expect(functions.calls.last['text'], 'run');
+
+    await assist.suggestWord(language: '영어', word: 'run', meaning: '   ');
+    expect(functions.calls.last.containsKey('meaning'), isFalse);
+    await assist.suggestWord(language: '영어', word: 'run');
+    expect(functions.calls.last.containsKey('meaning'), isFalse);
+  });
+
   test('예문을 쓰는 부름인지 서버와 같은 규칙으로 가린다(5차 517)', () {
     expect(assistCallWantsExamples({'mode': 'word', 'count': 1}), isTrue);
     expect(assistCallWantsExamples({'mode': 'word'}), isTrue);

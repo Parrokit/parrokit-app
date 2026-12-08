@@ -13,7 +13,15 @@ class WordReviewDeck extends StatelessWidget {
     super.key,
     required this.count,
     required this.onTap,
+    this.noun = '단어',
+    this.deckKey = const ValueKey('word-review-deck'),
   });
+
+  /// 화면 읽기에 쓰는 이름('오늘 다시 볼 단어 N개'). 문장 탭은 '문장'(2026-12-02).
+  final String noun;
+
+  /// 누를 자리의 키. 단어·문장 덱이 서로 다른 키를 쓴다.
+  final Key deckKey;
 
   /// 오늘 다시 볼 단어 수. 0이면 아무것도 그리지 않는다.
   final int count;
@@ -64,11 +72,11 @@ class WordReviewDeck extends StatelessWidget {
 
     return Semantics(
       button: true,
-      label: '오늘 다시 볼 단어 $count개',
+      label: '오늘 다시 볼 $noun $count개',
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          key: const ValueKey('word-review-deck'),
+          key: deckKey,
           borderRadius: BorderRadius.circular(AppRadius.lg),
           onTap: onTap,
           child: SizedBox(
@@ -103,7 +111,9 @@ class WordReviewDeck extends StatelessWidget {
                               height: 1.1,
                               fontWeight: FontWeight.w600,
                               color: colors.primary)),
-                      Text('단어',
+                      // 문장 탭 덱에도 '단어'라고 적혀 있었다(2026-12-03 사용자
+                      // 지적). 화면 읽기 이름과 같은 [noun]을 쓴다.
+                      Text(noun,
                           style: TextStyle(
                               fontSize: 11,
                               color: colors.onSurfaceVariant)),

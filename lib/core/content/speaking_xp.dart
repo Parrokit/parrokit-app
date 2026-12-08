@@ -82,6 +82,16 @@ const int baseLevelXp = 15;
 /// Lv.20 한 칸이 수천이 되어 사실상 거기서 끝나므로 더하기로 둔다.
 const int levelXpStep = 10;
 
+/// 앵무새의 최고 레벨(사용자 요청 2026-12-02: "레벨 제한한대로 가자").
+///
+/// 전에는 끝이 없었다. 이제 XP가 더 쌓여도 Lv.50에 머문다(막대는 가득 찬 채).
+/// 돈에는 영향이 없다 - 하루 보상 상한은 Lv.16에서 이미 600으로 멈추고
+/// (`rewardDailyCapFor`), 레벨 보따리는 Lv.20까지만 있다(`levelReward`).
+const int maxParrotLevel = 50;
+
+/// [level]이 더 오를 수 없는 끝인지.
+bool isMaxParrotLevel(int level) => level >= maxParrotLevel;
+
 /// [level]에서 다음 단계로 가는 데 드는 XP.
 int xpForLevel(int level) =>
     baseLevelXp + levelXpStep * (math.max(1, level) - 1);
@@ -92,12 +102,12 @@ int cumulativeXpFor(int level) {
   return baseLevelXp * (l - 1) + levelXpStep * (l - 1) * (l - 2) ~/ 2;
 }
 
-/// 쌓인 XP로 보는 레벨. 0 XP가 Lv.1이다.
+/// 쌓인 XP로 보는 레벨. 0 XP가 Lv.1이고, [maxParrotLevel]을 넘지 않는다.
 int levelForXp(int totalXp) {
   final xp = math.max(0, totalXp);
   var level = 1;
   var spent = 0;
-  while (spent + xpForLevel(level) <= xp) {
+  while (level < maxParrotLevel && spent + xpForLevel(level) <= xp) {
     spent += xpForLevel(level);
     level++;
   }
@@ -105,8 +115,13 @@ int levelForXp(int totalXp) {
 }
 
 /// 이번 단계에서 쌓은 XP(0 이상 [xpForLevel] 미만).
-int xpInLevelOf(int totalXp) =>
-    math.max(0, totalXp) - cumulativeXpFor(levelForXp(totalXp));
+///
+/// 최고 레벨에서는 더 갈 단계가 없으므로 막대를 가득 채운 값([xpForLevel])이다.
+int xpInLevelOf(int totalXp) {
+  final level = levelForXp(totalXp);
+  if (isMaxParrotLevel(level)) return xpForLevel(level);
+  return math.max(0, totalXp) - cumulativeXpFor(level);
+}
 
 /// XP가 바뀔 때마다 오른다(5차 566).
 ///

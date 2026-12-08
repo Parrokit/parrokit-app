@@ -14,8 +14,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:parrokit/core/content/parrot_xp_day.dart';
 import 'package:parrokit/core/shared/widgets/assist_icon.dart';
-import 'package:parrokit/features/settings/more/presentation/web_document_screen.dart';
-import 'package:parrokit/core/content/word_search_url.dart';
+import 'package:parrokit/core/shared/widgets/assist_fill_button.dart';
+import 'package:parrokit/features/collection/shell/presentation/widgets/word_web_search_row.dart';
 import 'package:provider/provider.dart';
 import 'package:parrokit/core/content/cloud_sentence_assist.dart';
 import 'package:parrokit/core/content/my_word_store.dart';
@@ -23,8 +23,10 @@ import 'package:parrokit/core/content/sentence_assist.dart';
 import 'package:parrokit/core/content/practice_calendar.dart';
 import 'package:parrokit/core/content/practice_reward.dart';
 import 'package:parrokit/core/content/word_review_store.dart';
-import 'package:parrokit/core/shared/utils/show_toast.dart';
+import 'package:parrokit/core/content/word_grade.dart';
+import 'package:parrokit/core/shared/widgets/word_grade_bar.dart';
 import 'package:parrokit/core/state/practice_reward_grant.dart';
+import 'package:parrokit/core/shared/utils/app_logger.dart';
 import 'package:parrokit/core/shared/theme/app_radius.dart';
 import 'package:parrokit/core/shared/theme/components/inputs/app_input_theme.dart';
 import 'package:parrokit/core/shared/theme/app_tokens.dart';
@@ -34,7 +36,6 @@ import 'package:parrokit/core/shared/widgets/app_empty_state.dart';
 import 'package:parrokit/core/state/provider/user_provider.dart';
 import 'package:parrokit/features/collection/library/presentation/widgets/swipe_action_tile.dart';
 import 'package:parrokit/core/shared/widgets/app_bottom_sheet.dart';
-import 'package:parrokit/core/app/config/app_config.dart';
 import 'package:parrokit/core/shared/widgets/reward_celebration.dart';
 import 'package:parrokit/core/shared/widgets/speak_controls.dart';
 import 'package:parrokit/core/shared/widgets/sheet_scroll_body.dart';
@@ -302,6 +303,7 @@ class _WordCollectionPreviewState extends State<WordCollectionPreview> {
 String wordAddResultText(WordAddResult result) => switch (result) {
       WordAddResult.added => '단어를 저장했어요.',
       WordAddResult.duplicate => '이미 저장한 단어예요.',
+      WordAddResult.updated => '저장해 둔 단어를 고쳤어요.',
       WordAddResult.savedOnDevice => '서버에 저장하지 못해 이 기기에 저장했어요.',
     };
 
@@ -331,9 +333,6 @@ class _WordTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    // 단계는 SM-2에서 계속 오를 수 있어 글자는 그대로 적고, 점만 다섯 칸까지 찬다(5차).
-    final step = review?.step ?? 0;
-    final dots = step.clamp(0, WordReviewStore.intervals.length);
     final body = Material(
       color: colors.surface,
       child: InkWell(
@@ -364,19 +363,16 @@ class _WordTile extends StatelessWidget {
                     ],
                   ]),
             ),
-            // 복습 단계: 알아요를 누를 때마다 점이 하나씩 찬다. 점만 있으면
-            // 무엇을 세는지 알 수 없어 글자도 함께 보여 준다(5차). 문장 목록이
-            // 'Lv.1 낯선'을 적는 것과 같은 결이다.
-            // 언제 다시 나오는지 함께 적는다(5차, 사용자 요청). 전에는 단계만
-            // 보여서 이 단어를 언제 또 보는지 알 수 없었다.
+            // 등급(사용자 요청 2026-12-03: "단어도 문장처럼 등급"). 문장 목록의
+            // 'Lv.2 익숙한'과 같은 모양이다. 전에는 '복습 N단계' 글과 점 다섯
+            // 개였다 - 같은 것(연달아 맞힌 횟수)을 이제 등급으로 적는다.
+            // 언제 다시 나오는지 함께 적는다(5차, 사용자 요청).
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text(
-                  wordReviewStepLabel(step),
-                  style: context.texts.labelSmall
-                      .copyWith(color: colors.onSurfaceVariant),
-                ),
+                WordGradeLabel(
+                    key: ValueKey('word-grade-${word.id}'),
+                    grade: wordGradeOf(review)),
                 Text(
                   WordReviewStore.nextSeenLabel(review?.dueAt, DateTime.now()),
                   key: ValueKey('word-due-${word.id}'),
@@ -384,24 +380,6 @@ class _WordTile extends StatelessWidget {
                       color: colors.onSurfaceVariant.withValues(alpha: 0.8)),
                 ),
               ],
-            ),
-            const SizedBox(width: 6),
-            Semantics(
-              label: '복습 $step단계',
-              child: Row(children: [
-                for (var i = 0; i < WordReviewStore.intervals.length; i++)
-                  Container(
-                    width: 6,
-                    height: 6,
-                    margin: const EdgeInsets.only(left: 3),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: i < dots
-                          ? colors.primary
-                          : colors.outlineVariant.withValues(alpha: 0.6),
-                    ),
-                  ),
-              ]),
             ),
             const SizedBox(width: 6),
             Icon(Icons.chevron_right_rounded, color: colors.onSurfaceVariant),
@@ -919,14 +897,16 @@ class _WordDetailSheetState extends State<_WordDetailSheet>
                 ],
                 // 이 화면은 보기만 한다(5차 472, 사용자 결정). 고치거나
                 // 자동으로 채우는 것은 '고치기' 창에서 한다.
-                const SizedBox(height: 8),
+                const SizedBox(height: 12),
+                // 등급(사용자 요청 2026-12-03). 목록 줄과 같은 단계를 뱃지와
+                // 막대로 적는다. 전에는 아래 한 줄에 '복습 N단계'라고 적었다.
+                WordGradeBar(
+                    key: const ValueKey('word-detail-grade'),
+                    grade: wordGradeOf(review)),
+                const SizedBox(height: 10),
                 Text(
                     [
                       if (word.sourceSentenceId.isNotEmpty) '문장에서 저장',
-                      // 목록 줄과 똑같이 적는다(5차 482). 전에는 단계가
-                      // 0이면 빼고 기한 글에 '아직 복습 전'을 맡겼는데,
-                      // 기한이 있는 새 단어는 그 말이 통째로 사라졌다.
-                      wordReviewStepLabel(review?.step ?? 0),
                       wordDueLabel(review?.dueAt, DateTime.now()),
                     ].join(' · '),
                     key: const ValueKey('word-detail-meta'),
@@ -993,6 +973,60 @@ const String wordMeaningAlreadyHint = '이미 뜻과 발음을 적어 두셨어�
 /// '단어 추가' 시트의 저장 버튼이 꺼져 있는 까닭.
 const String addWordNeedsWordHint = '단어를 적어야 저장할 수 있어요.';
 
+/// 이미 있는 단어를 불러온 뒤 단어 칸 아래에 적는 말(2026-12-08).
+const String wordLoadedNote = '저장해 둔 단어를 불러왔어요. 저장하면 이 단어가 바뀌어요.';
+
+/// 단어 칸을 떠날 때 같은 단어가 이미 있으면 불러올지 묻는다(2026-12-08,
+/// 사용자 요청). 불러오면 true.
+///
+/// 전에는 다 적고 저장을 눌러야 '이미 저장한 단어예요'가 떴다. 뜻·예문을
+/// 공들여 적은 뒤에야 알게 됐다.
+Future<bool> askLoadExistingWord(BuildContext context) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      key: const ValueKey('load-existing-word'),
+      title: const Text('이미 있는 단어예요'),
+      content: const Text('불러오시겠어요?\n저장해 둔 뜻·발음·예문을 여기에 채워요.'),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('아니요')),
+        FilledButton(
+          key: const ValueKey('load-existing-word-ok'),
+          onPressed: () => Navigator.pop(ctx, true),
+          child: const Text('불러오기'),
+        ),
+      ],
+    ),
+  );
+  return ok == true;
+}
+
+/// 불러오지 않고 저장을 누르면 정말 새로 저장할지 묻는다(2026-12-08, 사용자
+/// 요청). 새로 저장하면 true - 같은 단어가 하나 더 생긴다.
+Future<bool> confirmSaveDuplicateWord(BuildContext context) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      key: const ValueKey('save-duplicate-word'),
+      title: const Text('이미 있는 단어예요'),
+      content: const Text('정말 새로 저장하겠어요?\n같은 단어가 하나 더 생겨요.'),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('취소')),
+        FilledButton(
+          key: const ValueKey('save-duplicate-word-ok'),
+          onPressed: () => Navigator.pop(ctx, true),
+          child: const Text('새로 저장'),
+        ),
+      ],
+    ),
+  );
+  return ok == true;
+}
+
 class AddWordSheet extends StatefulWidget {
   const AddWordSheet({
     super.key,
@@ -1025,6 +1059,22 @@ class AddWordSheet extends StatefulWidget {
 class _AddWordSheetState extends State<AddWordSheet> {
   late final _word = TextEditingController(text: widget.initialWord);
   final _meaning = TextEditingController();
+
+  /// 단어 칸을 떠나는 순간을 듣는다. 같은 단어가 있으면 불러올지 묻는다
+  /// (2026-12-08, 사용자 요청).
+  final _wordFocus = FocusNode();
+
+  /// 불러온 저장된 단어. 있으면 저장이 새로 넣지 않고 이 단어를 고친다.
+  MyWord? _loaded;
+
+  /// 불러온 예문의 문장 연결. 고쳐 저장할 때 그대로 들고 간다.
+  final Map<String, String> _loadedExampleSources = {};
+
+  /// 이미 물어본 낱말(소문자). 같은 낱말로 칸을 들락거릴 때 또 묻지 않는다.
+  String? _askedFor;
+
+  /// 불러올지 묻는 창이 떠 있는 동안. 창이 포커스를 가져가도 또 묻지 않는다.
+  bool _askingLoad = false;
 
   /// 한글 발음. 자동 채우기가 함께 채운다(5차 468, 사용자 요청).
   final _pronunciation = TextEditingController();
@@ -1157,6 +1207,8 @@ class _AddWordSheetState extends State<AddWordSheet> {
       final suggestion = await _assist.suggestWord(
         language: widget.language,
         word: word,
+        // 적어 둔 뜻으로 예문을 짓게 한다(2026-12-02).
+        meaning: _meaning.text,
         existingExamples: filledExampleTexts(_examples),
         count: count,
       );
@@ -1179,29 +1231,6 @@ class _AddWordSheetState extends State<AddWordSheet> {
         });
       }
     }
-  }
-
-  /// 웹 사전을 앱 안에서 연다. 단어를 적지 않았으면 까닭을 알린다(5차).
-  void _openWebSearch() {
-    final word = _word.text.trim();
-    if (word.isEmpty) {
-      // 토스트는 시트 뒤에 깔려 보이지 않았다. 시트 안에 적는다(5차 391).
-      setState(() => fillNote = wordSearchNeedsWordHint);
-      return;
-    }
-    if (fillNote == wordSearchNeedsWordHint) setState(() => fillNote = null);
-    Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute<void>(
-        builder: (_) => WebDocumentScreen(
-          title: wordSearchTitle(word),
-          url: wordSearchUrl(
-            language: widget.language,
-            word: word,
-            site: AppConfig.wordSearchSite,
-          ),
-        ),
-      ),
-    );
   }
 
   /// 서버에서 횟수를 받아왔는지. 못 받아오면 안내를 지운다.
@@ -1263,22 +1292,27 @@ class _AddWordSheetState extends State<AddWordSheet> {
       _meaning.text.trim().isNotEmpty ||
       _pronunciation.text.trim().isNotEmpty;
 
-  String _fillHint(String whenReady) {
-    if (!_hasFillSource) return wordFillNeedsWordHint;
+  /// 뜻·발음 단추 아래에 적을 말. 적을 것이 없으면 null.
+  ///
+  /// 막힌 까닭만 적는다(2026-12-09, 사용자 요청). '단어를 적으면 채울 수
+  /// 있어요'·'한 번만 채우면 돼요'는 써 보면 아는 것이라 뺐다.
+  String? _fillHint() {
+    if (!_hasFillSource) return null;
     if (_exhausted) return assistQuotaExhaustedMessage;
     if (_basicsTyped) return wordFillBasicsDoneHint;
-    return whenReady;
+    return null;
   }
 
   /// 예문 단추 아래에 적을 말. 예문 한도로 판단한다.
-  String _fillExamplesHint() {
-    if (_word.text.trim().isEmpty) return wordFillNeedsWordHint;
+  ///
+  /// 막힌 까닭과 '횟수 확인 중'만 적는다(2026-12-09, 사용자 요청).
+  /// '단어를 적으면 채울 수 있어요'·'겹치지 않는 예문을 받아요'는 뺐다.
+  String? _fillExamplesHint() {
+    if (_word.text.trim().isEmpty) return null;
     // 뜻·발음 쪽은 단추 옆 '오늘 N/M회 사용' 자리가 '횟수 확인 중…'을
     // 대신 적어 준다. 예문 쪽에는 그 자리가 없어 여기서 적는다(5차 519).
-    return assistFillHint(
-      loading: _usageLoading,
-      whenReady: _examplesBlocked ?? wordFillExamplesHint,
-    );
+    if (_usageLoading) return assistUsageLoadingLabel;
+    return _examplesBlocked;
   }
 
   /// 오늘 쓴 횟수. 서버에서 못 받아오면 null.
@@ -1292,6 +1326,7 @@ class _AddWordSheetState extends State<AddWordSheet> {
   void initState() {
     super.initState();
     _word.addListener(() => setState(() {}));
+    _wordFocus.addListener(_onWordFocusChange);
     // 뜻·발음도 들어야 한다(5차 554). 하나라도 적히면 채우기 단추를 끄는데,
     // 듣지 않으면 다른 일로 다시 그려질 때까지 켜진 채로 남는다.
     _meaning.addListener(() => setState(() {}));
@@ -1307,6 +1342,7 @@ class _AddWordSheetState extends State<AddWordSheet> {
 
   @override
   void dispose() {
+    _wordFocus.dispose();
     _word.dispose();
     _meaning.dispose();
     _pronunciation.dispose();
@@ -1332,32 +1368,154 @@ class _AddWordSheetState extends State<AddWordSheet> {
     });
   }
 
-  Future<void> save() async {
-    if (saving || _word.text.trim().isEmpty) return;
-    setState(() => saving = true);
-    final result = await MyWordStore.add(
-      widget.accountId,
-      language: widget.language,
-      word: _word.text,
-      meaning: _meaning.text,
-      pronunciation: _pronunciation.text,
-      synonyms: clipWordSynonyms(_synonymList),
-      examples: [
+  /// 단어 칸을 떠났을 때. 같은 단어가 이미 있으면 불러올지 묻는다.
+  Future<void> _onWordFocusChange() async {
+    if (_wordFocus.hasFocus || saving || _askingLoad || _loaded != null) {
+      return;
+    }
+    final typed = _word.text.trim().toLowerCase();
+    if (typed.isEmpty || typed == _askedFor) return;
+    _askedFor = typed;
+    final same = await MyWordStore.findSame(widget.accountId,
+        language: widget.language, word: typed);
+    // 찾는 동안 낱말을 바꿨거나 저장을 눌렀으면 묻지 않는다.
+    if (!mounted ||
+        same == null ||
+        saving ||
+        _loaded != null ||
+        _word.text.trim().toLowerCase() != typed) {
+      return;
+    }
+    _askingLoad = true;
+    final load = await askLoadExistingWord(context);
+    _askingLoad = false;
+    if (!mounted || !load) return;
+    _loadExisting(same);
+  }
+
+  /// 저장된 단어를 칸에 채운다. 적어 둔 것은 버리지 않는다 - 저장된 칸이
+  /// 비어 있으면 적은 것을 두고, 예문·유의어는 저장된 것 뒤에 더한다.
+  void _loadExisting(MyWord word) {
+    final typedExamples = <(String, String)>[
+      for (final (index, c) in _examples.indexed)
+        if (c.text.trim().isNotEmpty) (c.text, _exampleMeanings[index].text),
+    ];
+    final savedTexts = {for (final e in word.examples) e.text.trim()};
+    final pairs = <(String, String)>[
+      for (final e in word.examples)
+        if (e.text.trim().isNotEmpty) (e.text, e.translation),
+      for (final pair in typedExamples)
+        if (!savedTexts.contains(pair.$1.trim())) pair,
+    ].take(examplesMaxCount).toList();
+    if (pairs.isEmpty) pairs.add(('', ''));
+    setState(() {
+      _loaded = word;
+      _loadedExampleSources
+        ..clear()
+        ..addAll({
+          for (final e in word.examples)
+            if (e.sourceSentenceId.isNotEmpty)
+              e.text.trim(): e.sourceSentenceId,
+        });
+      _word.text = word.word;
+      if (word.meaning.trim().isNotEmpty) _meaning.text = word.meaning;
+      if (word.pronunciation.trim().isNotEmpty) {
+        _pronunciation.text = word.pronunciation;
+      }
+      _synonymList = clipWordSynonyms([...word.synonyms, ..._synonymList]);
+      for (final c in [..._examples, ..._exampleMeanings]) {
+        c.dispose();
+      }
+      _examples
+        ..clear()
+        ..addAll([for (final p in pairs) TextEditingController(text: p.$1)]);
+      _exampleMeanings
+        ..clear()
+        ..addAll([for (final p in pairs) TextEditingController(text: p.$2)]);
+    });
+  }
+
+  /// 예문 칸의 문장 연결. 불러온 예문은 원래 연결을, 미리 채워 준 문장은
+  /// 그 문장을 붙인다.
+  String _exampleSource(String text) =>
+      _loadedExampleSources[text.trim()] ??
+      (text.trim() == widget.example.trim() ? widget.sourceSentenceId : '');
+
+  /// 칸에 적힌 예문들. 뜻이 비어 있으면 미리 채워 준 문장의 뜻을 쓴다.
+  List<WordExample> _typedExamples() => [
         for (final (index, c) in _examples.indexed)
           WordExample(
             text: c.text,
-            // 적은 뜻을 쓰고, 비어 있으면 미리 채워 준 문장의 뜻을 쓴다.
             translation: _exampleMeanings[index].text.trim().isNotEmpty
                 ? _exampleMeanings[index].text
                 : (c.text.trim() == widget.example.trim()
                     ? widget.exampleTranslation
                     : ''),
-            // 미리 채워 준 문장은 그 문장과의 연결을 그대로 붙인다.
-            sourceSentenceId: c.text.trim() == widget.example.trim()
-                ? widget.sourceSentenceId
-                : '',
+            sourceSentenceId: _exampleSource(c.text),
           ),
-      ],
+      ];
+
+  Future<void> save() async {
+    if (saving || _word.text.trim().isEmpty) return;
+    setState(() => saving = true);
+    final loaded = _loaded;
+    if (loaded != null) {
+      // 불러온 단어는 새로 넣지 않고 고친다. 복습 기록이 그 id에 붙어 있다.
+      final edited = await MyWordStore.saveEdits(
+        widget.accountId,
+        loaded.id,
+        word: _word.text,
+        language: loaded.language,
+        meaning: _meaning.text,
+        pronunciation: _pronunciation.text,
+        synonyms: clipWordSynonyms(_synonymList),
+        examples: [
+          for (final e in _typedExamples())
+            if (e.text.trim().isNotEmpty)
+              WordExample(
+                text: e.text.trim(),
+                translation: e.translation.trim(),
+                sourceSentenceId: e.sourceSentenceId,
+              ),
+        ],
+      );
+      if (!mounted) return;
+      if (edited == WordEditResult.saved) {
+        Navigator.pop(context, WordAddResult.updated);
+        return;
+      }
+      setState(() {
+        saving = false;
+        fillNote = edited == WordEditResult.duplicate
+            ? '이미 저장한 단어예요.'
+            : saveFailedMessage;
+      });
+      return;
+    }
+    // 불러오지 않고 저장하면, 같은 단어가 있을 때 정말 새로 저장할지 묻는다.
+    final same = await MyWordStore.findSame(widget.accountId,
+        language: widget.language, word: _word.text);
+    if (!mounted) return;
+    var allowDuplicate = false;
+    if (same != null) {
+      allowDuplicate = await confirmSaveDuplicateWord(context);
+      if (!mounted) return;
+      if (!allowDuplicate) {
+        setState(() => saving = false);
+        return;
+      }
+    }
+    final result = await MyWordStore.add(
+      widget.accountId,
+      language: widget.language,
+      allowDuplicate: allowDuplicate,
+      word: _word.text,
+      meaning: _meaning.text,
+      pronunciation: _pronunciation.text,
+      synonyms: clipWordSynonyms(_synonymList),
+      // 적은 뜻을 쓰고, 비어 있으면 미리 채워 준 문장의 뜻을 쓴다.
+      // 미리 채워 준 문장은 그 문장과의 연결을 그대로 붙인다.
+      examples: _typedExamples(),
     );
     if (!mounted) return;
     Navigator.pop(context, result);
@@ -1484,7 +1642,8 @@ class _AddWordSheetState extends State<AddWordSheet> {
             ],
           ),
           const SizedBox(height: AppSpacing.xs),
-          Text('${widget.language} · 단어만 넣어도 저장돼요',
+          // 언어 이름은 뺐다(2026-12-09, 사용자 요청 - 여러 언어 단어장이다).
+          Text('단어만 넣어도 저장돼요',
               style: context.texts.bodySmall.copyWith(
                   color: Theme.of(context).colorScheme.onSurfaceVariant)),
         ],
@@ -1504,53 +1663,18 @@ class _AddWordSheetState extends State<AddWordSheet> {
           // 뜻을 서버에 물어보기 전에 웹 사전을 먼저 열어 보는 길(5차,
           // 사용자 요청). 패롯이 들지 않는다. 적기 전에 찾아보는 것이라
           // 칸보다 위에 둔다(5차 565, 사용자 요청).
-          Row(
-            children: [
-              OutlinedButton.icon(
-                key: const ValueKey('search-word-web'),
-                onPressed: _openWebSearch,
-                icon: const Icon(Icons.travel_explore_rounded, size: 18),
-                label: const Text('웹에서 찾기'),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              PopupMenuButton<WordSearchSite>(
-                key: const ValueKey('word-search-site'),
-                tooltip: '어디서 찾을지 고르기',
-                initialValue: AppConfig.wordSearchSite,
-                onSelected: (site) {
-                  setState(() => AppConfig.wordSearchSite = site);
-                  AppConfig.saveToPrefs();
-                },
-                itemBuilder: (context) => [
-                  for (final site in WordSearchSite.values)
-                    PopupMenuItem<WordSearchSite>(
-                      key: ValueKey('word-search-site-${site.name}'),
-                      value: site,
-                      child: Text(wordSearchSiteLabel(site, widget.language)),
-                    ),
-                ],
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: context.tokens.surfaceContainerHigh,
-                    borderRadius: BorderRadius.circular(AppRadius.full),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        AppConfig.wordSearchSite.label,
-                        key: const ValueKey('word-search-site-label'),
-                        style: context.texts.bodySmall
-                            .copyWith(color: cs.onSurfaceVariant),
-                      ),
-                      const Icon(Icons.arrow_drop_down_rounded, size: 18),
-                    ],
-                  ),
-                ),
-              ),
-            ],
+          // 단어 고치기 시트와 같은 줄을 쓴다(2026-12-03).
+          WordWebSearchRow(
+            language: widget.language,
+            word: () => _word.text,
+            // 토스트는 시트 뒤에 깔려 보이지 않았다. 시트 안에 적는다(5차 391).
+            onNeedsWord: () =>
+                setState(() => fillNote = wordSearchNeedsWordHint),
+            onOpen: () {
+              if (fillNote == wordSearchNeedsWordHint) {
+                setState(() => fillNote = null);
+              }
+            },
           ),
           const SizedBox(height: AppSpacing.md),
           // 꼭 적어야 하는 칸만 별표를 단다(5차 565, 사용자 요청).
@@ -1558,6 +1682,7 @@ class _AddWordSheetState extends State<AddWordSheet> {
           TextField(
             key: const ValueKey('word-input'),
             controller: _word,
+            focusNode: _wordFocus,
             autofocus: widget.initialWord.isEmpty,
             // 입력칸 한도도 규칙과 같은 상수에서 꺼낸다(6차 반복 84).
             // 손으로 적어 두면 상수를 좁힐 때 칸은 그대로여서, 사용자가
@@ -1566,6 +1691,14 @@ class _AddWordSheetState extends State<AddWordSheet> {
             textInputAction: TextInputAction.next,
             decoration: filledInputDecoration(context, label: wordFieldLabel),
           ),
+          if (_loaded != null) ...[
+            Text(
+              wordLoadedNote,
+              key: const ValueKey('word-loaded-note'),
+              style: context.texts.bodySmall.copyWith(color: cs.primary),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+          ],
           const SizedBox(height: AppSpacing.sm),
           TextField(
             key: const ValueKey('word-meaning'),
@@ -1589,30 +1722,35 @@ class _AddWordSheetState extends State<AddWordSheet> {
           // 문장 추가와 같은 차례로 둔다(5차 556, 사용자 요청).
           // 단어 - 뜻 - 발음 - 단추.
           const SizedBox(height: AppSpacing.xl),
-          FilledButton.tonalIcon(
-            key: const ValueKey('fill-word-meaning'),
-            style:
-                FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-            onPressed: !_hasFillSource ||
-                    filling ||
-                    _usageLoading ||
-                    _exhausted ||
-                    _basicsTyped
-                ? null
-                : fillMeaning,
-            icon: filling
-                ? const SizedBox.square(
-                    dimension: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2))
-                : const AssistIcon(AssistKind.meaning, size: 18),
-            label: const Text(fillBasicsLabel),
+          // 저장 단추와 헷갈리지 않게 가운데에 작게 둔다(2026-12-09, 사용자 요청).
+          Center(
+            child: assistFillButton(
+              context,
+              key: const ValueKey('fill-word-meaning'),
+              kind: AssistKind.meaning,
+              label: fillBasicsLabel,
+              busy: filling,
+              onPressed: !_hasFillSource ||
+                      filling ||
+                      _usageLoading ||
+                      _exhausted ||
+                      _basicsTyped
+                  ? null
+                  : fillMeaning,
+            ),
           ),
-          const SizedBox(height: AppSpacing.xs + 2),
-          Text(
-            _fillHint(wordFillBasicsHint),
-            key: const ValueKey('word-autofill-hint'),
-            style: context.texts.bodySmall.copyWith(color: cs.onSurfaceVariant),
-          ),
+          if (_fillHint() case final hint?) ...[
+            const SizedBox(height: AppSpacing.xs + 2),
+            Center(
+              child: Text(
+                hint,
+                key: const ValueKey('word-autofill-hint'),
+                textAlign: TextAlign.center,
+                style: context.texts.bodySmall
+                    .copyWith(color: cs.onSurfaceVariant),
+              ),
+            ),
+          ],
           if (fillNote != null) ...[
             const SizedBox(height: AppSpacing.sm),
             Container(
@@ -1652,39 +1790,51 @@ class _AddWordSheetState extends State<AddWordSheet> {
           for (final (index, _) in _examples.indexed) _exampleCard(index),
           // 예문 단추는 예문 칸 아래에 둔다(5차 472·565). 뜻·발음 단추는
           // 위에 있다. 쓰임이 다르니 자리도 나눈다.
-          Row(
-            children: [
-              if (_examples.length < examplesMaxCount)
-                TextButton.icon(
-                  key: const ValueKey('add-word-example'),
-                  onPressed: addExampleField,
-                  icon: const Icon(Icons.add_rounded, size: 18),
-                  label: const Text('예문 더 넣기'),
+          // 두 단추를 같은 모양·색·키로 가운데에 나란히 둔다(2026-12-09,
+          // 사용자 요청).
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.center,
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              children: [
+                if (_examples.length < examplesMaxCount)
+                  assistAddButton(
+                    context,
+                    key: const ValueKey('add-word-example'),
+                    kind: AssistKind.example,
+                    label: '예문 더 넣기',
+                    onPressed: addExampleField,
+                  ),
+                assistFillButton(
+                  context,
+                  key: const ValueKey('fill-word-examples'),
+                  kind: AssistKind.example,
+                  label: wordFillExamplesLabel,
+                  busy: fillingExamples,
+                  onPressed: _word.text.trim().isEmpty ||
+                          fillingExamples ||
+                          _usageLoading ||
+                          _examplesBlocked != null
+                      ? null
+                      : fillExamples,
                 ),
-              const Spacer(),
-              TextButton.icon(
-                key: const ValueKey('fill-word-examples'),
-                onPressed: _word.text.trim().isEmpty ||
-                        fillingExamples ||
-                        _usageLoading ||
-                        _examplesBlocked != null
-                    ? null
-                    : fillExamples,
-                icon: fillingExamples
-                    ? const SizedBox.square(
-                        dimension: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2))
-                    : const AssistIcon(AssistKind.example, size: 18),
-                label: const Text(wordFillExamplesLabel),
+              ],
+            ),
+          ),
+          if (_fillExamplesHint() case final hint?) ...[
+            const SizedBox(height: AppSpacing.xs + 2),
+            Center(
+              child: Text(
+                hint,
+                key: const ValueKey('word-examples-hint'),
+                textAlign: TextAlign.center,
+                style: context.texts.bodySmall
+                    .copyWith(color: cs.onSurfaceVariant),
               ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            _fillExamplesHint(),
-            key: const ValueKey('word-examples-hint'),
-            style: context.texts.bodySmall.copyWith(color: cs.onSurfaceVariant),
-          ),
+            ),
+          ],
         ],
       ),
     );
@@ -1825,12 +1975,31 @@ String reviewRatingLabel(ReviewRating rating) => switch (rating) {
       ReviewRating.easy => '쉬워요',
     };
 
+/// 복습 창이 닫힌 뒤 연 쪽이 읽는 셈(사용자 요청 2026-12-08).
+///
+/// 끝내지 않고 닫았을 때 'N문제 풀었어요'를 덮개로 띄운다. 덮개는 창이
+/// 사라진 뒤 연 쪽 화면에 띄워야 해서, 창이 답할 때마다 여기에 적어 둔다
+/// (창의 dispose는 닫히는 움직임이 끝난 뒤라 연 쪽이 먼저 깨어난다).
+class WordReviewProgress {
+  /// 이 창에서 푼 문제 수.
+  int solved = 0;
+
+  /// 지금 바퀴를 다 돌았는지. 다 돌았으면 마친 화면이 셈을 이미 보여 준다.
+  bool roundDone = false;
+
+  /// 끝내지 않고 닫았을 때 알릴 말. 알릴 것이 없으면 null.
+  String? get unfinishedMessage =>
+      roundDone ? null : wordReviewPartialMessage(solved);
+}
+
 class WordReviewSheet extends StatefulWidget {
   const WordReviewSheet({
     super.key,
     required this.accountId,
     required this.words,
     this.reviews = const {},
+    this.progress,
+    @visibleForTesting this.grantReward,
   });
 
   final String accountId;
@@ -1838,6 +2007,14 @@ class WordReviewSheet extends StatefulWidget {
 
   /// 지금까지의 복습 상태. 버튼에 '며칠 뒤에 다시 나오는지'를 적는 데 쓴다(5차).
   final Map<String, WordReview> reviews;
+
+  /// 연 쪽이 닫힌 뒤 읽을 셈. 없으면 적지 않는다.
+  final WordReviewProgress? progress;
+
+  /// 답 하나마다 크래커를 받아 오는 길. 테스트가 서버 대신 끼운다.
+  /// 없으면 [grantPracticeReward]로 서버에서 받는다.
+  final Future<RewardGrant> Function(BuildContext context, String accountId)?
+      grantReward;
 
   @override
   State<WordReviewSheet> createState() => _WordReviewSheetState();
@@ -1882,6 +2059,11 @@ class _WordReviewSheetState extends State<WordReviewSheet> {
   Future<void> answer(ReviewRating rating) async {
     final word = queue[index];
     final known = rating != ReviewRating.again;
+    // 단어마다 고른 답을 남긴다(사용자 요청 2026-12-08). 크래커 덮개가 왜
+    // 안 떴는지 기기 로그로 가릴 수 있게, 몇 번째 바퀴의 몇 번째인지 함께 적는다.
+    // 단어 글자는 적지 않는다 - id면 충분하다.
+    AppLogger.i('[WordReview][Answer] wordId=${word.id} rating=${rating.name} '
+        'round=$round position=${index + 1}/${queue.length}');
     unawaited(WordReviewStore.record(widget.accountId, word.id, rating: rating)
         .then((next) {
       if (mounted) setState(() => reviews[word.id] = next);
@@ -1914,28 +2096,66 @@ class _WordReviewSheetState extends State<WordReviewSheet> {
       index++;
       revealed = false;
     });
+    _syncProgress();
     // 한 번 답할 때마다 크래커를 뽑아 준다. '다시'도 복습이라 센다.
     // 상한은 서버가 지킨다(5차 568).
-    final grant = await grantPracticeReward(context, widget.accountId);
-    if (!mounted) return;
-    setState(() {
-      earnedCrackers += grant.crackers;
-      if (grant.capped) {
-        rewardCap = grant.cap;
-        // 글귀가 쓸 하루 상한. 레벨에 따라 300~600이다(6차 반복 69).
-        rewardDailyCap = grant.dailyCap;
-      }
+    final fake = widget.grantReward;
+    final grant = (fake != null
+            ? fake(context, widget.accountId)
+            : grantPracticeReward(context, widget.accountId))
+        .then((grant) {
+      AppLogger.i('[WordReview][Reward] wordId=${word.id} '
+          'crackers=${grant.crackers} rolled=${grant.rolled} '
+          'cap=${grant.cap?.name ?? '-'}');
+      if (!mounted) return;
+      setState(() {
+        earnedCrackers += grant.crackers;
+        if (grant.capped) {
+          rewardCap = grant.cap;
+          // 글귀가 쓸 하루 상한. 레벨에 따라 300~600이다(6차 반복 69).
+          rewardDailyCap = grant.dailyCap;
+        }
+      });
     });
-    // 이번 바퀴를 다 돌았으면 받은 크래커를 크게 보여 준다(5차 509).
-    // 한 바퀴에 한 번만 띄운다. '다시' 고른 것을 또 돌면 그 바퀴 끝에 또 뜬다.
-    if (index >= queue.length && earnedCrackers > 0 && !celebrated) {
-      celebrated = true;
-      await showRewardCelebration(context, amount: earnedCrackers);
+    pendingGrants.add(grant);
+    await grant;
+    if (!mounted) return;
+    // 오늘 볼 단어를 다 마쳤을 때만 받은 크래커를 크게 보여 준다
+    // (사용자 요청 2026-12-08). 전에는 바퀴가 끝날 때마다 띄워서, '다시'를
+    // 남긴 채 끝난 바퀴에도 뜨고, 앞 답의 크래커가 아직 안 들어왔으면 그만큼
+    // 빠진 수가 뜨거나 0이라 안 떴다. 이제 '다시' 고른 단어가 남지 않은 바퀴가
+    // 끝날 때, 이 창의 모든 답이 받아 온 뒤에 한 번만 띄운다.
+    if (index < queue.length || celebrated) return;
+    if (again.isNotEmpty) {
+      AppLogger.i('[WordReview][Overlay] skip: 다시 고른 단어 ${again.length}개 남음 '
+          'round=$round');
+      return;
     }
+    celebrated = true;
+    await Future.wait(pendingGrants);
+    if (!mounted) return;
+    if (earnedCrackers <= 0) {
+      AppLogger.i('[WordReview][Overlay] skip: 받은 크래커 0 '
+          'cap=${rewardCap?.name ?? '-'} round=$round');
+      return;
+    }
+    AppLogger.i('[WordReview][Overlay] show crackers=$earnedCrackers round=$round');
+    await showRewardCelebration(context, amount: earnedCrackers);
   }
 
-  /// 이번 바퀴에서 덮개를 이미 띄웠는지.
+  /// 오늘 몫을 마친 덮개를 이미 띄웠는지. 한 창에 한 번만 띄운다.
   bool celebrated = false;
+
+  /// 아직 받아 오는 중일 수 있는 크래커. 덮개는 이것이 다 끝난 뒤에 띄운다.
+  final List<Future<void>> pendingGrants = [];
+
+  void _syncProgress() {
+    final progress = widget.progress;
+    if (progress == null) return;
+    progress
+      ..solved = solvedCount
+      ..roundDone = index >= queue.length;
+  }
 
   /// 이 답을 고르면 며칠 뒤에 다시 나오는지.
   String nextLabelFor(ReviewRating rating) {
@@ -1952,24 +2172,12 @@ class _WordReviewSheetState extends State<WordReviewSheet> {
       queue = List.of(again);
       again.clear();
       answered.clear();
-      // 이 바퀴도 다 돌면 다시 '짜잔'을 띄운다(5차 509).
-      celebrated = false;
       index = 0;
       knownCount = 0;
       revealed = false;
       round++;
     });
-  }
-
-  @override
-  void dispose() {
-    // 다 풀고 나면 마친 화면이 이미 셈을 보여 준다. 중간에 닫았을 때만
-    // 알린다. 토스트는 창이 사라진 뒤에 떠야 해서 여기서 부른다(5차 515).
-    if (index < queue.length) {
-      final message = wordReviewPartialMessage(solvedCount);
-      if (message != null) showToast(message);
-    }
-    super.dispose();
+    _syncProgress();
   }
 
   @override

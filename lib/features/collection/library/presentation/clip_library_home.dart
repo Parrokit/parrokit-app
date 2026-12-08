@@ -10,6 +10,8 @@
 // 데이터는 바꾸지 않는다. 예전 화면은 그대로 있고, 더보기 > 앱 >
 // "새 클립 화면"을 끄면 돌아간다(AppConfig.newClipLibrary).
 
+import 'package:parrokit/core/shared/utils/action_failed_text.dart';
+import 'package:parrokit/core/shared/widgets/app_empty_state.dart';
 import 'package:parrokit/core/content/filtered_count_label.dart';
 import 'package:parrokit/core/content/recent_clips_label.dart';
 import 'dart:async';
@@ -58,6 +60,10 @@ class _ClipLibraryHomeState extends State<ClipLibraryHome>
   Map<String, ClipFolder> _byPath = {};
   bool _loading = true;
   bool _loadingNow = false;
+
+  /// 마지막 읽기가 실패했는지. 전에는 실패해도 말없이 빈 보관함을 보였다
+  /// (반복 377에서 찾음, 2026-12-03 고침).
+  bool _loadFailed = false;
   bool _reloadAgain = false;
 
   /// 위치 필터: '전체' 또는 storageMode. 태그 필터는 이름.
@@ -202,6 +208,7 @@ class _ClipLibraryHomeState extends State<ClipLibraryHome>
         _folders = folders;
         _byPath = byPath;
         _loading = false;
+        _loadFailed = false;
         if (_openFolder != null) {
           // 클립을 옮기거나 지워 폴더가 사라졌으면 남아 있는 가장 가까운 위로 간다.
           ClipFolder? next;
@@ -217,7 +224,12 @@ class _ClipLibraryHomeState extends State<ClipLibraryHome>
         if (_location != _all && !modes.contains(_location)) _location = _all;
       });
     } catch (_) {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _loadFailed = true;
+        });
+      }
     } finally {
       _loadingNow = false;
       if (_reloadAgain) {
@@ -236,6 +248,10 @@ class _ClipLibraryHomeState extends State<ClipLibraryHome>
     ].map((f) => f.catchError((_) => 0)));
     await _load();
   }
+
+  /// 태그나 위치로 거르고 있는지. 거르면 개수를 '보이는 것 / 전체'로 적는다.
+  /// 전에는 태그만 봐서, 위치로 걸러 목록이 줄어도 전체 수만 적었다(반복 377).
+  bool get _isFiltered => _tag != null || _location != _all;
 
   List<ClipItem> get _filtered => _clips.where((item) {
         if (_openFolder != null &&
@@ -395,6 +411,21 @@ class _ClipLibraryHomeState extends State<ClipLibraryHome>
     if (_loading) {
       return const Center(child: CircularProgressIndicator());
     }
+    // 읽은 것이 하나도 없는데 실패했으면 빈 보관함이 아니라 까닭과 다시
+    // 읽기를 보인다. 전에 읽어 둔 것이 있으면 그것을 그대로 둔다.
+    if (_loadFailed && _clips.isEmpty && _folders.isEmpty) {
+      return AppEmptyState(
+        key: const ValueKey('library-home-load-failed'),
+        icon: Icons.cloud_off_rounded,
+        title: loadFailedMessage,
+        description: '잠시 뒤 다시 해 주세요.',
+        actionLabel: '다시 불러오기',
+        onAction: () {
+          setState(() => _loading = true);
+          _load();
+        },
+      );
+    }
 
     final items = _filtered;
     final tags = {
@@ -414,7 +445,7 @@ class _ClipLibraryHomeState extends State<ClipLibraryHome>
               trailing: filteredCountLabel(
                   shown: items.length,
                   all: _openFolder!.directCount,
-                  filtered: _tag != null,
+                  filtered: _isFiltered,
                   suffix: '개')),
         ),
       ] else ...[
@@ -430,7 +461,7 @@ class _ClipLibraryHomeState extends State<ClipLibraryHome>
               trailing: filteredCountLabel(
                   shown: items.length,
                   all: _clips.length,
-                  filtered: _tag != null,
+                  filtered: _isFiltered,
                   suffix: '개')),
         ),
       ],

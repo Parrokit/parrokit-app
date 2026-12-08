@@ -381,7 +381,7 @@ class _CollectionShellScreenState extends State<CollectionShellScreen>
                 subtitle: '원문과 뜻을 직접 적어요',
                 onTap: () {
                   Navigator.pop(sheetContext);
-                  _tabController.animateTo(0);
+                  _tabController.animateTo(CollectionShellScreen.sentenceTab);
                   _addSentence(context);
                 },
               ),
@@ -393,7 +393,7 @@ class _CollectionShellScreenState extends State<CollectionShellScreen>
                 // 문장 추가처럼 바로 클립 만들기 화면을 연다.
                 onTap: () {
                   Navigator.pop(sheetContext);
-                  _tabController.animateTo(1);
+                  _tabController.animateTo(CollectionShellScreen.clipTab);
                   context.push(
                       '${AppRoutes.clipsPath}/${AppRoutes.clipsCreatePath}');
                 },
@@ -404,9 +404,14 @@ class _CollectionShellScreenState extends State<CollectionShellScreen>
                 // 예전 '문장 속 표현을 따로 표시해요'는 단어 탭이 예시 화면이던 때 말(5차).
                 subtitle: '단어와 뜻을 저장하고 복습해요',
                 // 클립과 같은 이유로 단어 추가 창을 바로 연다.
+                //
+                // 탭 번호를 숫자(2)로 적어 두었다가, 탭 순서가 문장 - 단어 - 클립으로
+                // 바뀐 뒤(5차 467) **클립 탭**을 열고 있었다. 단어를 저장하고 창이
+                // 닫히면 클립 화면이 보였다(사용자 제보 2026-12-02). 클립 추가도
+                // 거꾸로 단어 탭(1)을 열었다. 이름으로 적는다.
                 onTap: () {
                   Navigator.pop(sheetContext);
-                  _tabController.animateTo(2);
+                  _tabController.animateTo(CollectionShellScreen.wordTab);
                   _addWord(context);
                 },
               ),
