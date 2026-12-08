@@ -6,10 +6,10 @@
 //
 // 실행: flutter test test/core/domain/collection_clip/clip_item_query_datasource_test.dart
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parrokit/core/domain/collection_clip/data/datasources/clip_item_query_datasource.dart';
 import 'package:parrokit/core/domain/collection_clip/data/datasources/clip_source_ref_datasource.dart';
@@ -194,5 +194,23 @@ void main() {
     final items = await query.fetchClipItemsByStorageMode('local');
     expect(items.single.thumbnail, isNull,
         reason: '테스트에는 영상 플러그인이 없다 - 잡아서 null');
+  });
+
+  // 뽑을 수 있으면 영상에서 뽑은 그림을 쓴다. 위 테스트는 플러그인이 없어 늘 null만
+  // 봐서 `previewPath != null && thumbBytes == null`의 뒤를 `!=`로 바꿔도
+  // 통과했다(정리 잡 반복 696) - 그러면 영상에서 뽑기를 아예 안 한다.
+  test('틀 파일은 있고 썸네일이 없으면 영상에서 뽑은 그림을 쓴다', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    const channel = MethodChannel('plugins.justsoft.xyz/video_thumbnail');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+            channel, (call) async => Uint8List.fromList([7, 7]));
+    addTearDown(() => TestDefaultBinaryMessengerBinding
+        .instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null));
+    await put('media/src.mp4');
+    await clip('l', sourceFilePath: 'media/src.mp4');
+    final items = await query.fetchClipItemsByStorageMode('local');
+    expect(items.single.thumbnail, [7, 7]);
   });
 }

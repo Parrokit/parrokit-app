@@ -19400,3 +19400,16 @@ lib은 손대지 않았다. 테스트 5318개 통과(+2), analyze 깨끗. 푸시
 다음 후보: `clip_item_query_datasource` #4, `clip_migration_repository_impl` #13·#28, `app_router` #7, `speech_practice_view` #3, `app_empty_state` #3, 소셜 로그인.
 
 lib은 손대지 않았다. 테스트 5319개 통과(+1), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 696 — 클립 목록이 썸네일 없을 때 영상에서 뽑은 그림을 쓰는지 묶는다 (테스트만)
+
+반복 687 표의 `clip_item_query_datasource` #4(`buildClipItems`의 `previewPath != null && thumbBytes == null`이면 영상에서 뽑기). 기존 테스트는 영상 플러그인이 없어 늘
+null만 봐서 `thumbBytes != null`로 바꿔도 통과했다. 그러면 **썸네일이 없는 클립에서 영상에서 뽑기를 아예 안 해 목록에 그림이 빈다.**
+
+`clip_item_query_datasource_test.dart`에 1개: 썸네일 채널(`plugins.justsoft.xyz/video_thumbnail`)을 흉내 내 그림을 돌려주면 그 그림을 쓴다. 잡힌다. (이 파일은 바인딩을
+안 켜서 채널을 흉내 낼 수 없었다 — 그 테스트 안에서 `TestWidgetsFlutterBinding.ensureInitialized()`를 불렀다. `services.dart`를 들이며 겹친 `dart:typed_data` import는
+analyze 안내대로 뺐다)
+
+다음 후보: `clip_migration_repository_impl` #13·#28, `app_router` #7, `speech_practice_view` #3, `app_empty_state` #3, 소셜 로그인.
+
+lib은 손대지 않았다. 테스트 5320개 통과(+1, import 정리 뒤 그 파일은 다시 돌려 통과), analyze 깨끗. 푸시하지 않았다.
