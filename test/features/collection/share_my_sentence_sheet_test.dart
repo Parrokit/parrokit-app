@@ -208,4 +208,31 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
     expect(note(tester), '지금은 공유할 수 없어요. 잠시 뒤 다시 해 주세요.');
   });
+
+  // 반복 715: 안내 줄 색(`note != null`이면 알림 색, 아니면 기본 안내 색)을
+  // `==`로 바꿔도 통과했다. 그러면 기본 안내가 성공 색(primary)으로 뜬다.
+  group('안내 줄 색', () {
+    Color? noteColor(WidgetTester tester) => tester
+        .widget<Text>(find.byKey(const ValueKey('share-sheet-note')))
+        .style
+        ?.color;
+    ColorScheme scheme(WidgetTester tester) =>
+        Theme.of(tester.element(find.byType(ShareMySentenceSheet))).colorScheme;
+
+    testWidgets('처음엔 흐린 안내 색, 공유하면 성공 색', (tester) async {
+      await seed(me);
+      await open(tester);
+      expect(noteColor(tester), scheme(tester).onSurfaceVariant);
+
+      await tap(tester, button('First one.', '공유'));
+      await tap(tester, find.byKey(const ValueKey('share-sentence-confirm')));
+      expect(noteColor(tester), scheme(tester).primary);
+    });
+
+    testWidgets('로그인하지 않았으면 경고 색', (tester) async {
+      await seed('guest');
+      await open(tester, account: 'guest');
+      expect(noteColor(tester), scheme(tester).error);
+    });
+  });
 }

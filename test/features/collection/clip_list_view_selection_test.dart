@@ -102,4 +102,21 @@ void main() {
     expect(source, contains('final List<Tag> tags;'));
     expect(source, isNot(contains('List<dynamic>')));
   });
+
+  // 반복 715: 고르기 줄의 보관 자리 칩(`storageChip != null`이면 단다)을
+  // `==`로 바꿔도 통과했다. 그러면 칩이 늘 빠지고, 칩이 없는 클립에선 넘어진다.
+  testWidgets('보관 자리 칩을 달고, 모르는 자리면 칩 없이 그린다', (tester) async {
+    final odd = _item(2, '두번째', const []);
+    await pump(tester, [
+      _item(1, '첫번째', const []),
+      ClipItem(
+          clip: odd.clip.copyWith(storageMode: 'somewhere'),
+          tags: odd.tags,
+          segments: odd.segments),
+    ]);
+
+    expect(find.text('이 기기에만'), findsOneWidget);
+    expect(find.text('두번째'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }
