@@ -197,6 +197,35 @@ void main() {
         findsWidgets);
   });
 
+  // 저장한 공유 문장의 앵무새 단추는 루틴을 껐다 켰다 한다. 켜진 것을 다시
+  // 켜면 '뺐어요'라고 하면서 실제로는 그대로 남는다(정리 잡 반복 767, 부정 빼기).
+  testWidgets('둘러보기 앵무새 단추는 저장한 문장의 루틴을 껐다 켠다', (tester) async {
+    await seedShared();
+    await tester.pumpWidget(exploreApp());
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Could I get this to go?'), 300,
+        scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(find.byTooltip('내 문장에 저장').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('내 문장에 저장').first);
+    await tester.pumpAndSettle();
+    final saved = (await MySentenceStore.findByText(
+        'guest', '영어', 'Could I get this to go?'))!;
+    Future<bool> routine() async =>
+        (await SentenceActivityStore.load('guest', saved.id)).routineEnabled;
+    expect(await routine(), isTrue, reason: '저장하면 루틴에 들어간다');
+
+    await tester.tap(find.byTooltip('앵무새에게 보내기').first);
+    await tester.pumpAndSettle();
+    expect(await routine(), isFalse);
+    expect(find.text('앵무새 루틴에서 뺐어요.'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 4));
+    await tester.tap(find.byTooltip('앵무새에게 보내기').first);
+    await tester.pumpAndSettle();
+    expect(await routine(), isTrue);
+  });
+
   testWidgets('문장 상세 시트의 마이크 버튼을 눌러도 안전하다', (tester) async {
     await seedSentences();
     await tester.pumpWidget(app());
