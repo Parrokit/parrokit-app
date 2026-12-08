@@ -68,4 +68,22 @@ void main() {
     expect(exampleRoomLine(4, 0), ' 오늘 4개 더 만들 수 있어요.');
     expect(exampleRoomLine(null, 3), '');
   });
+
+  testWidgets('시트 글은 들고 있는 수와 상한을 띄어서 잇는다', (tester) async {
+    await openSheet(tester, room: 8, already: 2, maxPerWord: 10);
+
+    expect(find.text('지금 2개 있어요. 10개까지 둘 수 있어요.'), findsOneWidget);
+  });
+
+  testWidgets('하나도 없으면 들고 있는 수는 빼고 상한만 적는다', (tester) async {
+    await openSheet(tester, room: 3, maxPerWord: 3);
+
+    expect(find.text('3개까지 둘 수 있어요.'), findsOneWidget);
+  });
+
+  testWidgets('상한을 모르면 개수를 말하지 않는다', (tester) async {
+    await openSheet(tester, room: 4, remainingToday: 4);
+
+    expect(find.text('오늘 4개 더 만들 수 있어요.'), findsOneWidget);
+  });
 }
