@@ -19442,3 +19442,18 @@ lib은 손대지 않았다. 테스트 5321개 통과(+1), analyze 깨끗. 푸시
 다음 후보: 소셜 로그인(`kakao_sso_service` 셋·`naver_sso_service` 둘 — 가짜를 끼울 수 있는지부터).
 
 lib은 손대지 않았다. 테스트 5324개 통과(+3), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 699 — 소셜 로그인 같음 검사를 쟀다, `lib/core` 같음 검사 점검 끝 (기록만)
+
+반복 687 표에 남은 소셜 로그인 다섯.
+- `naver_sso_service` #1·#3(`status == loggedIn`, `e.code != 'already-exists'`) — **못 묶는다.** 칸에서 `FirebaseAuth.instance`를 잡아(`final _auth = FirebaseAuth.instance`)
+  서비스를 만드는 순간 Firebase 초기화가 필요하다. 애플(반복 641)과 같은 까닭
+- `kakao_sso_service` #1·#2·#3(`error.code == 'CANCELED'`, `idToken == null`) — **못 묶는다.** 카카오 SDK를 정적으로 부른다(`isKakaoTalkInstalled()`,
+  `UserApi.instance.loginWithKakaoAccount()` — 웹 로그인 창). 바꿔 끼울 자리가 없다
+
+**`lib/core` 같음 검사 점검 끝(반복 687~699).** 살아남은 48곳: 묶음 스물하나(`app_tokens` 셋·`app_bottom_navbar`·`learning_language_picker`·`app_shell`·
+`background_playback_provider` 셋·`clip_provider` #8·`author_avatar` 둘·`firebase_messaging_service` 둘·`google_drive_storage_service` 둘·`clip_item_query_datasource`·
+`clip_migration_repository_impl` 둘·`app_empty_state`·`speech_practice_view` — 반복 688~698), 같은 뜻 아홉(`clip_provider` 로그 셋·#12, 주석, `clip_migration` 같은 자리 셋,
+`backup_service` #17), 못 묶음 열일곱(애플 다섯·카카오 셋·네이버 둘·광고 둘·`backup_service` #11·`audio_bg` 넷), 미룸 하나(`app_router` #7). 21+9+17+1=48.
+
+lib·테스트는 손대지 않았다(노트만). Dart 코드를 안 바꿔서 `analyze`·전체 테스트는 다시 돌리지 않았다(직전 반복 5324개 통과).
