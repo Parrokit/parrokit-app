@@ -432,5 +432,34 @@ void main() {
           ]..sort(),
           ['app_account-u2', 'cloud_account-u1']);
     });
+
+    // 반복 748: 커버리지(반복 743)에서 안 돌던 두 갈래.
+    test('받아 둔 줄은 있는데 파일이 이미 없어도 그 줄을 지우고 true', () async {
+      final c = await serverClip();
+      await refs.upsertClipCacheEntry(
+          clipId: c.id,
+          provider: 'server',
+          ownerScope: 'app_account',
+          ownerKey: 'u1',
+          filePath: 'media/cache/gone',
+          storageBytes: 1);
+      expect(await sync.clearRemoteClipCache(c.id), isTrue);
+      expect(await cacheRows(), isEmpty);
+    });
+
+    test('계정별 비우기: 남아 있는 파일은 지운다', () async {
+      final c = await clip(storageMode: 'server');
+      await put('media/cache/mine', 'x');
+      await refs.upsertClipCacheEntry(
+          clipId: c.id,
+          provider: 'server',
+          ownerScope: 'app_account',
+          ownerKey: 'u1',
+          filePath: 'media/cache/mine',
+          storageBytes: 1);
+      await sync.clearCacheForOwner(ownerScope: 'app_account', ownerKey: 'u1');
+      expect(exists('media/cache/mine'), isFalse);
+      expect(await db.select(db.clipCacheEntries).get(), isEmpty);
+    });
   });
 }
