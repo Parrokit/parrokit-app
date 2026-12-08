@@ -238,4 +238,47 @@ void main() {
       expect(find.text('안녕하세요'), findsOneWidget);
     });
   });
+
+  // 반복 727: 글이 있는지 바뀔 때만 다시 그린다(`hasText != _hasText`).
+  // `==`로 바꿔도 통과했다. 그러면 적어도 보내기 단추가 켜진 모양(흰 그림·
+  // 색 동그라미)으로 바뀌지 않는다.
+  testWidgets('적으면 보내기 단추가 켜진 모양이 되고, 보내서 비우면 돌아온다', (tester) async {
+    await open(tester);
+    Color? sendColor() =>
+        tester.widget<Icon>(find.byIcon(Icons.send_rounded)).color;
+    expect(sendColor(), isNot(Colors.white));
+
+    await tester.enterText(field(), '안녕');
+    await tester.pump();
+    expect(sendColor(), Colors.white);
+
+    await tester.tap(find.byIcon(Icons.send_rounded));
+    await tester.pump();
+    expect(sendColor(), isNot(Colors.white));
+  });
+
+  // 반복 727: 서버가 영상 추천을 실어 보내면 다음 프레임에 추천 시트를 띄우고
+  // 비운다(`mounted && pendingVideoRecommendations != null`). `==`로 바꿔도
+  // 통과했다. 그러면 추천이 와도 시트가 안 뜨고 계속 남아 있다.
+  testWidgets('영상 추천이 오면 추천 시트를 띄우고 받은 추천은 비운다', (tester) async {
+    repo.reply = const AiChatMessage(
+      text: '이렇게 찍어 보세요',
+      isUser: false,
+      actionType: chatActionVideoPromptRecommendation,
+      actionData: {
+        'recommendations': [
+          {'script': '대본 하나', 'prompt': '장면 하나'},
+        ],
+      },
+    );
+    final provider = await open(tester);
+    await tester.enterText(field(), '영상 추천해 줘');
+    await tester.tap(find.byIcon(Icons.send_rounded));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(provider.pendingVideoRecommendations, isNull);
+    expect(find.textContaining('대본 하나'), findsWidgets);
+  });
 }
