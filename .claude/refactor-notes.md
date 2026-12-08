@@ -20498,3 +20498,17 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5496개 통과(이�
   **11곳 다 잡힌다.** 바꾼 파일은 모두 되돌렸다. 이 갈래는 묶을 것이 없다
 
 lib·테스트는 손대지 않았다(노트만). 푸시하지 않았다.
+
+## 반복 785 — 새 갈래로 참·거짓 뒤집기를 쟀다, 옛 기록의 기본값 둘을 묶는다 (테스트만)
+
+부정 빼기까지 다 돌아서 아직 안 한 갈래로 **`true`↔`false` 뒤집기**를 `lib/core/content`(사용자 작업 없는 21파일 92곳, 주석 줄 뺌)에 돌렸다.
+- 잡힘 73·**살아남음 19**. 바꾼 파일은 모두 되돌렸다
+- 묶음(이번): 칸이 없는 옛 기록을 읽을 때의 기본값 둘. 새 `old_record_defaults_test.dart`에 2개. 둘 다 뒤집으면 잡힌다
+  - `sentence_activity_store` #4 `routineEnabled: … ?? true` — 루틴 칸이 생기기 전 문장은 모두 앵무새가 말해 주던 문장이다. 거꾸로면 **앱을 올리는 순간 옛 문장이 모두
+    루틴에서 빠진다**
+  - `practice_log` #3 `success: … ?? false` — 거꾸로면 옛 시도가 모두 성공으로 세어져 성공률이 부풀려진다
+- 같은 뜻: `toList(growable: false)` 여섯(받은 쪽이 목록을 고치지 않는다), `my_word_store` #1(`WordCloud.add`의 `allowDuplicate` 기본값 - 부르는 곳이 늘 값을 넘긴다)
+- 다음 후보: `cloud_sentence_assist` #2(다른 사람으로 바뀌면 횟수를 다시 묻기), `sentence_mastery` #2, `parrot_xp_day` #4, `sentence_transfer` #1(`allowMalformed`),
+  `add_sentence_controller` #2, `sentence_activity_store` #6·#8, `sentence_assist` #2, `progress_transfer` #10
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5498개 통과(이번 반복 +2. 커밋 안 한 단어 횟수·D-day 작업의 테스트 6개 포함). 푸시하지 않았다.
