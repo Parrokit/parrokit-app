@@ -212,4 +212,38 @@ void main() {
       expect(find.text(voicePreviewFailed), findsOneWidget);
     });
   });
+
+  // 반복 710: 아래 셋은 `==`↔`!=`를 바꿔도 통과했다. 고른 등급·성별 표시와,
+  // 성별 칩을 그 등급의 목소리에서만 모으는 자리다.
+  group('고른 표시와 등급별 성별', () {
+    Finder tierCheck(String tier) => find.descendant(
+        of: find
+            .ancestor(of: find.text(tier), matching: find.byType(InkWell))
+            .first,
+        matching: find.byIcon(Icons.check_circle_rounded));
+
+    testWidgets('지금 등급 칸에만 체크가 붙는다', (tester) async {
+      await open(tester, current: 'en-US-Wavenet-D');
+      expect(tierCheck('WaveNet'), findsOneWidget);
+      expect(tierCheck('Standard'), findsNothing);
+    });
+
+    testWidgets('지금 성별 칩만 켜진다', (tester) async {
+      await open(tester, current: 'en-US-Wavenet-D');
+      bool on(String label) => tester
+          .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, label))
+          .selected;
+      expect(on('남성'), isTrue);
+      expect(on('여성'), isFalse);
+    });
+
+    testWidgets('성별 칩은 고른 등급에 있는 성별만 모은다', (tester) async {
+      await open(tester, current: 'en-US-Standard-A', voices: [
+        _v('en-US-Standard-A', 'FEMALE'),
+        _v('en-US-Wavenet-B', 'MALE'),
+      ]);
+      expect(find.widgetWithText(ChoiceChip, '여성'), findsOneWidget);
+      expect(find.widgetWithText(ChoiceChip, '남성'), findsNothing);
+    });
+  });
 }
