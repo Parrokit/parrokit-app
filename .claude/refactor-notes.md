@@ -19855,3 +19855,19 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5394개 통과(+3).
 테마). 플레이어 듣기는 가짜의 `addListener`가 아무것도 안 해 갈리지 않고, 캐시는 그림이 같아 갈리기 어렵다. 다음에 다시 본다.
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5395개 통과(+1). 푸시하지 않았다.
+
+## 반복 732 — 지우기 확인 창이 돌려주는 값과 TTS 높낮이 싣기를 묶는다, 알림 모델 `toJson`은 안 쓰인다 (테스트만)
+
+`lib/features`에서 한 자리씩 남은 것들 가운데 데이터에 닿는 셋.
+- `community_delete_confirm` #1(`confirmed == true`) — 있던 테스트는 이름이 '취소하면 false, 지우기를 누르면 true'인데 창이 닫히는 것만 봤다. 뒤집으면 **취소하거나
+  바깥을 눌러 닫아도 지우고, '지우기'를 누르면 안 지운다.** 새 `community_delete_confirm_result_test.dart`에 2개(댓글: 취소 false·지우기 true / 질문: 바깥 눌러 닫으면
+  false). 잡힌다
+- `tts_remote_data_source` #5(`pitch != null`이면 'pitch' 싣기) — 뒤집으면 **높낮이를 정해도 서버에 안 가고, 안 정하면 null을 싣는다.**
+  `tts_remote_data_source_test.dart`의 두 테스트에 단언 둘(없으면 안 실음 / 1.0이면 1.0). 잡힌다
+- `community_notification_model` #1(`toJson`의 `readAt`) — **쓰는 곳이 없다.** lib에서 이 모델은 `fromJson`으로만 읽고 `toJson`은 부르지 않는다(알림은 서버가 쓴다).
+  지우지 않고 '쓰는 곳 없는 코드'로 적어 둔다
+
+전체 테스트 첫 실행에서 `data_section_cache_test`의 '정리하는 동안에는 "정리 중"이라 적고 다시 눌리지 않는다'가 한 번 넘어졌다. 따로 세 번 돌리면 다 통과하고,
+전체를 다시 돌리니 통과했다. 이번 변경과 상관없는 흔들리는 테스트로 적어 둔다.
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5397개 통과(+2, 다시 돌린 결과). 푸시하지 않았다.

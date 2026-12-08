@@ -98,6 +98,8 @@ void main() {
     expect(sent['voiceId'], 'v');
     expect(sent['speakingRate'], 1.2);
     expect(sent.containsKey('modelId'), isFalse, reason: '없는 칸은 안 싣는다');
+    // 반복 732: 높낮이도 없으면 안 싣고(`pitch != null`), 있으면 그대로 싣는다.
+    expect(sent.containsKey('pitch'), isFalse);
     expect(sent['serverCharge'], isTrue);
     expect(
         RegExp(r'^[A-Za-z0-9_-]{8,64}$').hasMatch(sent['requestId'] as String),
@@ -119,6 +121,7 @@ void main() {
     expect({a, b, c}, hasLength(3));
     expect(c, endsWith('.wav'));
     expect(calls(), hasLength(3));
+    expect(calls()[1]['pitch'], 1.0);
   });
 
   test('서버가 안 깎으면 serverCharge·요청 id를 안 싣는다', () async {
