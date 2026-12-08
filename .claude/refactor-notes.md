@@ -19614,3 +19614,20 @@ lib은 손대지 않았다. analyze 깨끗, 해당 테스트 파일 11개 통과
 `lib/core`용(반복 687)에서 옮기며 그 처리를 빠뜨렸다.
 
 전체 테스트 5352개 통과(반복 708의 5348에서 +4), analyze 깨끗. lib·테스트는 손대지 않았다(노트만). 푸시하지 않았다.
+
+## 반복 712 — 쇼츠 한 장이 보일 때만 영상을 불러오는지 묶는다 (테스트만)
+
+반복 711의 다음 후보. `shorts_page`에서 살아남은 열넷. **`ShortsPage`를 띄우는 테스트가 하나도 없었다.**
+테스트에선 파일이 없어 불러오기가 늘 보관함에 클립을 묻고(`fetchClipById`) 못 찾아 실패한다. 묻는 횟수를 세어 불러오기 시도를 본다. 파일 있는지 보기는 진짜
+입출력이라 `runAsync`로 기다린다.
+- #4(`setActive`의 `_active == v`면 그만) — 뒤집으면 **안 보이던 장이 보이게 돼도 불러오지 않는다**
+- #5(`didUpdateWidget`의 `isActive`가 바뀌면 `setActive`) — 뒤집으면 넘겨서 보이게 된 장이 검은 채로 남는다
+- #16(`_error != null`이면 실패 화면) — 뒤집으면 실패해도 실패 화면이 안 나오고, 성공하면 빈 까닭으로 실패 화면을 그리다 넘어진다
+
+새 `shorts_page_activation_test.dart`에 2개(안 보이면 안 부르고 보이면 부름·실패 글 / 광고로 멈췄다 돌아오면 다시 부름). 셋 다 잡힌다.
+
+못 묶음: #1(돌아올 때 `_controller == null || !_init`)은 테스트에선 컨트롤러가 늘 null·`_init` false라 뒤집어도 참이다. #6~#11·#18·#19는 영상 컨트롤러가 실제로
+만들어져야 갈린다. `VideoPlayerPlatform`을 바꿔 끼우려면 `video_player_platform_interface`를 직접 import해야 하는데 `pubspec.yaml`에 없어(손대지 않는다)
+`depend_on_referenced_packages`에 걸린다. #2·#3은 주석.
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5354개 통과(+2). 푸시하지 않았다.
