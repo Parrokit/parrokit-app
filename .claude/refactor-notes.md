@@ -20374,3 +20374,18 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5481개 통과(이�
   좁으면 둘 다 없음). 세 갈래 다 잡힌다
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5483개 통과(이번 반복 +2. 커밋 안 한 단어 횟수·D-day 작업의 테스트 6개 포함). 푸시하지 않았다.
+
+## 반복 774 — 광고 보상 패롯을 기다리는 길을 밖으로 꺼내 묶는다, 문장 추가 채우기 단추 한 갈래는 같은 뜻
+
+- `add_sentence_screen` #4 채우기 단추의 `!controller.hasFillRoom` — **같은 뜻.** 채울 칸이 없으려면 세 칸을 다 손으로 적어야 하는데, 그러면 이미
+  '재료가 둘 이상'(`hasRivalSources`, 적은 칸 2개 이상)으로 단추가 꺼진다. `hasFillRoom` 자체는 `add_sentence_fill_room_test`가 묶고 있다
+- `ad_reward_button` #3~#5 `_waitForCoins` — 광고를 본 뒤 서버가 넣어 준 패롯이 잔액에 닿기를 기다린다(오르면 '짜잔', 20초 안에 안 오르면 '곧 받아요').
+  이 길은 `AdService.serverCreditsReward`(= `kReleaseMode`)일 때만 돌아 **테스트가 한 번도 닿지 않았다.** 돈과 축하 덮개가 걸린 자리라 꺼냈다:
+  - **lib 변경(동작 같음)**: 화면 상태 안의 `_waitForCoins(provider, coins)`를 파일 맨 아래 `@visibleForTesting waitForCoinsToRise(provider, {timeout = 20초})`로
+    옮겼다. 몸통은 한 글자도 안 바꿨고, 20초를 `timeout` 기본값으로 뺐다. **쓰지 않던 `coins` 인자는 뺐다.** 부르는 곳 둘을 새 이름으로 바꿨다
+  - 새 `test/features/settings/ad_reward_wait_test.dart` 3개(fakeAsync: 오르면 참·듣기 멈춤 / 같은 값 알림이면 계속 기다리다 거짓 / 시간이 지나면 거짓·늦게 올라도
+    다시 끝내지 않음). `!done.isCompleted` 둘·`>`를 `>=`로·듣기 안 멈춤 넷 다 잡힌다
+  - `review_result_test`의 '서버가 지급해도 덮개를 띄운다'(소스 글 읽기)가 옛 이름 `_waitForCoins(`를 찾고 있어 새 이름으로 바꿨다(뜻 같음)
+  - 쓰는 곳 없는 것: `waitForCoinsToRise`의 `if (provider.coins > before) return true;` - 바로 앞 줄에서 `before`를 읽어 늘 거짓이다. 지우지 않았다
+
+analyze 깨끗, 전체 테스트 5486개 통과(이번 반복 +3. 커밋 안 한 단어 횟수·D-day 작업의 테스트 6개 포함). 푸시하지 않았다.

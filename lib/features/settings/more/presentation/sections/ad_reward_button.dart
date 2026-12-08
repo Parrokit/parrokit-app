@@ -93,36 +93,6 @@ class _AdRewardButtonState extends State<AdRewardButton> {
     });
   }
 
-  /// 서버가 넣어 준 패롯이 잔액에 닿을 때까지 기다린다.
-  ///
-  /// 사용자 문서 구독(watchUserById)이 올려 주므로 그 알림을 듣는다.
-  /// [coins]만큼 다 오르기를 기다리지 않고 **오르기만 하면** 참이다 -
-  /// 그 사이 다른 보상이 함께 들어와 더 오를 수 있고, 적게 올랐다고
-  /// 덮개를 안 띄우면 받은 것을 안 받은 것처럼 보인다.
-  ///
-  /// 화면을 떠나도 계속 듣는다. 덮개를 띄울지는 부르는 쪽이 mounted로 가른다.
-  Future<bool> _waitForCoins(UserProvider provider, int coins) async {
-    final before = provider.coins;
-    if (provider.coins > before) return true;
-    final done = Completer<bool>();
-    void check() {
-      if (!done.isCompleted && provider.coins > before) done.complete(true);
-    }
-
-    provider.addListener(check);
-    // 찬 함수가 깨고 AdMob 콜백까지 오는 데 걸리는 시간이다. 넘기면
-    // 기다리기를 그만두되, 지급 자체는 서버에서 그대로 진행된다.
-    final timer = Timer(const Duration(seconds: 20), () {
-      if (!done.isCompleted) done.complete(false);
-    });
-    try {
-      return await done.future;
-    } finally {
-      timer.cancel();
-      provider.removeListener(check);
-    }
-  }
-
   void _onWatchAd() {
     // 광고는 전체 화면으로 30초쯤 돈다. 그 사이에 이 섹션이 사라질 수 있으니
     // Provider는 미리 잡아 둔다.
@@ -157,11 +127,11 @@ class _AdRewardButtonState extends State<AdRewardButton> {
           final arrived = mounted
               ? await showRewardPending<bool>(
                   context,
-                  until: _waitForCoins(userProvider, coins),
+                  until: waitForCoinsToRise(userProvider),
                   icon: const CurrencyIcon(Currency.parrot, size: 56),
                   text: '패롯 +$coins',
                 )
-              : await _waitForCoins(userProvider, coins);
+              : await waitForCoinsToRise(userProvider);
           if (!arrived) {
             // 못 기다렸다. 지급 자체는 서버에서 그대로 간다. 거짓으로
             // 축하하느니 늦게 말한다.
@@ -265,5 +235,41 @@ class _AdRewardButtonState extends State<AdRewardButton> {
         );
       },
     );
+  }
+}
+
+/// 서버가 넣어 준 패롯이 잔액에 닿을 때까지 기다린다.
+///
+/// 사용자 문서 구독(watchUserById)이 올려 주므로 그 알림을 듣는다.
+/// 받을 만큼 다 오르기를 기다리지 않고 **오르기만 하면** 참이다 -
+/// 그 사이 다른 보상이 함께 들어와 더 오를 수 있고, 적게 올랐다고
+/// 덮개를 안 띄우면 받은 것을 안 받은 것처럼 보인다.
+///
+/// 화면을 떠나도 계속 듣는다. 덮개를 띄울지는 부르는 쪽이 mounted로 가른다.
+///
+/// 이 길은 출시 빌드에서만 돈다(`AdService.serverCreditsReward`). 그래서 화면
+/// 안에 두면 테스트가 닿지 않았다. 동작은 그대로 두고 밖으로 꺼냈다(정리 잡
+/// 반복 774). 쓰지 않던 받을 수 인자는 뺐다.
+@visibleForTesting
+Future<bool> waitForCoinsToRise(UserProvider provider,
+    {Duration timeout = const Duration(seconds: 20)}) async {
+  final before = provider.coins;
+  if (provider.coins > before) return true;
+  final done = Completer<bool>();
+  void check() {
+    if (!done.isCompleted && provider.coins > before) done.complete(true);
+  }
+
+  provider.addListener(check);
+  // 찬 함수가 깨고 AdMob 콜백까지 오는 데 걸리는 시간이다. 넘기면
+  // 기다리기를 그만두되, 지급 자체는 서버에서 그대로 진행된다.
+  final timer = Timer(timeout, () {
+    if (!done.isCompleted) done.complete(false);
+  });
+  try {
+    return await done.future;
+  } finally {
+    timer.cancel();
+    provider.removeListener(check);
   }
 }

@@ -167,7 +167,8 @@ void main() {
       'lib/features/settings/more/presentation/sections/ad_reward_button.dart',
     ).readAsStringSync();
     final branch = source.substring(source.indexOf('serverCreditsReward)'));
-    final waited = branch.indexOf('_waitForCoins(');
+    // 기다리는 함수는 테스트하려고 밖으로 꺼냈다(정리 잡 반복 774).
+    final waited = branch.indexOf('waitForCoinsToRise(');
     final shown = branch.indexOf('showRewardCelebration(');
     expect(waited, greaterThan(-1), reason: '잔액이 오르기를 기다린다');
     expect(shown, greaterThan(-1), reason: '기다린 뒤 덮개를 띄운다');
