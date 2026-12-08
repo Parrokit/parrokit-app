@@ -66,6 +66,9 @@ void main() {
       final provider = SubscriptionProvider(firestore: db);
       provider.syncUser('u1');
       await settle();
+      // 잠기기 전에는 적지 않는다. 갈래가 뒤집히면 여기서 먼저 적고, 그 뒤
+      // 셈이 우연히 맞아 아래 두 확인만으로는 잡히지 않았다(정리 잡 반복 771).
+      expect(logs.where((l) => l.contains(_lockedOut)), isEmpty);
 
       provider.applyEntitlements({proEntitlementId}); // 잠김 생김
       provider.applyEntitlements({proEntitlementId}); // 그대로
@@ -75,6 +78,8 @@ void main() {
           startsWith('[ERROR]'));
 
       provider.applyEntitlements({}); // 풀림
+      expect(logs.where((l) => l.contains(_lockedOut)), hasLength(1),
+          reason: '풀렸을 때는 새로 적지 않는다');
       provider.applyEntitlements({proEntitlementId}); // 다시 생김
       expect(logs.where((l) => l.contains(_lockedOut)), hasLength(2));
       expect(provider.isSubscribed, isFalse, reason: '서버 값을 먼저 본다(5차 결정)');
