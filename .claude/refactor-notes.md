@@ -19321,3 +19321,14 @@ lib은 손대지 않았다. 테스트 5308개 통과(+2), analyze 깨끗. 푸시
 다음 후보: `app_shell` #1, `background_playback_provider` #8·#13·#14, `clip_provider` #8·#12, `author_avatar` #1·#2.
 
 lib은 손대지 않았다. 테스트 5310개 통과(+2), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 690 — 시트가 떠 있는 동안 아래 탭을 숨기는지 묶는다 (테스트만)
+
+반복 687 표의 `app_shell` #1(아래 탭을 감싼 `Visibility(visible: sheets == 0, maintainSize: true)`). 시트가 뜰 때를 아무도 안 봐서 `!=`로 바꿔도 통과했다. 그러면
+**평소엔 아래 탭이 안 보이고, 시트가 뜰 때만 나타나 시트 위로 네이티브 탭 바의 그림자 띠가 비친다**(이 숨김을 넣은 까닭이 그 띠다).
+
+반복 649의 `app_shell_listening_bar_test.dart`에 1개: 평소엔 보이고, `openAppSheetCount`를 올리면 숨고 자리는 둔다. 잡힌다.
+
+다음 후보: `background_playback_provider` #8·#13·#14, `clip_provider` #8·#12, `author_avatar` #1·#2, `firebase_messaging_service` #5·#7.
+
+lib은 손대지 않았다. 테스트 5311개 통과(+1), analyze 깨끗. 푸시하지 않았다.

@@ -12,8 +12,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:parrokit/core/app/navigation/app_bottom_navbar.dart';
 import 'package:parrokit/core/app/router/app_shell.dart';
 import 'package:parrokit/core/shared/player/native_player.dart';
+import 'package:parrokit/core/shared/widgets/app_bottom_sheet.dart';
 import 'package:parrokit/core/state/provider/background_playback_provider.dart';
 import 'package:parrokit/core/state/provider/clip_playback_holder.dart';
 import 'package:parrokit/features/collection/clip/player/presentation/engine/native_clip_player_engine.dart';
@@ -99,5 +101,23 @@ void main() {
     await tester.runAsync(startListening);
     await showShellAt(tester, '/clips/play?clipId=7');
     expect(find.byType(ListeningBar), findsNothing);
+  });
+
+  // 시트가 떠 있는 동안 아래 탭은 자리만 두고 숨긴다(`sheets == 0`일 때만 보임).
+  // 아무도 안 봐서 `!=`로 바꿔도 통과했다(정리 잡 반복 690) - 그러면 평소엔 탭이
+  // 안 보이고, 시트가 뜰 때만 나타나 시트 위로 그림자 띠가 비친다.
+  testWidgets('시트가 떠 있는 동안만 아래 탭을 숨긴다', (tester) async {
+    await showShellAt(tester, '/home');
+    Visibility tabs() => tester.widget<Visibility>(find
+        .ancestor(
+            of: find.byType(AppBottomNavBar), matching: find.byType(Visibility))
+        .first);
+    expect(tabs().visible, isTrue);
+
+    openAppSheetCount.value++;
+    addTearDown(() => openAppSheetCount.value = 0);
+    await tester.pump();
+    expect(tabs().visible, isFalse);
+    expect(tabs().maintainSize, isTrue, reason: '본문이 움찔거리지 않게 자리는 둔다');
   });
 }
