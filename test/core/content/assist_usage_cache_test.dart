@@ -123,7 +123,9 @@ void main() {
       assist.indexOf('bool get _usageFresh'),
       assist.indexOf('/// 받아 둔 숫자를 버린다'),
     );
-    expect(fresh.contains('_fetchedUid != _uid'), isTrue);
+    // 비교만 있고 뒤가 `return true`면 남의 숫자를 그대로 믿는다(정리 잡
+    // 반복 786). 줄 통째로 본다.
+    expect(fresh.contains('if (_fetchedUid != _uid) return false;'), isTrue);
   });
 
   // 어느 부름이든 응답에 지금 숫자가 들어 있다. 한 화면에서 쓴 뒤 다른

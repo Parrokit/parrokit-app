@@ -20512,3 +20512,14 @@ lib·테스트는 손대지 않았다(노트만). 푸시하지 않았다.
   `add_sentence_controller` #2, `sentence_activity_store` #6·#8, `sentence_assist` #2, `progress_transfer` #10
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5498개 통과(이번 반복 +2. 커밋 안 한 단어 횟수·D-day 작업의 테스트 6개 포함). 푸시하지 않았다.
+
+## 반복 786 — 1단계 문장은 복습 주기가 없는지, 계정이 바뀌면 횟수를 다시 묻는지 조인다 (테스트만)
+
+반복 785의 다음 후보에서 둘(참·거짓 뒤집기의 살아남음).
+- `sentence_mastery` #2 `needsReview`의 `if (days == null) return false;` — 1단계(막 연습한 문장)는 `affinityReviewDays[1]`이 null이라 다시 볼 날이 없다. 뒤집으면 **한 번 연습한
+  문장이 곧장 '복습할 문장'이 된다.** 있던 테스트는 2단계·5단계만 봤다. `parrot_xp_test.dart`의 '복습할 때'에 1개(1점·100일 전 → 1단계·복습 아님). 잡힌다
+- `cloud_sentence_assist` #2 `_usageFresh`의 `if (_fetchedUid != _uid) return false;` — 계정이 바뀌면 받아 둔 남은 횟수를 믿지 않고 다시 묻는다. 뒤집으면 **앞 계정의 횟수를
+  보여 준다.** 있던 `assist_usage_cache_test`의 '계정이 바뀌면 다시 묻는다'는 소스에 비교(`_fetchedUid != _uid`)가 있는지만 봐서 뒤가 `return true`여도 통과했다. 줄 통째로
+  보게 조였다(uid는 FirebaseAuth에서 바로 읽어 행동으로는 바꿔 끼울 길이 없다). 잡힌다
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5499개 통과(이번 반복 +1. 커밋 안 한 단어 횟수·D-day 작업의 테스트 6개 포함). 푸시하지 않았다.

@@ -289,5 +289,18 @@ void main() {
       expect(needsReview(familiar, now: now), isTrue, reason: 'Lv.2는 3일');
       expect(needsReview(fluent, now: now), isFalse, reason: 'Lv.5는 30일');
     });
+
+    // 1단계(막 연습한 문장)는 아직 주기가 없다(`affinityReviewDays[1]`이 null).
+    // 이 갈래가 뒤집히면 한 번 연습한 문장이 곧장 '복습할 문장'이 된다
+    // (정리 잡 반복 786, 참·거짓 뒤집기).
+    test('1단계는 오래 지나도 복습할 때가 아니다', () {
+      final now = DateTime(2026, 11, 23);
+      final fresh = SentenceActivity(
+        practicePoints: 1,
+        lastPracticedAt: now.subtract(const Duration(days: 100)),
+      );
+      expect(affinityOf(fresh).level, 1);
+      expect(needsReview(fresh, now: now), isFalse);
+    });
   });
 }
