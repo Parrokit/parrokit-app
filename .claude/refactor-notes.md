@@ -20133,3 +20133,20 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5440개 통과(+3).
   `board_action_tile`의 `onTapCancel`(누르다 벗어나면 눌림 풀기)은 모양만 바뀌는 자리라 묶지 않는다
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5442개 통과(+2). 푸시하지 않았다.
+
+## 반복 756 — `lib/core/content` 경계 검사를 쟀다, 알림 간격 이름·알림 수 상한·CSV 끝 따옴표를 묶는다 (테스트만)
+
+반복 755에서 커버리지·같음 검사 거리가 다 노트에 있어서, 아직 안 한 갈래인 **경계 검사**(` < `↔` <= `, ` > `↔` >= `)를 `lib/core/content`의 사용자 작업 없는
+20파일 87곳에 돌렸다(import하는 테스트 + 그 파일을 글로 읽는 테스트).
+- 잡힘 52, 시간 초과 2(간격 0이 간격 갈래로 들어가 끝없이 돈다 - 테스트가 멈추므로 잡힌 셈), **살아남음 33**. 바꾼 파일은 모두 되돌렸다
+- 묶은 셋:
+  - `practice_reminder` #2 `minutes < 60` — `<=`면 고를 수 있는 간격 60이 '1시간마다'가 아니라 **'60분마다'**로 보인다
+  - `practice_reminder` #9 하루 한 번 알림의 `times.length < maxCount` — `<=`면 상한보다 **하나 더** 예약한다(지금은 14일 < 60개라 안 닿지만 상한을 줄이면 닿는다)
+  - `sentence_transfer` #8 닫는 따옴표 뒤 글자를 볼 때 `i + 1 < content.length` — `<=`면 **따옴표로 끝나고 줄바꿈이 없는 CSV**에서 `RangeError`로 가져오기가 넘어진다
+  새 `practice_reminder_bounds_test.dart` 2개, `sentence_transfer_csv_end_test.dart` 2개. 세 변이 다 잡힌다
+- 살아남은 나머지 30은 대개 **같은 뜻**이다: 같은 값끼리의 큰 쪽 고르기(`progress_cloud_sync` #4~#7, `practice_reward` #1, `practice_log` #2), 0일 때 결과가 같은 것
+  (`practice_reminder` #5·#10·#15, `parrot_cost_text` #1, `progress_cloud_sync` #2·#3, `sentence_activity_store` #1·#2·#5), 안쪽 고리가 이미 막는 것(`practice_reminder` #12),
+  칸을 채운 뒤 그 자리에 쓰는 것(`sentence_transfer` #9). **다음에 볼 것**: `sentence_activity_store` #9(하루 몫 경계)·`practice_reward` #2(뽑기 경계, 실제 지급은 서버)·
+  #6(주·월 분포를 한 번 더 더함)·`word_base_form` #3·`sentence_history` #2·`assist_usage_text` #2·`practice_log` #1·`db_clip_segment_source` #1·`sentence_transfer` #3·#13
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5451개 통과(이번 반복 +4. 커밋 안 한 단어 중복 묻기 작업의 테스트 5개도 함께 돌았다). 푸시하지 않았다.
