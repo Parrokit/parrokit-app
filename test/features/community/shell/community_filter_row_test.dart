@@ -73,6 +73,9 @@ void main() {
       await pump(tester, CommunityFilterRow.board);
       expect(find.text('자유'), findsOneWidget);
       expect(find.text('답변 대기'), findsNothing);
+      // 반복 741: 펼침 화살표는 '최신' 칩에만 붙는다(`label == '최신'`).
+      // 게시판 칩에는 '최신'이 없어 화살표가 하나도 없다.
+      expect(find.byIcon(Icons.keyboard_arrow_down), findsNothing);
     });
 
     testWidgets('질문 줄은 상태 세그먼트', (tester) async {
