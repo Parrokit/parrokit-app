@@ -70,4 +70,44 @@ void main() {
     expect(labels.every((l) => l.startsWith('11월 ')), isTrue,
         reason: labels.where((l) => !l.startsWith('11월 ')).join(', '));
   });
+
+  // 반복 723: 아래 둘은 `==`↔`!=`를 바꿔도 통과했다. 누른 날만 골랐다고
+  // 알리고(`date == selected`), 단어 복습이 없는 날 요약에 단어 칸을 붙이지
+  // 않는 자리(`selectedWordLabel == null`)다.
+  testWidgets('누른 날만 골랐다고 알리고, 복습 없는 날 요약엔 단어 칸이 없다', (tester) async {
+    await show(tester);
+    String labelOf(int day) =>
+        dayLabels(tester).firstWhere((l) => l.startsWith('11월 $day일,'));
+    bool selectedOf(int day) => tester
+        .widget<Semantics>(find.byWidgetPredicate(
+            (w) => w is Semantics && w.properties.label == labelOf(day)))
+        .properties
+        .selected!;
+
+    await tester.tap(find.byTooltip(labelOf(10)));
+    await tester.pumpAndSettle();
+
+    expect(selectedOf(10), isTrue);
+    expect(selectedOf(9), isFalse);
+    expect(find.textContaining('11월 10일 · '), findsOneWidget);
+    expect(find.textContaining('null'), findsNothing);
+  });
+
+  // 반복 723: 오늘 칸에만 테두리를 두른다(`date == today`). `!=`로 바꿔도
+  // 통과했다. 그러면 오늘만 빼고 모든 날에 테두리가 둘린다.
+  testWidgets('고른 날이 없으면 오늘 칸에만 테두리가 있다', (tester) async {
+    await show(tester);
+    Color borderOf(int day) {
+      final label =
+          dayLabels(tester).firstWhere((l) => l.startsWith('11월 $day일,'));
+      final material = tester.widget<Material>(find
+          .descendant(
+              of: find.byTooltip(label), matching: find.byType(Material))
+          .first);
+      return (material.shape! as RoundedRectangleBorder).side.color;
+    }
+
+    expect(borderOf(17), isNot(Colors.transparent));
+    expect(borderOf(16), Colors.transparent);
+  });
 }
