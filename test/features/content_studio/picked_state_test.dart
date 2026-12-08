@@ -324,4 +324,21 @@ void main() {
       expect(sum('A'), closeTo(100 * 3000 / 568, 30));
     });
   });
+
+  // 조작 줄의 '설정'은 아래 설정 줄(자동 자막·구간 목록·파일 정보·영상 설정)을
+  // 접고 편다. 처음엔 펴져 있다(정리 잡 반복 776, 부정 빼기 - 토글이 뒤집히면
+  // 눌러도 접히지 않는다. 누르는 테스트가 없었다). 눌리는 곳은 그림(톱니)이다 -
+  // 아래 '설정' 글자는 눌러도 아무 일이 없다(결함 후보로 적었다).
+  testWidgets('조작 줄의 설정을 누르면 설정 줄이 접히고, 다시 누르면 펴진다', (tester) async {
+    await pump(tester);
+    expect(find.text('구간 목록'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.tune_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('구간 목록'), findsNothing);
+
+    await tester.tap(find.byIcon(Icons.tune_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('구간 목록'), findsOneWidget);
+  });
 }
