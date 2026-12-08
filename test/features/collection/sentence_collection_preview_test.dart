@@ -248,6 +248,45 @@ void main() {
     expect(find.text('앵무새에게 보냈어요.'), findsOneWidget);
   });
 
+  // 상세에서 문장을 고친 결과(정리 잡 반복 780, 부정 빼기). 고치면 알리고 창을
+  // 닫고, 같은 문장이 이미 있어 못 고치면 창 안에 알리고 남는다. 이 갈래가
+  // 뒤집히면 고쳐 놓고 '고치지 못했어요'라며 남거나, 못 고쳤는데 닫힌다.
+  group('상세에서 문장 고치기', () {
+    Future<void> editTo(WidgetTester tester, String text) async {
+      await seedSentences();
+      await tester.pumpWidget(app());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('내 문장'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Hello there!'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('edit-sentence')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+          find.byKey(const ValueKey('edit-sentence-text')), text);
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('save-sentence-edit')));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('고치면 알리고 창을 닫는다', (tester) async {
+      await editTo(tester, 'Hello again!');
+      expect(find.text('문장을 고쳤어요.'), findsOneWidget);
+      expect(find.byKey(const ValueKey('edit-sentence')), findsNothing);
+      final texts = [
+        for (final s in await MySentenceStore.load('guest')) s.text
+      ];
+      expect(texts, contains('Hello again!'));
+    });
+
+    testWidgets('같은 문장이 이미 있으면 창 안에 알리고 남는다', (tester) async {
+      await editTo(tester, 'How was your day?');
+      expect(find.text('고치지 못했어요. 같은 문장이 이미 있는지 확인해 주세요.'), findsOneWidget);
+      expect(find.byKey(const ValueKey('edit-sentence')), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+    });
+  });
+
   testWidgets('문장 상세 시트의 마이크 버튼을 눌러도 안전하다', (tester) async {
     await seedSentences();
     await tester.pumpWidget(app());
