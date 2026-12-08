@@ -79,4 +79,20 @@ void main() {
         tester, (c) => showRenameFolderDialog(c, currentName: '여행'));
     expect(find.text(_helper), findsNothing);
   });
+
+  // 반복 704: 고른 폴더 표시(`folder.path == widget.selected`)를 `!=`로
+  // 바꿔도 통과했다. 그러면 고른 폴더만 체크가 빠지고 나머지에 다 붙는다.
+  testWidgets('지금 고른 폴더 줄에만 체크가 붙는다', (tester) async {
+    await openDialog(
+        tester,
+        (c) => showFolderPicker(c,
+            existingNames: ['여행', '여행/일본', '일상회화'], selected: '여행/일본'));
+
+    expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('pick-folder-여행/일본')),
+            matching: find.byIcon(Icons.check_rounded)),
+        findsOneWidget);
+  });
 }
