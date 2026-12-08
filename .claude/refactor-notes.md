@@ -20120,3 +20120,16 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5437개 통과(+2).
   한 줄 넘기기, `firebase_user_service`의 읽기 시간 초과)는 개발 전용·기본값·넘기기라 묶지 않는다
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5440개 통과(+3). 푸시하지 않았다.
+
+## 반복 755 — TTS 만들기가 고른 값과 과금 표시를 빠짐없이 서버 호출까지 넘기는지 묶는다 (테스트만)
+
+반복 743 커버리지에서 아직 노트에 없는 1~8줄 파일을 훑었다.
+- `tts_generation_repository_impl`: 화면과 `TtsRemoteDataSource` 사이에서 값 열 개를 그대로 넘기는데 한 번도 안 돌았다(화면 테스트는 저장소를 통째로 가짜로 바꾼다).
+  하나가 빠져도 컴파일은 되고 조용히 기본값이 된다 — `serverCharge`가 빠지면 **서버가 패롯을 깎지 않고**, `onCharged`가 빠지면 깎인 수가 화면에 안 오고,
+  목소리·속도·높이가 빠지면 고른 것과 다른 소리가 난다. 새 `tts_generation_repository_forward_test.dart`에 2개(만들기 값 전부·깎인 수 / 목소리 목록 언어).
+  넘기는 줄을 하나씩 뺀 여덟 가지와 목록 언어를 바꾼 것, 아홉 가지 다 잡힌다
+- 건너뛴 것: `daily_goal_sheet`·`spaced_review_book`·`sentence_review_store`·`app_audio_session`·`level_badge`는 **사용자의 커밋 안 된 작업**이라 손대지 않는다.
+  `video_meta_service`(영상 플러그인)·`community_report_repository`(Firebase 기본값)·`subtitle_overlay`(const 생성자)는 묶을 것이 없다.
+  `board_action_tile`의 `onTapCancel`(누르다 벗어나면 눌림 풀기)은 모양만 바뀌는 자리라 묶지 않는다
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5442개 통과(+2). 푸시하지 않았다.
