@@ -19386,3 +19386,17 @@ lib은 손대지 않았다. 테스트 5316개 통과(+2), analyze 깨끗. 푸시
 다음 후보: `backup_service` #11·#17, `google_drive_storage_service` #21·#22, `clip_item_query_datasource` #4, `clip_migration_repository_impl` #13·#28.
 
 lib은 손대지 않았다. 테스트 5318개 통과(+2), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 695 — 드라이브의 clips 폴더 기억이 휴지통·폴더 아님을 거르는지 묶는다 (테스트만)
+
+반복 687 표의 넷.
+- `google_drive_storage_service` #21·#22(`_ensureChildFolder`의 `mimeType == 폴더 && trashed != true`면 적어 둔 id를 씀) — 같은 검사를 하는 맨 위(Parrokit) 폴더는 테스트가
+  있었는데 그 아래 폴더(clips)는 아무도 안 봐서 하나를 뒤집어도 통과했다. 그러면 **휴지통에 든 clips 폴더나 폴더가 아닌 것에 클립을 올린다.**
+  `google_drive_storage_service_test.dart`에 1개: 적어 둔 clips가 휴지통에 가면 새로 찾아 바꿔 적고, 그것이 폴더가 아니게 되면 또 다시 찾는다. 둘 다 잡힌다.
+  (포맷 안 된 파일이라 통째 포맷하지 않고, 더한 덩어리만 포맷 결과와 같은지 봤다)
+- `backup_service` #17(되돌리기 고리의 `indexOf(e) % 5 == 0`이면 잠깐 쉼) — 같은 뜻. 쉬는 빈도만 바뀐다
+- `backup_service` #11(`_save` 모바일 갈래의 `savedPath == null`) — 못 묶는다. 테스트는 macOS라 그 갈래에 들어가지 않는다
+
+다음 후보: `clip_item_query_datasource` #4, `clip_migration_repository_impl` #13·#28, `app_router` #7, `speech_practice_view` #3, `app_empty_state` #3, 소셜 로그인.
+
+lib은 손대지 않았다. 테스트 5319개 통과(+1), analyze 깨끗. 푸시하지 않았다.

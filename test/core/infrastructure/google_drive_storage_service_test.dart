@@ -524,6 +524,26 @@ void main() {
           drive.foldersNamed('Parrokit').single['id']);
     });
 
+    // 위 둘은 맨 위(Parrokit) 폴더만 본다. 그 아래 폴더(clips)도 같은 검사를 따로
+    // 하는데(`mimeType == 폴더 && trashed != true`) 아무도 안 봐서 하나를 뒤집어도
+    // 통과했다(정리 잡 반복 695). 그러면 휴지통에 든 clips나 폴더가 아닌 것에 클립을 올린다.
+    test('적어 둔 clips 폴더가 휴지통에 있거나 폴더가 아니면 다시 찾는다', () async {
+      await onDrive(() => service.listClipFolders());
+      const key = 'google_drive_folder_id_me@x.com_Parrokit__clips';
+      final oldClips = drive.foldersNamed('clips').single['id'] as String;
+      drive.items[oldClips]!['trashed'] = true;
+      await onDrive(() => service.listClipFolders());
+      final live = (await cachedIds())[key];
+      expect(live, isNot(oldClips));
+      expect(drive.items[live]!['trashed'], isNot(true));
+
+      drive.items[live]!['mimeType'] = 'text/plain';
+      await onDrive(() => service.listClipFolders());
+      final again = (await cachedIds())[key];
+      expect(again, isNot(live));
+      expect(drive.items[again]!['mimeType'], _folderMime);
+    });
+
     test('계정이 다르면 적어 둔 것도 따로다', () async {
       await onDrive(() => service.listClipFolders());
       signIn.silent = _Account('other@x.com');
