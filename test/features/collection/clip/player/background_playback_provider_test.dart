@@ -172,6 +172,25 @@ void main() {
     expect(provider.isActive, isFalse);
   });
 
+  // 듣는 쪽(아래 '듣는 중' 줄)은 알림을 받아야 다시 그린다. 알리는 갈래가
+  // 뒤집히면 줄이 뜨지도, 멈춤으로 바뀌지도, 사라지지도 않는다(정리 잡
+  // 반복 765, 부정 빼기).
+  test('줄이 뜨고 멈추고 사라질 때마다 듣는 쪽에 알린다', () async {
+    var notified = 0;
+    provider.addListener(() => notified++);
+
+    await takeOver();
+    expect(notified, greaterThan(0), reason: '줄이 뜬다');
+
+    final beforePause = notified;
+    await provider.pause();
+    expect(notified, greaterThan(beforePause), reason: '멈춤으로 바뀐다');
+
+    final beforeStop = notified;
+    await provider.stop();
+    expect(notified, greaterThan(beforeStop), reason: '줄이 사라진다');
+  });
+
   test('소리를 못 틀면 줄을 띄우지 않는다', () async {
     handler.loadFails = true;
 

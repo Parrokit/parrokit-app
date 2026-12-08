@@ -20270,3 +20270,14 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5469개 통과(이�
 - 넷 다 뒤집으면 잡힌다. 남은 '더 볼 것': `background_playback_provider` #1, `clip_provider` #4·#5
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5474개 통과(이번 반복 +5. 커밋 안 한 단어 횟수·D-day 작업의 테스트 6개도 함께 돌았다). 푸시하지 않았다.
+
+## 반복 765 — 백그라운드 재생이 듣는 쪽에 알리는지 묶는다, `lib/core` 부정 빼기 끝 (테스트만)
+
+반복 763의 '더 볼 것' 둘.
+- `background_playback_provider` #1 `if (!_disposed) notifyListeners()` — 뒤집으면 **살아 있는 동안 한 번도 알리지 않아** 아래 '듣는 중' 줄이 뜨지도, 멈춤으로
+  바뀌지도, 사라지지도 않는다. 있던 테스트 19개는 `current`·`isActive` 값만 읽어서 몰랐다. `background_playback_provider_test.dart`에 1개(뜰 때·멈출 때·닫을 때마다 알림이 는다).
+  잡힌다
+- `clip_provider` #4·#5(`_setGoogleDriveLinkState`의 `isRunning && error …`) — 세 갈래가 **로그 줄만** 고른다. 값과 알림은 갈래 밖에서 늘 같다. 같은 뜻
+- `lib/core` 부정 빼기(반복 762~765) 끝: content 35곳(살아남음 0) + 나머지 128곳(살아남음 18 → 묶음 7·같은 뜻 2·못 묶음 9)
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5475개 통과(이번 반복 +1. 커밋 안 한 단어 횟수·D-day 작업의 테스트 6개도 함께 돌았다). 푸시하지 않았다.
