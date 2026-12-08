@@ -9,6 +9,8 @@
 // - 받았으면 덮개를 띄운다
 //
 // 실행: flutter test test/features/settings/assist_usage_buy_result_test.dart
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -103,6 +105,24 @@ class _FakeUser extends ChangeNotifier implements UserProvider {
 
 /// 첫 호출은 늦게 간 척(타임아웃), 두 번째는 받아들인 척 한다.
 
+/// 처음 읽기는 바로, 그다음 읽기는 [gate]가 열릴 때까지 붙든다.
+class _SlowAssist extends _FakeAssist {
+  _SlowAssist()
+      : super(
+          dailyLimit: 3,
+          remainingToday: 3,
+          exampleDailyLimit: 10,
+          examplesRemainingToday: 10,
+        );
+  final gate = Completer<void>();
+
+  @override
+  Future<void> refreshUsage() async {
+    refreshCalls++;
+    if (refreshCalls > 1) await gate.future;
+  }
+}
+
 /// 정해 둔 답을 주는 구매.
 class _Credits implements ExampleCreditsService {
   _Credits(this.answer);
@@ -180,5 +200,51 @@ void main() {
     expect(_celebration, findsOneWidget);
     expect(find.text(exampleCreditAlreadyMessage), findsNothing);
     await tester.pumpAndSettle(const Duration(seconds: 5));
+  });
+
+  // 산 뒤 횟수를 다시 읽는 동안 빙글이를 보인다(정리 잡 반복 782, 부정 빼기).
+  // 처음 읽기는 이미 '읽는 중'으로 시작해 갈래가 뒤집혀도 같다. 뒤집으면 산 뒤
+  // 다시 읽는 동안 빙글이가 안 떠, 받은 몫이 늦게 바뀌는 동안 멈춘 줄 안다.
+  testWidgets('산 뒤 다시 읽는 동안 빙글이를 보이고, 다 읽으면 거둔다', (tester) async {
+    tester.view.physicalSize = const Size(600, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final assist = _SlowAssist();
+    // 머리 줄의 작은 빙글이(14). 사기 단추도 사는 동안 제 빙글이를 띄운다.
+    final reading = find.byWidgetPredicate((w) =>
+        w is SizedBox &&
+        w.width == 14 &&
+        w.height == 14 &&
+        w.child is CircularProgressIndicator);
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light,
+      scaffoldMessengerKey: scaffoldMessengerKey,
+      home: MultiProvider(
+        providers: [
+          ChangeNotifierProvider<SubscriptionProvider>.value(
+              value: _FakeSubscription(SubscriptionTier.free)),
+          ChangeNotifierProvider<UserProvider>.value(value: _FakeUser(10)),
+        ],
+        child: Scaffold(
+          body: AssistUsageSection(
+            assist: assist,
+            credits: _Credits(
+                const ExampleCreditsResult(credits: 10, bought: 0, spent: 0)),
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(reading, findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('assist-usage-buy')));
+    await tester.pump();
+    await tester.pump();
+    expect(assist.refreshCalls, 2);
+    expect(reading, findsOneWidget);
+
+    assist.gate.complete();
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+    expect(reading, findsNothing);
   });
 }
