@@ -129,6 +129,16 @@ void main() {
         tester.widget<Text>(find.byKey(const ValueKey('trend-summary'))).data,
         '11월 21일, 따라 말하기 4번',
       );
+      // 반복 737: 누른 막대만 골랐다고 알린다(`day.date == selected`).
+      final bars = tester
+          .widgetList<Semantics>(find.byWidgetPredicate((w) =>
+              w is Semantics && (w.properties.label ?? '').contains('월 ')))
+          .toList();
+      expect(
+          bars
+              .where((b) => b.properties.selected == true)
+              .map((b) => b.properties.label),
+          ['11월 21일, 따라 말하기 4번']);
 
       await tester.tap(find.byTooltip('11월 21일, 따라 말하기 4번'));
       await tester.pumpAndSettle();

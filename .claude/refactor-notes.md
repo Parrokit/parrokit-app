@@ -19906,3 +19906,14 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5402개 통과(+2).
   보세요', 답글을 고칠 때 '댓글을…'.** 새 `comment_edit_hint_test.dart`에 2개. 잡힌다
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5405개 통과(+3). 푸시하지 않았다.
+
+## 반복 737 — 학습 추세 막대의 고른 표시와 게시판 가름줄을 묶는다, 인기 문장 가져간 수는 같은 뜻 (테스트만)
+
+- `study_trend_chart` #4(`chosen: day.date == selected`) — 뒤집으면 **누른 막대만 안 골라지고 나머지가 다 골라진다.** `study_trend_chart_test.dart`의 '막대를 누르면…'에
+  단언 하나(고른 막대는 누른 그 하나). 잡힌다
+- `board_screen` #2(`index == filteredPosts.length - 1`이면 가름줄 없음) — 질문 목록(반복 724)과 같은 꼴. 뒤집으면 **글 사이 줄이 사라지고 마지막 글 뒤에만 생긴다.**
+  `board_screen_test.dart`에 1개(글 넷이면 줄 셋). 잡힌다
+- `trending_sentences_preview` #19(`countImport`가 `item.id == sentence.id`로 그 문장을 찾아 가져간 수 +1) — **같은 뜻.** 이 화면은 `importCount`를 들고만 있고 그리지
+  않는다. 뒤집으면 엉뚱한 문장의 수가 메모리에서만 오르고 화면엔 차이가 없다(서버 쪽 수는 `recordImport`가 따로 올린다)
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5406개 통과(+1, 단언은 기존 테스트에). 푸시하지 않았다.

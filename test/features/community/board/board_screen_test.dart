@@ -452,4 +452,15 @@ void main() {
     expect(find.text('글 n1'), findsOneWidget);
     expect(find.text('글 f1'), findsNothing);
   });
+
+  // 반복 737: 글 사이에만 가름줄을 두고 마지막 글과 '더 보기' 사이엔 두지
+  // 않는다(`index == filteredPosts.length - 1`). `!=`로 바꿔도 통과했다.
+  // 그러면 글 사이 줄이 사라지고 마지막 글 뒤에만 생긴다.
+  testWidgets('글 넷이면 가름줄은 셋', (tester) async {
+    await open(tester);
+    expect(
+        find.descendant(
+            of: find.byType(ListView), matching: find.byType(Divider)),
+        findsNWidgets(3));
+  });
 }
