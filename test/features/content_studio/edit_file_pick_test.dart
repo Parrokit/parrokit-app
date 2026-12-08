@@ -205,6 +205,23 @@ void main() {
     });
   });
 
+  // 반복 722: 파형 뽑기가 넘어지면(테스트에선 ffmpeg 플러그인이 없다) 자기가
+  // 마지막 요청일 때 로딩을 끈다(`requestId != _waveformRequestId`면 그만).
+  // `==`로 바꿔도 통과했다. 그러면 파형 자리가 영영 도는 채로 남는다.
+  group('파형 뽑기', () {
+    test('뽑지 못하면 파형 없이 로딩을 끈다', () async {
+      files.next = _picked('/raw/a.mp4', 'a.mp4');
+      final loading = <bool>[];
+      vm.addListener(() => loading.add(vm.waveformLoading));
+      await vm.pickFromSandbox();
+      await pumpEventQueue();
+
+      expect(loading, contains(true));
+      expect(vm.waveformLoading, isFalse);
+      expect(vm.waveformData, isNull);
+    });
+  });
+
   group('지우기', () {
     test('고른 것과 그림·파형을 비우고, 옮겨 둔 파일이면 버린다', () async {
       files.next = _picked('/raw/a.mp4', 'a.mp4');
