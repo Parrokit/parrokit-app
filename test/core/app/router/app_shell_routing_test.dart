@@ -146,6 +146,9 @@ void main() {
       expect(tabRootPath(2), AppRoutes.dashboardPath);
       expect(tabRootPath(3), AppRoutes.collectionPath);
       expect(tabRootPath(4), AppRoutes.morePath);
+      // 탭 수와 같은 번호는 마지막 탭 다음이다. 끝 경계를 '이하'로 두면 목록
+      // 밖을 읽어 넘어진다(정리 잡 반복 760).
+      expect(tabRootPath(tabRootPaths.length), AppRoutes.dashboardPath);
       expect(tabRootPath(9), AppRoutes.dashboardPath);
       expect(tabRootPath(-1), AppRoutes.dashboardPath);
     });

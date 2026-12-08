@@ -42,6 +42,13 @@ void main() {
       expect(assistExhausted(used: 3, limit: 3), isTrue);
     });
 
+    // 서버 설정은 하루 한도 0을 받는다. 0이면 막지 않고 단추를 켜 둔다 -
+    // 누르면 서버가 거절한다(2026-12-08, 사용자 결정 '지금처럼 둔다').
+    test('하루 한도가 0이면 다 쓴 것으로 보지 않는다', () {
+      expect(assistExhausted(used: 0, limit: 0), isFalse);
+      expect(assistExhausted(used: 1, limit: 0), isFalse);
+    });
+
     test('모르면 막지 않는다', () {
       expect(assistExhausted(used: null, limit: 3), isFalse);
     });
