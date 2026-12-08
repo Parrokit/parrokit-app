@@ -1,0 +1,112 @@
+// 콘텐츠 제작에서 쓰던 것이 있으면 나가기 전에 묻는다(반복 739).
+//
+// `_handleBack`의 `shouldExit != true`면 그만(머무름)을 `==`로 바꿔도
+// 통과했다 - 허브 화면을 띄우는 테스트가 없었다(잃을 작업 셈은
+// `studio_hub_work_test`가 provider만 본다). 뒤집으면 **'머무르기'를 눌러도
+// 쓰던 것을 버리고 나가고, '나가기'를 누르면 남는다.**
+//
+// 실행: flutter test test/features/content_studio/studio_hub_leave_test.dart
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:parrokit/core/state/provider/clip_provider.dart';
+import 'package:parrokit/core/state/provider/user_provider.dart';
+import 'package:parrokit/data/local/app_database.dart';
+import 'package:parrokit/data/models/user.dart';
+import 'package:parrokit/features/content-studio/hub/presentation/content_studio_hub_screen.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class _User extends ChangeNotifier implements UserProvider {
+  @override
+  AppUser? get currentUser => const AppUser(id: 'me', parrots: 10);
+  @override
+  int get coins => 10;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+void main() {
+  late AppDatabase db;
+  late ClipProvider clips;
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    db = AppDatabase.withExecutor(NativeDatabase.memory());
+    clips = ClipProvider(db);
+  });
+
+  tearDown(() async {
+    clips.dispose();
+    await db.close();
+  });
+
+  Future<void> open(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final router = GoRouter(routes: [
+      GoRoute(
+          path: '/',
+          builder: (_, __) => Builder(
+              builder: (context) => TextButton(
+                  onPressed: () => context.push('/studio'),
+                  child: const Text('홈')))),
+      GoRoute(
+          path: '/studio',
+          builder: (_, __) => const ContentStudioHubScreen(
+              initialIndex: ContentStudioHubScreen.voiceTab)),
+    ]);
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider<UserProvider>.value(value: _User()),
+        ChangeNotifierProvider<ClipProvider>.value(value: clips),
+        Provider<AppDatabase>.value(value: db),
+      ],
+      child: MaterialApp.router(routerConfig: router),
+    ));
+    await tester.tap(find.text('홈'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+  }
+
+  // 탭 안에 계속 도는 것이 있어 pumpAndSettle은 끝나지 않는다. 시트가 다
+  // 올라오고 내려갈 만큼 장면을 여러 번 흘린다.
+  Future<void> frames(WidgetTester tester) async {
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  bool inStudio() => find.byType(ContentStudioHubScreen).evaluate().isNotEmpty;
+
+  Future<void> writeAndGoBack(WidgetTester tester) async {
+    await tester.enterText(find.byType(TextField).first, '안녕하세요');
+    await tester.pump();
+    await tester.binding.handlePopRoute();
+    await frames(tester);
+    expect(find.text('콘텐츠 제작에서 나갈까요?'), findsOneWidget);
+  }
+
+  testWidgets('쓰던 것이 있으면 묻고, 계속 보기를 누르면 남는다', (tester) async {
+    await open(tester);
+    await writeAndGoBack(tester);
+
+    await tester.tap(find.text('계속 보기'));
+    await frames(tester);
+    expect(find.text('콘텐츠 제작에서 나갈까요?'), findsNothing);
+    expect(inStudio(), isTrue);
+  });
+
+  testWidgets('나가기를 누르면 들어온 화면으로 돌아간다', (tester) async {
+    await open(tester);
+    await writeAndGoBack(tester);
+
+    await tester.tap(find.text('나가기'));
+    await frames(tester);
+    expect(inStudio(), isFalse);
+    expect(find.text('홈'), findsOneWidget);
+  });
+}

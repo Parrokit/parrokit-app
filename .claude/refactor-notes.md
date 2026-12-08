@@ -19927,3 +19927,16 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5406개 통과(+1, 
 새 `subscription_status_meters_test.dart`에 3개(라이트·남은 패롯 40·백업 1/4이면 막대 0.4·0.25 / 길을 받으면 눌러 그 길로 / 길이 없으면 꺼짐). 셋 다 잡힌다.
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5409개 통과(+3). 푸시하지 않았다.
+
+## 반복 739 — 콘텐츠 제작에서 나가기 전 확인을 묶는다 (테스트만)
+
+허브(`ContentStudioHubScreen`)를 띄우는 테스트가 없었다(잃을 작업 셈은 `studio_hub_work_test`가 provider만 봤다). 진짜 `ClipProvider`(메모리 DB)·가짜
+`UserProvider`로 허브를 띄우면 자막·TTS 탭이 함께 뜬다. 챗봇·TTS는 Firebase를 부를 때 처음 열어서 띄우기만으로는 막히지 않는다.
+- `content_studio_hub_screen` #4(`_handleBack`의 `shouldExit != true`면 머무름) — 뒤집으면 **'계속 보기'를 눌러도 쓰던 것을 버리고 나가고, '나가기'를 누르면 남는다.**
+  새 `studio_hub_leave_test.dart`에 2개(TTS 칸에 글을 쓰고 뒤로 가면 묻고 계속 보기는 남음 / 나가기는 들어온 화면으로). 잡힌다
+- #7(`requestedTabIndex != null`이면 그 탭으로)도 같은 테스트로 잡힌다(뒤집으면 null을 `!`로 읽다 넘어진다)
+- 남은 #2·#3·#8(탭 바꿀 때 같은 탭이면 그만)은 다음에 탭 넘기기로 본다. #6은 꺼진 영상 탭
+
+탭 안에 계속 도는 것이 있어 `pumpAndSettle`은 끝나지 않는다. 시트가 오르내릴 만큼 100ms씩 열 번 흘린다.
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5411개 통과(+2). 푸시하지 않았다.
