@@ -6,6 +6,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:parrokit/core/content/clip_sentence_match.dart';
 import 'package:parrokit/core/content/my_word_store.dart';
 import 'package:parrokit/features/collection/shell/presentation/library_search.dart';
@@ -76,5 +77,69 @@ void main() {
             .widget<Text>(find.byKey(const ValueKey('library-search-empty')))
             .data,
         "'역이'에 맞는 단어가 없어요.");
+  });
+
+  // 반복 749: 커버리지(반복 743)에서 안 돌던 두 길. 검색 칸의 지우기 단추와,
+  // 단어를 열었다 닫으면 목록을 다시 읽는 것(그 사이 고쳤을 수 있다).
+  group('지우기·다시 읽기', () {
+    late int loads;
+
+    Future<void> open(WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({});
+      loads = 0;
+      tester.view.physicalSize = const Size(440, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            height: 900,
+            child: LibrarySearchSheet(
+              accountId: 'guest',
+              onOpenClip: (_) {},
+              load: () async {
+                loads++;
+                return _data;
+              },
+            ),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('지우기를 누르면 칸이 비고 처음 안내로 돌아간다', (tester) async {
+      await open(tester);
+      await tester.enterText(
+          find.byKey(const ValueKey('library-search-field')), '역이');
+      await tester.pump();
+      expect(find.text(librarySearchScopeHint), findsNothing);
+
+      await tester.tap(find.byTooltip('지우기'));
+      await tester.pump();
+      expect(
+          tester
+              .widget<TextField>(
+                  find.byKey(const ValueKey('library-search-field')))
+              .controller!
+              .text,
+          isEmpty);
+      expect(find.text(librarySearchScopeHint), findsOneWidget);
+      expect(find.byTooltip('지우기'), findsNothing);
+    });
+
+    testWidgets('단어를 열었다 닫으면 목록을 다시 읽는다', (tester) async {
+      await open(tester);
+      expect(loads, 1);
+      await tester.enterText(
+          find.byKey(const ValueKey('library-search-field')), 'meet');
+      await tester.pump();
+      await tester.tap(find.text('meet').last);
+      await tester.pumpAndSettle();
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(loads, 2);
+    });
   });
 }
