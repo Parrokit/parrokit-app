@@ -19359,3 +19359,16 @@ lib은 손대지 않았다. 테스트 5313개 통과(+2), analyze 깨끗. 푸시
 다음 후보: `author_avatar` #1·#2, `firebase_messaging_service` #5·#7, `backup_service` #11·#17, `google_drive_storage_service` #21·#22.
 
 lib은 손대지 않았다. 테스트 5314개 통과(+1), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 693 — 작성자 사진이 사람 바뀜과 '잊기'에 맞게 다시 그리는지 묶는다 (테스트만)
+
+반복 687 표의 `author_avatar` 둘.
+- #2(`didUpdateWidget`의 `old.authorId != widget.authorId`면 그 사람 사진으로) — 같은 자리에서 사람이 바뀌는 길을 늦은 답 버리기로만 봐서 `==`로 바꿔도 통과했다. 그러면
+  **목록이 다시 그려질 때 앞 사람 사진이 뒤 사람 자리에 그대로 남는다**
+- #1(`_onProfilesChanged`의 `next == null`이면 다시 읽기) — `!=`면 **들고 있던 사진을 잊었을 때(`forget`) 아이콘으로 남고 새 사진을 안 읽는다**
+
+`author_avatar_test.dart`에 2개: 사진 있는 a에서 사진 없는 b로 같은 자리에서 바뀌면 아이콘 / 들고 있던 사진을 잊으면 Firestore에서 새 사진을 읽어 보인다. 둘 다 잡힌다.
+
+다음 후보: `firebase_messaging_service` #5·#7, `backup_service` #11·#17, `google_drive_storage_service` #21·#22, `clip_item_query_datasource` #4.
+
+lib은 손대지 않았다. 테스트 5316개 통과(+2), analyze 깨끗. 푸시하지 않았다.
