@@ -162,4 +162,22 @@ void main() {
     await pumpEventQueue();
     expect(titles(), ['b']);
   });
+
+  // 반복 714: 읽는 중 표시(`_setLoading`의 `_isLoading == v`면 그만, 끝날 때
+  // `requestId == _applyRequestId`면 내림)를 `!=`로 바꿔도 통과했다. 그러면
+  // 읽는 중이 아예 안 뜨거나, 다 읽어도 읽는 중이 안 내려간다.
+  test('읽는 동안만 읽는 중이고, 다 읽으면 내린다', () async {
+    final reading = filter.applyNow();
+    expect(filter.isLoading, isTrue);
+    await reading;
+    expect(filter.isLoading, isFalse);
+  });
+
+  test('겹쳐 부르면 마지막 것이 끝날 때 읽는 중을 내린다', () async {
+    final first = filter.applyNow();
+    final second = filter.applyNow();
+    await first;
+    await second;
+    expect(filter.isLoading, isFalse);
+  });
 }
