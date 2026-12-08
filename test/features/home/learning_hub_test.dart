@@ -77,4 +77,32 @@ void main() {
     expect(prefs.getBool('segmentLoop'), isFalse);
     expect(prefs.getBool('repeatAll'), isTrue);
   });
+
+  // 반복 726: 두 칸의 그림과 설명(`index == 0`이면 따라 말하기 것)을 `!=`로
+  // 바꿔도 통과했다. 그러면 '따라 말하기' 칸에 헤드폰 그림과 '여러 번 들어요'
+  // 설명이, '반복 듣기' 칸에 말하는 그림이 붙는다.
+  testWidgets('두 방식 칸은 이름에 맞는 그림과 설명을 단다', (tester) async {
+    tester.view.physicalSize = const Size(440, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light,
+      home: const LearningHubScreen(),
+    ));
+    await tester.pump();
+
+    Finder card(String title) => find
+        .ancestor(of: find.text(title), matching: find.byType(Column))
+        .first;
+    Finder inCard(String title, Finder what) =>
+        find.descendant(of: card(title), matching: what);
+
+    expect(inCard('따라 말하기', find.byIcon(Icons.record_voice_over_rounded)),
+        findsOneWidget);
+    expect(
+        inCard('따라 말하기', find.text('듣고 내 목소리로\n소리 내어 연습해요')), findsOneWidget);
+    expect(
+        inCard('반복 듣기', find.byIcon(Icons.headphones_rounded)), findsOneWidget);
+    expect(inCard('반복 듣기', find.text('좋아하는 구간을\n여러 번 들어요')), findsOneWidget);
+  });
 }
