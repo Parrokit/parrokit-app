@@ -19332,3 +19332,17 @@ lib은 손대지 않았다. 테스트 5310개 통과(+2), analyze 깨끗. 푸시
 다음 후보: `background_playback_provider` #8·#13·#14, `clip_provider` #8·#12, `author_avatar` #1·#2, `firebase_messaging_service` #5·#7.
 
 lib은 손대지 않았다. 테스트 5311개 통과(+1), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 691 — 백그라운드 듣기 줄이 소리 쪽 소식과 멈추기를 각각 반영하는지 묶는다 (테스트만)
+
+반복 687 표의 `background_playback_provider` 셋. 기존 '멈추고 다시 이어 들을 수 있다'에서 멈춤이 **멈추기 호출과 소리 쪽 소식 둘 다로** 반영돼서, 하나만 고장 나도 몰랐다.
+- #8(`pause`의 `_current != null`이면 멈춤으로 적기) — `==`면 **소식이 늦게 오는 기기에서 멈추기를 눌러도 줄이 '재생 중'으로 남는다**
+- #13(소식 구독의 `now.playing != state.playing`이면 반영) — `==`면 **잠금 화면 등 밖에서 멈추거나 틀어도 줄이 안 바뀐다**
+- #14(`_set`의 `next == null`이면 구독 끊기) — `!=`면 **줄을 한 번 바꾸는 순간 구독을 끊어 그 뒤 소식을 못 받는다**
+
+`background_playback_provider_test.dart`의 가짜 핸들러에 `reportsPause`(멈춰도 소식 안 보냄)를 더하고 2개: 밖에서 멈춤·다시 틈 소식이 줄에 차례로 반영 / 소식 없이도
+멈추기를 누르면 바로 멈춤. 셋 다 잡힌다. 포맷 안 된 파일이라 통째 포맷하지 않았다.
+
+다음 후보: `clip_provider` #8·#12, `author_avatar` #1·#2, `firebase_messaging_service` #5·#7, `backup_service` #11·#17.
+
+lib은 손대지 않았다. 테스트 5313개 통과(+2), analyze 깨끗. 푸시하지 않았다.

@@ -61,10 +61,13 @@ class _FakeHandler extends BaseAudioHandler implements LocalSourceAudioHandler {
     return Future<void>.value();
   }
 
+  /// false면 멈춰도 상태 소식을 안 보낸다(소식이 늦게 오는 기기 흉내).
+  bool reportsPause = true;
+
   @override
   Future<void> pause() async {
     calls.add('pause');
-    playbackState.add(PlaybackState(playing: false));
+    if (reportsPause) playbackState.add(PlaybackState(playing: false));
   }
 
   @override
@@ -128,6 +131,26 @@ void main() {
 
     await provider.resume();
     expect(provider.current!.playing, isTrue);
+  });
+
+  // 반복 691: 같음 검사 셋을 뒤집어도 위 테스트가 통과했다 - 멈춤은 늘 소리
+  // 쪽 소식으로도 반영돼서, 둘 중 하나만 고장 나도 몰랐다.
+  test('잠금 화면에서 멈추면(소리 쪽 소식만 와도) 줄도 멈춤이 된다', () async {
+    await takeOver();
+    handler.playbackState.add(PlaybackState(playing: false));
+    await pumpEventQueue();
+    expect(provider.current!.playing, isFalse);
+    // 한 번 받은 뒤에도 계속 듣는다(줄을 바꿀 때 구독을 끊지 않는다).
+    handler.playbackState.add(PlaybackState(playing: true));
+    await pumpEventQueue();
+    expect(provider.current!.playing, isTrue);
+  });
+
+  test('소리 쪽 소식이 없어도 멈추기를 누르면 바로 멈춤으로 보인다', () async {
+    handler.reportsPause = false;
+    await takeOver();
+    await provider.pause();
+    expect(provider.current!.playing, isFalse);
   });
 
   test('돌아가면 소리를 멈추고 들은 자리를 돌려준다', () async {
