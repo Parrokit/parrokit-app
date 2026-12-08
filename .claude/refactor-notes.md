@@ -19534,3 +19534,22 @@ lib은 손대지 않았다. analyze 깨끗, 해당 테스트 파일 7개 통과(
   시간이 서로 다른 문서로 이 정렬을 탈 길이 없다
 
 lib은 손대지 않았다. analyze 깨끗(점검이 잠깐 바꿔 둔 파일 때문에 한 번 오류, 다시 돌려 깨끗), 새 테스트 파일 7개 통과(+7). 전체 테스트는 점검이 끝난 뒤 돌린다. 푸시하지 않았다.
+
+## 반복 707 — `lib/features` 같음 검사 점검 결과와 전체 테스트 (기록만)
+
+`lib/features`의 `==`↔`!=` 1101자리(194파일)를 하나씩 뒤집어 그 파일을 쓰는 테스트만 돌렸다(반복 700에 시작, 끝남). 점검이 끝난 뒤 lib의 바뀐 파일 목록은
+시작 전과 같다(사용자 작업 50개 그대로, 점검이 남긴 변경 없음).
+
+- 잡힘 725, 컴파일이 깨져 잡힘(`+0 -N`, 대개 null 좁히기) 89, 테스트 없음 28, **살아남음 259**(75파일). 725+89+28+259=1101
+- 살아남은 259 중 주석 안 자리 6. 사용자의 커밋 안 된 파일에 든 것은 없다
+- 반복 701~706에서 20자리를 묶었다(`example_count_sheet` 3·`sentence_filter_row` 2·`sentence_import_sheet` 5·`library_search` 2·`folder_picker_sheet` 1·
+  `sentence_import_method_dialog` 2·`activity_repository_impl` 5). 못 묶음 2(`activity_repository_impl` #37·#39, 반복 706)
+- 많이 남은 파일: `video_screen` 33·`audio_waveform_bar` 20·`community_provider_post` 15·`shorts_page` 14·`tts_audio_player_widget` 12·
+  `community_provider_comment` 9·`nest_preview`·`tts_voice_selection_sheet`·`content_studio_hub_screen` 7씩·`video_controls_bar`·`picked_state` 6씩
+- 테스트 없는 28자리: `openai_api_exception` 7·`file_section` 7·`video_picker_files` 3·`native_player_test_screen`(개발 화면) 3·`video_picker_gallery` 2, 나머지 1씩
+  (`collection_tokens`·`community_menu_content_section`·`community_repository_question`·`tts_panel`·`parrot_frames`·`card_container`)
+
+다음 후보: 데이터·돈에 가까운 쪽부터 — `community_provider_post`·`community_provider_comment`(글·댓글 상태), 그다음 `shorts_page`(같은 영상 다시 불러오기 세대 검사).
+화면 꾸밈만 갈리는 자리(`audio_waveform_bar`·`video_screen` 색·크기)는 뒤로 미룬다.
+
+전체 테스트 5344개 통과(반복 699의 5324에서 +20), analyze 깨끗. lib·테스트는 손대지 않았다(노트만). 푸시하지 않았다.
