@@ -6,6 +6,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:parrokit/core/content/assist_usage_text.dart';
 import 'package:parrokit/core/content/default_conversation_sentences.dart';
 import 'package:parrokit/core/content/sentence_assist.dart';
 import 'package:parrokit/features/collection/shell/presentation/widgets/sentence_collection_preview.dart';
@@ -138,5 +139,22 @@ void main() {
     await _open(tester, _sentence(), _FakeAssist());
 
     expect(find.byKey(const ValueKey('edit-sentence-usage')), findsOneWidget);
+  });
+
+  // 채우기 단추 아래 안내(정리 잡 반복 777, 부정 빼기). 빈 칸이 없으면 '빈 칸이
+  // 없어요', 빈 칸이 있으면 무엇을 적으면 되는지 적는다. 빈 칸 갈래가 뒤집히면
+  // 빈 칸이 있는데도 '빈 칸이 없어요'라고 한다. 안내 글을 보는 테스트가 없었다.
+  testWidgets('빈 칸이 있으면 채울 수 있다고, 없으면 없다고 적는다', (tester) async {
+    String hint() => tester
+        .widget<Text>(find.byKey(const ValueKey('edit-sentence-fill-hint')))
+        .data!;
+
+    await _open(tester, _sentence(), _FakeAssist());
+    expect(hint(), fillNeedsAnyFieldHint);
+
+    // 같은 자리에 다시 띄우면 창 상태(입력칸)가 남는다. 한 번 비운다.
+    await tester.pumpWidget(const SizedBox());
+    await _open(tester, _sentence(pronunciation: '내가 적은 발음'), _FakeAssist());
+    expect(hint(), fillNothingLeftMessage);
   });
 }
