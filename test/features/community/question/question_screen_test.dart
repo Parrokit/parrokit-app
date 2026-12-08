@@ -343,6 +343,8 @@ void main() {
 
       expect(find.text('아직 질문이 없어요.'), findsOneWidget);
       expect(find.text('고른 조건에 맞는 질문이 없어요.'), findsNothing);
+      // 반복 724: 설명 줄도 '전체'일 때만 첫 질문 이야기를 한다.
+      expect(find.text('첫 질문을 올려 보세요.'), findsOneWidget);
       expect(find.text(loadOlderPostsLabel), findsNothing);
     });
 
@@ -355,6 +357,7 @@ void main() {
 
       expect(find.text('고른 조건에 맞는 질문이 없어요.'), findsOneWidget);
       expect(find.text('아직 질문이 없어요.'), findsNothing);
+      expect(find.text('다른 조건을 골라 보거나 직접 질문해 보세요.'), findsOneWidget);
     });
 
     // 거르기는 읽어 온 페이지 안에서만 한다. 더 오래된 쪽에 있을 수 있다.
@@ -461,6 +464,27 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(inItem('flagOnly', find.byType(Image)), findsNothing);
       expect(inItem('urlsOnly', find.byType(Image)), findsNothing);
+    });
+  });
+
+  // 반복 724: 아래 둘은 `==`↔`!=`를 바꿔도 통과했다. 질문 사이에만 굵은
+  // 가름줄을 두고(마지막 질문 뒤 '더 보기' 앞에는 없음), 사진이 없는 글쓴이는
+  // 사람 그림으로 채우는 자리다.
+  group('목록 꼴', () {
+    testWidgets('질문 사이에만 가름줄을 둔다', (tester) async {
+      repo.pages = [
+        [_q('w1'), _q('w2'), _q('w3')]
+      ];
+      await open(tester);
+      expect(find.byType(Divider), findsNWidgets(2));
+    });
+
+    testWidgets('사진이 없는 글쓴이는 사람 그림으로 채운다', (tester) async {
+      repo.pages = [
+        [_q('w1')]
+      ];
+      await open(tester);
+      expect(find.byIcon(Icons.person), findsOneWidget);
     });
   });
 }
