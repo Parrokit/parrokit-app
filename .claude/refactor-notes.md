@@ -19976,3 +19976,18 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5414개 통과(+1).
 - `post_action_taps` #1 — 주석 안
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5415개 통과(+1). 푸시하지 않았다.
+
+## 반복 743 — 커버리지를 다시 쟀다, 다음 거리를 고른다 (기록만)
+
+`lib/features` 같음 검사의 묶을 자리를 다 봐서(반복 700~742), 루프 파일 '끝 없는 거리'의 차례대로 커버리지를 다시 쟀다(`flutter test --coverage`,
+결과는 scratchpad로 옮기고 `coverage/`는 지웠다).
+- **83.2%(31,891 / 38,335줄)** — 반복 390의 71.7%에서 올랐다. 한 줄도 안 도는 파일 25개
+- 안 도는 줄이 많은 것(생성 파일·사용자 커밋 안 된 파일 뺌): `video_screen` 542(꺼진 영상 탭)·`native_player_test_screen` 92(개발 화면)·`ad_service` 81·
+  `shorts_page` 77·`app_router` 71(54/125)·`providers.dart` 67(DI)·`app_tokens` 62·`audio_bg` 62·`content_studio_hub_screen` 62·`file_section` 60·
+  `tts_audio_player_widget` 57·`shorts_screen` 55·`ad_reward_button` 47·`audio_waveform_bar` 44·`clip_player_engine` 41
+- 위젯 아닌 것 가운데 플랫폼에 묶이지 않은 것: **`app_router`(71줄)**·`app_tokens`(62, 어두운 테마 값으로 보임)·`firebase_auth_service`(0/22)·`clip_provider`(18)·
+  `remote_caption_draft_service`(16). 나머지 위는 광고·소리·SSO·네이티브 플레이어·DI처럼 이미 '못 묶음'으로 적은 것이다
+
+다음 거리: **`app_router`의 안 도는 71줄**(로그인 넘기기·길 이름 — 접근 제어라 돈·데이터 다음으로 앞에 둔다. 반복 698에서 미룬 `/auth` #7도 여기다).
+
+lib·테스트는 손대지 않았다(노트만). 푸시하지 않았다.
