@@ -132,6 +132,60 @@ void main() {
     expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
   });
 
+  // 반복 729: 꺼진 단추 모양(`onTap != null`이면 켜진 색)과 누를 때 살짝
+  // 줄어드는 움직임(켜진 단추만)을 `==`로 바꿔도 통과했다. 그러면 꺼진
+  // 단추가 켜진 색으로 보이고, 눌러도 안 되는 단추가 눌리는 듯 움직인다.
+  group('켜짐·꺼짐 모양', () {
+    Finder iconOf(String label) => find.descendant(
+        of: find
+            .ancestor(of: find.text(label), matching: find.byType(Column))
+            .first,
+        matching: find.byType(Icon));
+    double alphaOf(WidgetTester tester, String label) =>
+        tester.widget<Icon>(iconOf(label)).color!.a;
+    double scaleOf(WidgetTester tester, String label) => tester
+        .widget<ScaleTransition>(find
+            .ancestor(of: iconOf(label), matching: find.byType(ScaleTransition))
+            .first)
+        .scale
+        .value;
+
+    testWidgets('영상을 열기 전엔 옮기기 단추가 흐리고, 열면 진하다', (tester) async {
+      await pump(tester, _Player(_at(0, ready: false)));
+      expect(alphaOf(tester, '처음으로'), closeTo(0.3, 0.01));
+
+      await pump(tester, _Player(_at(4000)));
+      expect(alphaOf(tester, '처음으로'), greaterThan(0.9));
+    });
+
+    testWidgets('켜진 단추만 누르는 동안 줄었다가 떼면 돌아온다', (tester) async {
+      await pump(tester, _Player(_at(4000)));
+      var press = await tester.startGesture(tester.getCenter(iconOf('처음으로')));
+      // 누름은 잠깐(100ms) 뒤에 알려지고, 움직임은 그다음 장면부터 흐른다.
+      await tester.pump(const Duration(milliseconds: 150));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(scaleOf(tester, '처음으로'), lessThan(1));
+      await press.up();
+      await tester.pumpAndSettle();
+      expect(scaleOf(tester, '처음으로'), 1);
+
+      // 누르다가 밖으로 끌어 취소해도 돌아온다.
+      press = await tester.startGesture(tester.getCenter(iconOf('처음으로')));
+      await tester.pump(const Duration(milliseconds: 150));
+      await press.moveBy(const Offset(0, 200));
+      await press.cancel();
+      await tester.pumpAndSettle();
+      expect(scaleOf(tester, '처음으로'), 1);
+
+      await pump(tester, _Player(_at(0, ready: false)));
+      press = await tester.startGesture(tester.getCenter(iconOf('처음으로')));
+      await tester.pump(const Duration(milliseconds: 150));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(scaleOf(tester, '처음으로'), 1, reason: '꺼진 단추');
+      await press.up();
+    });
+  });
+
   // 건너뛸 초 이름표는 한 곳에서 만든다(정리 잡 반복 469).
   group('skipSecondsText', () {
     test('정수 초는 소수점 없이, 소수는 한 자리', () {
