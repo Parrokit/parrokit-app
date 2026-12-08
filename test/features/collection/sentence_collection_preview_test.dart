@@ -580,6 +580,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('sentence-card-gold')), findsOneWidget);
     expect(find.text('Lv.5 능숙한'), findsOneWidget);
+    // 금빛은 최고 단계 문장에만 두른다. 갈래가 뒤집히면 다른 문장이 금빛이
+    // 되어도 수는 하나라 위 줄만으로는 몰랐다(정리 잡 반복 778).
+    final gold = find.byKey(const ValueKey('sentence-card-gold'));
+    expect(find.descendant(of: gold, matching: find.text('Hello there!')),
+        findsOneWidget);
+    expect(find.descendant(of: gold, matching: find.text('How was your day?')),
+        findsNothing);
   });
 
   testWidgets('주소에서 받은 문장을 목록으로 보여주고 고른 문장만 가져온다', (tester) async {
