@@ -19594,3 +19594,23 @@ lib은 손대지 않았다. analyze 깨끗, 해당 테스트 파일 2개 통과(
 
 lib은 손대지 않았다. analyze 깨끗, 해당 테스트 파일 11개 통과(+3). 한 번은 다시 재기가 잠깐 바꿔 둔 커뮤니티 파일 때문에 컴파일이 깨졌고, 되돌린 뒤 다시 돌려 통과했다.
 전체 테스트는 다시 재기가 끝난 뒤 돌린다. 푸시하지 않았다.
+
+## 반복 711 — `part of` 파일을 다시 잰 결과, 반복 707 집계를 고친다 (기록만)
+
+반복 709에서 시작한 다시 재기가 끝났다. `lib/features`의 `part of` 아홉 파일 63자리를 본체(`community_provider.dart`·`community_repository.dart`)를 import하는
+테스트까지 넣어 돌렸다. 끝난 뒤 lib의 바뀐 파일 목록은 시작 전과 같다.
+
+- 잡힘 53, 컴파일이 깨져 잡힘 8, 시간 초과 1(`community_provider_post` #9 — 테스트가 400초 안에 안 끝남. 탭 바꾸기 기다림이 안 풀려 멈춘 것이라 잡힌 것으로 본다),
+  **살아남음 1.** 53+8+1+1=63
+- 살아남은 하나 `community_provider_post` #8(`if (postType != null && request != _postTypeRequest) return;`) — **같은 뜻.** `postType`이 null이면 `request`가 지금
+  값 그대로라 늘 false. null이 아니면 바로 앞에서 올린 값이거나, 기다리는 고리 안에서 이미 같은지 보고 나왔고 그 뒤로 기다림이 없다. 이 줄은 늘 false라 뒤집어도 같다
+
+**반복 707 집계 고침.** 반복 700 점검은 `part of` 파일의 살아남음을 40으로 셌다(`community_provider_post` 15·`community_provider_comment` 9·`community_provider_vote` 6·
+`community_provider_question` 4·`community_provider_user_action` 3·`community_repository_post` 2·`community_repository_comment` 1). 실제로는 위의 1(같은 뜻)뿐이다.
+그래서 `lib/features` 살아남음은 259가 아니라 **220**(259−40+1)이다. 반복 708의 댓글 아홉도 원래 잡히던 자리였다. 그 반복에 더한 테스트 4개는 지운 댓글 되살리기를
+바로 보므로 그대로 둔다.
+
+점검 스크립트의 교훈: `part of` 파일은 본체를 import하는 테스트로 골라야 한다. 반복 652(`lib/features` `&&`·`||` 점검)에서 겪고 반복 657에서 다시 쟀는데, 이번 스크립트를
+`lib/core`용(반복 687)에서 옮기며 그 처리를 빠뜨렸다.
+
+전체 테스트 5352개 통과(반복 708의 5348에서 +4), analyze 깨끗. lib·테스트는 손대지 않았다(노트만). 푸시하지 않았다.
