@@ -377,6 +377,22 @@ void main() {
       expect(onProfile(), isFalse);
     });
 
+    // 닉네임을 바꾼 지 얼마 안 돼(대기 중) 이름은 못 바꾸는 사람도 사진은
+    // 바꿀 수 있다. '이름이 안 바뀌었으면 통과' 갈래가 뒤집히면 사진만 바꿔도
+    // 막힌다 - 대기 중이 아니면 우연히 통과해 위 테스트로는 잡히지 않았다
+    // (정리 잡 반복 772, 부정 빼기).
+    testWidgets('닉네임 대기 중에도 사진만 바꾸면 저장한다', (tester) async {
+      await open(tester,
+          photoUrl: 'https://r2/old.jpg',
+          lastChangedAt: DateTime.now().subtract(const Duration(days: 3)));
+      user.calls.clear();
+      await pickPhoto(tester, picked);
+      await done(tester);
+
+      expect(user.calls, ['photo https://r2/new.jpg']);
+      expect(onProfile(), isFalse);
+    });
+
     testWidgets('기본 사진으로 되돌리면 올리지 않고 비운 뒤 예전 사진을 지운다', (tester) async {
       await open(tester, photoUrl: 'https://r2/old.jpg');
       await pickPhoto(tester, '');
