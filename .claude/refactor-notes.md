@@ -20150,3 +20150,17 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5442개 통과(+2).
   #6(주·월 분포를 한 번 더 더함)·`word_base_form` #3·`sentence_history` #2·`assist_usage_text` #2·`practice_log` #1·`db_clip_segment_source` #1·`sentence_transfer` #3·#13
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5451개 통과(이번 반복 +4. 커밋 안 한 단어 중복 묻기 작업의 테스트 5개도 함께 돌았다). 푸시하지 않았다.
+
+## 반복 757 — 문장 하루 몫을 다 채운 뒤의 듣기 점수와 '연습이 필요한 문장' 경계를 묶는다 (테스트만)
+
+반복 756의 '다음에 볼 것'에서 둘.
+- `sentence_activity_store` #9: 듣기 점수는 `today < sentenceDailyPointCap`일 때만 준다. `<=`면 **연습으로 오늘 몫(6점)을 다 채운 문장도 들으면 7점이 된다.**
+  있던 테스트는 듣기 상한(하루 2점)만 봤다. 새 `sentence_day_bounds_test.dart`에 2개(6점을 채운 뒤 들으면 들은 횟수만 오름 / 5점이면 들어서 마지막 1점을 받음).
+  `<=`로, 상한을 한 점 낮추는 것으로 둘 다 잡힌다
+- `sentence_history` #2: 홈 기록의 '연습이 필요한 문장'은 들은 횟수의 1/3보다 **적게** 따라 말한 문장이다. `<=`면 딱 1/3(6번 듣고 2번 말함)도 들어간다.
+  같은 파일에 1개. 잡힌다
+
+다음 후보(반복 756에서 남은 것): `practice_reward` #2(뽑기 경계, 실제 지급은 서버)·#6(주·월 분포)·`word_base_form` #3·`assist_usage_text` #2·`practice_log` #1·
+`db_clip_segment_source` #1·`sentence_transfer` #3·#13.
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5454개 통과(+3). 푸시하지 않았다.
