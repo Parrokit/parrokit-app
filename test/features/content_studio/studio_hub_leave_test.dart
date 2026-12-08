@@ -10,6 +10,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:parrokit/features/content-studio/chat-bot/presentation/widgets/chat_bot_fab.dart';
 import 'package:parrokit/core/state/provider/clip_provider.dart';
 import 'package:parrokit/core/state/provider/user_provider.dart';
 import 'package:parrokit/data/local/app_database.dart';
@@ -138,5 +139,23 @@ void main() {
       await frames(tester);
       expect(title(tester), studioClipTabName);
     });
+  });
+
+  // 앱바의 옵션을 열고 'AI 챗봇 숨기기'를 누르면 챗봇 단추가 사라지고, 다시
+  // 누르면 돌아온다(정리 잡 반복 775, 부정 빼기). 열기·숨기기 두 토글이
+  // 뒤집히면 옵션이 안 열리거나 챗봇이 안 사라진다. 누르는 테스트가 없었다.
+  testWidgets('옵션을 열어 AI 챗봇을 숨기고 다시 켠다', (tester) async {
+    await open(tester);
+    expect(find.byType(ChatBotFab), findsOneWidget);
+
+    await tester.tap(find.byTooltip('옵션 열기'));
+    await frames(tester);
+    await tester.tap(find.text('AI 챗봇 숨기기'));
+    await frames(tester);
+    expect(find.byType(ChatBotFab), findsNothing);
+
+    await tester.tap(find.text('AI 챗봇 켜기'));
+    await frames(tester);
+    expect(find.byType(ChatBotFab), findsOneWidget);
   });
 }

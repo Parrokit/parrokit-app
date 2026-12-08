@@ -20389,3 +20389,15 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5483개 통과(이�
   - 쓰는 곳 없는 것: `waitForCoinsToRise`의 `if (provider.coins > before) return true;` - 바로 앞 줄에서 `before`를 읽어 늘 거짓이다. 지우지 않았다
 
 analyze 깨끗, 전체 테스트 5486개 통과(이번 반복 +3. 커밋 안 한 단어 횟수·D-day 작업의 테스트 6개 포함). 푸시하지 않았다.
+
+## 반복 775 — 만들기 허브의 옵션 열기·AI 챗봇 숨기기 토글을 묶는다, 못 묶은 둘 (테스트만)
+
+반복 770의 남은 72에서.
+- 같은 뜻: `tts_screen` #2(`!provider.isGenerating && text 빔` - 만드는 중이면 이미 글이 있다). `tts_audio_player_widget` #2·#3은 재생 줄 색·시간 줄이라 오디오 플러그인이 있어야 닿는다
+- 못 묶음: `captioning_screen` #2 `if (vm.shouldClose && !_hasHandledClose)` — 뒤집으면 **저장한 뒤에도 화면이 안 닫힌다.** 화면을 띄운 채 저장까지 가려고
+  테스트를 썼는데, 영상 파일을 고르는 순간 화면이 영상 플레이어·파형(FFmpeg) 플러그인을 띄워 테스트 환경에서 넘어졌다. 쓴 테스트는 지웠다
+  (저장 쪽 `captioning_save_test`는 화면 없이 provider만 돌려 '닫으라는 표시'까지는 본다)
+- 묶음: `content_studio_hub_screen` #3 `_isAppBarExpanded = !…`(앱바 옵션 열기)·#4 `_isChatBotVisible = !…`(AI 챗봇 숨기기·켜기). 누르는 테스트가 없었다.
+  `studio_hub_leave_test.dart`에 1개(옵션 열기 → 숨기기 → 챗봇 단추 사라짐 → 켜기 → 돌아옴). 둘 다 뒤집으면 잡힌다
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5487개 통과(이번 반복 +1. 커밋 안 한 단어 횟수·D-day 작업의 테스트 6개 포함). 푸시하지 않았다.
