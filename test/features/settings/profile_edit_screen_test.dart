@@ -386,6 +386,21 @@ void main() {
       expect(storage.log, ['delete https://r2/old.jpg']);
     });
 
+    // 반복 734: '기본 사진'은 빈 글('')로 오고, 바뀌었는지 볼 때 null로 친다
+    // (`_selectedPhotoUrl == ''`면 null). `!=`로 바꿔도 통과했다. 그러면 사진이
+    // 원래 없던 사람이 '기본 사진'을 눌러도 바뀐 것으로 보고 빈 주소를 저장한다.
+    testWidgets('사진이 없던 사람이 기본 사진을 골라도 바뀐 것이 없다', (tester) async {
+      await open(tester);
+      user.calls.clear();
+      await pickPhoto(tester, '');
+      await tester.tap(find.text('완료'));
+      await tester.pumpAndSettle();
+
+      expect(find.text(noChangesMessage), findsOneWidget);
+      expect(user.calls, isEmpty);
+      expect(onProfile(), isTrue);
+    });
+
     testWidgets('예전 사진이 없으면 지우지 않는다', (tester) async {
       await open(tester);
       await pickPhoto(tester, picked);
