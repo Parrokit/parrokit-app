@@ -140,6 +140,8 @@ void main() {
       await vm.startStt(AsrEngine.whisper);
       expect(vm.toasts, [ClipValidator.noFileMessage]);
       expect(vm.sttState, SttProcessState.idle);
+      // 반복 721: 처음·오류·끝 상태는 '만드는 중'이 아니다.
+      expect(vm.isSttProcessing, isFalse);
       expect(draft.calls, isEmpty);
     });
 
@@ -148,6 +150,7 @@ void main() {
       await vm.startStt(AsrEngine.whisper);
       expect(vm.toasts, ['영상 길이를 확인하지 못했어요.']);
       expect(vm.sttState, SttProcessState.error);
+      expect(vm.isSttProcessing, isFalse);
       expect(draft.calls, isEmpty);
     });
 
@@ -173,6 +176,8 @@ void main() {
     test('진행이 오면 번역 중으로 바뀌고 진행 글을 보여 준다', () async {
       final states = <SttProcessState>[];
       vm.addListener(() => states.add(vm.sttState));
+      final busy = <bool>[];
+      vm.addListener(() => busy.add(vm.isSttProcessing));
       draft.progress = [(1, 3), (2, 3)];
       await vm.startStt(AsrEngine.whisper);
       expect(states, containsAllInOrder([
@@ -182,6 +187,8 @@ void main() {
         SttProcessState.done,
       ]));
       expect(vm.sttProgressText, '2/3');
+      // 뽑기·받아쓰기·번역 중에는 '만드는 중'이다.
+      expect(busy, contains(true));
     });
 
     test('초안을 구간 칸에 그대로 채우고, 완료 글에 패롯과 빈 칸을 말한 뒤 처음 상태로', () async {
