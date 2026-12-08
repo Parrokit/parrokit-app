@@ -19296,3 +19296,14 @@ lib은 손대지 않았다. 테스트 5306개 통과(+1), analyze 깨끗. 푸시
   `app_empty_state` #3, 소셜 로그인 `kakao_sso_service` 셋·`naver_sso_service` 둘(가짜를 끼울 수 있는지부터 잰다)
 
 lib·테스트는 손대지 않았다(노트만). Dart 코드를 안 바꿔서 `analyze`·전체 테스트는 다시 돌리지 않았다(직전 반복 5306개 통과).
+
+## 반복 688 — 테마 토큰이 없을 때 밝기에 맞게 떨어지는지 묶는다 (테스트만)
+
+반복 687 표의 `app_tokens` #1·#3·#4(`AppTokens.of`·`HomeTokens.of`의 `brightness == Brightness.dark ? dark : light`, `HomeTokens.isDark`). 테스트가 늘 앱 테마(토큰이
+등록된 것)로만 그려서 `!=`로 바꿔도 통과했다. 그러면 **토큰 없이 그린 곳(테마를 통째로 바꾼 시트 등)에서 다크에 라이트 색, 라이트에 다크 색이 나온다.**
+
+새 `test/core/shared/theme_tokens_fallback_test.dart`(2개): 토큰 없는 `ThemeData(brightness: …)`에서 다크면 다크 토큰·`isDark` 참, 라이트면 라이트 토큰·거짓. 셋 다 잡힌다.
+
+다음 후보: `app_bottom_navbar` #1·`learning_language_picker` #3, `app_shell` #1, `background_playback_provider` #8·#13·#14.
+
+lib은 손대지 않았다. 테스트 5308개 통과(+2), analyze 깨끗. 푸시하지 않았다.
