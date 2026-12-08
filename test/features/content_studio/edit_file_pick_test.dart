@@ -214,7 +214,11 @@ void main() {
       final loading = <bool>[];
       vm.addListener(() => loading.add(vm.waveformLoading));
       await vm.pickFromSandbox();
-      await pumpEventQueue();
+      // 임시 폴더·파일 지우기가 진짜 입출력이라, 전체 테스트를 함께 돌리면
+      // 한 번 비우는 것으로는 모자랄 때가 있다. 끝날 때까지(최대 2초) 기다린다.
+      for (var i = 0; i < 200 && vm.waveformLoading; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
 
       expect(loading, contains(true));
       expect(vm.waveformLoading, isFalse);
