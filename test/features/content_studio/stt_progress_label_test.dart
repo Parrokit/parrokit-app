@@ -36,4 +36,21 @@ void main() {
     expect(find.text('번역 중'), findsOneWidget);
     expect(find.textContaining('(1/5)'), findsNothing);
   });
+
+  // 반복 736: 지금 단계 줄에만 도는 표시를 둔다(`sttState == state`).
+  // `!=`로 바꿔도 통과했다. 그러면 지금 단계는 빈 동그라미가 되고, 아직 안 한
+  // 다음 단계가 돈다(지난 단계는 체크가 먼저라 그대로다).
+  testWidgets('지금 단계 줄만 돌고, 지난 단계는 체크, 다음 단계는 빈 동그라미', (tester) async {
+    await show(tester, SttProcessState.transcribing, 0, 0);
+    Finder row(String label) =>
+        find.ancestor(of: find.text(label), matching: find.byType(Row)).first;
+    Finder inRow(String label, Finder what) =>
+        find.descendant(of: row(label), matching: what);
+
+    expect(inRow('오디오 추출', find.byIcon(Icons.check_circle)), findsOneWidget);
+    expect(inRow('음성 인식 (STT)', find.byType(CircularProgressIndicator)),
+        findsOneWidget);
+    expect(inRow('번역 중', find.byType(CircularProgressIndicator)), findsNothing);
+    expect(inRow('번역 중', find.byIcon(Icons.circle_outlined)), findsOneWidget);
+  });
 }
