@@ -218,6 +218,35 @@ void main() {
       await nextItem(tester);
       expect(player.calls, contains('speed 1.01'));
     });
+
+    // 반복 728: 고르개는 지금 값에서 연다. 지금 값을 못 찾을 때만 기본값
+    // (건너뛰기 3초·속도 1배)으로 둔다(`initialIndex == -1`). `!=`로 바꿔도
+    // 통과했다 - 기존 테스트는 늘 기본값에서 열었다. 그러면 늘 기본값에서 열린다.
+    int pickerStart(WidgetTester tester) => tester
+        .widget<CupertinoPicker>(find.byType(CupertinoPicker))
+        .scrollController!
+        .initialItem;
+
+    testWidgets('건너뛰기를 바꾼 뒤 다시 열면 바꾼 값에서 연다', (tester) async {
+      await pump(tester);
+      await openOption(tester, '건너뛰기');
+      expect(pickerStart(tester), 5, reason: '3초');
+      await nextItem(tester);
+      Navigator.of(tester.element(find.text('몇 초씩 건너뛸까요?'))).pop();
+      await tester.pumpAndSettle();
+
+      // 설정 칸은 열린 채다. 건너뛰기만 다시 누른다.
+      await tester.tap(find.text('건너뛰기'));
+      await tester.pumpAndSettle();
+      expect(pickerStart(tester), 6, reason: '3.5초');
+    });
+
+    testWidgets('속도는 플레이어의 지금 속도에서 연다', (tester) async {
+      final player = await pump(tester);
+      player.value = player.value.copyWith(playbackSpeed: 1.5);
+      await openOption(tester, '속도');
+      expect(pickerStart(tester), 120, reason: '1.50배');
+    });
   });
 
   // 파형에서 고른 구간의 A·B를 끌어 미세하게 옮긴다(정리 잡 반복 468).
