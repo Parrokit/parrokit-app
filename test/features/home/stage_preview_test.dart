@@ -101,6 +101,21 @@ void main() {
           language: '영어', text: text, translation: translation);
     }
   });
+  // 소리 단추는 누를 때마다 끄고 켠다(정리 잡 반복 783, 부정 빼기). 토글이
+  // 뒤집히면 눌러도 그대로라 소리를 끌 수 없다. 누르는 테스트가 없었다.
+  testWidgets('소리 단추는 누를 때마다 끄고 켠다', (tester) async {
+    await openPreview(tester);
+    expect(find.byTooltip('소리 끄기'), findsOneWidget);
+
+    await tapTooltip(tester, '소리 끄기');
+    expect(find.byTooltip('소리 켜기'), findsOneWidget);
+    expect(find.byTooltip('소리 끄기'), findsNothing);
+
+    await tapTooltip(tester, '소리 켜기');
+    expect(find.byTooltip('소리 끄기'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('왼쪽 버튼에도 이름이 보인다', (tester) async {
     // 아래 조작 줄은 글자가 있는데 왼쪽 버튼만 아이콘뿐이라, 눌러 보기 전에는
     // 무엇인지 알 수 없었다(5차).
