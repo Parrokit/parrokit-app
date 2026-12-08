@@ -20164,3 +20164,17 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5451개 통과(이�
 `db_clip_segment_source` #1·`sentence_transfer` #3·#13.
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5454개 통과(+3). 푸시하지 않았다.
+
+## 반복 758 — 앱의 보상 뽑기가 서버와 같은 경계를 쓰는지와 주·달 기댓값을 묶는다, 쓰는 곳 없는 것 하나 (테스트만)
+
+반복 756의 '다음에 볼 것'에서 `practice_reward` #2·#6.
+- #2 `rollRewardCrackers`의 `r < passed`: 서버(`functions/src/practiceReward.ts`의 `rollCrackers`)도 `roll < passed`다. 있던 테스트는 '뽑은 값이 표 안에 있다'만 봐서
+  `<=`로 바뀌어도(600이 10크래커로) 몰랐다. 새 `practice_reward_bounds_test.dart`에 고정 값을 내는 `Random`으로 칸 경계 열 곳(0·599·600·…·998·999)을 박았다
+- #6 `_repeatCapped`의 `t < times`: `<=`면 한 주가 하루 더, 한 달이 한 주 더 쌓인다. 있던 테스트는 '날이 적으면 작다' 같은 크기 비교뿐이었다.
+  같은 파일에 2개(하루만 연습하면 한 주 = 하루치·한 달 = 네 배 / 0일이면 0). `<=`·날수 하한을 1로 바꾸는 것 둘 다 잡힌다
+- **쓰는 곳 없는 코드**(lib·functions에서 부르는 곳 없음, 지우지 않음): `rewardMaxCrackers` — 주석은 '화면 글귀가 이 값을 쓴다'지만 lib 어디서도 읽지 않는다.
+  `rollRewardCrackers`·`rewardForecast`·`rewardDayDistribution`·`rewardRollExpected`는 앞서 지운 것 정리(노트의 「결과」 표 아래 「지우지 않은 것」)에 적은 대로 **보상 설계 확인용**(테스트만 쓴다)이다
+
+다음 후보(반복 756에서 남은 것): `word_base_form` #3·`assist_usage_text` #2·`practice_log` #1·`db_clip_segment_source` #1·`sentence_transfer` #3·#13.
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5457개 통과(+3). 푸시하지 않았다.
