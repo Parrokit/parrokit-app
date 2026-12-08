@@ -19307,3 +19307,17 @@ lib·테스트는 손대지 않았다(노트만). Dart 코드를 안 바꿔서 `
 다음 후보: `app_bottom_navbar` #1·`learning_language_picker` #3, `app_shell` #1, `background_playback_provider` #8·#13·#14.
 
 lib은 손대지 않았다. 테스트 5308개 통과(+2), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 689 — 아래 탭과 학습 언어 고르기의 '고른 칸' 표시를 묶는다 (테스트만)
+
+반복 687 표의 둘. 고른 것만 '골라짐'으로 그리는 `==`를 `!=`로 바꿔도 테스트가 통과했다.
+- `app_bottom_navbar` #1(대신 그리는 막대의 `currentIndex == index`) — `!=`면 **지금 탭만 빼고 모두 골라진 것으로 그리고 화면 읽기도 그렇게 읽는다**
+- `learning_language_picker` #3(시트 줄의 `language.label == widget.selected`) — `!=`면 **지금 언어만 빼고 모두 체크가 붙는다**
+
+새 `test/core/shared/selected_marker_test.dart`(2개): 홈 탭 하나만 `selected` / 일본어 줄에만 체크. 둘 다 잡힌다.
+(처음엔 아래 탭에서 골라진 칸이 하나도 안 나왔다 — 바깥 막대(`NativeGlassNavBar`)가 유리 효과 지원을 `FutureBuilder`로 묻는 동안 첫 그림이 비어 있어서다. `pump`를
+한 번 더 했다.)
+
+다음 후보: `app_shell` #1, `background_playback_provider` #8·#13·#14, `clip_provider` #8·#12, `author_avatar` #1·#2.
+
+lib은 손대지 않았다. 테스트 5310개 통과(+2), analyze 깨끗. 푸시하지 않았다.
