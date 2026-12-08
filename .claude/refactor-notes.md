@@ -20098,3 +20098,14 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5433개 통과(+3).
 - 나머지(`notification_prefs`의 `hashCode`·Firestore 기본값, `sentence_url_import`의 기본 http 클라이언트)는 같은 값·플랫폼 기본값이라 묶지 않는다
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5435개 통과(+2). 푸시하지 않았다.
+
+## 반복 753 — 그룹 안에 만든 서버 폴더가 다른 기기에서도 그 그룹에 들어오는지 묶는다 (테스트만)
+
+반복 743 커버리지에서 `library_entity_sync_coordinator`의 `_remoteIdsForGroups`가 안 돌았다. 폴더를 그룹과 함께 만들거나 이름을 바꿀 때 그룹의 원격 id를 폴더 문서
+(`groupRemoteIds`)에 실어야, 다른 기기가 받아서 같은 그룹에 넣는다. 안 실으면 **다른 기기에서 폴더가 그룹 밖으로 떨어진다.**
+새 `collection_group_remote_test.dart`에 2개(같은 가짜 Firestore를 쓰는 기기 둘: 그룹 안에 만든 폴더 / 이름을 바꾼 폴더가 다른 기기에서 그 그룹 안). 원격 id 모으기를 뒤집거나
+`groupRemoteIds`를 안 실으면 둘 다 잡힌다.
+같은 차례에서 본 나머지: `progress_cloud_sync`·`clip_remote_library_sync`의 남은 줄은 실패 로그, `sentence_activity_store`는 `now` 기본값, `r2_storage_service`의
+'2xx가 아니면 던지기'는 Dio 기본 설정에서 2xx 밖이면 이미 `DioException`이라 닿지 않는다.
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5437개 통과(+2). 푸시하지 않았다.
