@@ -20065,3 +20065,14 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5427개 통과(+2).
 - `clip_thumbnail_datasource`의 남은 6줄은 실패 로그뿐이다
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5429개 통과(+2). 푸시하지 않았다.
+
+## 반복 750 — 자동 자막에서 길이 칸이 비면 영상에서 읽은 길이를 쓰는지 묶는다, OpenAI 갈래는 닿지 않는다 (테스트만)
+
+반복 743 커버리지의 다음 차례.
+- `captioning_provider`의 `startStt`: 길이 칸이 숫자가 아니면 `extractDuration`으로 영상에서 읽는 줄이 안 돌았다(있던 테스트는 늘 칸에 숫자를 넣었다).
+  `captioning_auto_caption_test.dart`의 가짜 `_Vm`에 영상 길이를 정하는 칸(`probed`)을 더하고(`late final` 칸을 게터로 덮는다), '시작 전 문턱'에 1개(칸이 비었으면
+  영상에서 읽은 7초로 서버를 부름). 읽는 줄을 빼면 잡힌다. 포맷이 안 맞는 파일이라 넣은 줄만 포맷에 걸리지 않는지 패키지 안에서 비교해 보고 넣었다
+- `_sttFailureMessage`의 `OpenAIApiException` 갈래는 **닿지 않는다.** 이 예외는 lib 어디서도 던지지 않는다(정의와 `fromResponse` 공장뿐. 반복 339에 '쓰는 곳 없음'으로 적음)
+- 남은 줄: 기본 엔진 연결(`RemoteCaptionDraftService` — Firebase), `sttProgress`·`sttTotal`·`mode` 접근자(화면이 부르지만 테스트는 다른 길로 봄), 토스트 넘기기
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5430개 통과(+1). 푸시하지 않았다.

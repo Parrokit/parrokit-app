@@ -23,6 +23,8 @@ import 'package:parrokit/features/content-studio/captioning/data/adapters/asr_en
 import 'package:parrokit/features/content-studio/captioning/data/constants/edit_strings.dart';
 import 'package:parrokit/features/content-studio/captioning/data/ports/caption_draft_port.dart';
 import 'package:parrokit/features/content-studio/captioning/data/services/remote_caption_draft_service.dart';
+import 'package:parrokit/features/content-studio/captioning/data/services/video_meta_service.dart';
+import 'package:parrokit/features/content-studio/captioning/data/usecases/extract_duration_usecase.dart';
 import 'package:parrokit/features/content-studio/captioning/data/usecases/generate_draft_usecase.dart';
 import 'package:parrokit/features/content-studio/captioning/domain/models/clip_form_data.dart';
 import 'package:parrokit/features/content-studio/captioning/domain/validators/clip_validator.dart';
@@ -78,6 +80,22 @@ class _Vm extends CaptioningProvider {
   final toasts = <String>[];
   @override
   void showToast(String msg) => toasts.add(msg);
+
+  /// 반복 750: 영상에서 읽을 길이. 정하면 진짜 대신 이 값을 돌려준다.
+  int? probed;
+  @override
+  ExtractDurationUseCase get extractDuration => probed == null
+      ? super.extractDuration
+      : ExtractDurationUseCase(_Meta(probed!));
+}
+
+class _Meta implements VideoMetaService {
+  _Meta(this.ms);
+  final int ms;
+  @override
+  Future<int?> durationMs(String path) async => ms;
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 void main() {
@@ -143,6 +161,15 @@ void main() {
       // 반복 721: 처음·오류·끝 상태는 '만드는 중'이 아니다.
       expect(vm.isSttProcessing, isFalse);
       expect(draft.calls, isEmpty);
+    });
+
+    // 반복 750: 길이 칸이 숫자가 아니면 영상에서 길이를 읽어 쓴다.
+    test('길이 칸이 비었으면 영상에서 읽은 길이로 부른다', () async {
+      await pick(durationMs: 0);
+      vm.durationCtl.text = '';
+      vm.probed = 7000;
+      await vm.startStt(AsrEngine.whisper);
+      expect(draft.calls, ['$videoPath 7000']);
     });
 
     test('길이를 모르면 오류 상태로 두고 서버를 안 부른다', () async {
