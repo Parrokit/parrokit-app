@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parrokit/core/shared/theme/app_theme.dart';
 import 'package:parrokit/core/shared/utils/show_toast.dart';
+import 'package:parrokit/core/shared/widgets/currency_icon.dart';
 import 'package:parrokit/core/state/provider/user_provider.dart';
 import 'package:parrokit/data/models/user.dart';
 import 'package:parrokit/features/settings/more/presentation/exchange_screen.dart';
@@ -71,5 +72,54 @@ void main() {
     await tapChip(tester, '+1');
     expect(find.text('패롯이 4개뿐이라 5개는 못 바꿔요.'), findsOneWidget);
     expect(amount(tester), '4');
+  });
+
+  // 반복 713: 아래 둘은 `==`↔`!=`를 바꿔도 통과했다. 미리보기 줄이 문제를
+  // 경고로 보이는지와, 잔액 칸의 화폐 그림이다.
+  testWidgets('못 바꾸는 수량이면 미리보기 줄이 경고 그림·색으로 바뀐다', (tester) async {
+    await open(tester);
+    Color? previewColor() => tester
+        .widget<Text>(find.byKey(const ValueKey('exchange-preview')))
+        .style
+        ?.color;
+    final error =
+        Theme.of(tester.element(find.byType(ExchangeScreen))).colorScheme.error;
+
+    await tester.enterText(find.byType(TextField), '1');
+    await tester.pump();
+    expect(find.byIcon(Icons.info_outline), findsOneWidget);
+    expect(find.byIcon(Icons.error_outline_rounded), findsNothing);
+    expect(previewColor(), isNot(error));
+
+    await tester.enterText(find.byType(TextField), '5');
+    await tester.pump();
+    expect(find.byIcon(Icons.error_outline_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.info_outline), findsNothing);
+    expect(previewColor(), error);
+    // 그림과 바탕도 같은 경고 색을 쓴다.
+    expect(tester.widget<Icon>(find.byIcon(Icons.error_outline_rounded)).color,
+        error);
+    final box = tester.widget<Container>(find
+        .ancestor(
+            of: find.byKey(const ValueKey('exchange-preview')),
+            matching: find.byType(Container))
+        .first);
+    expect(
+        (box.decoration as BoxDecoration).color, error.withValues(alpha: 0.08));
+  });
+
+  testWidgets('잔액 칸은 이름에 맞는 화폐 그림을 단다', (tester) async {
+    await open(tester);
+    Currency iconBeside(String title) => tester
+        .widget<CurrencyIcon>(find
+            .descendant(
+                of: find.ancestor(
+                    of: find.text(title), matching: find.byType(Row)),
+                matching: find.byType(CurrencyIcon))
+            .first)
+        .currency;
+
+    expect(iconBeside('패롯'), Currency.parrot);
+    expect(iconBeside('크래커'), Currency.cracker);
   });
 }
