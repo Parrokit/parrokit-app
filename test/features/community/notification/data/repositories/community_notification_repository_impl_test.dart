@@ -130,5 +130,27 @@ void main() {
           .get();
       expect(snapshot.docs.map((d) => d.id), ['n_1', 'n_2']);
     });
+
+    // 안 읽은 알림을 지울 때만 안 읽은 수를 줄인다(정리 잡 반복 770, 부정 빼기).
+    // 거꾸로면 지운 알림의 빨간 점 수가 남고, 읽은 것을 지우면 수가 줄어든다.
+    // 가짜 Firestore는 트랜잭션의 increment를 0 기준으로 세므로(위 설명)
+    // 값 대신 '건드렸는지'만 본다.
+    test('안 읽은 알림을 지우면 안 읽은 수를 고친다', () async {
+      await seedNotifications(3);
+
+      await repository.deleteNotification(
+          userId: userId, notificationId: 'n_0');
+
+      expect(await unreadCount(), isNot(3));
+    });
+
+    test('읽은 알림을 지우면 안 읽은 수는 그대로다', () async {
+      await seedNotifications(3, isRead: true);
+
+      await repository.deleteNotification(
+          userId: userId, notificationId: 'n_0');
+
+      expect(await unreadCount(), 0);
+    });
   });
 }

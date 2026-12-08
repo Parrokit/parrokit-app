@@ -20330,3 +20330,16 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5477개(위 두 파
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5478개(넘어진 두 파일은 다시 돌려 통과. 이번 반복 +1, 커밋 안 한 단어 횟수·D-day 작업의 테스트 6개 포함).
 푸시하지 않았다.
+
+## 반복 770 — 알림을 지울 때 안 읽은 것만 빨간 점 수를 고치는지 묶는다, `lib/features` 부정 빼기 집계 (테스트만)
+
+반복 765~769의 `lib/features` 부정 빼기(사용자 작업 없는 116파일 523곳, `part of` 파일 뺌)가 끝났다. **잡힘 372·시간 초과 6·살아남음 144.** 바꾼 파일은 모두 되돌렸다.
+- 살아남음 144의 갈래: `mounted` 확인 61(화면이 닫힌 뒤에만 다름), 쇼츠 9·영상 2(비디오 컨트롤러가 있어야 닿음), 나머지 72
+- 묶음(이번): `community_notification_repository_impl` #3 `deleteNotification`의 `if (!isRead)` — 안 읽은 알림을 지울 때만 사용자 문서의 안 읽은 수를 하나 줄인다.
+  뒤집으면 **안 읽은 알림을 지워도 빨간 점 수가 남고, 읽은 것을 지우면 수가 줄어든다.** `community_notification_repository_impl_test.dart`에 2개(안 읽은 것을 지우면
+  수를 건드림 / 읽은 것을 지우면 0 그대로). 가짜 Firestore는 트랜잭션의 increment를 0 기준으로 세므로 값 대신 '건드렸는지'를 본다. 둘 다 잡힌다
+- 앞서 묶은 것(반복 766~769): 둘러보기 앵무새 토글·저장 안 한 문장 앵무새·카드 하트
+- 남은 72 중 다음 후보: `character_dashboard_screen` #7(연습 보상 토스트), `sentence_history_dashboard` #2~#4(좁은 자리 갈래), `profile_edit_screen` #6·#7(저장 단추),
+  `subscription_provider` #1(`lockedOut`), `ad_reward_button` #3~#5(광고 보상 기다리기), `assist_usage_section` #2. 잠김·플랫폼·`kReleaseMode`·개발 화면(`dev/`)·꺼 둔 영상은 묶지 않는다
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5480개 통과(이번 반복 +2. 커밋 안 한 단어 횟수·D-day 작업의 테스트 6개 포함). 푸시하지 않았다.
