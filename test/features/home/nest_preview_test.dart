@@ -21,4 +21,25 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  // 반복 709: 앱 상태가 `resumed`일 때만 움직인다(`state == resumed`). `!=`로
+  // 바꿔도 통과했다. 그러면 앱을 내려도 계속 돌고, 다시 올리면 멈춘다.
+  testWidgets('앱을 내리면 멈추고 다시 올리면 움직인다', (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+        home: Scaffold(body: SingleChildScrollView(child: NestPreview()))));
+    expect(tester.hasRunningAnimations, isTrue);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.pump();
+    expect(tester.hasRunningAnimations, isFalse);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(tester.hasRunningAnimations, isTrue);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }
