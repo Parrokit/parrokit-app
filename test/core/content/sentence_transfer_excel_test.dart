@@ -127,4 +127,19 @@ void main() {
     final got = SentenceTransfer.parse(bytes, 'no-ref.xlsx').single;
     expect([got.text, got.translation], ['Hello', '안녕']);
   });
+
+  // Z(90)는 열 이름의 마지막 글자다. 끝 경계를 '보다 작다'로 잘못 두면 Z를
+  // 글자가 아닌 것으로 보아 멈추고 A 열로 읽는다(정리 잡 반복 759).
+  test('Z 열과 AA 열을 제자리로 읽는다', () {
+    final bytes = _excel(
+      ['문장', '뜻', '발음', 'Hello', '안녕', '헬로'],
+      [
+        [('A', '0', 's'), ('Z', '1', 's'), ('AA', '2', 's')],
+        [('A', '3', 's'), ('Z', '4', 's'), ('AA', '5', 's')],
+      ],
+    );
+    final got = SentenceTransfer.parse(bytes, 'wide.xlsx').single;
+    expect(
+        [got.text, got.translation, got.pronunciation], ['Hello', '안녕', '헬로']);
+  });
 }

@@ -20178,3 +20178,20 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5454개 통과(+3).
 다음 후보(반복 756에서 남은 것): `word_base_form` #3·`assist_usage_text` #2·`practice_log` #1·`db_clip_segment_source` #1·`sentence_transfer` #3·#13.
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5457개 통과(+3). 푸시하지 않았다.
+
+## 반복 759 — 엑셀 열 주소의 Z 경계를 묶는다, 경계 검사 남은 것 정리, 결정 하나 (테스트만)
+
+반복 756의 남은 후보 여섯을 재 봤다.
+- 묶음: `sentence_transfer` #13 `_columnIndex`의 `unit > 90` — Z(90)는 열 이름의 마지막 글자다. `>=`면 Z에서 멈춰 **Z 열을 A 열로 읽어 앞 칸을 덮는다**.
+  있던 `sentence_transfer_excel_test.dart`에 1개(A·Z·AA 열의 문장·뜻·발음을 제자리로). `>= 90`, `<= 65`(A 경계) 둘 다 잡힌다
+- 같은 뜻이라 묶지 않음: `practice_log` #1(딱 상한 개수면 잘라도 그대로), `db_clip_segment_source` #1(나머지가 없을 때 빈 묶음으로 한 번 더 묻고 아무것도 안 받음),
+  `sentence_transfer` #3(받은 내용이 꼭 3바이트일 때만 다름 - xlsx는 그보다 훨씬 크다), `word_base_form` #3(3글자 어간의 겹자음 풀기 후보 하나가 더해지느냐 마느냐 -
+  어간 자체는 늘 후보에 들어간다)
+- 반복 756에서 갈래를 적지 않은 셋: `sentence_activity_store` #7(오른 단계를 같은 값으로 다시 적음 - 같은 뜻), `progress_cloud_sync` #1(기록이 꼭 900KB일 때만 다름 - 같은 뜻),
+  `practice_reward` #12(`rewardCrackerCount(0)`이 '-0'이 됨) — 그런데 **`rewardCrackerCount`는 lib에서 쓰는 곳이 없다**(테스트만, 지우지 않음). 그래서 묶지 않는다
+- **결정 필요**: `assist_usage_text` #2 `assistExhausted`의 `limit > 0`. 서버 설정은 하루 한도 0을 받는다(`sentenceAssist.ts`, `limit >= 0`). 지금은 한도가 0이면
+  **'다 쓰지 않음'**으로 보아 단추가 켜지고, 누르면 서버가 거절한다. 0을 '다 씀'으로 볼지는 동작을 바꾸는 일이라 지금 값을 테스트로 굳히지 않았다
+
+`lib/core/content` 경계 검사(반복 756~759) 끝: 87곳 중 잡힘 52·시간 초과 2·살아남음 33(묶음 8·같은 뜻 23·쓰는 곳 없음 1·결정 1).
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5458개 통과(+1). 푸시하지 않았다.
