@@ -19278,3 +19278,21 @@ lib은 손대지 않았다. 테스트 5305개 통과(그대로), analyze 깨끗.
 같은 뜻 다섯(주석 셋·정렬 비교 둘).
 
 lib은 손대지 않았다. 테스트 5306개 통과(+1), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 687 — `lib/core`(콘텐츠 밖) 같음 검사를 쟀다 (기록만)
+
+반복 683의 같음 검사(` == `↔` != `)를 `lib/core`의 `content` 밖으로 넓혔다(사용자 작업 없는 76파일, import하는 테스트 + 그 파일을 글로 읽는 테스트, 변이당 300초).
+결과는 scratchpad `m687_results_keep.txt`. 테스트가 없는 파일은 이번엔 '테스트 없음'으로만 적게 고쳤다(빈 목록이면 `flutter test`가 전체를 돌린다).
+
+**526곳: 잡힘 409, 컴파일 실패 63, 살아남음 48, 테스트 없음 6.** 시간 한도·되돌리기 실패 0.
+
+살아남은 48곳을 먼저 갈랐다.
+- 같은 뜻으로 보이는 것: `clip_provider` #21~#23(드라이브 연결 상태의 로그 갈래 — 반복 633과 같은 자리), `library_entity_sync_coordinator` #15(주석),
+  `clip_migration_repository_impl` #32~#34(같은 자리 건너뛰기 — 반복 638에서 같은 뜻으로 적은 그 조건)
+- 못 묶는 것: `apple_sso_service` 다섯(`FirebaseAuth.instance`), `ad_service` 둘(macOS에서 광고 단위 ID가 비어 있음), `audio_bg` 넷(just_audio)
+- 다음에 잴 것(위에서부터): `app_tokens` #1·#3·#4(다크·라이트 토큰 고르기), `app_bottom_navbar` #1·`learning_language_picker` #3(고른 칸 표시), `app_shell` #1(시트가
+  뜨면 아래 탭 숨기기), `background_playback_provider` #8·#13·#14, `clip_provider` #8·#12, `author_avatar` #1·#2, `firebase_messaging_service` #5·#7, `backup_service` #11·#17,
+  `google_drive_storage_service` #21·#22, `clip_item_query_datasource` #4, `clip_migration_repository_impl` #13·#28, `app_router` #7, `speech_practice_view` #3,
+  `app_empty_state` #3, 소셜 로그인 `kakao_sso_service` 셋·`naver_sso_service` 둘(가짜를 끼울 수 있는지부터 잰다)
+
+lib·테스트는 손대지 않았다(노트만). Dart 코드를 안 바꿔서 `analyze`·전체 테스트는 다시 돌리지 않았다(직전 반복 5306개 통과).
