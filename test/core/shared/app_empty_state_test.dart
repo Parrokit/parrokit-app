@@ -38,4 +38,15 @@ void main() {
     expect(find.byType(FilledButton), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  // 아이콘은 준 때만 그린다(`icon != null`). `==`로 바꿔도 통과했다(정리 잡
+  // 반복 698) - 그러면 준 아이콘이 사라지고 안 준 곳에 빈 자리가 생긴다.
+  testWidgets('아이콘은 준 때만 그린다', (tester) async {
+    await show(
+        tester, const AppEmptyState(title: '비었어요', icon: Icons.inbox_rounded));
+    expect(find.byIcon(Icons.inbox_rounded), findsOneWidget);
+
+    await show(tester, const AppEmptyState(title: '비었어요'));
+    expect(find.byType(Icon), findsNothing);
+  });
 }

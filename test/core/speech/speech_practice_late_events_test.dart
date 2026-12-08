@@ -105,4 +105,31 @@ void main() {
     expect(attempts.single.success, isFalse);
     expect(attempts.single.score, 0);
   });
+
+  // 체크(손으로 넘기기)는 듣는 중이면 손으로 넘긴 성공 하나를 적고, 이미 적힌
+  // 시도(듣기가 끝난 뒤)는 다시 적지 않는다(`attemptStart != null || score == 0`).
+  // `==`로 바꿔도 통과했다(정리 잡 반복 698) - 그러면 듣는 중 체크가 손 넘김으로
+  // 안 적히고, 끝난 시도를 한 번 더 적는다.
+  testWidgets('듣는 중 체크는 손으로 넘긴 성공 하나로 적는다', (tester) async {
+    await startListening(tester);
+    recognizer.onResult!('hello');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('complete-repeat')));
+    await tester.pump();
+    expect(attempts, hasLength(1));
+    expect(attempts.single.manual, isTrue);
+    expect(attempts.single.success, isTrue);
+  });
+
+  testWidgets('듣기가 끝나 적힌 시도는 체크를 눌러도 다시 적지 않는다', (tester) async {
+    await startListening(tester);
+    recognizer.onResult!('hello');
+    await tester.pump();
+    recognizer.onDone!(null);
+    await tester.pump();
+    expect(attempts, hasLength(1));
+    await tester.tap(find.byKey(const ValueKey('complete-repeat')));
+    await tester.pump();
+    expect(attempts, hasLength(1));
+  });
 }

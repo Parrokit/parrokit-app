@@ -19428,3 +19428,17 @@ lib은 손대지 않았다. 테스트 5320개 통과(+1, import 정리 뒤 그 �
 다음 후보: `app_router` #7, `speech_practice_view` #3, `app_empty_state` #3, 소셜 로그인(카카오 셋·네이버 둘).
 
 lib은 손대지 않았다. 테스트 5321개 통과(+1), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 698 — 빈 화면 아이콘과 따라 말하기의 체크 기록을 묶는다 (테스트만)
+
+반복 687 표의 셋.
+- `app_empty_state` #3(`icon != null`이면 아이콘) — `==`면 **준 아이콘이 사라지고 안 준 곳에 빈 자리가 생긴다.** `app_empty_state_test.dart`에 1개. 잡힌다
+- `speech_practice_view` #3(`completeByHand`의 `attemptStart != null || score == 0`이면 손 넘김으로 적기) — `==`면 **듣는 중에 체크를 누른 것이 손 넘김(성공)으로 안 적히고
+  듣기 결과로 적히며, 듣기가 끝나 이미 적힌 시도를 체크가 한 번 더 적는다.** `speech_practice_late_events_test.dart`에 2개: 듣는 중 체크는 손 넘김 성공 하나 / 끝난 뒤
+  체크는 다시 안 적음. 잡힌다
+- `app_router` #7(`/auth` 길 자체의 `state.uri == authPath`면 로그인으로) — 맨 위 넘기기가 같은 `/auth`를 먼저 로그인으로 보내서 그 자리에선 갈리지 않는다. 아래 길(로그인·
+  가입 화면)에서 갈리는지는 라우터 전체를 띄워야 알 수 있어 미뤘다
+
+다음 후보: 소셜 로그인(`kakao_sso_service` 셋·`naver_sso_service` 둘 — 가짜를 끼울 수 있는지부터).
+
+lib은 손대지 않았다. 테스트 5324개 통과(+3), analyze 깨끗. 푸시하지 않았다.
