@@ -134,4 +134,40 @@ void main() {
     expect(changes.last.startMs, _range.startMs);
     expect(changes.last.endMs, greaterThan(_range.endMs));
   });
+
+  // 반복 731: 고른 칸이 목록에서 빠지면 고름을 푼다(`_selected != null`이고
+  // 그 칸이 더는 없으면). 두 조건을 `==`↔`!=`로 바꿔도 통과했다. 그러면 지운
+  // 구간의 번호가 고른 채 남아, 같은 번호 칸이 다시 생기면 저절로 골라진다.
+  testWidgets('고른 칸이 빠지면 고름을 풀어, 다시 생겨도 안 골라져 있다', (tester) async {
+    const other = WaveformOverlayRange(
+        segmentIndex: 1, startMs: 200000, endMs: 240000, color: Colors.blue);
+    final ranges = ValueNotifier<List<WaveformOverlayRange>>([_range, other]);
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light,
+      home: Scaffold(
+        body: SizedBox(
+          width: 400,
+          child: ValueListenableBuilder<List<WaveformOverlayRange>>(
+            valueListenable: ranges,
+            builder: (_, value, __) => AudioWaveformBar(
+              videoController: _Player(),
+              waveformData: List.filled(200, 0.5),
+              overlayRanges: value,
+              onOverlayRangeChanged: changes.add,
+              initialSelectedOverlaySegmentIndex: 0,
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.pump();
+    expect(handles(tester), 2);
+
+    ranges.value = [other];
+    await tester.pump();
+    ranges.value = [_range, other];
+    await tester.pump();
+
+    expect(handles(tester), 0);
+  });
 }
