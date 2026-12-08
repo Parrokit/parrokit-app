@@ -15,6 +15,8 @@ import 'package:parrokit/core/state/provider/user_provider.dart';
 import 'package:parrokit/data/local/app_database.dart';
 import 'package:parrokit/data/models/user.dart';
 import 'package:parrokit/features/content-studio/hub/presentation/content_studio_hub_screen.dart';
+import 'package:parrokit/features/content-studio/hub/presentation/studio_tab_names.dart';
+import 'package:parrokit/features/content-studio/hub/presentation/content_studio_app_bar.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -108,5 +110,33 @@ void main() {
     await frames(tester);
     expect(inStudio(), isFalse);
     expect(find.text('홈'), findsOneWidget);
+  });
+
+  // 반복 740: 탭을 바꾸면 제목도 따라 바뀐다. 같은 탭이면 그만두는 두 자리
+  // (`_setPage`·`onPageChanged`의 `_selectedIndex == index`)를 `!=`로 바꿔도
+  // 통과했다. 그러면 다른 탭을 골라도 그 자리에 머물거나 제목이 안 바뀐다.
+  group('탭 바꾸기', () {
+    String title(WidgetTester tester) => tester
+        .widgetList<Text>(find.descendant(
+            of: find.byType(ContentStudioAppBar), matching: find.byType(Text)))
+        .map((t) => t.data)
+        .whereType<String>()
+        .firstWhere((t) => t == studioClipTabName || t == studioVoiceTabName);
+
+    testWidgets('아래 전환 단추로 고르면 그 탭으로 가고 제목이 바뀐다', (tester) async {
+      await open(tester);
+      expect(title(tester), studioVoiceTabName);
+
+      await tester.tap(find.text(studioClipTabName).last);
+      await frames(tester);
+      expect(title(tester), studioClipTabName);
+    });
+
+    testWidgets('옆으로 넘겨도 제목이 바뀐다', (tester) async {
+      await open(tester);
+      await tester.fling(find.byType(PageView), const Offset(400, 0), 1000);
+      await frames(tester);
+      expect(title(tester), studioClipTabName);
+    });
   });
 }
