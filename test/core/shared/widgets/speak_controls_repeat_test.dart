@@ -176,6 +176,12 @@ void main() {
     await _event('speak.onStart');
     await tester.pump();
     expect(speakStyle(), isNotNull, reason: '한 번 듣기로 읽는 중');
+    // 툴팁도 같은 때에만 '듣기 멈추기'다(정리 잡 반복 764, 부정 빼기).
+    expect(
+        tester
+            .widget<IconButton>(find.byKey(const ValueKey('speak-text')))
+            .tooltip,
+        '듣기 멈추기');
 
     await _event('speak.onComplete');
     await tester.pump();

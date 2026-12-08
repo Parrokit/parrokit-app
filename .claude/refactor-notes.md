@@ -20258,3 +20258,15 @@ lib·테스트는 손대지 않았다(노트만). 푸시하지 않았다.
 - 더 볼 것: `background_playback_provider` #1(`if (!_disposed) notifyListeners()`), `clip_provider` #4·#5(작업 중·오류 갈래)
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5469개 통과(이번 반복 +2. 커밋 안 한 단어 횟수·D-day 작업의 테스트 6개도 함께 돌았다). 푸시하지 않았다.
+
+## 반복 764 — 축하 덮개가 자라고 닫히는지, 듣기 툴팁, 친밀도 막대의 두 모양을 묶는다 (테스트만)
+
+반복 763에 '다음에 묶을 것'으로 적은 화면 셋(부정 빼기에서 살아남은 자리).
+- `reward_celebration` #1 `if (!mounted) return` — 빼면 붙어 있을 때 오히려 애니메이션을 시작하지 않아 **덮개가 투명한 채 남고 3초 뒤 닫히지도 않는다.**
+  있던 `review_result_test`는 덮개가 '있는지'만 봤다. 새 `reward_celebration_grow_test.dart`에 2개(끝까지 자라고 머무는 시간 뒤 닫힘 / 애니메이션을 끈 기기는 한 그림 만에
+  다 자람). 애니메이션은 시작을 건 **다음 그림부터** 시간을 세므로, 한 그림을 먼저 흘린 뒤 600ms를 잰다(안 그러면 0으로 남아 실행마다 결과가 갈렸다)
+- `speak_controls` #9 툴팁 — 한 번 듣기로 읽는 동안만 '듣기 멈추기'. `speak_controls_repeat_test.dart`의 켜진 색 테스트에 툴팁 한 줄을 더했다
+- `sentence_affinity_bar` #1·#2 — 좁은 자리는 '다음 단계까지 N점'(읽는 중이면 없음)·설명 줄 숨김, 넓은 자리는 설명 줄. 새 `sentence_affinity_bar_test.dart`에 3개
+- 넷 다 뒤집으면 잡힌다. 남은 '더 볼 것': `background_playback_provider` #1, `clip_provider` #4·#5
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5474개 통과(이번 반복 +5. 커밋 안 한 단어 횟수·D-day 작업의 테스트 6개도 함께 돌았다). 푸시하지 않았다.
