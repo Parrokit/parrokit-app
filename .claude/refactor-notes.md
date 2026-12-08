@@ -19766,3 +19766,17 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5373개 통과(+2).
 `question_screen_test.dart`의 빈 화면 테스트 둘에 설명 줄 단언을 더하고, 새 묶음 '목록 꼴'에 2개(질문 셋이면 가름줄 둘 / 사진 없는 글쓴이는 사람 그림). 셋 다 잡힌다.
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5381개 통과(+2, 작업 트리에 있는 사용자 요청 기능의 커밋 안 된 테스트 6개 포함). 푸시하지 않았다.
+
+## 반복 725 — 챗봇 모델 카드의 잠김 까닭을 묶는다, 영상 만들기 쪽 살아남음은 꺼진 화면 (테스트만)
+
+- `model_selector_sheet` #5(`locked && lockedReason != null`이면 까닭 적기) — 뒤집으면 **유료 전용 모델에 까닭이 안 보이고, 까닭 없이 잠근 카드는
+  `lockedReason!`로 넘어진다.** 새 `model_option_card_lock_test.dart`에 3개(잠김+까닭 / 까닭 없는 잠김은 넘어지지 않음 / 안 잠기면 안 적음). 잡힌다
+
+**꺼진 화면.** `kVideoStudioEnabled`가 `false`(`video_generation_models.dart`)라 영상 만들기 탭과 `VideoScreen`은 지금 빌드에 안 나온다
+(`VideoScreen()`을 만드는 곳은 `content_studio_hub_screen`의 `if (kVideoStudioEnabled)` 한 곳). 그래서
+- `dashboard_studio_switch_fab` #4(영상 칸 `isSelected`)는 그려지지 않는 칸이라 같은 뜻
+- `video_screen`의 살아남은 33자리는 켜기 전까지 묶지 않는다(켤 때 함께 본다)
+
+남은 색만 갈리는 자리(`tts_screen` #5~#7 Gemini 단추 색, `model_selector_sheet` #1·#4, `dashboard_studio_switch_fab` #1)는 뒤로 미룬다.
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5384개 통과(+3). 푸시하지 않았다.
