@@ -17,6 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:parrokit/core/content/study_data_transfer.dart';
 import 'package:parrokit/core/infrastructure/services/backup_cancelled.dart';
 import 'package:parrokit/core/infrastructure/services/backup_service.dart';
+import 'package:parrokit/features/settings/more/presentation/widgets/backup_progress_dialog.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
@@ -144,6 +145,21 @@ void main() {
     expect(File(p.join(app.path, 'manifest.json')).existsSync(), isTrue);
     expect(leftovers(), isEmpty);
     expect(restarts, 1);
+  });
+
+  // 반복 747: 되돌리는 동안 진행 창에 단계를 알린다(분석 → 풀기 → 되돌리기).
+  // 커버리지(반복 743)에서 이 세 알림이 안 돌았다 - 있던 테스트가 진행을 받지 않았다.
+  test('되돌리는 동안 분석·풀기·되돌리기 단계를 차례로 알린다', () async {
+    picker.path = makeBackup();
+    final states = <BackupProgressState>[];
+    await service.restoreBackup(onProgress: (p) => states.add(p.state));
+    expect(
+        states,
+        containsAllInOrder([
+          BackupProgressState.analyzing,
+          BackupProgressState.extracting,
+          BackupProgressState.restoring,
+        ]));
   });
 
   test('고르기 창을 그냥 닫으면 취소(실패 아님), 아무것도 안 바뀐다', () async {

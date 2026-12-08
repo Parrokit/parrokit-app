@@ -20028,3 +20028,16 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5422개 통과(+3).
 남은 안 도는 줄: 생성자의 `FirebaseAuth.instance` 기본값, `service`·`migrationService` 접근자(다른 mixin이 부름), 넷의 쓰는 곳 없는 길, 실패 로그 한 줄.
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5424개 통과(+2). 푸시하지 않았다.
+
+## 반복 747 — 백업 되돌리기의 단계 알림을 묶는다, 테마 그림자는 안 쓰인다, 자막 초안 서비스의 남은 줄은 FFmpeg (테스트만)
+
+반복 743 커버리지의 다음 차례.
+- `backup_service`(안 도는 13줄) — 되돌리기의 단계 알림 셋(`analyzing`·`extracting`·`restoring`)이 안 돌았다. 있던 `backup_restore_test`가 진행을 받지 않았다.
+  같은 파일에 1개(되돌리는 동안 셋을 차례로 알림). 알림 줄을 하나씩 빼면 다 잡힌다. 남은 줄: 휴대폰 저장 창(`FlutterFileDialog`, 이미 '못 묶음'), 압축 안 폴더 항목,
+  되돌리기 마무리의 옮기기·지우기 실패 갈래
+- `app_tokens`(62줄) — **쓰는 곳 없는 코드**: `AppTokens.shadowCard`·`shadowPopup`·`shadowDialog`·`shadowBottomSheet`(lib에서 아무도 안 부름), 그래서
+  **`AppShadows` 클래스(`app_shadows.dart` 통째, 24줄)도 쓰이지 않는다.** `BuildContext.homeTokens` 확장 값도 안 쓰인다. 나머지는 `ThemeExtension`의 `copyWith`라
+  프레임워크 약속으로 둔 것이다. 지우지 않고 적어 둔다(지우려면 승인)
+- `remote_caption_draft_service`(16줄) — 생성자의 Firebase 기본값과, wav가 아니면 FFmpeg로 바꾸는 길·바꾼 임시 파일 지우기다. FFmpeg라 못 묶는다
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5425개 통과(+1). 푸시하지 않았다.
