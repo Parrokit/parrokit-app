@@ -15,6 +15,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:firebase_core/firebase_core.dart' show FirebaseException;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:parrokit/core/domain/collection_clip/data/constants/clip_storage_constants.dart';
 import 'package:parrokit/core/domain/collection_clip/data/datasources/clip_cloud_metadata_datasource.dart';
 import 'package:parrokit/core/domain/collection_clip/data/datasources/clip_detail_query_datasource.dart';
@@ -98,6 +99,10 @@ class _Drive extends GoogleDriveStorageService {
 
   @override
   Future<void> deleteFile(String fileId) async => deleted.add(fileId);
+
+  /// 연결 창을 닫은 것처럼 아무 계정도 안 준다.
+  @override
+  Future<GoogleSignInAccount?> connect() async => null;
 }
 
 class _FileSync implements ClipFileSyncDatasource {
@@ -242,6 +247,9 @@ void main() {
         ['gdrive', 'cloud_account', 'me@x', 'r1']);
     expect(ref.cloudFolderId, 'folder-r1');
     expect(ref.metadataPath, 'clips/r1/metadata.json');
+    // 썸네일을 올렸으면 그 자리를 연결에 적는다(`thumbnailResult == null ? null`).
+    // `!=`로 바꿔도 통과했다(정리 잡 반복 697).
+    expect(ref.thumbnailStoragePath, 'clips/r1/thumbnail.jpg');
     expect((await db.select(db.clipCacheEntries).get()).single.filePath,
         videoPath);
 
@@ -335,6 +343,13 @@ void main() {
         remoteDocId: 'old'));
     await repo.moveClipToGoogleDrive(id);
     expect(drive.uploaded, isEmpty);
+  });
+
+  // 연결 창을 닫으면(계정 없음) 던진다(`account == null`). 아무도 안 봐서 `!=`로
+  // 바꿔도 통과했다(정리 잡 반복 697) - 그러면 취소했는데 연결된 것처럼 넘어가고,
+  // 연결에 성공하면 오히려 던진다.
+  test('드라이브 연결 창을 닫으면 취소로 던진다', () async {
+    await expectLater(repo.connectGoogleDrive(), throwsA(isA<StateError>()));
   });
 
   test('저장 방식 자리에는 저장 방식 상수를 쓴다(뜻이 다른 같은 값 상수를 섞지 않는다)', () {

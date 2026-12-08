@@ -19413,3 +19413,18 @@ analyze 안내대로 뺐다)
 다음 후보: `clip_migration_repository_impl` #13·#28, `app_router` #7, `speech_practice_view` #3, `app_empty_state` #3, 소셜 로그인.
 
 lib은 손대지 않았다. 테스트 5320개 통과(+1, import 정리 뒤 그 파일은 다시 돌려 통과), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 697 — 드라이브로 옮길 때 썸네일 자리 적기와 연결 취소를 묶는다 (테스트만)
+
+반복 687 표의 `clip_migration_repository_impl` 둘.
+- #13(드라이브 연결 줄의 `thumbnailStoragePath: thumbnailResult == null ? null : …`) — 기존 테스트는 metadata.json의 썸네일 자리만 보고 연결 줄의 그 칸은 안 봐서 `!=`로
+  바꿔도 통과했다. 그러면 **썸네일을 올렸는데 연결 줄에는 자리가 비어, 다른 기기가 썸네일을 못 찾는다**
+- #28(`connectGoogleDrive`의 `account == null`이면 던짐) — 아무도 안 봐서 `!=`로 바꿔도 통과했다. 그러면 **연결 창을 닫아도 연결된 것처럼 넘어가고, 연결에 성공하면 오히려
+  던진다**
+
+`clip_move_to_drive_test.dart`에 한 줄(연결 줄의 썸네일 자리)과 1개(연결 창을 닫으면 `StateError`)를 더했다. 가짜 드라이브의 `connect`는 계정 없이 돌려준다(이 저장소에서
+`connect`를 부르는 곳은 `connectGoogleDrive` 하나뿐이라 다른 테스트에 안 걸린다). 둘 다 잡힌다.
+
+다음 후보: `app_router` #7, `speech_practice_view` #3, `app_empty_state` #3, 소셜 로그인(카카오 셋·네이버 둘).
+
+lib은 손대지 않았다. 테스트 5321개 통과(+1), analyze 깨끗. 푸시하지 않았다.
