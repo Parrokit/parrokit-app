@@ -20240,3 +20240,21 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5459개 통과(+1, 
 다음: 부정 빼기를 `lib/core` 나머지로 넓힌다.
 
 lib·테스트는 손대지 않았다(노트만). 푸시하지 않았다.
+
+## 반복 763 — 받아 둔 파일 크기와 언어 고르개의 좁은 자리를 묶는다, `lib/core` 부정 빼기 집계 (테스트만)
+
+반복 762의 부정 빼기를 `lib/core`의 `content` 밖(사용자 작업 없는 45파일 128곳)으로 넓혔다. 말하기 화면 변이마다 끝없이 기다려 한 곳에 400초씩 걸려서,
+중간에 멈추고(바꾼 파일은 되돌림) 기다림을 90초로 줄여 남은 자리부터 다시 돌렸다.
+- 잡힘 100·시간 초과 10(말하기 화면 - 빼면 듣기 대기가 끝나지 않는다, 테스트가 멈추므로 잡힌 셈)·**살아남음 18**. 바꾼 파일은 모두 되돌렸다
+- 묶은 둘:
+  - `cached_files_on_disk` #1 `if (!await file.exists()) return 0;` — 빼면 **있는 파일을 0바이트로 보아 받아 둔 영상이 모두 사라진 것처럼 보인다.**
+    있던 테스트는 '없는 파일은 0'만 봤다. `cached_files_on_disk_test.dart`에 1개(임시 폴더에 1,234바이트 파일 → 1234). 잡힌다
+  - `learning_language_picker` #1 `if (!compact)` — 좁은 자리(단어 고치기 머리줄 등)에서 '학습 언어' 이름표를 빼는 갈래. `learning_language_picker_test.dart`에 1개
+    (넓으면 있음·좁으면 없음). 잡힌다
+- 다음에 묶을 것(화면): `reward_celebration` #1(`if (!mounted) return` - 빼면 붙어 있을 때 오히려 애니메이션을 안 시작해 덮개가 자라지 않는다),
+  `speak_controls` #9(말하는 중 툴팁 '듣기 멈추기'), `sentence_affinity_bar` #1·#2(넓은 자리에서만 안내 줄)
+- 못 묶음: `app_router` #1·#2(`kReleaseMode` - 테스트는 늘 디버그), `native_player` #1·#3·`phrase_recognizer` #1~#3(iOS·마이크 플러그인), `internet_step` #1(앱 시작
+  단계, 테스트 없음), `app_bottom_sheet` #1(라우터 안에서만 닿는 탭 바 확인)
+- 더 볼 것: `background_playback_provider` #1(`if (!_disposed) notifyListeners()`), `clip_provider` #4·#5(작업 중·오류 갈래)
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5469개 통과(이번 반복 +2. 커밋 안 한 단어 횟수·D-day 작업의 테스트 6개도 함께 돌았다). 푸시하지 않았다.

@@ -50,4 +50,30 @@ void main() {
       expect(find.text('중국어'), findsNothing, reason: query);
     }
   });
+
+  // 좁은 자리(compact)에서는 '학습 언어' 이름표와 사이 띄움을 빼고 국기·언어
+  // 이름만 둔다. 넓은 자리에서는 이름표를 둔다(정리 잡 반복 763, 부정 빼기).
+  testWidgets('좁은 자리에서는 이름표를 빼고, 넓은 자리에서는 둔다', (tester) async {
+    Future<void> pump({required bool compact}) => tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: LearningLanguagePicker(
+                  value: '영어',
+                  compact: compact,
+                  onChanged: (_) {},
+                ),
+              ),
+            ),
+          ),
+        );
+
+    await pump(compact: false);
+    expect(find.text('학습 언어'), findsOneWidget);
+    expect(find.text('영어'), findsOneWidget);
+
+    await pump(compact: true);
+    expect(find.text('학습 언어'), findsNothing);
+    expect(find.text('영어'), findsOneWidget);
+  });
 }

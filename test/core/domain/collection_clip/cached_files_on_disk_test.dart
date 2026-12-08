@@ -38,6 +38,17 @@ void main() {
     expect(await cachedFileSizeOnDisk(missing), 0);
   });
 
+  // 있는 파일을 없다고 보면 받아 둔 영상이 모두 사라진 것처럼 보인다
+  // (정리 잡 반복 763, 부정 빼기 점검).
+  test('남아 있는 파일은 그 크기를 돌려준다', () async {
+    final dir = await Directory.systemTemp.createTemp('parrokit-cached-');
+    addTearDown(() => dir.delete(recursive: true));
+    final file = File('${dir.path}/kept.mp4');
+    await file.writeAsBytes(List.filled(1234, 7));
+
+    expect(await cachedFileSizeOnDisk(file.path), 1234);
+  });
+
   test('개수·용량을 세는 쪽과 목록을 만드는 쪽이 같은 규칙을 쓴다', () {
     final counter = File(
             'lib/core/domain/collection_clip/data/datasources/clip_source_ref_datasource.dart')
