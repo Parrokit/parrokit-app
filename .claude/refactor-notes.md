@@ -20076,3 +20076,15 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5429개 통과(+2).
 - 남은 줄: 기본 엔진 연결(`RemoteCaptionDraftService` — Firebase), `sttProgress`·`sttTotal`·`mode` 접근자(화면이 부르지만 테스트는 다른 길로 봄), 토스트 넘기기
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5430개 통과(+1). 푸시하지 않았다.
+
+## 반복 751 — 대시보드 앵무새 그림의 칸 고르기를 묶는다 (테스트만)
+
+반복 743 커버리지에서 `parrot_frames`의 `frameAt`이 한 줄도 안 돌았다(쓰는 곳: `nest_preview`). 칸마다 길이가 다른 GIF에서 흐른 시간이 어느 칸에 드는지 고르고, 다 돌면
+처음으로 감는다. 새 `parrot_frames_test.dart`에 3개(100·200·300ms 세 칸에서 경계마다 맞는 칸·600ms에서 처음으로 / 칸이 하나거나 길이가 0이면 첫 칸 / 없는 그림은 null).
+테스트 그림은 `createTestImage`로 `runAsync` 안에서 만든다.
+
+일부러 망가뜨림: 경계를 `<=`로, 감기(`%`) 빼기, 칸 길이를 늘 첫 칸 것으로, `totalMs <= 0`을 `< 0`으로 — 넷 다 잡힌다. `frames.length == 1` 지름길을 빼는 것은 **같은 뜻**이다
+(칸이 하나면 고리도 첫 칸을 돌려준다).
+같은 차례에서 본 나머지: `collection_tokens`(14줄)는 `ThemeExtension`의 `copyWith`뿐, `app_logger`(9줄)는 크래시 보고·안 쓰는 로그 단계(`t`·`f`·`r`)라 묶지 않는다.
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5433개 통과(+3). 푸시하지 않았다.
