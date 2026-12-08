@@ -20016,3 +20016,15 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5419개 통과(+4).
 일부러 망가뜨림: 탈퇴 줄 빼기·비밀번호 자리에 메일 넘기기는 잡힌다. 다시 읽기의 `user != null` 뒤집기는 컴파일이 깨져(null에서 `reload`) 타입이 막는다.
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5422개 통과(+3). 푸시하지 않았다.
+
+## 반복 746 — 보관함 홈·클립 목록이 부르는 ClipProvider 길 둘을 묶는다 (테스트만)
+
+반복 743 커버리지에서 `clip_provider`의 안 도는 18줄을 쟀다. 대부분 한 줄 넘기기이고, 넷(`countClipsInCollection`·`fetchAllCollections`·`isClipSelected`·
+`refreshServerStorageUsage`)은 **쓰는 곳이 없어** `route_reachability_test` 목록에 이미 올라 있다. 앱이 실제로 부르는데 안 돌던 둘을 묶는다.
+- `fetchClipItemsByStorageMode`(보관함 홈이 저장위치마다 부름) — 받은 자리를 넘기는지
+- `loadCollections`(클립 목록이 부름) — 지금 저장위치 컬렉션만 담고 알리는지
+
+새 `clip_provider_forwarders_test.dart`에 2개(진짜 메모리 DB). 일부러 받은 자리 대신 서버 자리를 넘기게 바꾸면 둘 다 잡힌다.
+남은 안 도는 줄: 생성자의 `FirebaseAuth.instance` 기본값, `service`·`migrationService` 접근자(다른 mixin이 부름), 넷의 쓰는 곳 없는 길, 실패 로그 한 줄.
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5424개 통과(+2). 푸시하지 않았다.
