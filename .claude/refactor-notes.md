@@ -19346,3 +19346,16 @@ lib은 손대지 않았다. 테스트 5311개 통과(+1), analyze 깨끗. 푸시
 다음 후보: `clip_provider` #8·#12, `author_avatar` #1·#2, `firebase_messaging_service` #5·#7, `backup_service` #11·#17.
 
 lib은 손대지 않았다. 테스트 5313개 통과(+2), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 692 — 여러 클립 옮기기 뒤 보던 폴더를 다시 읽는지 묶는다 (테스트만)
+
+반복 687 표의 `clip_provider` 둘.
+- #8(`moveClipsToStorage` 끝의 `selectedCollectionId != null`이면 그 폴더 다시 읽기) — 아무도 안 봐서 `==`로 바꿔도 통과했다. 그러면 **다 옮긴 뒤에도 보던 폴더 목록이
+  옮기기 전 그대로 남는다.** `clip_provider_move_progress_test.dart`(가짜 옮기기)에 1개: 폴더를 열어 둔 채 그 폴더에 클립이 하나 더 들어오고, 여러 개 옮기기를 마치면
+  목록에 둘 다 보인다. 잡힌다
+- #12(`deleteGroupById`의 `selectedGroupId == id`면 선택 풀기) — **같은 뜻.** 바로 뒤의 `loadGroups()`가 늘 `selectedGroupId = null`로 처음부터 다시 그린다. 그래서
+  어느 그룹을 지워도 선택이 풀린다(처음엔 '다른 그룹을 지우면 보던 그룹은 그대로'를 테스트로 쓰려 했는데 원본에서 깨졌다 — 지금 동작이 그렇지 않다. 테스트는 되돌렸다)
+
+다음 후보: `author_avatar` #1·#2, `firebase_messaging_service` #5·#7, `backup_service` #11·#17, `google_drive_storage_service` #21·#22.
+
+lib은 손대지 않았다. 테스트 5314개 통과(+1), analyze 깨끗. 푸시하지 않았다.

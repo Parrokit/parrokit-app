@@ -13,6 +13,7 @@
 // 실행: flutter test test/core/state/clip_provider_move_progress_test.dart
 import 'dart:async';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parrokit/core/domain/collection_clip/domain/repositories/clip_migration_repository.dart';
@@ -197,6 +198,29 @@ void main() {
       expect(migration.calls, ['server 1', 'server 2', 'gdrive 3', 'local 4']);
       expect(titles.toSet(),
           containsAll(['서버로 옮기는 중', 'Google Drive로 옮기는 중', '내 기기로 옮기는 중']));
+    });
+
+    // 다 옮긴 뒤 보던 폴더가 있으면 그 폴더를 다시 읽어 목록을 맞춘다
+    // (`selectedCollectionId != null`). 아무도 안 봐서 `==`로 바꿔도 통과했다
+    // (정리 잡 반복 692) - 그러면 보던 폴더의 목록이 옮기기 전 그대로 남는다.
+    test('다 옮기면 보던 폴더를 다시 읽는다', () async {
+      final folder = await db
+          .into(db.collections)
+          .insert(CollectionsCompanion.insert(name: '여행'));
+      Future<int> clip(String title) =>
+          db.into(db.clips).insert(ClipsCompanion.insert(
+              title: title,
+              filePath: '/$title.mp4',
+              durationMs: 1,
+              collectionId: Value(folder)));
+      final first = await clip('하나');
+      await provider.selectCollection(folder);
+      expect(provider.clips.map((c) => c.title), ['하나']);
+
+      await clip('둘'); // 그새 다른 길로 들어온 클립
+      await provider.moveClipsToStorage([first], 'server');
+
+      expect(provider.clips.map((c) => c.title), containsAll(['하나', '둘']));
     });
 
     test('지금 동작(결함 후보): 모르는 저장 방식이면 안 옮기고도 모두 옮겼다고 센다', () async {
