@@ -20546,3 +20546,14 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5501개 통과(이�
 - 남은 참·거짓 살아남음: `parrot_xp_day` #4(저장소가 넘어질 때), `sentence_transfer` #1(`allowMalformed`), `sentence_activity_store` #6(첫 결과 `dayFull` 값 - 곧 덮인다)
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5503개 통과(이번 반복 +2. 커밋 안 한 단어 횟수·D-day 작업의 테스트 6개 포함). 푸시하지 않았다.
+
+## 반복 789 — 주소로 받은 한국어 CSV의 앞 200바이트가 글자를 잘라도 읽는지 묶는다 (테스트만)
+
+반복 785의 참·거짓 살아남음 `sentence_transfer` #1 `parseDownloaded`의 `utf8.decode(bytes.take(200).toList(), allowMalformed: true)`.
+- 웹 페이지(로그인 화면 등)가 내려왔는지 보려고 앞 200바이트만 푼다. 200바이트가 한글 한 글자(3바이트) 가운데를 자를 수 있어 깨진 글자를 허용한다. 뒤집으면 **올바른 한국어
+  CSV가 `FormatException`(Unfinished UTF-8 octet sequence at offset 200)으로 넘어져 '읽을 수 없는 내용'이 된다.** 정확히 그 경계를 만드는 테스트가 없었다
+- 새 `sentence_transfer_download_head_test.dart`에 1개('안'의 첫 바이트가 199번째에 오게 맞춘 CSV → 한 줄·뜻 '안녕'). 뒤집으면 바로 그 예외로 잡힌다
+- 남은 참·거짓 살아남음: `parrot_xp_day` #4(저장소가 넘어질 때 - SharedPreferences 플랫폼을 바꿔 끼워야 함), `sentence_activity_store` #6(`incrementPractice`의 첫 결과값 -
+  `_update` 안에서 늘 덮여 같은 뜻)
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5504개 통과(이번 반복 +1. 커밋 안 한 단어 횟수·D-day 작업의 테스트 6개 포함). 푸시하지 않았다.
