@@ -128,4 +128,37 @@ void main() {
     expect(find.byKey(const ValueKey('import-sample-viewer')), findsNothing);
     expect(find.byKey(const ValueKey('import-method-dialog')), findsOneWidget);
   });
+
+  // 반복 705: 쪽 점의 `_page == i`(넓이와 색)를 `!=`로 바꿔도 통과했다.
+  // 그러면 지금 쪽 점만 작고 흐려지고, 나머지가 길고 진해진다.
+  testWidgets('지금 쪽의 점만 길고 진하다', (tester) async {
+    await openDialog(tester, (_) {});
+    final dots = find.descendant(
+        of: find
+            .ancestor(
+                of: find.byKey(const ValueKey('import-page-label')),
+                matching: find.byType(Column))
+            .first,
+        matching: find.byWidgetPredicate(
+            (w) => w is Container && w.decoration is BoxDecoration));
+    expect(dots, findsNWidgets(3));
+    final primary = Theme.of(tester.element(dots.first)).colorScheme.primary;
+
+    List<double> widths() =>
+        [for (var i = 0; i < 3; i++) tester.getSize(dots.at(i)).width];
+    Color? colorOf(int i) =>
+        (tester.widget<Container>(dots.at(i)).decoration as BoxDecoration)
+            .color;
+
+    // 점 넓이(18·7)에 양옆 여백 3씩이 더해진다.
+    expect(widths(), [24, 13, 13]);
+    expect(colorOf(0), primary);
+    expect(colorOf(1), isNot(primary));
+
+    await tester.tap(find.byKey(const ValueKey('import-next')));
+    await tester.pumpAndSettle();
+    expect(widths(), [13, 24, 13]);
+    expect(colorOf(1), primary);
+    expect(colorOf(0), isNot(primary));
+  });
 }
