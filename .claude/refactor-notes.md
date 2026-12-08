@@ -20534,3 +20534,15 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5499개 통과(이�
   `sentence_transfer` #1(`allowMalformed`), `sentence_activity_store` #6·#8·`sentence_assist` #2·`progress_transfer` #10(매개변수 기본값 - 부르는 곳을 재 봐야 한다)
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5501개 통과(이번 반복 +2. 커밋 안 한 단어 횟수·D-day 작업의 테스트 6개 포함). 푸시하지 않았다.
+
+## 반복 788 — 문장 활동이 '루틴 바뀜'을 루틴 켜고 끌 때만 알리는지 묶는다, 기본값 둘은 같은 뜻 (테스트만)
+
+반복 787에 남긴 매개변수 기본값 셋을 부르는 곳으로 쟀다.
+- 같은 뜻: `progress_transfer` #10 `importProgress`의 `words = true`(lib에서 부르는 곳은 백업 되돌리기 하나이고 늘 값을 넘긴다), `sentence_assist` #2
+  `UnavailableSentenceAssist.complete`의 `word = false`(쓸 수 없는 도우미라 그 값을 안 쓴다)
+- 묶음: `sentence_activity_store` #8 `_update`의 `notifyRoutine = false` — 루틴 켜고 끄기(`setRoutineEnabled`)만 `true`를 넘기고 듣기·연습·메모는 기본값에 기댄다. 뒤집으면
+  **듣기 한 번마다 `revision`이 울려** 이를 듣는 쪽(서버 진도 맞추기, 앵무새 루틴 목록)이 줄곧 다시 읽는다. 새 `sentence_activity_revision_test.dart`에 2개(듣기·연습·메모는
+  안 울림 / 루틴을 끄고 켜면 한 번씩 울림). 기본값 뒤집기·루틴 쪽 `true` 빼기 둘 다 잡힌다
+- 남은 참·거짓 살아남음: `parrot_xp_day` #4(저장소가 넘어질 때), `sentence_transfer` #1(`allowMalformed`), `sentence_activity_store` #6(첫 결과 `dayFull` 값 - 곧 덮인다)
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5503개 통과(이번 반복 +2. 커밋 안 한 단어 횟수·D-day 작업의 테스트 6개 포함). 푸시하지 않았다.
