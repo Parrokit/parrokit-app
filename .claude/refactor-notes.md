@@ -20088,3 +20088,13 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5430개 통과(+1).
 같은 차례에서 본 나머지: `collection_tokens`(14줄)는 `ThemeExtension`의 `copyWith`뿐, `app_logger`(9줄)는 크래시 보고·안 쓰는 로그 단계(`t`·`f`·`r`)라 묶지 않는다.
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5433개 통과(+3). 푸시하지 않았다.
+
+## 반복 752 — 쓸 수 있는 패롯(`coins`)과 UserProvider 닫기를 묶는다, 쓰는 곳 없는 것 셋 (테스트만)
+
+반복 743 커버리지에서 1~5줄씩 남은 데이터 쪽 파일들을 훑었다.
+- `user_provider`: 화면 열넷이 읽는 `coins`(= 구독 패롯까지 더한 쓸 수 있는 패롯)와 `dispose`(지켜보기 끄기·라우터 알림 닫기)가 안 돌았다. `user_provider_wallet_test.dart`에
+  새 묶음 '쓸 수 있는 패롯·닫기' 2개(사람 없으면 0, 패롯 10·구독 40이면 50 / 닫은 뒤 라우터 알림에 붙으면 던짐). `coins`를 패롯만 세게, 알림 닫기를 빼면 둘 다 잡힌다
+- **쓰는 곳 없는 코드**(lib에서 부르는 곳 없음, 지우지 않음): `example_credits`의 `assistCreditBoughtMessage`·`exampleCreditBoughtMessage`, `edit_tag_mixin`의 `clearTags`
+- 나머지(`notification_prefs`의 `hashCode`·Firestore 기본값, `sentence_url_import`의 기본 http 클라이언트)는 같은 값·플랫폼 기본값이라 묶지 않는다
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5435개 통과(+2). 푸시하지 않았다.

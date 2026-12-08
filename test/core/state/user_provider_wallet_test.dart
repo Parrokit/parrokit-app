@@ -229,4 +229,21 @@ void main() {
       expect(routerHits, 2);
     });
   });
+
+  // 반복 752: 화면 열넷이 읽는 쓸 수 있는 패롯(`coins`)과 닫을 때 정리가
+  // 커버리지(반복 743)에서 안 돌았다.
+  group('쓸 수 있는 패롯·닫기', () {
+    test('쓸 수 있는 패롯은 구독 패롯까지 더하고, 사람이 없으면 0', () async {
+      expect(provider.coins, 0);
+      repo.current = _me.copyWith(parrots: 10, subParrots: 40);
+      await provider.init();
+      expect(provider.coins, 50);
+    });
+
+    test('닫으면 라우터 알림도 닫는다', () {
+      final notifier = provider.routerRefreshNotifier;
+      provider.dispose();
+      expect(() => notifier.addListener(() {}), throwsFlutterError);
+    });
+  });
 }
