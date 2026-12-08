@@ -19372,3 +19372,17 @@ lib은 손대지 않았다. 테스트 5314개 통과(+1), analyze 깨끗. 푸시
 다음 후보: `firebase_messaging_service` #5·#7, `backup_service` #11·#17, `google_drive_storage_service` #21·#22, `clip_item_query_datasource` #4.
 
 lib은 손대지 않았다. 테스트 5316개 통과(+2), analyze 깨끗. 푸시하지 않았다.
+
+## 반복 694 — 푸시 토큰의 APNs 없음 넘기기와 로그아웃 뒤 새 토큰을 묶는다 (테스트만)
+
+반복 687 표의 `firebase_messaging_service` 둘(반복 636의 `fcm_token_sync_test`에 더함).
+- #5(`syncUserToken`의 `e.code == 'apns-token-not-set'`이면 조용히 넘어감) — 토큰 받기가 실패하는 길을 아무도 안 봐서 `!=`로 바꿔도 통과했다. 그러면 **아이폰 첫 실행처럼
+  APNs 토큰이 아직 없을 때 오류로 터지고, 다른 Firebase 오류는 조용히 묻힌다**
+- #7(`clearUserToken`의 `_currentUserId == userId`면 지금 사람 비우기) — `!=`면 **로그아웃 뒤에도 지금 사람이 남아, 그 뒤 새로 나온 토큰이 떠난 계정 문서에 붙는다**(떠난
+  계정에 이 기기 알림이 계속 간다)
+
+가짜 메시징에 `tokenError`를 더하고 2개: APNs 없음이면 아무것도 안 적고 넘어가고 다른 코드는 던진다 / u1이 로그아웃한 뒤 새 토큰 't9'는 u1 문서에 안 붙는다. 둘 다 잡힌다.
+
+다음 후보: `backup_service` #11·#17, `google_drive_storage_service` #21·#22, `clip_item_query_datasource` #4, `clip_migration_repository_impl` #13·#28.
+
+lib은 손대지 않았다. 테스트 5318개 통과(+2), analyze 깨끗. 푸시하지 않았다.

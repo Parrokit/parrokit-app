@@ -15,6 +15,7 @@
 import 'dart:async';
 
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parrokit/core/infrastructure/services/firebase/firebase_messaging_service.dart';
@@ -31,6 +32,7 @@ class _Settings implements NotificationSettings {
 /// 쓰는 것만 이름으로 받는다. 서명이 판마다 달라 `noSuchMethod`로 둔다.
 class _Messaging implements FirebaseMessaging {
   String? token = 't1';
+  Object? tokenError;
   AuthorizationStatus status = AuthorizationStatus.authorized;
   final refresh = StreamController<String>.broadcast();
 
@@ -42,6 +44,7 @@ class _Messaging implements FirebaseMessaging {
       case #setForegroundNotificationPresentationOptions:
         return Future<void>.value();
       case #getToken:
+        if (tokenError != null) return Future<String?>.error(tokenError!);
         return Future.value(token);
       case #onTokenRefresh:
         return refresh.stream;
@@ -136,5 +139,30 @@ void main() {
     messaging.refresh.add('t3');
     await pumpEventQueue();
     expect(await tokensOf('u1'), ['t1', 't3']);
+  });
+
+  // 반복 694: 같음 검사 둘을 뒤집어도 위 테스트가 통과했다.
+  // - 아이폰에서 APNs 토큰이 아직 없으면(`apns-token-not-set`) 조용히 넘어가고,
+  //   다른 Firebase 오류는 던진다. `!=`면 거꾸로 된다
+  test('APNs 토큰이 아직 없으면 조용히 넘어가고 다른 오류는 던진다', () async {
+    messaging.tokenError =
+        FirebaseException(plugin: 'messaging', code: 'apns-token-not-set');
+    await service.syncUserToken('u1');
+    expect(await tokensOf('u1'), isNull);
+
+    messaging.tokenError =
+        FirebaseException(plugin: 'messaging', code: 'unknown');
+    await expectLater(
+        service.syncUserToken('u1'), throwsA(isA<FirebaseException>()));
+  });
+
+  // - 지금 사람이 로그아웃하면 지금 사람을 비운다(`_currentUserId == userId`).
+  //   `!=`면 남아 있어서, 로그아웃 뒤에 새로 나온 토큰이 떠난 계정에 붙는다
+  test('로그아웃한 뒤 새로 나온 토큰은 떠난 계정에 붙지 않는다', () async {
+    await service.syncUserToken('u1');
+    await service.clearUserToken('u1');
+    messaging.refresh.add('t9');
+    await pumpEventQueue();
+    expect(await tokensOf('u1'), isNot(contains('t9')));
   });
 }
