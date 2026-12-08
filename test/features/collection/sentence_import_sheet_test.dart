@@ -289,4 +289,66 @@ void main() {
       await tester.pumpAndSettle();
     });
   });
+
+  // 반복 702: 아래 셋은 `==`↔`!=`를 바꿔도 통과했다.
+  group('진행과 결과 글', () {
+    testWidgets('옮기는 중 진행 막대는 0에서 시작한다', (tester) async {
+      final gate = Completer<String?>();
+      await openSheet(tester,
+          addOne: (_) => gate.future,
+          removeOne: (_) async {},
+          onResult: (_) {});
+      await tester.tap(find.byKey(const ValueKey('import-start')));
+      await tester.pump();
+
+      final bar = tester.widget<LinearProgressIndicator>(
+          find.byType(LinearProgressIndicator));
+      expect(bar.value, 0);
+
+      gate.complete('a');
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('건너뛴 것과 못 가져온 것을 따로 세고, 건너뛴 줄에만 이미 있어요를 단다', (tester) async {
+      await openSheet(tester,
+          addOne: (item) async => switch (item.text) {
+                'One' => 'a',
+                'Two' => null,
+                _ => throw StateError('x'),
+              },
+          removeOne: (_) async {},
+          onResult: (_) {});
+      await tester.tap(find.byKey(const ValueKey('import-start')));
+      await tester.pumpAndSettle();
+
+      expect(
+          tester
+              .widget<Text>(find.byKey(const ValueKey('import-summary')))
+              .data,
+          '1개를 가져왔어요. 이미 있는 1개는 건너뛰었어요. 1개는 가져오지 못했어요.');
+      expect(find.text('둘 · 이미 있어요'), findsOneWidget);
+      expect(find.textContaining('이미 있어요'), findsOneWidget);
+    });
+
+    testWidgets('되돌리는 중에도 뒤로 가기로 닫히지 않는다', (tester) async {
+      final gate = Completer<void>();
+      var finished = false;
+      await openSheet(tester,
+          addOne: (_) async => 'id',
+          removeOne: (_) => gate.future,
+          onResult: (_) => finished = true);
+      await tester.tap(find.byKey(const ValueKey('import-start')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('import-undo')));
+      await tester.pump();
+
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(find.byKey(const ValueKey('import-sheet')), findsOneWidget);
+      expect(finished, isFalse);
+
+      gate.complete();
+      await tester.pumpAndSettle();
+    });
+  });
 }
