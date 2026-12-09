@@ -149,4 +149,58 @@ void main() {
         scrollable: find.byType(Scrollable).first);
     expect(find.byIcon(Icons.favorite_rounded), findsOneWidget);
   });
+
+  // 저장하면 그 문장 카드의 '가져간 사람 수'만 하나 오른다(정리 잡 반복 820,
+  // `==`·`!=` 바꾸기). 서버 수는 위 테스트가 보지만 카드 숫자를 바꾸는
+  // `item.id == sentence.id`를 뒤집어도 통과했다 - 그러면 저장한 문장은 그대로고
+  // 옆의 다른 문장 수가 오른다.
+  testWidgets('저장하면 그 문장 카드의 가져간 수만 하나 오른다', (tester) async {
+    for (final (id, text) in [
+      ('a-seed', 'Could I get this to go?'),
+      ('b-seed', 'Is this seat taken?'),
+    ]) {
+      await seedSentence(firestore, id,
+          ownerId: 'mina',
+          authorName: 'Mina',
+          text: text,
+          translation: '뜻',
+          topic: '카페',
+          visibility: 'public');
+    }
+    await tester.pumpWidget(ChangeNotifierProvider<UserProvider>.value(
+      value: _User(),
+      child: MaterialApp(
+        home: Scaffold(
+          body: SentenceCollectionPreview(repository: repo, exploreOnly: true),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final card = find.text('Could I get this to go?');
+    await tester.scrollUntilVisible(card, 300,
+        scrollable: find.byType(Scrollable).first);
+
+    Finder cardOf(String text) => find
+        .ancestor(
+            of: find.text(text),
+            matching: find.byWidgetPredicate((w) =>
+                w.key == const ValueKey('sentence-card-saved') ||
+                w.key == const ValueKey('sentence-card-unsaved')))
+        .first;
+    String importsOf(String text) => tester
+        .widget<Text>(find.descendant(
+            of: cardOf(text),
+            matching: find.byKey(const ValueKey('shared-import-count'))))
+        .data!;
+
+    expect(importsOf('Could I get this to go?'), '0');
+    expect(importsOf('Is this seat taken?'), '0');
+    final save = find.descendant(
+        of: cardOf('Could I get this to go?'),
+        matching: find.byTooltip('내 문장에 저장'));
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(importsOf('Could I get this to go?'), '1');
+    expect(importsOf('Is this seat taken?'), '0');
+  });
 }
