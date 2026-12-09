@@ -21367,3 +21367,17 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5642개 통과(작�
 - `q2` 화면 쪽 남은 것: 콘텐츠 스튜디오(자막 초안·챗봇·영상 모델·음성 목록), `clip_library_home` #1, `activity_screen` #1, `apple_sso_service` 둘 등
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5643개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 858 — 서버가 보낸 자동 자막 초안의 빠진 칸을 묶는다 (테스트만), Apple 로그인 nonce 결함 찾음
+
+`q2`에서 `remote_caption_draft_service` #1~#5(구간의 시작·끝·원문·발음·뜻)가 살아남았다.
+- 있던 테스트는 다섯 칸을 다 채운 구간만 받았다 — 뒤집히면 **서버가 빼먹은 칸마다 'x'가 들어가 자막 편집 화면에 엉뚱한 시각·글이 찬다**
+- `remote_caption_draft_service_test.dart`에 1개(원문만 있는 구간과 빈 구간 → 나머지 빈 글). 다섯 곳 다 잡힌다(처음엔 원문을 채운 구간 하나뿐이라 원문 변이가 살아 빈 구간을 더했다)
+- 같은 뜻으로 판정: `clip_library_home` #1(최근 클립 제목 - `clips`를 안쪽 결합하고 `title`이 NOT NULL), `clip_activity_provider` #1(폴더 이름 - `collections.name` NOT NULL)
+- 못 묶음: `apple_sso_service` #1·#2(이름 조합) — `FirebaseAuth.instance`가 클래스 안에 박혀 있고 Apple 창이 네이티브 채널이라 테스트에서 바꿔 끼울 수 없다
+
+**결함(사용자 몫, 고치지 않았다)**: `apple_sso_service.dart`의 `_generateNonce`가 32글자를 모두 `DateTime.now().microsecondsSinceEpoch % 길이`로 뽑는다.
+같은 순간에 만들어져 글자가 거의 같다 — 같은 코드를 따로 돌려 보니 `nnnnnnnnoooooooooooooooopppppppp`·`deeeeeeeeeeeeeffffffffffffffffgg`. nonce는 로그인 응답을
+가로채 다시 쓰는 것을 막는 값이라 맞힐 수 있으면 안 된다. `Random.secure()`로 뽑으면 된다(동작 변경이라 승인 필요)
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5644개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.

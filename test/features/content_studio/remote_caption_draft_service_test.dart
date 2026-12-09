@@ -157,6 +157,26 @@ void main() {
     expect(File(wav).existsSync(), isTrue, reason: '원래 wav는 지우지 않는다');
   });
 
+  // 칸이 빠진 구간(정리 잡 반복 858). 위 테스트는 다섯 칸을 다 채운 구간만 받아서,
+  // 빈 칸의 `?? ''`을 `?? 'x'`로 바꿔도 통과했다 - 그러면 서버가 빼먹은 칸마다
+  // 'x'가 들어가 자막 편집 화면에 엉뚱한 시각·글이 찬다.
+  test('서버가 빼먹은 구간 칸은 빈 글로 받는다', () async {
+    functions.answer = {
+      'segments': [
+        {'original': 'hi'},
+        <String, Object>{},
+      ],
+      'chargedParrots': 1,
+    };
+    final segs =
+        (await service.generate(filePath: wav, durationMs: 5000)).segments;
+    expect(segs, hasLength(2));
+    expect(segs.first.original, 'hi');
+    expect([segs.first.start, segs.first.end, segs.first.pron, segs.first.ko],
+        ['', '', '', '']);
+    expect(segs.last.original, '');
+  });
+
   test('실패한 뒤 같은 파일을 다시 누르면 같은 요청 id(두 번 안 깎인다)', () async {
     functions.error = _fnError('unavailable', 'INTERNAL');
     await expectLater(generate(), throwsA(isA<RemoteCaptionDraftException>()));
