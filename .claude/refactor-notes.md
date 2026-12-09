@@ -21381,3 +21381,14 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5643개 통과(작�
 가로채 다시 쓰는 것을 막는 값이라 맞힐 수 있으면 안 된다. `Random.secure()`로 뽑으면 된다(동작 변경이라 승인 필요)
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5644개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 859 — 칸이 빠진 영상 만들기 기록을 읽는 기본값을 묶는다 (테스트만)
+
+`q2`에서 `video_generation_models` #4~#7(문구·모델·화면 비율·상태)이 살아남았다.
+- 있던 '기록 읽기' 테스트는 칸을 다 채웠다 — 뒤집히면 **칸 없는 옛 기록에 'x' 문구·모델·비율·상태가 붙어, 상태 'x'는 만들기 중도 끝남도 아닌 것으로 보인다**
+- `video_generation_models_test.dart`에 1개(빈 기록 → 글 칸 모두 빈 글, 0초, 영상 주소·시각·보관 시간 없음). 사용자 id·만들기 id까지 여섯 곳 다 잡힌다
+- 같은 뜻으로 판정: #1(저장 경로) — 사용자 id를 꺼내는 데만 쓰이고 'x'는 `users/...` 꼴이 아니라 결과가 똑같이 빈 글이다
+- `q2` 화면 쪽 남은 것: 음성 목록(`tts_voice_selection_sheet` 둘), 챗봇 셋, `clip_form_data` 셋, `captioning_provider` 둘, `time_triplet_field`·`clip_load_service`·`clip_path_utils`·`ad_service`·
+  `firebase_messaging_service`·`clip_file_sync_datasource` 둘·`clip_playback_holder`·`activity_screen`·`activity_repository_impl` 각 하나, 작성자 이름 둘(미룸)
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5645개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.

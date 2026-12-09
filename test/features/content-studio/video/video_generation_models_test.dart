@@ -101,6 +101,20 @@ void main() {
       expect(r.ttlHours, 48);
     });
 
+    // 칸이 빠진 기록(정리 잡 반복 859). 위 테스트는 칸을 다 채워서, 빈 칸의
+    // `?? ''`을 `?? 'x'`로 바꿔도 통과했다 - 그러면 칸 없는 옛 기록에 'x' 문구·
+    // 모델·화면 비율·상태가 붙어, 상태 'x'는 만들기 중도 끝남도 아닌 것으로 보인다.
+    test('칸이 빠진 기록은 빈 글·0초·없음으로 읽는다', () {
+      final r = VideoGenerationRecord.fromMap(const <String, dynamic>{});
+      expect(
+          [r.uid, r.generationId, r.prompt, r.modelId, r.aspectRatio, r.status],
+          ['', '', '', '', '', '']);
+      expect(r.durationSeconds, 0);
+      expect(r.videoUrl, isNull);
+      expect([r.createdAt, r.updatedAt, r.expiresAt, r.ttlHours],
+          [null, null, null, null]);
+    });
+
     test('uid가 없으면 저장 경로에서 꺼낸다(%인코딩 풀기)', () {
       expect(
           VideoGenerationRecord.fromMap({
