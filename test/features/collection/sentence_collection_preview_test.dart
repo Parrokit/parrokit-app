@@ -561,6 +561,24 @@ void main() {
       expect(find.byKey(const ValueKey('word-pick-none')), findsOneWidget);
     });
 
+    // 검색어의 앞뒤 빈칸(정리 잡 반복 887). 위 테스트는 빈칸 없는 검색어만 봐서
+    // `_found`·`searching`의 `.trim()`을 빼도 통과했다 - 그러면 ' dri '로는 'drive'를
+    // 못 찾고, 빈칸만 쳐도 추천 줄이 접히고 '없어요'가 뜬다.
+    testWidgets('검색어의 앞뒤 빈칸은 떼고, 빈칸뿐이면 찾지 않는다', (tester) async {
+      await seedSentences();
+      MyWordStore.cloud = null;
+      final drive = await addWord('drive', meaning: '운전하다');
+      await pick(tester, 'there');
+
+      await search(tester, '  dri  ');
+      expect(find.byKey(ValueKey('same-word-pick-$drive')), findsOneWidget);
+
+      await search(tester, '   ');
+      expect(find.byKey(const ValueKey('word-pick-none')), findsNothing);
+      expect(find.byKey(const ValueKey('word-pick-no-suggestion')),
+          findsOneWidget);
+    });
+
     testWidgets('창을 그냥 닫으면 아무것도 안 바꾼다', (tester) async {
       await seedSentences();
       MyWordStore.cloud = null;

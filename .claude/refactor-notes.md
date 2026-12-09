@@ -21680,3 +21680,14 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5672개 통과(작�
 - `q3f` 다음: `sentence_collection_preview` #24~#31, `word_edit_sheet` #1~#12, `comment_edit_dialog` 둘, 영상 만들기 칸 판단
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5673개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 887 — 단어 고르기 창의 검색어 앞뒤 빈칸을 묶는다 (테스트만)
+
+`sentence_collection_preview` #24~#31을 하나씩 빼고 `test/features/collection`(706개)을 돌렸더니 여덟 곳 다 통과했다.
+- 묶은 것: #24(`_WordPickSheet._found`의 검색어)·#27(`searching`) — 빠지면 **' dri '로 'drive'를 못 찾고, 빈칸만 쳐도 추천 줄이 접히고 '없어요'가 뜬다**
+- `sentence_collection_preview_test.dart`에 1개(' dri '로 찾음 / '   '면 찾지 않고 추천 줄 그대로). 둘 다 잡힌다
+- 같은 뜻으로 판정: #29(메모 저장) — `SentenceActivityStore.setMemo`가 다시 뗀다. 빠져도 바뀌는 것은 같은 값을 한 번 더 쓰는 것뿐
+- 판단하지 않고 남김(화면 표시): #25(뜻 없음 표시), #26(고른 낱말 제목), #28(작성자 이름), #30(관련 단어), #31(낱말 길이 견주기)
+- `q3f` 다음: `word_edit_sheet` #1~#12, `comment_edit_dialog` 둘, 영상 만들기 칸 판단
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5674개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
