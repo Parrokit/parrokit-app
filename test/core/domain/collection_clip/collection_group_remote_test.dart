@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 // 그룹 안에 만든 서버 폴더가 다른 기기에서도 그 그룹 안에 들어오는지(반복 753).
 //
 // 커버리지(반복 743)에서 `_remoteIdsForGroups`가 안 돌았다. 폴더를 그룹과 함께
@@ -78,5 +79,31 @@ void main() {
 
     await b.pullServer(uid);
     expect(await groupsOf(dbB, '해외여행'), ['영어']);
+  });
+
+  // 서버 폴더·그룹 이름의 앞뒤 빈칸(정리 잡 반복 873). 위 테스트는 이 앱이 만든
+  // 깨끗한 이름만 받아서, 받을 때의 `.trim()`을 빼도 통과했다 - 그러면 빈칸 붙은
+  // 이름이 그대로 폴더가 되어 같은 이름 폴더와 따로 놀고, 빈칸뿐인 이름은 빈 폴더가 된다.
+  test('받을 때 폴더·그룹 이름 앞뒤 빈칸을 떼고, 빈칸뿐인 것은 건너뛴다', () async {
+    await a.createGroup('영어', 'server');
+    await a.createCollection('여행', 'server');
+    final meta = ClipFirestoreMetadataDatasource(dbA, firestore: firestore);
+    CollectionReference<Map<String, dynamic>> ref(String kind) =>
+        meta.libraryCollectionRef(uid, kind);
+    Future<void> respace(String kind) async {
+      final docs = (await ref(kind).get()).docs;
+      final doc = docs.single;
+      await doc.reference.update({'name': '  ${doc.data()['name']}  '});
+      await ref(kind).doc('blank').set({...doc.data(), 'name': '   '});
+    }
+
+    await respace('groups');
+    await respace('collections');
+    await b.pullServer(uid);
+
+    expect([for (final c in await dbB.select(dbB.collections).get()) c.name],
+        ['여행']);
+    expect(
+        [for (final g in await dbB.select(dbB.groups).get()) g.name], ['영어']);
   });
 }

@@ -21536,3 +21536,13 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5655개 통과(작�
 - `q3` 다음: 폴더 이름 앞뒤 빈칸(`library_entity_sync_coordinator` #5·#6, `clip_repository_impl` #3·#4), `backup_service` #2, `study_data_transfer` #1·#3 등
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5656개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 873 — 서버에서 받은 폴더·그룹 이름의 앞뒤 빈칸을 묶는다 (테스트만)
+
+`q3`에서 `library_entity_sync_coordinator`의 폴더 쪽 둘(`_pullGroupsAndCollections`의 빈 이름 판단·`name.trim()`)이 살아남았다(반복 870 뒤 번호로 #4·#5, 훑기 때는 #5·#6).
+- 있던 테스트는 이 앱이 만든 깨끗한 이름만 받았다 — 빠지면 **빈칸 붙은 이름이 그대로 폴더가 되어 같은 이름 폴더와 따로 놀고, 빈칸뿐인 이름은 빈 폴더가 된다**
+- `collection_group_remote_test.dart`에 1개(서버 문서 이름을 '  여행  '·'  영어  '로 바꾸고 빈칸뿐인 문서를 하나씩 더함 → 받은 기기에 '여행'·'영어' 하나씩). 그룹·폴더 네 곳 다 잡힌다
+  - 서버 경로는 `ClipFirestoreMetadataDatasource.libraryCollectionRef`로 잡는다(처음에 손으로 적었다가 틀렸다)
+- `q3` 다음: `clip_repository_impl` #3·#4(클립 옮길 때 폴더 이름), `backup_service` #2, `study_data_transfer` #1·#3, `learning_language_picker` #1 등
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5657개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
