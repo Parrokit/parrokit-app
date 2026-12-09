@@ -18,6 +18,10 @@ void main() {
     expect(googleVoiceLabel('ko-KR-Standard-C', ssmlGender: 'MALE'), '남성 C');
     expect(googleVoiceLabel('ja-JP-Wavenet-B', ssmlGender: null), 'B');
     expect(googleVoiceLabel(''), '기본 목소리');
+    // 앞뒤 빈칸(정리 잡 반복 895). 빈 글('')만 봐서 `voiceId.trim()`을 빼도
+    // 통과했다 - 그러면 빈칸만 든 id가 빈 이름으로 뜨고, 끝 글자에 빈칸이 붙는다.
+    expect(googleVoiceLabel('   '), '기본 목소리');
+    expect(googleVoiceLabel(' en-US-Wavenet-A ', ssmlGender: 'FEMALE'), '여성 A');
   });
 
   test('목록과 화면이 같은 이름을 쓴다', () {

@@ -21762,3 +21762,13 @@ analyze 깨끗, 전체 테스트 5688개 통과(반복 894의 테스트 1개와 
 - 노트에 없던 남은 것: `send_chat_message_usecase` #1, `tts_google_models` #1
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5688개 통과(반복 893과 같은 실행). 푸시하지 않았다.
+
+## 반복 895 — 챗봇 보내기와 TTS 목소리 이름의 앞뒤 빈칸을 묶는다 (테스트만)
+
+`q3f`에서 노트에 없던 마지막 두 곳.
+- `SendChatMessageUseCase` #1(`text.trim().isEmpty`) — 이 쓰임새를 직접 보는 테스트가 없었다. 지금은 `ChatBotProvider.sendMessage`가 먼저 막지만 이 줄이 저장소 앞 마지막 문이다. 새 파일 `send_chat_message_usecase_test.dart`에 2개(' \n ' → 막고 저장소에 안 감 / ' 안녕 ' → 그대로 보냄). 잡힌다
+- `googleVoiceLabel` #1(`voiceId.trim()`) — 빈 글('')만 봤다. 빠지면 **빈칸만 든 id가 '기본 목소리' 대신 빈 이름으로 뜨고, 끝 글자에 빈칸이 붙는다**. `tts_voice_label_test.dart`에 줄 2개('   ' → '기본 목소리', ' en-US-Wavenet-A ' → '여성 A'). 잡힌다
+- 테스트 주석에 처음엔 "화면은 빈 글을 보내지 않는다"고 썼다가, 막는 곳이 화면이 아니라 `ChatBotProvider`인 것을 코드로 보고 고쳤다. "하루 횟수를 쓴다"도 확인하지 않은 말이라 뺐다
+- **`q3f`(lib/features의 `.trim()` 183곳) 끝.** 살아남은 126곳은 반복 878~895에서 묶거나, 같은 뜻·닿지 않음·화면 표시로 판단해 적었다. 판단하지 않고 남긴 것은 각 반복에 적어 두었다(`sentence_collection_preview` #25·#26·#28·#30·#31, `video_screen` #3·#4·#7~#10 등)
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5690개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
