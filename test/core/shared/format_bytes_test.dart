@@ -32,4 +32,11 @@ void main() {
     expect(formatBytes(10 * 1024), '10 KB');
     expect(formatBytes(1024 * 1024), '1.0 MB');
   });
+
+  // GB보다 큰 단위는 없다(정리 잡 반복 834, `+ 1`↔`- 1` 바꾸기). 1024 GB를 넘는
+  // 크기를 넣어 보는 테스트가 없어서 `unitIndex < units.length - 1`을 `+ 1`로
+  // 바꿔도 통과했다 - 그러면 단위 목록 밖을 읽어 넘어진다(RangeError).
+  test('1024 GB를 넘어도 GB로 적는다', () {
+    expect(formatBytes(5 * 1024 * 1024 * 1024 * 1024), '5120 GB');
+  });
 }

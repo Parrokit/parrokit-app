@@ -21120,3 +21120,14 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5575개 통과(본 
 - 같은 뜻: `speaking_xp` #5(`migrateXp`의 `.clamp(0, xpForLevel(shown) - 1)`) — 비율이 늘 1보다 작아 내림한 값이 그 한계에 닿지 않는다
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5577개 통과(본 작업 폴더. 반복 833·834를 함께 돌렸다. 커밋 안 한 단어 횟수·D-day 작업의 테스트 6개 포함). 푸시하지 않았다.
+
+## 반복 834 — 1024 GB를 넘는 크기도 GB로 적는지 묶는다 (테스트만)
+
+같은 뒤집기에서 `format_bytes` #1 `formatBytes`의 `while (value >= 1024 && unitIndex < units.length - 1)`.
+- 단위는 B·KB·MB·GB 넷이다. 1024 GB를 넘는 크기를 넣어 보는 테스트가 없어서 `- 1`을 `+ 1`로 바꿔도 통과했다 — 뒤집히면 **단위 목록 밖을 읽어 넘어진다**(RangeError.
+  저장 용량·받아 둔 영상 크기를 적는 세 화면이 이 함수를 쓴다)
+- `format_bytes_test.dart`에 1개(5 × 1024⁴ 바이트 → '5120 GB'). 잡힌다
+- 같은 뒤집기의 나머지 살아남음(다음에 잰다): `word_edit_sheet` #1(예문 번호 `index + 1`), `sentence_import_sheet` #1·#2(가져오는 중 진행 수), `playback_control_mixin` #2
+  (다음 구간으로 - 마지막 구간에서의 한계), `sentence_affinity_bar` #1·#2(단계 색), `community_shell_filters_section` #1·#2(고른 칸 번호의 한계), `shorts_screen` #1·#2(영상)
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5577개 통과. 푸시하지 않았다.
