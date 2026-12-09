@@ -243,6 +243,19 @@ void main() {
       }
       expect(reminderJitterFor(0, 1, 1, 0), 0);
     });
+
+    // 양 끝 값도 실제로 나온다(정리 잡 반복 833, `+ 1`↔`- 1` 바꾸기). 위 테스트는
+    // '범위 안'만 봐서 `h % (jitter * 2 + 1)`의 `+ 1`을 `- 1`로 바꿔도 통과했다 -
+    // 그러면 +14·+15분이 영영 안 나와 흔들림이 앞쪽(-15~+13분)으로 쏠린다.
+    test('흔드는 값은 -흔들림과 +흔들림까지 다 쓴다', () {
+      final seen = <int>{
+        for (var day = 0; day < 40; day++)
+          for (var slot = 0; slot < 20; slot++)
+            reminderJitterFor(0, day, slot, 15),
+      };
+      expect(seen, containsAll([-15, 15]));
+      expect(seen.length, 31, reason: '-15부터 +15까지 서른한 값');
+    });
   });
 
   group('간격으로 받기', () {
