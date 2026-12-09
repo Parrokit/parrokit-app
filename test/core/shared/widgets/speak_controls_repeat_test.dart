@@ -193,4 +193,25 @@ void main() {
     expect(speakStyle(), isNull, reason: '반복으로 읽는 중');
     await tapKey(tester, 'repeat-text');
   });
+
+  // 기기가 읽기를 취소했다거나 실패했다고 알려 와도 '읽는 중' 표시를 거둔다
+  // (정리 잡 반복 793, 참·거짓 뒤집기). 그 두 알림을 보내 보는 테스트가 없어서
+  // `_setSpeaking(false)`를 `true`로 바꿔도 다 통과했다 - 그러면 소리는 멈췄는데
+  // 듣기 단추가 '듣기 멈추기'로 남는다.
+  for (final event in ['speak.onCancel', 'speak.onError']) {
+    testWidgets('$event이 오면 듣기 단추가 다시 듣기다', (tester) async {
+      IconButton speak() =>
+          tester.widget<IconButton>(find.byKey(const ValueKey('speak-text')));
+      await pump(tester);
+      await tapKey(tester, 'speak-text');
+      await _event('speak.onStart');
+      await tester.pump();
+      expect(speak().tooltip, '듣기 멈추기');
+
+      await _event(event);
+      await tester.pump();
+      expect(speak().isSelected, isFalse);
+      expect(speak().tooltip, '듣기');
+    });
+  }
 }

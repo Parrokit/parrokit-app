@@ -20590,3 +20590,15 @@ analyze 깨끗, 전체 테스트 5514개 통과(반복 791~793을 함께 돌렸�
 - 같은 뜻: #11·#12(받침을 알 수 없을 때의 `rieul` 값 - `euro`가 받침 null을 먼저 보고 돌아가서 안 쓰인다)
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5514개 통과. 푸시하지 않았다.
+
+## 반복 793 — 읽기 단추가 기기의 취소·오류 알림 뒤에 '듣기'로 돌아오는지 묶는다 (테스트만)
+
+같은 뒤집기에서 `speak_controls` #12·#13이 살아남았다.
+- `setCancelHandler`·`setErrorHandler`의 `_setSpeaking(false)`. 그 두 알림(`speak.onCancel`·`speak.onError`)을 보내 보는 테스트가 없어서 `true`로 바꿔도 다
+  통과했다. 뒤집히면 **소리는 멈췄는데 단추가 '듣기 멈추기'로 남는다**
+- `speak_controls_repeat_test.dart`에 2개(읽기 시작 뒤 각 알림이 오면 듣기 단추가 꺼지고 툴팁이 '듣기'). 둘 다 잡힌다
+- 같은 뒤집기의 나머지 살아남음(이번에 안 묶음): `draft_pop_scope` #3(`discard ?? true` - 확인 창을 그냥 닫을 때), `speak_controls` #2·#7·#15·#18(시작값·반복 때
+  소리 차례 - 재 봐야 한다). 테마 값·플랫폼 플러그인 인자·`recursive`·`followLinks` 같은 것은 화면 꾸밈이거나 macOS 테스트에서 갈리지 않아 거리가 아니다
+- 뒤집기는 `clip_provider`까지 돌고 멈췄다. 남은 파일: `iap_provider`·`clip_action_mixin`·`clip_tag_mixin`·`user_provider`
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5514개 통과. 푸시하지 않았다.
