@@ -195,6 +195,16 @@ void main() {
       await openRow(tester, word: 'bold');
       await tester.tap(find.byKey(const ValueKey('word-search-site')));
       await tester.pumpAndSettle();
+      // 목록에서는 지금 고른 사이트에만 체크가 붙는다(정리 잡 반복 825 - 체크를
+      // 아무도 안 봐서 `site == AppConfig.wordSearchSite`를 뒤집어도 통과했다).
+      Finder checkIn(WordSearchSite site) => find.descendant(
+          of: find.byKey(ValueKey('word-search-site-${site.name}')),
+          matching: find.byIcon(Icons.check_rounded));
+      for (final site in WordSearchSite.values) {
+        expect(checkIn(site),
+            site == AppConfig.wordSearchSite ? findsOneWidget : findsNothing,
+            reason: site.name);
+      }
       await tester.tap(find.byKey(const ValueKey('word-search-site-google')));
       await tester.pumpAndSettle();
 
