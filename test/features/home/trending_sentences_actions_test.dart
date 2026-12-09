@@ -187,6 +187,16 @@ void main() {
       final mine = await MySentenceStore.load('me');
       expect(mine.map((e) => e.text), ['Take me']);
       expect((await doc('b'))['importCount'], 1);
+
+      // 카드가 들고 있는 수도 하나 올라, 상세를 열면 바로 보인다(정리 잡 반복
+      // 830 - 그 카드를 고르는 `item.id == sentence.id`를 뒤집어도 통과했다).
+      await tester.tap(find.text('Take me'));
+      await tester.pumpAndSettle();
+      expect(
+          tester
+              .widget<Text>(find.byKey(const ValueKey('detail-import-count')))
+              .data,
+          '1');
     });
 
     testWidgets('저장한 문장을 다시 누르면 내 문장에서 뺀다', (tester) async {
