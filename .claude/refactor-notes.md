@@ -20990,3 +20990,16 @@ analyze 깨끗, 깨끗한 작업 폴더에서 전체 테스트 5555개 통과. �
 - 같은 파일 #67(따라 말하기 점수를 백분율로 - `score`가 null이면 null) 살아남음: 다음에 잰다
 
 analyze 깨끗, 깨끗한 작업 폴더에서 전체 테스트 5559개 통과(이번 반복 +4). 푸시하지 않았다.
+
+## 반복 823 — 문장 복습 창이 첫 바퀴와 '다시' 바퀴를 다른 글로 맺는지 조인다 (테스트만), `lastPracticeScore`는 읽는 곳이 없다
+
+`==`↔`!=`(widgets·sections)에서 `sentence_review_sheet` #3 마친 화면의 `round == 0 ? '오늘 문장 복습을 마쳤어요' : '다시 본 문장까지 끝냈어요'`.
+- 바퀴별 글을 아무도 안 봐서 뒤집어도 통과했다 — 뒤집히면 **첫 바퀴를 마쳤는데 '다시 본 문장까지 끝냈어요'가 뜬다**
+- `sentence_review_sheet_test.dart`의 두 테스트를 조였다(첫 바퀴 끝 → '오늘 문장 복습을 마쳤어요' / '다시' 바퀴를 끝까지 돌면 '다시 본 문장까지 끝냈어요'). 테스트 수 그대로. 잡힌다
+- **쓰는 곳 없음(지우지 않고 적는다, 승인 필요): `_SentenceDetailSheetState.lastPracticeScore`** — `recordPracticeAttempt`가 적기만 하고 읽는 곳이 없다. 그래서
+  `sentence_collection_preview` #67(`result.score == null ? null : 점수×100`)이 살아남았다
+- 같은 차례의 나머지: `sentence_collection_preview` #69·#70(연습 뒤 알림의 '문장 단계가 올랐어요 · ' 붙이기 - 다음에 잰다), #82·#83·#92(좋아요 단추 켜기·아이콘 - 꾸밈 쪽),
+  `sentence_review_sheet` #4·#5(답 단추 사이 간격·색)
+- 깨끗한 작업 폴더에서 잼
+
+analyze 깨끗, 깨끗한 작업 폴더에서 전체 테스트 5559개 통과. 푸시하지 않았다.

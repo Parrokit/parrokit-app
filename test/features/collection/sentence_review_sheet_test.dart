@@ -68,6 +68,9 @@ void main() {
     await tapKey(tester, 'reveal-sentence');
     await tapKey(tester, 'sentence-review-easy');
     expect(find.byKey(const ValueKey('sentence-review-done')), findsOneWidget);
+    // 첫 바퀴를 마치면 '오늘 문장 복습을 마쳤어요'(정리 잡 반복 823 - 바퀴별
+    // 글을 아무도 안 봐서 `round == 0`을 뒤집어도 통과했다).
+    expect(find.text('오늘 문장 복습을 마쳤어요'), findsOneWidget);
     expect(find.text('알아요 2개 · 다시 0개'), findsOneWidget);
 
     final saved =
@@ -87,6 +90,11 @@ void main() {
     expect(find.text("'다시' 고른 문장"), findsOneWidget);
     expect(find.text('Sentence a'), findsOneWidget);
     expect(find.text('1 / 1'), findsOneWidget);
+    // '다시' 바퀴를 마치면 그 바퀴의 글로 맺는다.
+    await tapKey(tester, 'reveal-sentence');
+    await tapKey(tester, 'sentence-review-known');
+    expect(find.text('다시 본 문장까지 끝냈어요'), findsOneWidget);
+    expect(find.text('오늘 문장 복습을 마쳤어요'), findsNothing);
   });
 
   testWidgets('덱은 문장 이름으로 읽히고 0개면 없다', (tester) async {
