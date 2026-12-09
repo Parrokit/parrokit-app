@@ -21671,3 +21671,12 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5671개 통과(작�
 - `q3f` 다음: `sentence_collection_preview` #14~#16(고친 값을 돌려줄 때), #24~#31, `word_edit_sheet` #1~#12, `comment_edit_dialog` 둘, 영상 만들기 칸 판단
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5672개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 886 — 문장 고치기 창이 저장할 때 앞뒤 빈칸을 뗀 값을 돌려주는지 묶는다 (테스트만)
+
+`q3f`에서 `sentence_collection_preview` #14~#16(`SentenceEditDialog._submit`이 돌려주는 원문·발음·뜻)이 살아남았다.
+- 있던 테스트는 채우기와 '바뀐 것이 없어요' 판단만 봤다 — 빠지면 **고친 문장·발음·뜻에 빈칸이 붙은 채 저장된다**
+- `sentence_edit_fill_test.dart`에 1개(세 칸에 빈칸을 붙여 저장 → 돌려받은 값은 뗀 값). 세 곳 다 잡힌다
+- `q3f` 다음: `sentence_collection_preview` #24~#31, `word_edit_sheet` #1~#12, `comment_edit_dialog` 둘, 영상 만들기 칸 판단
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5673개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.

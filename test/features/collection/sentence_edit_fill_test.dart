@@ -189,6 +189,46 @@ void main() {
     expect(field('edit-sentence-meaning'), '안녕');
   });
 
+  // 저장하면 돌려주는 값(정리 잡 반복 886). 다른 테스트는 채우기만 봐서 `_submit`이
+  // 돌려주는 원문·발음·뜻의 `.trim()`을 빼도 통과했다 - 그러면 고친 문장에 빈칸이
+  // 붙은 채 저장된다.
+  testWidgets('저장하면 앞뒤 빈칸을 뗀 원문·발음·뜻을 돌려준다', (tester) async {
+    ({
+      String text,
+      String language,
+      String pronunciation,
+      String translation
+    })? result;
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (context) => TextButton(
+          onPressed: () async {
+            result = await showDialog(
+              context: context,
+              builder: (_) => SentenceEditDialog(
+                  sentence: _sentence(), assist: _FakeAssist()),
+            );
+          },
+          child: const Text('open'),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+        find.byKey(const ValueKey('edit-sentence-text')), '  New text  ');
+    await tester.enterText(
+        find.byKey(const ValueKey('edit-sentence-pron')), ' 뉴 ');
+    await tester.enterText(
+        find.byKey(const ValueKey('edit-sentence-meaning')), ' 새 글 ');
+    await tester.tap(find.byKey(const ValueKey('save-sentence-edit')));
+    await tester.pumpAndSettle();
+
+    expect([result!.text, result!.pronunciation, result!.translation],
+        ['New text', '뉴', '새 글']);
+  });
+
   testWidgets('적혀 있는 칸은 덮어쓰지 않는다', (tester) async {
     final assist = _FakeAssist();
     await _open(tester, _sentence(pronunciation: '내가 적은 발음'), assist);
