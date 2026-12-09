@@ -21436,3 +21436,14 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5648개 통과(작�
 - `q2` 남은 것: `chat_bubble` #1·`video_prompt_recommendation_sheet` 셋(추천 화면), `activity_screen`·`activity_repository_impl` 각 하나, 작성자 이름 둘(미룸)
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5648개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 864 — 챗봇 말풍선에서 대본이 빠진 첫 추천 쌍을 묶는다 (테스트만)
+
+`q2`에서 `chat_bubble` #1(`first['script']?.toString() ?? ''`)이 살아남았다.
+- 있던 테스트는 장면(prompt)만 빠진 첫 쌍을 봤다 — 뒤집히면 **영상 탭 대본 칸에 'x'가 찬다**
+- `chat_bubble_action_test.dart`에 1개(장면만 있는 첫 쌍 → 대본 빈 글). 대본·장면 기본값 둘 다 잡힌다
+- 같은 뜻으로 판정: `video_prompt_recommendation_sheet` 셋 — 이 창은 `chat_bot_sheet`가 `provider.pendingVideoRecommendations`(반복 863의 `_extractVideoRecommendations`가
+  두 칸을 늘 채운 쌍)만 넘겨서 빈 칸이 오지 않는다
+- `q2` 남은 것: `activity_screen` #1(로그인 안 했을 때 사용자 id)·`activity_repository_impl` #1(댓글 문서의 부모 글 id - 댓글은 늘 글 아래라 같은 뜻으로 보인다), 작성자 이름 둘(미룸)
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5649개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.

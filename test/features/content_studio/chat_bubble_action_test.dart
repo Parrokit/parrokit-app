@@ -145,6 +145,18 @@ void main() {
       expect(action.$2, {'script': 'Only words.', 'prompt': ''});
     });
 
+    // 대본 쪽이 빠진 첫 쌍(정리 잡 반복 864). 위 테스트는 장면만 빠뜨려서, 대본의
+    // `?? ''`을 `?? 'x'`로 바꿔도 통과했다 - 그러면 영상 탭 대본 칸에 'x'가 찬다.
+    testWidgets('첫 쌍에 대본이 빠졌으면 대본을 빈 글로 넣는다', (tester) async {
+      final action = await tapPair(tester, {
+        'recommendations': [
+          {'prompt': 'only a scene'},
+        ],
+      });
+
+      expect(action.$2, {'script': '', 'prompt': 'only a scene'});
+    });
+
     testWidgets('목록의 첫 것이 쌍 모양이 아니면 받은 그대로 넘긴다', (tester) async {
       final data = {
         'recommendations': ['그냥 글'],
