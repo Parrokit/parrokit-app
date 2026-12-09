@@ -383,6 +383,26 @@ void main() {
       expect(shownClips(tester), hasLength(4));
     });
 
+    // '전체' 칩은 위치·태그 어느 것도 안 골랐을 때만 켜진다(정리 잡 반복 803).
+    // 켜짐을 아무도 안 봐서 `&&`를 `||`로 바꿔도 통과했다 - 그러면 태그를
+    // 골라도 '전체'가 함께 켜져 무엇으로 거르는지 헷갈린다.
+    testWidgets("태그를 고르면 '전체' 칩이 꺼지고, 풀면 다시 켜진다", (tester) async {
+      bool selected(String label) => tester
+          .widget<ChoiceChip>(find.ancestor(
+              of: find.text(label), matching: find.byType(ChoiceChip)))
+          .selected;
+      await open(tester);
+      expect(selected('전체'), isTrue);
+
+      await tapChip(tester, '#성');
+      expect(selected('전체'), isFalse);
+      expect(selected('#성'), isTrue);
+
+      await tapChip(tester, '전체');
+      expect(selected('전체'), isTrue);
+      expect(selected('#성'), isFalse);
+    });
+
     testWidgets('폴더 안에서는 그 폴더 클립의 태그만 칩으로 나오고, 폴더를 옮기면 풀린다', (tester) async {
       await open(tester);
       await tapText(tester, '여행');
@@ -697,8 +717,8 @@ void main() {
     addTearDown(original.dispose);
     await open(tester);
 
-    expect(find.byKey(const ValueKey('library-home-load-failed')),
-        findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('library-home-load-failed')), findsOneWidget);
     expect(find.text('모든 클립'), findsNothing);
     expect(find.text('다시 불러오기'), findsOneWidget);
 
@@ -706,10 +726,37 @@ void main() {
     await tester.tap(find.text('다시 불러오기'));
     await settle(tester, rounds: reloadRounds);
 
-    expect(find.byKey(const ValueKey('library-home-load-failed')),
-        findsNothing);
+    expect(
+        find.byKey(const ValueKey('library-home-load-failed')), findsNothing);
     expect(find.text('모든 클립'), findsOneWidget);
     expect(shownClips(tester), hasLength(4));
+  });
+
+  // 실패 화면은 '실패했고 읽은 것도 없을 때'만이다(정리 잡 반복 803, `&&`·`||`
+  // 바꾸기). 성공한 빈 보관함이나 폴더 없이 클립만 있는 보관함을 열어 보는
+  // 테스트가 없어서 `_loadFailed && 클립 없음 && 폴더 없음`의 `&&`를 `||`로
+  // 바꿔도 통과했다 - 그러면 처음 쓰는 사람의 빈 보관함에 '불러오지 못했어요'가 뜬다.
+  testWidgets('읽기에 성공했으면 폴더가 없어도 실패 화면이 아니다', (tester) async {
+    await open(tester, more: () async {
+      await db
+          .update(db.clips)
+          .write(const ClipsCompanion(collectionId: Value(null)));
+      await db.delete(db.collections).go();
+    });
+    expect(
+        find.byKey(const ValueKey('library-home-load-failed')), findsNothing);
+    expect(shownClips(tester), hasLength(4));
+  });
+
+  testWidgets('읽기에 성공한 빈 보관함도 실패 화면이 아니다', (tester) async {
+    await open(tester, more: () async {
+      await db.delete(db.clipTags).go();
+      await db.delete(db.clips).go();
+      await db.delete(db.collections).go();
+    });
+    expect(
+        find.byKey(const ValueKey('library-home-load-failed')), findsNothing);
+    expect(shownClips(tester), isEmpty);
   });
 
   group('Drive에 남은 클립', () {
