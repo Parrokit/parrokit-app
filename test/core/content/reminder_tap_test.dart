@@ -45,6 +45,15 @@ void main() {
     expect(reminderSentenceIdFor(null), isNull);
   });
 
+  // 문장 id 앞뒤 빈칸(정리 잡 반복 871). 위 테스트는 깨끗한 id만 넣어서, 실을 때와
+  // 꺼낼 때의 `.trim()`을 빼도 통과했다 - 그러면 빈칸 붙은 id로 문장을 찾지 못해
+  // 알림을 눌러도 그 문장 시트가 안 열리고, 빈칸만 실린 표는 '빈칸' 문장을 찾는다.
+  test('표에 싣고 꺼낼 때 문장 id 앞뒤 빈칸을 뗀다', () {
+    expect(practiceReminderPayloadFor(' s1 '), '$practiceReminderPayload:s1');
+    expect(reminderSentenceIdFor('$practiceReminderPayload: s1 '), 's1');
+    expect(reminderSentenceIdFor('$practiceReminderPayload:   '), isNull);
+  });
+
   test('문장 id가 실려 있으면 그 문장 시트까지 연다(5차 508)', () {
     final moved = <String>[];
     final opened = <String>[];

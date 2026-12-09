@@ -21514,3 +21514,16 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5654개 통과(작�
 - `q3` 남은 살아남음(다음에 잰다): `study_data_transfer` #1·#3(가져올 때 글·단어 trim - 저장소가 다시 떼는지 재야 한다), `cached_files_on_disk` #1, `clip_remote_library_sync_datasource` #1
 
 lib 1곳(같은 식 사본을 부르기로 바꿈). analyze 깨끗, 전체 테스트 5654개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 871 — 연습 알림 표의 문장 id 앞뒤 빈칸을 묶는다 (테스트만), `q3` 훑기 끝
+
+`q3`에서 `local_notification_service` #2(실을 때 `sentenceId.trim()`)·#3(꺼낼 때 `.trim()`)이 살아남았다.
+- 있던 테스트는 깨끗한 id('s1')만 넣었다 — 빠지면 **빈칸 붙은 id로 문장을 찾지 못해 알림을 눌러도 그 문장 시트가 안 열리고, 빈칸만 실린 표는 '빈칸' 문장을 찾는다**
+- `reminder_tap_test.dart`에 1개(' s1 ' → 'practice_reminder:s1', 'practice_reminder: s1 ' → 's1', 빈칸뿐 → null). 실을 때·꺼낼 때·빈 판단 세 곳 다 잡힌다
+- **`q3` 훑기 끝**(`lib/core` 31개 파일 128곳): **살아남음 27**, 테스트 없음·시간 초과 0, 전부 되돌림 확인. 결과는 scratchpad `q3/results_final.txt`
+  - 묶었다: 반복 867(`add_sentence_controller` 셋), 868(`author_profile` #5), 870(`library_entity_sync_coordinator` #1 - 사본 모으기), 871(이번 둘)
+  - 같은 뜻·쓰는 곳 없음: `my_sentence_store` #1, `sentence_assist` #1~#4(`isEmpty` 안 쓰임), `firebase_messaging_service` #1, `apple_sso_service` #1, `user_error_message` #1
+  - 다음 차례: `library_entity_sync_coordinator` #5·#6과 `clip_repository_impl` #3·#4(폴더 이름 앞뒤 빈칸 - 옮기기·이름 바꾸기), `clip_path_utils` #2(파일 이름에 쓰는 제목),
+    `backup_service` #2(묶음 안 manifest 찾기), `study_data_transfer` #1·#3, `learning_language_picker` #1, `speech_practice_view` #1, `cached_files_on_disk` #1, `clip_remote_library_sync_datasource` #1
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5655개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
