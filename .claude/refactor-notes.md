@@ -21742,3 +21742,14 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5681개 통과(작�
 - 다음: `video_screen` 열 곳 — 재 보니 열 곳 다 통과(화면 테스트 없음). 반복 893에서 본다
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5685개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 893 — 영상 만들기 단추와 만들기 첫 줄의 '적은 것이 있는지'를 한 곳으로 모은다
+
+`video_screen` 열 곳을 하나씩 빼고 `test/features/content-studio`·`content_studio`·`audio_focus_guard`(742개)를 돌렸더니 열 곳 다 통과했다. 화면을 띄우는 테스트가 없다(`UserProvider`·`ChatBotProvider`·`VideoProvider`가 다 필요).
+- 만들기 단추(`provider.scenePrompt.trim().isEmpty && provider.dialogue.trim().isEmpty`)와 `generateVideo` 첫 줄이 같은 판단을 따로 적고 있었다 — 한쪽만 바뀌면 **단추는 켜졌는데 눌러도 아무 일이 없다**
+- `VideoProvider.hasPrompt`(대사나 장면 중 하나라도 글자가 있는지)로 모았다. 단추는 `provider.isGenerating || !provider.hasPrompt`, 첫 줄은 `if (!hasPrompt) return;`. `!(a 빔 && b 빔)` = `a 있음 || b 있음`이라 동작은 같다
+- `video_provider_test.dart`에 2개(빈칸만 / 대사만 / 장면만 / 소스에서 단추가 `hasPrompt`를 쓰고 따로 `.trim()`하지 않는지). 대사 쪽·장면 쪽 trim 빼기, 첫 줄 끄기, 단추를 옛 판단으로 되돌리기 넷 다 잡힌다
+- 판단하지 않고 남김: `video_screen` #1·#2(추천 받기의 언어·상황 — `_resolveLanguage`·`_resolveSituation`가 이미 뗀다, 같은 뜻), #3·#4(나갈 때 작업 확인), #7~#10(추천 창 입력)
+- **고치지 않은 결함(사용자 결정 기다림)**: 추천 프롬프트 창(`_VideoRecommendationSheet`)에서 외국어·상황 칩을 골라도 '추천 프롬프트 받기'가 켜지지 않는다. `_hasRecommendationInput`이 두 글칸만 보고 칩(`_selectedLanguage`·`_selectedSituation`)은 안 본다. 그래서 `_resolveLanguage`의 칩 쪽 길로는 닿지 않는다. 처음 넣은 커밋(da9f72a1, 2026-07-01)부터 그렇다. 고치면 동작이 바뀌므로 루프에서 손대지 않았다
+
+analyze 깨끗, 전체 테스트 5688개 통과(반복 894의 테스트 1개와 작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 뒤의 둘은 커밋하지 않았다). 푸시하지 않았다.

@@ -10,6 +10,8 @@
 // 쓰는 use case는 생성자로 받으므로 가짜 저장소를 끼운다.
 //
 // 실행: flutter test test/features/content-studio/video/video_provider_test.dart
+import 'dart:io';
+
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parrokit/core/state/provider/user_provider.dart';
@@ -134,6 +136,30 @@ void main() {
               modelId: veo31FastModelId,
               durationSeconds: 6,
               resolution: veo31Resolution720p));
+    });
+  });
+
+  // 만들기 단추와 만들기 첫 줄이 같은 판단을 쓴다(정리 잡 반복 893).
+  group('적은 것이 있는지', () {
+    test('대사나 장면 중 하나라도 글자가 있어야 참이다', () {
+      expect(vp.hasPrompt, isFalse);
+      vp.updateDialogue('  ');
+      vp.updateScenePrompt('\n ');
+      expect(vp.hasPrompt, isFalse);
+      vp.updateDialogue(' 안녕 ');
+      expect(vp.hasPrompt, isTrue);
+      vp.updateDialogue('');
+      vp.updateScenePrompt('바다');
+      expect(vp.hasPrompt, isTrue);
+    });
+
+    test('만들기 단추도 같은 판단으로 켜고 끈다', () {
+      final screen = File(
+              'lib/features/content-studio/video/presentation/video_screen.dart')
+          .readAsStringSync();
+      expect(screen, contains('provider.isGenerating || !provider.hasPrompt'));
+      expect(screen, isNot(contains('provider.dialogue.trim()')));
+      expect(screen, isNot(contains('provider.scenePrompt.trim()')));
     });
   });
 

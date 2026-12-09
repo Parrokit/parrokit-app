@@ -353,9 +353,7 @@ class _VideoScreenState extends State<VideoScreen> {
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton.icon(
-                      onPressed: provider.isGenerating ||
-                              (provider.scenePrompt.trim().isEmpty &&
-                                  provider.dialogue.trim().isEmpty)
+                      onPressed: provider.isGenerating || !provider.hasPrompt
                           ? null
                           : provider.generateVideo,
                       icon: provider.isGenerating

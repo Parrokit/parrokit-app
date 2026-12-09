@@ -53,6 +53,14 @@ class VideoProvider extends ChangeNotifier {
   String _scenePrompt = '';
   String get scenePrompt => _scenePrompt;
 
+  /// 대사나 장면 중 하나라도 적었는지. 빈칸만 든 것은 안 적은 것이다.
+  ///
+  /// 만들기 단추(`VideoScreen`)와 [generateVideo] 첫 줄이 같은 판단을 따로
+  /// 적고 있었다(정리 잡 반복 893). 한쪽만 바뀌면 단추는 켜졌는데 눌러도
+  /// 아무 일이 없게 된다.
+  bool get hasPrompt =>
+      _dialogue.trim().isNotEmpty || _scenePrompt.trim().isNotEmpty;
+
   String _ratio = '16:9';
   String get ratio => _ratio;
 
@@ -259,7 +267,7 @@ class VideoProvider extends ChangeNotifier {
   }
 
   Future<void> generateVideo() async {
-    if (_dialogue.trim().isEmpty && _scenePrompt.trim().isEmpty) return;
+    if (!hasPrompt) return;
 
     final cost = veo31GenerationCost(
       modelId: _model,
