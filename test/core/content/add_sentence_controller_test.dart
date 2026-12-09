@@ -116,6 +116,30 @@ void main() {
     c.dispose();
   });
 
+  // 서버 답의 앞뒤 빈칸(정리 잡 반복 867). 다른 테스트의 가짜 서버는 늘 깨끗한
+  // 글을 돌려줘서, 받은 칸의 `.trim()`을 빼도 통과했다 - 그러면 칸에 빈칸이 붙은 채
+  // 들어가고, 빈칸만 온 칸은 '채웠다'고 보아 빈칸으로 덮는다.
+  test('받은 글은 앞뒤 빈칸을 떼고, 빈칸만 온 칸은 채우지 않는다', () async {
+    final assist = FakeAssist()
+      ..onComplete = (_) async => const SentenceComplete(
+          text: '  Hello  ', translation: '  뜻  ', pronunciation: '   ');
+
+    // 뜻만 적었을 때: 원문을 채운다.
+    final fromMeaning = make(assist)..translation.text = '안녕';
+    await fromMeaning.fill();
+    expect(fromMeaning.text.text, 'Hello');
+    expect(fromMeaning.translation.text, '안녕', reason: '손으로 적은 칸은 그대로');
+    expect(fromMeaning.pronunciation.text, '');
+    fromMeaning.dispose();
+
+    // 원문만 적었을 때: 뜻을 채운다.
+    final fromText = make(assist)..text.text = 'Hi';
+    await fromText.fill();
+    expect(fromText.translation.text, '뜻');
+    expect(fromText.pronunciation.text, '');
+    fromText.dispose();
+  });
+
   test('원문이 비어 있으면 요청하지 않는다', () async {
     final assist = FakeAssist();
     final c = make(assist);
