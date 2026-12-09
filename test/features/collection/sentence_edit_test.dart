@@ -70,16 +70,50 @@ void main() {
 
   test('못 고치는 까닭을 말해 준다', () {
     final before = _sentence('Hello');
-    expect(sentenceEditBlockedReason(text: '  ', before: before),
-        '문장을 적어 주세요.');
+    expect(
+        sentenceEditBlockedReason(text: '  ', before: before), '문장을 적어 주세요.');
     expect(
         sentenceEditBlockedReason(
-            text: 'Hello', before: before, pronunciation: '발음', translation: '뜻'),
+            text: 'Hello',
+            before: before,
+            pronunciation: '발음',
+            translation: '뜻'),
         '바뀐 것이 없어요.');
     expect(
         sentenceEditBlockedReason(
-            text: 'Hello!', before: before, pronunciation: '발음', translation: '뜻'),
+            text: 'Hello!',
+            before: before,
+            pronunciation: '발음',
+            translation: '뜻'),
         isNull);
+  });
+
+  // 앞뒤 빈칸만 다른 것(정리 잡 반복 885). 위 테스트는 빈칸 없는 값만 견줘서, 견주는
+  // 여섯 자리의 `.trim()`을 빼도 통과했다 - 그러면 빈칸만 붙여도 '바뀐 것'으로 보아
+  // 같은 글을 다시 저장하고, 옛 기록에 빈칸이 붙어 있으면 그대로 둬도 저장된다.
+  test('앞뒤 빈칸만 다르면 바뀐 것이 없다(새 값 쪽, 옛 값 쪽 둘 다)', () {
+    expect(
+        sentenceEditBlockedReason(
+            text: '  Hello  ',
+            before: _sentence('Hello'),
+            pronunciation: ' 발음 ',
+            translation: ' 뜻 '),
+        '바뀐 것이 없어요.');
+    final paddedBefore = DefaultConversationSentence(
+      id: 'my-영어-1',
+      language: '영어',
+      text: ' Hello ',
+      translation: ' 뜻 ',
+      pronunciation: ' 발음 ',
+      topic: '내 문장',
+    );
+    expect(
+        sentenceEditBlockedReason(
+            text: 'Hello',
+            before: paddedBefore,
+            pronunciation: '발음',
+            translation: '뜻'),
+        '바뀐 것이 없어요.');
   });
   // 언어도 고친다(6차 반복 71, 사용자 요청). 보던 언어 탭으로 저장되므로,
   // 영어 탭에서 일본어 문장을 넣으면 영어로 들어갔다. 단어 쪽과 같은 결이다.
