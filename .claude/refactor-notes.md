@@ -21589,3 +21589,14 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5661개 통과(작�
 - **`q3f`**: 같은 자를 `lib/features`로 넓혔다(사용자의 커밋 안 된 파일 빼고 62개 파일 183곳). `wt_sweep`에서 도는 중, 결과는 scratchpad `q3f/results.txt`
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5662개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 878 — 닉네임 중복 확인의 앞뒤 빈칸 떼기를 `checkNicknameAvailability` 한 곳으로
+
+`q3f`(`.trim()` 빼기, `lib/features`) 첫 결과에서 `onboarding_screen` #1·`sign_up_screen` #1(`_checkNickname`의 `_nicknameController.text.trim()`)이 살아남았다.
+- 두 화면이 저마다 떼서 공통 함수 `checkNicknameAvailability`(반복 104에 모은 것)에 넘겼다. 한 화면이 빠뜨리면 **' 앵무 '를 묻고 '앵무'를 저장해, 남이 쓰는 이름을 쓸 수 있다고 볼 수 있었다**
+- 함수 첫 줄에서 `nickname = nickname.trim()`. 지금 두 화면은 이미 뗀 이름을 넘기므로 동작은 같다(화면 쪽 trim은 그대로 둔다 - 로딩 표시를 켜는 판단에 쓴다)
+- `nickname_check_test.dart`에 1개(' 춘배 ' → '춘배'로 묻고 쓸 수 있음, 빈칸뿐 → 묻지 않고 적어 달라고). 함수의 trim 빼기가 잡힌다
+- `q3f` 지금까지 살아남은 다른 자리(다음에 잰다): 온보딩·회원가입의 단추 켜기(#3·#5)·회원가입 닉네임 검사(#4), `library_search` 넷(검색어), `sentence_collection_preview` 열하나(문장 고치기 칸·작성자 표시),
+  `subtitle_burn` 둘, `folder_picker_sheet` #1(새 폴더 이름), `missing_video_text` #1, `segment_list` #2
+
+lib 1곳(공통 함수가 앞뒤 빈칸을 뗀다). analyze 깨끗, 전체 테스트 5663개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.

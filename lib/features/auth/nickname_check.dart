@@ -37,6 +37,10 @@ Future<NicknameCheckResult> checkNicknameAvailability({
   required String nickname,
   required Future<bool> Function(String nickname) isAvailable,
 }) async {
+  // 앞뒤 빈칸은 여기서 뗀다(정리 잡 반복 878). 전에는 온보딩·회원가입이 저마다
+  // 떼고 넘겼다. 한 화면이 빠뜨리면 ' 앵무 '를 묻고 '앵무'를 저장해, 남이 쓰는
+  // 이름을 쓸 수 있다고 볼 수 있었다.
+  nickname = nickname.trim();
   if (nickname.isEmpty) {
     // 빈 이름은 서버에 묻지 않는다. 묻는 값이 없다.
     return const NicknameCheckResult(

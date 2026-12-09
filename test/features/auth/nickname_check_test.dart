@@ -71,6 +71,25 @@ void main() {
     expect(asked, '춘배');
   });
 
+  // 앞뒤 빈칸은 이 함수가 뗀다(정리 잡 반복 878). 전에는 두 화면이 저마다 떼서
+  // 넘겼고, 화면 쪽 `.trim()`을 빼도 아무것도 안 깨졌다.
+  test('앞뒤 빈칸은 떼고 묻고, 빈칸뿐이면 묻지 않는다', () async {
+    final asked = <String>[];
+    Future<bool> ask(String nickname) async {
+      asked.add(nickname);
+      return true;
+    }
+
+    expect(
+        (await checkNicknameAvailability(nickname: ' 춘배 ', isAvailable: ask))
+            .available,
+        isTrue);
+    final blank =
+        await checkNicknameAvailability(nickname: '   ', isAvailable: ask);
+    expect(blank.message, nicknameNeededMessage);
+    expect(asked, ['춘배']);
+  });
+
   // 5차 437: 실패를 '확인했다'로 두면 다음 단추가 열려, 확인하지 못한 이름으로
   // 넘어간다. 안내도 가려졌다.
   test('실패하면 확인하지 않은 것으로 둔다', () async {
@@ -98,8 +117,8 @@ void main() {
           .whereType<File>()
           .where((file) => file.path.endsWith('.dart'))
           // 글귀를 **선언**하는 자리는 뺀다. 거기 다 있는 것이 맞다.
-          .where((file) =>
-              file.path != 'lib/core/shared/utils/nickname_rule.dart')
+          .where(
+              (file) => file.path != 'lib/core/shared/utils/nickname_rule.dart')
           .where((file) {
             final source = code(file.path);
             return source.contains('nicknameTakenMessage') &&
@@ -135,7 +154,8 @@ void main() {
         final after = source.substring(at);
         expect(after, contains('if (!mounted) return;'), reason: path);
         expect(after.indexOf('if (!mounted) return;'),
-            lessThan(after.indexOf('setState(')), reason: path);
+            lessThan(after.indexOf('setState(')),
+            reason: path);
       }
     });
   });
