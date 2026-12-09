@@ -309,6 +309,48 @@ void main() {
       await tester.pumpAndSettle();
     });
 
+    // 진행 수는 끝낸 문장 수다(정리 잡 반복 837, `+ 1`↔`- 1` 바꾸기). 있던 테스트는
+    // 시작할 때의 '0 / 3'만 봐서 `_processed = position + 1`(가져오기)과
+    // `i + 1`(되돌리기)을 `- 1`로 바꿔도 통과했다 - 그러면 하나를 끝냈는데
+    // '-1 / 3'이 뜨고 막대가 거꾸로 간다.
+    testWidgets('하나 끝낼 때마다 진행 수가 하나씩 오른다(가져오기·되돌리기)', (tester) async {
+      String count() => tester
+          .widget<Text>(find.byKey(const ValueKey('import-progress-count')))
+          .data!;
+      final adds = [for (var i = 0; i < 3; i++) Completer<String?>()];
+      final removes = [for (var i = 0; i < 3; i++) Completer<void>()];
+      var added = 0;
+      var removed = 0;
+      await openSheet(tester,
+          addOne: (_) => adds[added++].future,
+          removeOne: (_) => removes[removed++].future,
+          onResult: (_) {});
+      await tester.tap(find.byKey(const ValueKey('import-start')));
+      await tester.pump();
+      expect(count(), '0 / 3');
+      adds[0].complete('a');
+      await tester.pump();
+      await tester.pump();
+      expect(count(), '1 / 3');
+      adds[1].complete('b');
+      await tester.pump();
+      await tester.pump();
+      expect(count(), '2 / 3');
+      adds[2].complete('c');
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('import-undo')));
+      await tester.pump();
+      expect(count(), '0 / 3');
+      removes[0].complete();
+      await tester.pump();
+      await tester.pump();
+      expect(count(), '1 / 3');
+      removes[1].complete();
+      removes[2].complete();
+      await tester.pumpAndSettle();
+    });
+
     testWidgets('건너뛴 것과 못 가져온 것을 따로 세고, 건너뛴 줄에만 이미 있어요를 단다', (tester) async {
       await openSheet(tester,
           addOne: (item) async => switch (item.text) {
