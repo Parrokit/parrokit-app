@@ -21578,3 +21578,14 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5659개 통과(작�
 - `q3` 남은 것: `clip_remote_library_sync_datasource` #1(Drive에서 받은 폴더 이름 - 빈칸뿐이면 미분류. Drive 길이라 반복 873처럼 서버 길로는 못 세운다), `backup_service` #2(같은 뜻으로 보임)
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5661개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 877 — 서버에서 받은 클립의 빈칸뿐인 폴더 이름은 미분류로 묶는다 (테스트만), `q3`를 `lib/features`로 넓힘
+
+`q3`에서 `clip_remote_library_sync_datasource` #1(`_resolveCollectionId`의 `collectionName.trim().isNotEmpty`)이 살아남았다.
+- Drive 길이라 미뤘는데 재 보니 **서버 받기(`pullServerClips`)도 같은 `_insertClipRow` → `_resolveCollectionId`를 쓴다** — 반복 853의 서버 받기 테스트로 세울 수 있었다
+- 있던 테스트는 이름이 없거나 제대로 된 이름만 받았다 — 빠지면 **빈칸뿐인 이름이 '미분류' 대신 이름 없는('') 폴더가 된다**
+- `server_clip_pull_test.dart`에 1개('   ' → 미분류, '  여행  ' → 여행). 빈 판단·이름 떼기 둘 다 잡힌다
+- **`q3`(`lib/core`) 끝**. 남은 `backup_service` #2('manifest.json' 이름 비교의 trim)는 같은 뜻으로 본다 — 앱은 빈칸 붙은 이름으로 묶지 않는다
+- **`q3f`**: 같은 자를 `lib/features`로 넓혔다(사용자의 커밋 안 된 파일 빼고 62개 파일 183곳). `wt_sweep`에서 도는 중, 결과는 scratchpad `q3f/results.txt`
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5662개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.

@@ -154,6 +154,20 @@ void main() {
     expect(folder!.name, '미분류');
   });
 
+  // 폴더 이름이 빈칸뿐인 서버 클립(정리 잡 반복 877). 다른 테스트는 이름이 없거나
+  // 제대로 된 이름만 받아서, 빈 이름 판단의 `.trim()`을 빼도 통과했다 - 그러면
+  // 빈칸뿐인 이름이 '미분류' 대신 이름 없는('') 폴더가 된다.
+  test('폴더 이름이 빈칸뿐이면 미분류, 앞뒤 빈칸은 뗀다', () async {
+    await remote('d1', {'collectionName': '   '});
+    await remote('d2', {'collectionName': '  여행  '});
+    expect(await sync.pullServerClips('u1'), 2);
+    final names = {
+      for (final c in await clips())
+        c.title: (await db.collectionsDao.findById(c.collectionId!))!.name,
+    };
+    expect(names, {'d1': '미분류', 'd2': '여행'});
+  });
+
   group('서버에서 지워진 클립', () {
     test('이 기기에서도 지우고 받아 둔 파일도 지운다', () async {
       final cache = File('${tmp.path}/cache.mp4')..writeAsBytesSync([1]);
