@@ -128,6 +128,20 @@ void main() {
       expect(page.lastDocument?.id, 'b1');
     });
 
+    // 사람 문서가 없으면(탈퇴 등) 글에 적힌 닉네임을 그대로 둔다(정리 잡 반복
+    // 805, `&&`·`||` 바꾸기). 사람 문서가 있는 글만 읽어 보는 테스트라
+    // `authorId != null && 찾음`을 `||`로 바꿔도 통과했다 - 그러면 찾지 못한
+    // 사람의 닉네임을 null로 덮어 글쓴이 이름이 사라진다.
+    test('사람 문서가 없는 글쓴이는 글에 적힌 닉네임을 그대로 쓴다', () async {
+      await fs.collection('posts').doc('g1').set({
+        ..._post('ignored', author: 'gone').toJson(),
+        'createdAt': '2026-12-05T00:00:00.000',
+      });
+      final page = await repo.getPosts(postType: 'board', limit: 10);
+      expect(page.posts.single.authorId, 'gone');
+      expect(page.posts.single.authorNickname, '옛이름');
+    });
+
     test('꽉 차면 더 있음, 마지막 문서가 다음 쪽 커서', () async {
       await seed();
       final first = await repo.getPosts(postType: 'board', limit: 2);

@@ -20751,3 +20751,19 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5555개 통과(이�
 - 뒤집기는 `activity_repository_impl`까지 돌고 커밋하려고 멈췄다. 다음은 `activity_empty_text`부터
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5556개 통과(이번 반복 +1. 커밋 안 한 단어 횟수·D-day 작업의 테스트 6개 포함). 푸시하지 않았다.
+
+## 반복 805 — 사람 문서가 없는 글쓴이의 닉네임을 글에 적힌 대로 두는지 묶는다 (테스트만)
+
+같은 뒤집기(`lib/features`)에서 `community_repository_post` #1 `getPosts`의 `authorId != null && nicknames.containsKey(authorId)`.
+- 글 목록은 글쓴이 사람 문서의 `displayName`으로 닉네임을 덮는다. 사람 문서가 있는 글만 읽어 보는 테스트라 `||`로 바꿔도 통과했다 — 뒤집히면 **사람 문서가 없는
+  글쓴이(탈퇴 등)의 닉네임을 null로 덮어 이름이 사라진다.** 댓글 쪽(`community_repository_comment`)의 같은 검사는 이미 잡히고 있었다
+- `community_post_repository_test.dart`에 1개(사람 문서 없는 'gone'의 글 → 닉네임 '옛이름' 그대로). 잡힌다
+- 같은 뒤집기의 나머지 판정:
+  - 같은 뜻: `activity_screen` #2('참여한 투표' 덮어쓰기 - 바로 아래에서 메뉴 이름이 다시 덮는다. 투표·작성은 메뉴에 있고 활동 화면은 메뉴에서 연다),
+    `activity_provider` #1·#2(`_hasQuery`의 세 칸 - `fetchActivities`가 늘 셋을 함께 정한다)
+  - 다음에 잴 것: `community_provider_post` #1·#2, `community_menu_tile` #1, `notification_settings_screen` #3, `community_notification_provider` #11,
+    `file_staging_service` #1(이미 옮긴 파일을 다시 쓸지 - 크기가 다르면 다시 옮겨야 한다)
+  - 테스트 없음(이미 적힌 것): `openai_api_exception`(만드는 곳 없음), `video_picker_files`
+- 뒤집기는 `captioning_provider` 앞까지 돌고 커밋하려고 멈췄다
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5557개 통과(이번 반복 +1. 커밋 안 한 단어 횟수·D-day 작업의 테스트 6개 포함). 푸시하지 않았다.
