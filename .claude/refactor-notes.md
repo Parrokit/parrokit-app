@@ -20569,3 +20569,13 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5504개 통과(이�
 - 쓰는 곳이 없는 것으로 적어 둔 `toggleAutoNext`는 그대로 두었다(지우는 것은 승인 뒤)
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5507개 통과(이번 반복 +3. 커밋 안 한 단어 횟수·D-day 작업의 테스트 6개 포함). 푸시하지 않았다.
+
+## 반복 791 — 로그인 가드의 '닉네임 있음' 판단을 떼어 묶는다
+
+참·거짓 뒤집기(반복 790에서 이어 돌린 것)에서 `app_router` #2가 살아남았다.
+- `_handleRedirect` 안의 `user.currentUser?.displayName?.isNotEmpty ?? false`를 `?? true`로 바꿔도 다 통과했다. 뒤집히면 **이름 없이 로그인한 사람이 온보딩을
+  건너뛰고 빈 닉네임으로 앱에 들어간다.** `_handleRedirect`는 Provider·GoRouterState를 읽어 테스트에서 부르기 어렵다
+- 식만 `hasNicknameFor(String? displayName)`로 뗐다(값 그대로, 동작 안 바뀜). `auth_redirect_test.dart`에 3개(null·빈 글자는 없음, 한 글자라도 있으면 있음 /
+  이름이 없으면 온보딩으로 / 가드가 이 판단에 계정 이름을 넘기고 같은 식을 손으로 다시 적은 곳이 없음). `?? true`·`isEmpty`·가드에 옛 식 되살리기 셋 다 잡힌다
+
+analyze 깨끗, 전체 테스트 5514개 통과(반복 791~793을 함께 돌렸다. 커밋 안 한 단어 횟수·D-day 작업의 테스트 6개 포함). 푸시하지 않았다.

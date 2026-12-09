@@ -205,9 +205,16 @@ String? _handleRedirect(BuildContext context, GoRouterState state) {
   return authRedirectFor(
     location: state.uri.toString(),
     loggedIn: user.isLoggedIn,
-    hasNickname: user.currentUser?.displayName?.isNotEmpty ?? false,
+    hasNickname: hasNicknameFor(user.currentUser?.displayName),
   );
 }
+
+/// 로그인한 계정에 닉네임이 있는지. 이름이 없거나(null) 비어 있으면 없다고
+/// 보고 온보딩으로 보낸다 — 애플 로그인은 이름을 안 넘겨 주기도 한다.
+///
+/// 판단만 떼어 낸 것으로 값은 예전 `_handleRedirect` 안의 식과 같다(정리 잡
+/// 반복 791: 그 식의 `?? false`를 뒤집어도 잡는 테스트가 없었다).
+bool hasNicknameFor(String? displayName) => displayName?.isNotEmpty ?? false;
 
 /// 화면 이동 가드. [location]으로 가려 할 때 보낼 곳, 그대로 두면 null.
 ///
