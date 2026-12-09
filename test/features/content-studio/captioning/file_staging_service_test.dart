@@ -19,6 +19,16 @@ class _FakePathProvider extends PathProviderPlatform
   Future<String?> getApplicationDocumentsPath() async => '${root.path}/docs';
 }
 
+/// 마지막 복사(videos/ 아래로)만 반을 잘라 쓰는 가짜(정리 잡 반복 806).
+class _TruncatingStaging extends FileStagingService {
+  @override
+  Future<void> copyByStream(Stream<List<int>> input, File dest) async {
+    if (!dest.path.contains('/videos/')) return super.copyByStream(input, dest);
+    final bytes = <int>[for (final chunk in await input.toList()) ...chunk];
+    await dest.writeAsBytes(bytes.sublist(0, bytes.length ~/ 2));
+  }
+}
+
 void main() {
   late Directory root;
   late FileStagingService service;
@@ -68,6 +78,23 @@ void main() {
         ? await videosDir.list().toList()
         : <FileSystemEntity>[];
     expect(leftovers, isEmpty, reason: '실패하면 videos/ 아래에 아무것도 남으면 안 된다');
+  });
+
+  // 복사본이 원본보다 짧으면 받아들이지 않는다. 잘린 파일을 지우고 던지며,
+  // 임시 원본은 지우지 않아 다시 저장할 수 있다. 끊기지 않고 짧게 끝나는
+  // 복사를 만드는 테스트가 없어서 길이 검사를 `||`로 바꿔도 통과했다.
+  test('옮긴 파일이 원본보다 짧으면 지우고 던지며, 임시 원본은 남긴다', () async {
+    final bytes = List<int>.generate(2048, (i) => i % 256);
+    final staged = await writeStagedFile(bytes);
+    final truncating = _TruncatingStaging();
+
+    await expectLater(truncating.finalize(staged), throwsException);
+    final videos = Directory('${root.path}/docs/videos');
+    final left = await videos.exists()
+        ? await videos.list().toList()
+        : const <FileSystemEntity>[];
+    expect(left, isEmpty, reason: '잘린 영상을 남기지 않는다');
+    expect(await File(staged).readAsBytes(), bytes, reason: '임시 원본은 그대로');
   });
 
   test('discard는 파일이 없어도 던지지 않는다', () async {

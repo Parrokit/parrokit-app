@@ -12,6 +12,8 @@
 
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+
 import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 
@@ -72,7 +74,12 @@ class FileStagingService {
   }
 
   /// 파일을 바이트 단위로 쓰기
-  Future<void> _copyByStream(Stream<List<int>> input, File dest) async {
+  ///
+  /// 테스트가 잘린 복사를 만들 수 있게 열어 두었다(정리 잡 반복 806). 전에는
+  /// `finalize`의 길이 검사를 `exists() || 길이 같음`으로 바꿔도 아무 테스트도
+  /// 안 걸렸다 - 그러면 잘린 영상을 받아들이고 임시 원본을 지운다.
+  @visibleForTesting
+  Future<void> copyByStream(Stream<List<int>> input, File dest) async {
     final sink = dest.openWrite();
     try {
       await input.pipe(sink);
@@ -87,7 +94,7 @@ class FileStagingService {
     final ext = _guessExt(srcPath, suggestedName);
     final name = '${DateTime.now().millisecondsSinceEpoch}_${_uuid.v4()}$ext';
     final dest = File('${dir.path}/$name');
-    await _copyByStream(File(srcPath).openRead(), dest);
+    await copyByStream(File(srcPath).openRead(), dest);
     return dest.path;
   }
 
@@ -112,7 +119,7 @@ class FileStagingService {
     final sourceLength = await File(stagedPath).length();
 
     try {
-      await _copyByStream(File(stagedPath).openRead(), dest);
+      await copyByStream(File(stagedPath).openRead(), dest);
     } catch (_) {
       await _deleteQuietly(dest);
       rethrow;

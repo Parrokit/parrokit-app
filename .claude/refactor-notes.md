@@ -20767,3 +20767,16 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5556개 통과(이�
 - 뒤집기는 `captioning_provider` 앞까지 돌고 커밋하려고 멈췄다
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5557개 통과(이번 반복 +1. 커밋 안 한 단어 횟수·D-day 작업의 테스트 6개 포함). 푸시하지 않았다.
+
+## 반복 806 — 옮긴 영상이 원본보다 짧으면 받아들이지 않는지 묶는다 (복사 함수만 테스트에 연다)
+
+같은 뒤집기(`lib/features`)에서 `file_staging_service` #1 `finalize`의 `await dest.exists() && await dest.length() == sourceLength`.
+- 클립을 저장할 때 임시 영상을 `videos/`로 옮기고 길이가 원본과 같아야 임시 원본을 지운다. 끊기지 않고 **짧게 끝나는 복사**를 만들 길이 없어 `||`로 바꿔도
+  통과했다 — 뒤집히면 **잘린 영상을 받아들이고 임시 원본을 지워 되돌릴 수 없다**
+- `_copyByStream`을 `@visibleForTesting copyByStream`으로 열었다(이름과 표시만, 하는 일·부르는 곳 둘 그대로. 동작 안 바뀜). `file_staging_service_test.dart`에
+  1개(마지막 복사만 반을 잘라 쓰는 가짜 → 던지고, `videos/`에 아무것도 안 남고, 임시 원본은 그대로). `||`·길이 검사 빼기·잘린 파일 안 지우기 셋 다 잡힌다
+- 같은 뒤집기의 나머지(이번에 안 묶음): `captioning_provider` #6, `edit_file_mixin` #2(FFmpeg 반환값), `audio_waveform_bar` 아홉(그리기 계산 - 화면 꾸밈 쪽),
+  `file_section` 셋(테스트 없음, 영상 플레이어에 물림)
+- 뒤집기는 `file_hero_card` 앞까지 돌고 커밋하려고 멈췄다
+
+analyze 깨끗, 전체 테스트 5558개 통과(이번 반복 +1. 커밋 안 한 단어 횟수·D-day 작업의 테스트 6개 포함). 푸시하지 않았다.
