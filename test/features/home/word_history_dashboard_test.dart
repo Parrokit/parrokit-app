@@ -122,6 +122,38 @@ void main() {
       expect(find.text('오늘 복습 2개'), findsOneWidget);
     });
 
+    // 계정이나 배우는 말이 바뀌면 그쪽 단어로 다시 센다(정리 잡 반복 829,
+    // `==`·`!=` 바꾸기 - 문장 기록 대시보드의 반복 828과 같은 꼴). 같은 자리에서
+    // 값만 바꿔 보는 테스트가 없어서 두 비교를 뒤집어도 통과했다.
+    testWidgets('계정이나 배우는 말이 바뀌면 그쪽 단어로 바뀐다', (tester) async {
+      await tester.runAsync(() async {
+        await MyWordStore.add('guest', language: '영어', word: 'apple');
+        await MyWordStore.add('guest', language: '일본어', word: 'りんご');
+        await MyWordStore.add('u2', language: '일본어', word: 'みかん');
+      });
+      Future<void> show(String accountId, String language) async {
+        await tester.pumpWidget(MaterialApp(
+            theme: ThemeData(extensions: [HomeTokens.light]),
+            home: Scaffold(
+                body: SingleChildScrollView(
+                    child: WordHistoryDashboard(
+                        accountId: accountId, language: language)))));
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 50)));
+        await tester.pumpAndSettle();
+      }
+
+      await show('guest', '영어');
+      expect(find.text('apple'), findsOneWidget);
+      await show('guest', '일본어');
+      expect(find.text('りんご'), findsOneWidget);
+      expect(find.text('apple'), findsNothing);
+      // 언어는 그대로 두고 계정만 바꾼다.
+      await show('u2', '일본어');
+      expect(find.text('みかん'), findsOneWidget);
+      expect(find.text('りんご'), findsNothing);
+    });
+
     testWidgets('다 복습해 오늘 볼 것이 없으면 복습 버튼이 없다', (tester) async {
       await tester.runAsync(() async {
         await MyWordStore.add('guest', language: '영어', word: 'apple');
