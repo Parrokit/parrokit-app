@@ -66,6 +66,7 @@ class _FakeAssist implements SentenceAssist {
 
   @override
   int? get assistCredits => null;
+
   /// refreshUsage를 몇 번 불렀나. 시트가 열릴 때 한 번 부르므로, 두 번째
   /// 부터 값을 알려 줘야 '열 때는 몰랐다가 눌러서 안다'를 흉내 낼 수 있다.
   int refreshCount = 0;
@@ -153,8 +154,7 @@ Future<void> _openDetail(
 /// 서버는 뜻·발음 한도와 예문 한도를 모두 resource-exhausted로 돌려준다.
 /// 어느 쪽인지 섞이면 멀쩡한 단추가 꺼지고 다 쓴 단추가 열린 채로 남는다.
 class _ExampleQuotaAssist extends _FakeAssist {
-  _ExampleQuotaAssist()
-      : super(limit: 5, remaining: 5, examplesRemaining: 1) {
+  _ExampleQuotaAssist() : super(limit: 5, remaining: 5, examplesRemaining: 1) {
     maxPerWord = 3;
   }
 
@@ -177,8 +177,7 @@ class _ExampleQuotaAssist extends _FakeAssist {
 /// 아무것도 모르는 채로 매달려 있어야 한다(5차 565). 아는 값이 있으면
 /// 그 값으로 바로 열어 주는 것이 맞다 - 아래 '아는 값이 있으면' 테스트.
 class _SlowAssist extends _FakeAssist {
-  _SlowAssist({super.limit})
-      : super(remaining: null, examplesRemaining: null);
+  _SlowAssist({super.limit}) : super(remaining: null, examplesRemaining: null);
 
   final Completer<void> _gate = Completer<void>();
 
@@ -190,8 +189,6 @@ class _SlowAssist extends _FakeAssist {
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
-
-
 
   test('예문은 상한까지만 들어간다', () async {
     final word = await _addWord();
@@ -208,7 +205,9 @@ void main() {
     final assist = _FakeAssist(
       translation: '거대한',
       pronunciation: '휴지',
-      examples: const [SuggestedExample(text: 'A huge wave.', translation: '큰 파도.')],
+      examples: const [
+        SuggestedExample(text: 'A huge wave.', translation: '큰 파도.')
+      ],
     );
 
     await _openDetail(tester, word, assist);
@@ -268,6 +267,29 @@ void main() {
 
     expect(assist.sentWord, 'run');
     expect(assist.sentMeaning, '달리다; 운영하다');
+  });
+
+  // 적는 중인 낱말의 앞뒤 빈칸(정리 잡 반복 891). 위 테스트는 저장된 낱말 그대로
+  // 보내서 `_fillExamples`가 보내는 낱말의 `.trim()`을 빼도 통과했다 - 그러면
+  // 낱말 칸에 빈칸이 붙어 있을 때 서버에 ' run '이 간다.
+  testWidgets('예문을 만들 때 적는 중인 낱말의 앞뒤 빈칸을 떼고 보낸다', (tester) async {
+    await MyWordStore.add('guest', language: '영어', word: 'run');
+    final word = (await MyWordStore.loadFor('guest', '영어')).single;
+    final assist = _FakeAssist(
+      examples: const [SuggestedExample(text: 'I run a shop.')],
+    );
+
+    await _openDetail(tester, word, assist);
+    await tester.tap(find.byKey(const ValueKey('edit-word')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.byKey(const ValueKey('edit-word-word-input')), '  run  ');
+    await tester.tap(find.byKey(const ValueKey('edit-word-fill-examples')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('example-count-1')));
+    await tester.pumpAndSettle();
+
+    expect(assist.sentWord, 'run');
   });
 
   testWidgets('직접 적어 둔 뜻은 덮지 않는다', (tester) async {
@@ -330,8 +352,7 @@ void main() {
     expect(word, lessThan(meaning), reason: '단어가 맨 위');
     expect(meaning, lessThan(pron), reason: '뜻 다음에 발음');
     expect(pron, lessThan(basics), reason: '단추는 세 칸 아래');
-    expect(fillExamples, greaterThan(example),
-        reason: '예문 단추는 예문 칸 뒤에 와야 한다');
+    expect(fillExamples, greaterThan(example), reason: '예문 단추는 예문 칸 뒤에 와야 한다');
   });
 
   test('보기만 하는 상세에는 채우기 단추가 없다(5차 472)', () {
@@ -476,7 +497,8 @@ void main() {
     await tester.pumpAndSettle();
 
     for (final key in ['edit-word-fill', 'edit-word-fill-examples']) {
-      final button = tester.widget<ButtonStyleButton>(find.byKey(ValueKey(key)));
+      final button =
+          tester.widget<ButtonStyleButton>(find.byKey(ValueKey(key)));
       expect(button.onPressed, isNotNull, reason: key);
     }
   });
@@ -485,10 +507,11 @@ void main() {
     // 전에는 고치기 창에만 있어서, 추가 시트에서는 몇 개가 오는지도
     // 상한이 몇 개인지도 알 수 없었다.
     // 주석을 뺀다(정리 잡 반복 165) - 찾는 글자가 그 파일의 **주석에도** 있어서, 코드가 사라져도 주석 때문에 통과할 수 있었다.
-    final sheet = File('lib/features/collection/shell/presentation/widgets/example_count_sheet.dart')
-            .readAsLinesSync()
-            .where((line) => !line.trimLeft().startsWith('//'))
-            .join('\n');
+    final sheet = File(
+            'lib/features/collection/shell/presentation/widgets/example_count_sheet.dart')
+        .readAsLinesSync()
+        .where((line) => !line.trimLeft().startsWith('//'))
+        .join('\n');
     // 상한은 서버가 단계별로 알려 주므로 상수가 아니라 maxPerWord로 받는다.
     // 모를 때는 숫자를 단언하지 않는다(5차 507).
     expect(sheet, contains('maxPerWord'), reason: '상한을 서버 값으로 받는다');
@@ -534,8 +557,8 @@ void main() {
         synonyms: const ['big']);
     final word = (await MyWordStore.loadFor('guest', '영어')).single;
 
-    expect(await MyWordStore.setPronunciation('guest', word.id, ' 휴지 '),
-        isTrue);
+    expect(
+        await MyWordStore.setPronunciation('guest', word.id, ' 휴지 '), isTrue);
     final after = (await MyWordStore.loadFor('guest', '영어')).single;
     expect(after.pronunciation, '휴지');
     expect(after.meaning, '거대한');
@@ -557,8 +580,7 @@ void main() {
 
     final notice =
         tester.widget<Text>(find.byKey(const ValueKey('edit-word-notice')));
-    expect(notice.data, exampleQuotaExhaustedText,
-        reason: '다 쓴 것은 예문 한도다');
+    expect(notice.data, exampleQuotaExhaustedText, reason: '다 쓴 것은 예문 한도다');
     expect(find.text(assistQuotaExhaustedMessage), findsNothing,
         reason: '뜻·발음 한도는 그대로 남아 있다');
   });
