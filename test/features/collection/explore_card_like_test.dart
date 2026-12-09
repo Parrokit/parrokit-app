@@ -203,4 +203,42 @@ void main() {
     expect(importsOf('Could I get this to go?'), '1');
     expect(importsOf('Is this seat taken?'), '0');
   });
+
+  // 주제 칩을 고르면 그 주제 문장만 보인다(정리 잡 반복 821, `==`·`!=` 바꾸기).
+  // 둘러보기에서 주제를 골라 보는 테스트가 없어서 `item.topic == category`를
+  // `!=`로 바꿔도 통과했다 - 그러면 '카페'를 고르면 카페만 빠지고 나머지가 보인다.
+  testWidgets("주제 칩 '카페'를 고르면 카페 문장만 보인다", (tester) async {
+    for (final (id, text, topic) in [
+      ('cafe-seed', 'Could I get this to go?', '카페'),
+      ('trip-seed', 'Where is the station?', '여행'),
+    ]) {
+      await seedSentence(firestore, id,
+          ownerId: 'mina',
+          authorName: 'Mina',
+          text: text,
+          translation: '뜻',
+          topic: topic,
+          visibility: 'public');
+    }
+    await tester.pumpWidget(ChangeNotifierProvider<UserProvider>.value(
+      value: _User(),
+      child: MaterialApp(
+        home: Scaffold(
+          body: SentenceCollectionPreview(repository: repo, exploreOnly: true),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Could I get this to go?', skipOffstage: false),
+        findsOneWidget);
+    expect(find.text('Where is the station?', skipOffstage: false),
+        findsOneWidget);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, '카페'));
+    await tester.pumpAndSettle();
+    expect(find.text('Could I get this to go?', skipOffstage: false),
+        findsOneWidget);
+    expect(
+        find.text('Where is the station?', skipOffstage: false), findsNothing);
+  });
 }
