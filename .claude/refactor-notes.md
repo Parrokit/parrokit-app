@@ -21037,3 +21037,14 @@ analyze 깨끗, 깨끗한 작업 폴더에서 전체 테스트 5560개 통과. �
 - `word_edit_sheet` #11(`onOpen`에서 '단어를 적어 주세요' 안내 거두기)·#1(`_usageChecked` 시작값)은 다음에 잰다. 깨끗한 작업 폴더에서 잼
 
 analyze 깨끗, 깨끗한 작업 폴더에서 전체 테스트 5561개 통과(이번 반복 +1). 푸시하지 않았다.
+
+## 반복 827 — '먼저 찾을 단어를 적어 주세요' 길은 이제 닿지 않는다 (적기만, 코드 안 바꿈)
+
+`==`↔`!=`(widgets·sections)에서 `word_edit_sheet` #11(`onOpen`에서 `_notice == wordSearchNeedsWordHint`이면 거두기)이 살아남았다.
+- **까닭:** 12-09 사용자 요청으로 '웹에서 찾기'는 단어가 비면 단추가 꺼진다(`onPressed: word().trim().isEmpty ? null : _open`). 그래서 `_open` 안의 '비었으면 `onNeedsWord`'
+  갈래와, 그것이 띄우는 `wordSearchNeedsWordHint`('먼저 찾을 단어를 적어 주세요.')는 **닿을 길이 없다**(누를 때 단어가 비어 있을 수 없다). #11은 그 안내를 거두는 쪽이라
+  같은 뜻이 됐다
+- **쓰는 곳 없게 된 것(지우지 않고 적는다, 승인 필요):** `WordWebSearchRow.onNeedsWord`와 `_open`의 빈 단어 갈래, 두 시트(`word_edit_sheet`·`word_collection_preview`)의
+  `onNeedsWord:` 넘기기와 `onOpen`의 안내 거두기, `wordSearchNeedsWordHint` 글귀(`word_edit_web_search_test`가 글귀만 본다). 지우면 단추 꺼짐 하나로 일이 끝난다
+
+코드는 바꾸지 않았다. 테스트도 그대로다. 푸시하지 않았다.
