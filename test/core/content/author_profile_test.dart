@@ -37,6 +37,19 @@ void main() {
     expect(await AuthorProfiles.photoUrl('없는사람'), isNull);
   });
 
+  // 서버 사진 주소의 앞뒤 빈칸(정리 잡 반복 868). 위 테스트는 깨끗한 주소와 빈 글만
+  // 넣어서 `.trim()`을 빼도 통과했다 - 그러면 빈칸만 든 주소가 '사진 있음'이 되어
+  // 기본 얼굴 대신 못 읽는 그림을 그리고, 빈칸 붙은 주소로 사진을 부른다.
+  test('사진 주소의 앞뒤 빈칸을 떼고, 빈칸뿐이면 사진이 없다', () async {
+    await firestore
+        .collection('users')
+        .doc('spaced')
+        .set({'photoUrl': '  https://example.com/a.jpg  '});
+    await firestore.collection('users').doc('blank').set({'photoUrl': '   '});
+    expect(await AuthorProfiles.photoUrl('spaced'), 'https://example.com/a.jpg');
+    expect(await AuthorProfiles.photoUrl('blank'), isNull);
+  });
+
   test('uid가 비어 있으면 읽지 않는다', () async {
     expect(await AuthorProfiles.photoUrl('  '), isNull);
     expect(AuthorProfiles.cached(''), isNull);
