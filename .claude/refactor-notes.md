@@ -20915,3 +20915,16 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5561개 통과(이�
 - 도구 틈은 앞으로 `part` 파일이면 본체 이름으로도 테스트를 고르게 고친다(지금 도는 차례가 끝난 뒤)
 
 코드는 바꾸지 않았다. 테스트도 그대로다(5561개). 푸시하지 않았다.
+
+## 반복 817 — `getLanguageByMlKitCode`는 쓰는 곳이 없다, 홈 대시보드의 목표 바꾸기는 띄우는 테스트가 없다 (적기만, 코드 안 바꿈)
+
+`==`↔`!=`(lib/features)의 `edit_file_mixin`부터 `character_dashboard_screen`까지의 살아남음을 쟀다.
+- **쓰는 곳 없음(지우지 않고 적는다, 승인 필요): `getLanguageByMlKitCode`**(`tts_language.dart`) — `lib/`·`test/` 어디서도 부르지 않는다. 옆의 `getLanguageByTtsCode`가 반복
+  455에서 `try`/`catch`를 걷어 낸 것과 달리 옛 꼴 그대로다. 그래서 #1(`mlKitCode == code`를 `!=`로)이 살아남았다
+- **띄우는 테스트 없음:** `character_dashboard_screen` #7(`editDailyGoal`의 `next == dailyGoal`이면 안 적음 - 뒤집히면 목표를 바꿔도 저장되지 않는다)은 실제로 깨질 수 있는
+  자리인데, 홈 대시보드를 띄우는 테스트가 하나도 없다. 이 화면은 앵무새 작업 파일(`stage_preview_screen`·`nest_preview`)을 품고 있어 지금 테스트로 굳히지 않는다. #2(맨 위로
+  단추 보이기)·#4·#5(계정별 통계 읽기 - 같은 화면)도 같은 까닭
+- 못 묶음: `edit_file_mixin` #5·#6·#8(파형 뽑기의 늦은 요청 버리기·임시 파일 경로 - FFmpeg를 바로 부른다), `content_studio_hub_screen` #2·#5·#6(탭 애니메이션·다크 색·
+  영상 탭 깃발), `tts_screen` #5~#7(음성 제공자별 글귀 - 꾸밈 쪽), `captioning_screen` #1(허브에서 넘어온 파일)
+
+코드는 바꾸지 않았다. 테스트도 그대로다(5561개). 푸시하지 않았다.
