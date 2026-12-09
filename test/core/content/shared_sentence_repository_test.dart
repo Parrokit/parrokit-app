@@ -44,6 +44,27 @@ void main() {
     expect(list.single.importCount, 0);
   });
 
+  // 글·작성자 칸이 빠진 옛 공개 문서(정리 잡 반복 846). 씨앗(`seedSentence`)이
+  // 모든 칸을 채워 두어 빈 칸의 `?? ''`을 `?? 'x'`로 바꿔도 통과했다 - 그러면
+  // 옛 공개 문장 카드에 엉뚱한 글·뜻·발음·작성자 이름이 붙는다. 언어 칸은
+  // 목록이 그 칸으로 고르므로 늘 있다(빠진 문서는 목록에 오지 않는다).
+  test('글·작성자 칸이 없는 옛 공개 문장은 빈 글로 읽는다', () async {
+    await firestore.collection('sentences').doc('bare').set({
+      'ownerId': 'u1',
+      'visibility': 'public',
+      'language': '영어',
+    });
+    final bare = (await repo.list(language: '영어', viewerId: 'v')).single;
+    expect(bare.id, 'bare');
+    expect(bare.language, '영어');
+    expect(bare.text, '');
+    expect(bare.translation, '');
+    expect(bare.pronunciation, '');
+    expect(bare.topic, '내 문장');
+    expect(bare.authorId, '');
+    expect(bare.authorName, '');
+  });
+
   test('공개하면 같은 문서가 둘러보기에 나오고 좋아요와 공개 취소 뒤에도 유지된다', () async {
     await seedSentence(firestore, 'my-1');
     expect(await repo.isPublished(sentenceId: 'my-1'), isFalse);

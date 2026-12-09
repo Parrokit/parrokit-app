@@ -21240,3 +21240,13 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5613개 통과. 푸
   `sentence_transfer` #1·#2(xlsx 칸 읽기). 같은 뜻으로 보이는 것: `app_router` 셋(`int.tryParse`가 '' 와 'x'에 둘 다 null), `example_credits` #1(빈 메시지 판정)
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5613개 통과(작업 폴더에 같이 있는 Paywall 변경의 테스트 -1 포함, 그 변경은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 846 — 글·작성자 칸이 빠진 옛 공개 문장을 빈 글로 읽는지 묶는다 (테스트만)
+
+`q2`(`?? ''` → `?? 'x'`)에서 `shared_sentence_repository` #2~#6(글·뜻·발음·작성자 id·작성자 이름)이 살아남았다.
+- 테스트 씨앗(`seedSentence`)이 모든 칸을 채워 두어 빈 칸을 읽는 길을 아무도 안 봤다 — 뒤집히면 **옛 공개 문장 카드에 엉뚱한 글·뜻·발음·작성자 이름이 붙는다**
+- `shared_sentence_repository_test.dart`에 1개(주인·공개·언어만 있는 문서를 읽으면 빈 글과 '내 문장' 주제). 다섯 곳 다 잡힌다
+- #1(`language`)은 **같은 뜻**: 읽는 길이 `language ==`로 고르므로 그 칸이 없는 문서는 목록에 오지 않는다
+- `q2` 나머지(다음에 잰다): `my_sentence_store` #1·#2, `db_clip_segment_source` #1, `sentence_transfer` #1·#2, 그리고 아직 도는 훑기의 뒤쪽
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5614개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
