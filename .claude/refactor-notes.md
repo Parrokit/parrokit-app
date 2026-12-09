@@ -21259,3 +21259,17 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5614개 통과(작�
 - `q2` 나머지(다음에 잰다): `db_clip_segment_source` #1(클립 제목), `sentence_transfer` #1·#2(xlsx 칸 읽기), 그리고 아직 도는 훑기의 뒤쪽
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5632개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업과 그 테스트 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 848 — 칸이 빠진 문장·단어 파일을 불러올 때를 묶는다 (테스트만), `q2` 훑기 끝
+
+`q2`(`?? ''` → `?? 'x'`)에서 `study_data_transfer` 열하나(문장 글·언어·뜻·발음·작성자, 단어·언어·뜻·발음, 예문 글·뜻)가 살아남았다.
+- 다른 테스트는 `exportStudyData`가 쓴 파일이라 칸이 다 차 있었다 — 뒤집히면 **글이나 언어가 없는 줄이 'x'로 들어오고, 뜻·발음·예문에 엉뚱한 글이 붙는다**
+- `study_data_transfer_test.dart`에 1개(글·언어 없는 줄은 건너뛰고, 나머지 빈 칸은 빈 글로. 글 없는 예문은 저장소가 버리고 뜻 없는 예문은 빈 뜻). 열한 곳 다 잡힌다
+- **`q2` 훑기 끝**: 63개 파일 157곳, **살아남음 116**(테스트 없음·시간 초과 0, 전부 되돌림 확인). 결과는 scratchpad `q2/results_final.txt`
+  - 묶었다(반복 845~848): `sentence_cloud_store` 여덟, `shared_sentence_repository` 다섯, `my_sentence_store` 둘, `study_data_transfer` 열하나
+  - 같은 뜻: `shared_sentence_repository` #1(언어로 고른다), `db_clip_segment_source` #1(행을 그 키로 고른다), `app_router` 셋(`int.tryParse`), `example_credits` #1
+  - 돈·데이터 쪽 다음 차례: `word_cloud_store` #2·#5~#8(서버 단어 읽기·중복 찾기), `backup_service` #1·#2(백업 목록의 경로·해시), `sentence_transfer` #1·#2(xlsx 칸),
+    `clip_remote_library_sync_datasource` #1~#3(자막 칸), `community_notification_model` 다섯, `activity_model` #1
+  - 화면 쪽(뒤로): 문장·단어 채우기 결과(`sentence_collection_preview`·`word_collection_preview`·`word_edit_sheet`), 클립 제목 대체, 글쓰기 막힘 안내, 콘텐츠 스튜디오 모델 등
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5633개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.

@@ -40,6 +40,49 @@ void main() {
     expect((await MyWordStore.loadFor('me', '영어')).single.pronunciation, '');
   });
 
+  // 칸이 빠진 파일(정리 잡 반복 848). 다른 테스트는 `exportStudyData`가 쓴 파일이라
+  // 칸이 다 차 있어서, 빈 칸의 `?? ''`을 `?? 'x'`로 바꿔도 통과했다 - 그러면 글이나
+  // 언어가 없는 줄이 'x'로 들어오고, 뜻·발음·예문에 엉뚱한 글이 붙는다.
+  test('칸이 빠진 파일: 글·언어 없는 줄은 건너뛰고, 나머지 빈 칸은 빈 글로 넣는다', () async {
+    final file = jsonEncode({
+      'version': 1,
+      'sentences': [
+        {'language': '영어', 'text': 'Bare one'},
+        {'language': '영어'},
+        {'text': 'No language'},
+      ],
+      'words': [
+        {
+          'language': '영어',
+          'word': 'bare',
+          'examples': [
+            <String, Object>{},
+            {'text': 'A bare example'},
+          ],
+        },
+        {'language': '영어'},
+        {'word': 'nolang'},
+      ],
+    });
+
+    final count = await importStudyData('me', file);
+
+    expect(count, (sentences: 1, words: 1));
+    final sentence = (await MySentenceStore.load('me')).single;
+    expect(sentence.language, '영어');
+    expect(sentence.text, 'Bare one');
+    expect(sentence.translation, '');
+    expect(sentence.pronunciation, '');
+    expect(sentence.author, '');
+    final word = (await MyWordStore.load('me')).single;
+    expect(word.language, '영어');
+    expect(word.word, 'bare');
+    expect(word.meaning, '');
+    // 글 없는 예문은 버리고(저장소 규칙), 뜻 없는 예문은 빈 뜻으로 남는다.
+    expect(word.examples.single.text, 'A bare example');
+    expect(word.examples.single.translation, '');
+  });
+
   test('담았다가 그대로 되돌린다', () async {
     await MySentenceStore.add('me',
         language: '영어', text: 'Nice to meet you.', translation: '만나서 반가워요.');
