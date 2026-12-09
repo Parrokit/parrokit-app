@@ -314,6 +314,29 @@ void main() {
           reason: '클립 저장 방식 범위로');
     });
 
+    // 고칠 때의 폴더 이름(정리 잡 반복 874). 만들기 쪽만 앞뒤 빈칸을 보았고 고치기는
+    // 늘 '새'를 넘겨서, 고치기의 `.trim()`을 빼도 통과했다 - 그러면 '  새  '라는
+    // 빈칸 붙은 폴더가 따로 생기고, 빈칸뿐인 이름은 미분류 대신 빈칸 폴더가 된다.
+    test('고칠 때도 폴더 이름 앞뒤 빈칸을 떼고, 빈칸뿐이면 미분류', () async {
+      final id = await serverClip();
+      Future<void> edit(String? name) => repo.updateMedia(
+          clipId: id,
+          collectionName: name,
+          clipTitle: 't',
+          filePath: '',
+          durationMs: 1,
+          segments: const [],
+          tags: null);
+
+      await edit('  새  ');
+      final col =
+          await db.collectionsDao.findById((await only()).collectionId!);
+      expect([col!.name, col.storageMode], ['새', 'server']);
+
+      await edit('   ');
+      expect((await only()).collectionId, isNull);
+    });
+
     test('빠져나간 콜렉션이 비면 치운다(원격도)', () async {
       final id = await serverClip();
       final old = (await only()).collectionId!;

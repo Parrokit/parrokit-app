@@ -228,14 +228,8 @@ class ClipRepositoryImpl implements ClipRepository {
     final storageBytes = await ClipPathUtils.fileSizeFor(filePath);
     await db.transaction(() async {
       // 컬렉션 선택적 생성 (신규 클립은 항상 local로 시작하므로 local 스코프)
-      int? collectionId;
-      if (collectionName != null && collectionName.trim().isNotEmpty) {
-        final col = await db.collectionsDao.findOrCreate(
-          collectionName.trim(),
-          ClipStorageConstants.storageModeLocal,
-        );
-        collectionId = col.id;
-      }
+      final collectionId = await _collectionIdFor(
+          collectionName, ClipStorageConstants.storageModeLocal);
 
       final clipId = await db.into(db.clips).insert(
             ClipsCompanion.insert(
@@ -268,6 +262,17 @@ class ClipRepositoryImpl implements ClipRepository {
     });
   }
 
+  /// 폴더 이름으로 폴더 id를 찾거나 만든다. 이름이 없거나 빈칸뿐이면 null(폴더 없음).
+  ///
+  /// 만들기(`create`)와 고치기(`updateMedia`)가 같은 식을 저마다 적고 있었다
+  /// (정리 잡 반복 874). 테스트는 만들기 쪽만 지켜서 고치기 쪽 앞뒤 빈칸 떼기는
+  /// 빼도 아무것도 안 깨졌다.
+  Future<int?> _collectionIdFor(String? name, String storageMode) async {
+    final trimmed = name?.trim() ?? '';
+    if (trimmed.isEmpty) return null;
+    return (await db.collectionsDao.findOrCreate(trimmed, storageMode)).id;
+  }
+
   @override
   Future<void> updateMedia({
     required int clipId,
@@ -287,12 +292,8 @@ class ClipRepositoryImpl implements ClipRepository {
 
     await db.transaction(() async {
       // 새 컬렉션 결정 (클립의 현재 storageMode에 맞는 콜렉션으로 스코프)
-      int? newCollectionId;
-      if (collectionName != null && collectionName.trim().isNotEmpty) {
-        final col = await db.collectionsDao
-            .findOrCreate(collectionName.trim(), prevClip.storageMode);
-        newCollectionId = col.id;
-      }
+      final newCollectionId =
+          await _collectionIdFor(collectionName, prevClip.storageMode);
       // 영상을 바꾸지 않은 편집이면 파일 경로·원본 경로·크기를 건드리지 않는다.
       // (서버·Drive 클립은 경로가 빈 값이라, 덮으면 크기가 0이 된다.)
       final keepsFile = filePath == prevClip.filePath;

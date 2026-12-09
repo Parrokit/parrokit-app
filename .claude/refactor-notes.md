@@ -21546,3 +21546,14 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5656개 통과(작�
 - `q3` 다음: `clip_repository_impl` #3·#4(클립 옮길 때 폴더 이름), `backup_service` #2, `study_data_transfer` #1·#3, `learning_language_picker` #1 등
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5657개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 874 — 클립 만들기·고치기의 폴더 찾기를 `_collectionIdFor` 하나로 모은다
+
+`q3`에서 `clip_repository_impl` #3·#4(`updateMedia`의 `collectionName.trim()` 둘)가 살아남았다. 재 보니 **`create`에 같은 식이 한 벌 더** 있었다
+(이름이 있고 빈칸뿐이 아니면 앞뒤를 떼서 `findOrCreate`, 아니면 미분류). 테스트는 만들기 쪽만 앞뒤 빈칸을 보았다.
+- `_collectionIdFor(name, storageMode)`로 모으고 두 곳이 부르게 했다. 만들기는 기기 범위, 고치기는 그 클립의 저장 범위 - 넘기는 값은 그대로다
+- `clip_repository_media_test.dart`의 '고치기'에 1개('  새  ' → '새' 서버 폴더, 빈칸뿐 → 미분류)
+- 함수의 trim 빼기, 빈 판단을 null만으로, 고치기에서 기기 범위로, 고치기에서 함수 안 거치기 — 네 변이 다 잡힌다
+- `q3` 다음: `backup_service` #2(묶음 안 manifest 찾기), `study_data_transfer` #1·#3, `learning_language_picker` #1, `speech_practice_view` #1, `cached_files_on_disk` #1, `clip_remote_library_sync_datasource` #1
+
+lib 1곳(같은 식 두 벌을 함수 하나로). analyze 깨끗, 전체 테스트 5658개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
