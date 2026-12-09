@@ -21772,3 +21772,15 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5688개 통과(반�
 - **`q3f`(lib/features의 `.trim()` 183곳) 끝.** 살아남은 126곳은 반복 878~895에서 묶거나, 같은 뜻·닿지 않음·화면 표시로 판단해 적었다. 판단하지 않고 남긴 것은 각 반복에 적어 두었다(`sentence_collection_preview` #25·#26·#28·#30·#31, `video_screen` #3·#4·#7~#10 등)
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5690개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 896 — 새 자 `.toLowerCase()` 빼기(`q4`), 대소문자를 가리지 않는 세 자리를 묶는다 (테스트만)
+
+`q3f`를 마친 뒤 커버리지를 다시 쟀다(깨끗한 작업 폴더, 83.9%). 위쪽 후보는 모두 앞에서 판정한 것이었다(플레이어·플랫폼에 물림, 만드는 곳 없는 `openai_api_exception`, 띄우는 테스트 없는 화면). 그래서 쓰지 않은 자를 들었다.
+- **새 자 `q4`**: `.toLowerCase()` 빼기. 커밋 안 된 파일을 뺀 14개 파일 28곳. **살아남음 6**, 테스트 없음·시간 초과 0, 전부 되돌림 확인. 결과는 scratchpad `q4/results.txt`
+- 묶은 것(셋 다 잡힌다):
+  - `word_edit_sheet` #1(있던 유의어 쪽) — 반복 888 테스트는 있던 쪽이 소문자('fad')였다. 빠지면 **'Craze'가 있는데 'craze'가 겹쳐 들어간다**. `word_edit_duplicate_test.dart`의 그 테스트에 'Craze'→'craze' 줄을 더했다
+  - `sentence_collection_preview` #3(단어 고르기 검색의 뜻 쪽) — 뜻이 한글뿐이었다. 빠지면 **뜻이 'TV'인 단어를 'tv'로 못 찾는다**. `sentence_collection_preview_test.dart`에 1개
+  - `sentence_collection_preview` #4(`_WordPickRow.tokens`의 겹침 거르기) — 예시 문장에 겹치는 낱말이 없었다. 빠지면 **'The'와 'the' 칩이 둘 다 뜬다**. 같은 파일에 1개('The cat saw the dog')
+- 같은 뜻으로 판정: `learning_language_picker` #2(`searchTerms`가 처음부터 모두 소문자 상수), `tts_language_selection_sheet` #2·#3(표시 이름 `'영어 (en-US)'`에 코드가 들어 있어 한쪽을 빼도 다른 쪽이 찾는다)
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5692개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.

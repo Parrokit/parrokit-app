@@ -440,6 +440,25 @@ void main() {
     expect(saved.any((s) => s.text == 'Could I get this to go?'), isTrue);
   });
 
+  // 대소문자만 다른 낱말은 칩 하나(정리 잡 반복 896). 예시 문장에 겹치는 낱말이
+  // 없어서 `seen.add(token.toLowerCase())`의 `.toLowerCase()`를 빼도 통과했다 -
+  // 그러면 'The'와 'the' 칩이 둘 다 뜬다.
+  testWidgets('대소문자만 다른 낱말은 칩을 하나만 단다', (tester) async {
+    await MySentenceStore.add('guest',
+        language: '영어', text: 'The cat saw the dog');
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('내 문장'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('The cat saw the dog'));
+    await tester.pumpAndSettle();
+    final first = find.byKey(const ValueKey('pick-word-The'));
+    await tester.ensureVisible(first);
+    expect(first, findsOneWidget);
+    expect(find.byKey(const ValueKey('pick-word-the')), findsNothing);
+    expect(find.byKey(const ValueKey('pick-word-dog')), findsOneWidget);
+  });
+
   testWidgets('문장 상세에서 단어를 골라 저장하면 그 문장이 예문으로 붙는다', (tester) async {
     await seedSentences();
     MyWordStore.cloud = null;
@@ -559,6 +578,18 @@ void main() {
       expect(find.byKey(ValueKey('same-word-pick-$drive')), findsOneWidget);
       await search(tester, 'zzz');
       expect(find.byKey(const ValueKey('word-pick-none')), findsOneWidget);
+    });
+
+    // 뜻에 든 로마자 대문자(정리 잡 반복 896). 위 테스트는 뜻이 한글뿐이라 뜻 쪽
+    // `.toLowerCase()`를 빼도 통과했다 - 그러면 뜻이 'TV'인 단어를 'tv'로 못 찾는다.
+    testWidgets('뜻에 든 대문자도 가리지 않고 찾는다', (tester) async {
+      await seedSentences();
+      MyWordStore.cloud = null;
+      final telly = await addWord('telly', meaning: 'TV');
+      await pick(tester, 'there');
+
+      await search(tester, 'tv');
+      expect(find.byKey(ValueKey('same-word-pick-$telly')), findsOneWidget);
     });
 
     // 검색어의 앞뒤 빈칸(정리 잡 반복 887). 위 테스트는 빈칸 없는 검색어만 봐서

@@ -174,11 +174,16 @@ void main() {
     await addSynonym('  fad  ');
     await addSynonym(' FAD ');
     expect(find.text('이미 있는 유의어예요.'), findsOneWidget);
+    // 대문자가 든 것이 먼저 있어도 겹친다고 본다(정리 잡 반복 896). 위 두 줄은
+    // 있던 쪽이 소문자라 있던 쪽의 `.toLowerCase()`를 빼도 통과했다.
+    await addSynonym('Craze');
+    await addSynonym('craze');
+    expect(find.text('이미 있는 유의어예요.'), findsOneWidget);
 
     await tester.ensureVisible(find.byKey(const ValueKey('edit-word-save')));
     await tester.tap(find.byKey(const ValueKey('edit-word-save')));
     await tester.pumpAndSettle();
-    expect(saved!.synonyms, ['fad']);
+    expect(saved!.synonyms, ['fad', 'Craze']);
   });
 
   // 예문 줄 번호는 1부터다(정리 잡 반복 838, `+ 1`↔`- 1` 바꾸기). 번호를 아무도
