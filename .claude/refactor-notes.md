@@ -20691,3 +20691,18 @@ analyze 깨끗, 전체 테스트 5552개 통과(반복 799~801을 함께 돌렸�
 - `clip_repository_media_test.dart`의 같은 테스트에 두 줄(B 하나만 고르면 B 것만 / 아무것도 안 고르면 빈 목록). 테스트 수 그대로. 잡힌다
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5552개 통과. 푸시하지 않았다.
+
+## 반복 801 — 음성 인식이 끝났다는 알림을 묶는다 (테스트만), `&&`·`||` 바꾸기 끝
+
+같은 뒤집기에서 `phrase_recognizer` #2 `SpeechToTextRecognizer`의 `status == 'done' || status == 'notListening'`.
+- 그 상태를 보내 보는 테스트가 없어서 `&&`로 바꿔도 다 통과했다 — 뒤집히면 **끝 알림(`onDone`)이 영영 안 와서 따라 말하기가 '듣는 중'에 머문다**
+- 새 `phrase_recognizer_status_test.dart`에 2개(플러그인 채널 `plugin.csdcorp.com/speech_to_text`를 흉내 내고 `notifyStatus`를 보낸다: 'listening'은 끝이 아니고
+  'notListening'이면 끝 / 들은 말 없이 끝나면 플러그인이 'doneNoResult'를 보내고 감싼 층이 'done'으로 바꿔 넘긴다 → 끝). `&&`·'done'만·'notListening'만 셋 다 잡힌다
+- **뒤집기가 끝났다**(80개 파일 318곳, 살아남음 31). 나머지 판정:
+  - 같은 뜻: `r2_storage_service` #2(2xx가 아니면 dio가 먼저 던져 그 검사에 안 온다), `backup_service` #1(아이폰·안드로이드·맥에서 `isAbsolute`와 '/로 시작'이 같다. 밖으로
+    나가는 이름은 아래 `isWithin`이 다시 막는다), `speech_match` #2(한쪽이 비면 공통 길이가 0이라 어차피 0), `speak_controls` #2·#3(반복을 끌 때 타이머를 먼저 취소한다)
+  - 플랫폼(맥 테스트에서 안 갈림): `ad_service` 둘, `backup_service` #6, `firebase_messaging_service` #2, `native_player` #1, `phrase_recognizer` #1, `apple_sso_service` #1
+  - 더 쓰지 않는 Drive 길: `google_drive_storage_service` #16·#18
+  - 아직 안 잰 것: `clip_provider` #7~#9(옮기기 진행 표시의 오류 갈래), `speech_practice_view` #7·#8·#9·#15·#17(자동 듣기·늦은 이벤트), `audio_bg` #1, `speak_controls` #1
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5552개 통과. 푸시하지 않았다.
