@@ -85,6 +85,57 @@ void main() {
     expect(words!.map((w) => w.word).toSet(), {'apple', 'trend'});
   });
 
+  // 저장할 때 앞뒤 빈칸(정리 잡 반복 882). 다른 테스트는 깨끗한 글만 넣어서
+  // 저장 쪽 `.trim()`을 빼도 통과했다 - 그러면 빈칸만 든 예문 칸이 빈 예문으로
+  // 저장되고, 화면에 돌려주는 단어·뜻·발음·예문에 빈칸이 붙는다.
+  testWidgets('저장하면 앞뒤 빈칸을 떼고 빈칸뿐인 예문은 버린다', (tester) async {
+    await MyWordStore.add('guest',
+        language: '영어',
+        word: 'trend',
+        examples: const [
+          WordExample(text: 'A new trend.', translation: '새 유행.'),
+          WordExample(text: 'Trends change.', translation: '유행은 바뀐다.'),
+        ]);
+    final trend = (await MyWordStore.loadFor('guest', '영어')).single;
+    MyWord? saved;
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (context) => TextButton(
+          onPressed: () async {
+            saved = await Navigator.of(context).push<MyWord>(MaterialPageRoute(
+              builder: (_) => Scaffold(
+                body: SingleChildScrollView(
+                  child: WordEditSheet(
+                      word: trend, accountId: 'guest', assist: _Assist()),
+                ),
+              ),
+            ));
+          },
+          child: const Text('open'),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    Future<void> type(String key, String text) =>
+        tester.enterText(find.byKey(ValueKey(key)), text);
+    await type('edit-word-word-input', ' trend ');
+    await type('edit-word-meaning-input', '  유행  ');
+    await type('edit-word-pronunciation-input', ' 트렌드 ');
+    await type('edit-word-example-0', '  A new trend.  ');
+    await type('edit-word-example-meaning-0', ' 새 유행. ');
+    await type('edit-word-example-1', '   ');
+    await tester.ensureVisible(find.byKey(const ValueKey('edit-word-save')));
+    await tester.tap(find.byKey(const ValueKey('edit-word-save')));
+    await tester.pumpAndSettle();
+
+    expect([saved!.word, saved!.meaning, saved!.pronunciation],
+        ['trend', '유행', '트렌드']);
+    expect([for (final e in saved!.examples) (e.text, e.translation)],
+        [('A new trend.', '새 유행.')]);
+  });
+
   // 예문 줄 번호는 1부터다(정리 잡 반복 838, `+ 1`↔`- 1` 바꾸기). 번호를 아무도
   // 안 봐서 `'${index + 1}'`을 `- 1`로 바꿔도 통과했다 - 그러면 첫 예문에 -1,
   // 둘째에 0이 붙는다.
