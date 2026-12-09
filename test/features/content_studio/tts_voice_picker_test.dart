@@ -116,6 +116,22 @@ void main() {
     expect(voiceRows(tester), ['여성 A', '여성 C']);
   });
 
+  // 성별 칸이 없는 목소리(정리 잡 반복 860). 다른 테스트는 성별을 늘 적어서,
+  // 빈 칸의 `?? ''`을 `?? 'x'`로 바꿔도 통과했다. 빈 성별은 '중립'으로 보이고
+  // 이름 차례로 맨 앞이라 처음 열 때 그 칩이 켜진다 - 'x'면 맨 뒤로 밀려
+  // 남성 목소리가 먼저 켜진다.
+  testWidgets('성별 칸이 없는 목소리는 중립으로 맨 앞에 서고 처음 켜진다', (tester) async {
+    await open(tester, current: 'nobody', voices: [
+      {'name': 'en-US-Standard-A'},
+      _v('en-US-Standard-B', 'MALE'),
+    ]);
+    final chips = tester.widgetList<ChoiceChip>(find.byType(ChoiceChip));
+    expect([for (final c in chips) (c.label as Text).data], ['중립', '남성']);
+    expect(chips.first.selected, isTrue);
+    // 지금 동작: 줄 이름은 성별을 아는 것만 앞에 붙여서 그냥 'A'다.
+    expect(voiceRows(tester), ['A']);
+  });
+
   testWidgets('지금 목소리가 안 파는 등급이면 그 목소리들을 띄우지 않는다', (tester) async {
     await open(tester, current: 'en-US-Chirp3-HD-A');
     expect(voiceRows(tester), ['여성 A', '여성 C']);
