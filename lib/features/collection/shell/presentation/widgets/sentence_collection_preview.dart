@@ -726,6 +726,8 @@ class _SentenceCollectionPreviewState extends State<SentenceCollectionPreview> {
         slot.put(
           // 언어·주제 54(여백 14 + 줄 40), 둘러보기 158(제목 + 카드 92 + 여백).
           heights: [54, if (!explore) 158],
+          // 둘러보기는 제목 줄 + 카드 세 줄이다. 큰 글자에서 그만큼 높인다.
+          textLines: [1, if (!explore) 4],
           build: (index) => index == 0 ? filterRow : exploreRow,
         );
       });
@@ -748,7 +750,7 @@ class _SentenceCollectionPreviewState extends State<SentenceCollectionPreview> {
                 SliverPersistentHeader(
                   floating: true,
                   delegate: TieredHeaderDelegate(tiers: [
-                    HeaderTier(height: 158, child: exploreRow),
+                    HeaderTier(height: 158, textLines: 4, child: exploreRow),
                   ]),
                 ),
             ],
@@ -1560,7 +1562,8 @@ class _ExploreStrip extends StatelessWidget {
           )
         else
           SizedBox(
-            height: 92,
+            // 카드 세 줄(문장·뜻·이름)이 큰 글자에서 잘리지 않게 높인다.
+            height: 92 + textGrowth(MediaQuery.textScalerOf(context), lines: 3),
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: sentences.length,

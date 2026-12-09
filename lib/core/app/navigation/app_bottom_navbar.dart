@@ -19,6 +19,17 @@ import 'package:native_glass_navbar/native_glass_navbar.dart';
 
 import 'package:parrokit/core/shared/theme/app_theme.dart';
 
+/// 태블릿으로 보는 가장 짧은 변(논리 픽셀). 아이패드 미니(744)부터 태블릿이고
+/// 가장 큰 아이폰(440)은 아니다.
+const double tabletShortestSide = 600;
+
+/// 넓은 화면에서 직접 그린 탭 바의 최대 폭.
+const double tabletNavBarMaxWidth = 520;
+
+/// 직접 그린 탭 바를 쓸 화면인지. 아이패드를 분할 화면으로 좁게 띄우면
+/// 가장 짧은 변이 줄어 기본 탭 바(아이콘이 나온다)로 돌아간다.
+bool usesDrawnNavBar(Size screen) => screen.shortestSide >= tabletShortestSide;
+
 class AppBottomNavBar extends StatelessWidget {
   const AppBottomNavBar({
     super.key,
@@ -31,6 +42,23 @@ class AppBottomNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 아이패드처럼 넓은 화면에서는 iOS 기본 탭 바가 이름만 그린다(시스템이
+    // 정한 모양이라 플러그인에서 바꿀 길이 없다). 아이콘이 보이도록 직접 그린
+    // 바를 쓰고, 화면을 가로로 다 차지하지 않게 폭을 묶어 가운데 둔다
+    // (2026-12-09, 사용자 요청).
+    if (usesDrawnNavBar(MediaQuery.sizeOf(context))) {
+      return Align(
+        alignment: Alignment.bottomCenter,
+        heightFactor: 1,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: tabletNavBarMaxWidth),
+          child: _GlassFallbackNavBar(
+            currentIndex: currentIndex,
+            onTap: onTap,
+          ),
+        ),
+      );
+    }
     return NativeGlassNavBar(
       currentIndex: currentIndex,
       onTap: onTap,

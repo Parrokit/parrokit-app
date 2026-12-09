@@ -71,13 +71,19 @@ class _MoreScreenState extends State<MoreScreen> {
 
     return Scaffold(
       backgroundColor: t.colorScheme.surface,
+      // 아래는 안전 영역으로 자르지 않는다. 자르면 목록이 탭 바 위에서
+      // 끊기고 탭 바 뒤로 흰 띠가 깔렸다(2026-12-09, 사용자 지적). 목록은 탭 바
+      // 뒤까지 흐르고, 마지막 줄만 탭 바 높이만큼 띄워 가리지 않게 한다.
       body: SafeArea(
+        bottom: false,
         child: ListView(
           controller: _scrollController,
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.lg,
             vertical: AppSpacing.md,
-          ).copyWith(bottom: AppSpacing.xxl),
+          ).copyWith(
+            bottom: MediaQuery.paddingOf(context).bottom + AppSpacing.xxl,
+          ),
           children: [
             Text('더보기', style: context.texts.headlineMedium),
             const SizedBox(height: AppSpacing.md),

@@ -12,16 +12,45 @@ class HeaderTier {
     required this.height,
     required this.child,
     this.sticky = false,
+    this.textLines = 1,
   });
 
-  /// 이 단의 높이(픽셀). 단마다 다를 수 있다.
+  /// 이 단의 높이(픽셀). 단마다 다를 수 있다. 글자 크기가 기본일 때 값이다.
   final double height;
+
+  /// 이 단에 세로로 쌓인 글줄 수. 글자를 키우면 줄마다 늘어난 만큼 단을
+  /// 높인다([scaledFor]). 높이가 고정이라 큰 글자에서 아래가 잘렸다(2026-12-09).
+  final int textLines;
+
+  /// 글자 배율 [scaler]에 맞춘 단. 기본 크기 이하로는 줄이지 않는다.
+  HeaderTier scaledFor(TextScaler scaler) {
+    final grow = textGrowth(scaler, lines: textLines);
+    if (grow <= 0) return this;
+    return HeaderTier(
+      height: height + grow,
+      sticky: sticky,
+      textLines: textLines,
+      child: child,
+    );
+  }
 
   final Widget child;
 
   /// 맨 위에 붙어 버틸지. 붙은 단은 아래 단들이 다 접힌 뒤에야 같이 올라간다.
   /// 탭 줄처럼 '어디에 있는지'를 계속 보여 줘야 하는 단에 쓴다.
   final bool sticky;
+}
+
+/// 머리줄 한 글줄의 기본 높이. 단 안의 글자는 대부분 14~16pt라 줄 높이가
+/// 이쯤이다. 글자를 키울 때 단을 얼마나 높일지 잴 때 쓴다.
+const double headerLineHeight = 22;
+
+/// 글자 배율 [scaler]에서 글줄 [lines]개가 기본보다 얼마나 높아지는지.
+/// 높이를 숫자로 박아 둔 칸이 큰 글자에서 잘리지 않게 그만큼 더한다.
+/// 기본보다 작은 글자에서는 0이다(칸을 줄이지는 않는다).
+double textGrowth(TextScaler scaler, {int lines = 1}) {
+  final grow = lines * (scaler.scale(headerLineHeight) - headerLineHeight);
+  return grow > 0 ? grow : 0;
 }
 
 /// [tiers]를 위에서부터 쌓아 접히는 머리줄을 만든다.
@@ -123,7 +152,13 @@ class TieredHeaderScroll extends StatelessWidget {
       headerSliverBuilder: (context, innerBoxIsScrolled) => [
         SliverPersistentHeader(
           floating: true,
-          delegate: TieredHeaderDelegate(tiers: tiers, background: background),
+          delegate: TieredHeaderDelegate(
+            tiers: [
+              for (final tier in tiers)
+                tier.scaledFor(MediaQuery.textScalerOf(context)),
+            ],
+            background: background,
+          ),
         ),
       ],
       body: body,

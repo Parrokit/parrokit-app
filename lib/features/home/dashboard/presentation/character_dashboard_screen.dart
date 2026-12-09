@@ -33,6 +33,17 @@ import 'package:parrokit/core/state/practice_reward_grant.dart';
 /// 앱 홈 화면. 앵무새 무대([StagePreviewScreen])를 맨 위에 품고,
 /// 연습 기록과 추천 문장, 학습 잔디를 함께 보여준다.
 /// 연습 횟수와 하루 목표는 기기에 저장한다.
+/// 홈을 두 칸으로 나누는 화면 폭(논리 픽셀). 아이패드 11인치 세로(834)부터
+/// 두 칸이고, 아이패드 미니 세로(744)와 아이폰은 한 줄이다.
+const double wideDashboardMinWidth = 800;
+
+/// 홈을 두 칸(무대 | 기록)으로 그릴 화면인지.
+bool usesWideDashboard(Size screen) => screen.width >= wideDashboardMinWidth;
+
+/// 두 칸일 때 왼쪽(무대) 칸의 폭. 아이폰 폭쯤(380~480)으로 묶는다.
+double wideDashboardStageWidth(double screenWidth) =>
+    (screenWidth * 0.44).clamp(380.0, 480.0);
+
 class CharacterDashboardScreen extends StatefulWidget {
   const CharacterDashboardScreen({super.key});
 
@@ -144,11 +155,12 @@ class _CharacterDashboardScreenState extends State<CharacterDashboardScreen> {
     final reward = await grantPracticeReward(context, accountId);
     // 오늘 목표를 처음 채웠으면 성취 XP를 준다(5차 566). 하루에 한 번만
     // 센다. 반복은 크래커가 맡고 XP는 성취에만 붙는다.
-    final todayCount = data.counts[PracticeCalendar.dateKey(DateTime.now())] ?? 0;
-    final goalXp = todayCount >= data.dailyGoal &&
-            await markDailyGoalToday(accountId)
-        ? dailyGoalXp
-        : 0;
+    final todayCount =
+        data.counts[PracticeCalendar.dateKey(DateTime.now())] ?? 0;
+    final goalXp =
+        todayCount >= data.dailyGoal && await markDailyGoalToday(accountId)
+            ? dailyGoalXp
+            : 0;
     if (goalXp > 0) await grantParrotXp(accountId, goalXp);
     if (!mounted) return;
     // 레벨이 올라 밀린 보따리가 있으면 잔액에 더한다.
@@ -220,41 +232,37 @@ class _CharacterDashboardScreenState extends State<CharacterDashboardScreen> {
             SafeArea(
               top: false,
               bottom: false,
-              child: ListView(
-                controller: scrollController,
-                padding: EdgeInsets.fromLTRB(
-                  0,
-                  0,
-                  0,
-                  MediaQuery.paddingOf(context).bottom + 120,
-                ),
-                children: [
-                  StagePreviewScreen(
-                      key: ValueKey(accountId),
-                      embedded: true,
-                      language: language,
-                      nickname: user?.displayName ?? '나',
-                      accountId: accountId,
-                      onPracticeCompleted: recordCompletedSentence),
-                  // 오늘 목표와 학습 시작을 무대 바로 아래에(4차).
-                  TodayStartBar(
-                    completed: practiceCounts[dateKey(DateTime.now())] ?? 0,
-                    goal: dailyGoal,
-                    onStart: () => context.push(AppRoutes.learningHubPath),
-                    onEditGoal: editDailyGoal,
+              child: Builder(builder: (context) {
+                final screen = MediaQuery.sizeOf(context);
+                final bottomSpace = MediaQuery.paddingOf(context).bottom + 120;
+                Widget padded(Widget child) => Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: child);
+                final stage = StagePreviewScreen(
+                    key: ValueKey(accountId),
+                    embedded: true,
+                    language: language,
+                    nickname: user?.displayName ?? '나',
+                    accountId: accountId,
+                    onPracticeCompleted: recordCompletedSentence);
+                // 오늘 목표와 학습 시작을 무대 바로 아래에(4차).
+                final startBar = TodayStartBar(
+                  completed: practiceCounts[dateKey(DateTime.now())] ?? 0,
+                  goal: dailyGoal,
+                  onStart: () => context.push(AppRoutes.learningHubPath),
+                  onEditGoal: editDailyGoal,
+                );
+                final languageRow = Row(children: [
+                  LearningLanguagePicker(
+                    value: language,
+                    compact: true,
+                    onChanged: (value) => setState(() => language = value),
                   ),
-                  const SizedBox(height: 20),
-                  Row(children: [
-                    LearningLanguagePicker(
-                      value: language,
-                      compact: true,
-                      onChanged: (value) => setState(() => language = value),
-                    ),
-                    // 예전엔 오른쪽에 '누적 N문장'이 있었다. 모든 언어 합계인데 언어
-                    // 고르기 옆이라 고른 언어의 숫자처럼 보였고, 아래 학습 기록에도
-                    // 같은 숫자가 있어 뺐다(5차).
-                  ]),
-                  const SizedBox(height: 16),
+                  // 예전엔 오른쪽에 '누적 N문장'이 있었다. 모든 언어 합계인데 언어
+                  // 고르기 옆이라 고른 언어의 숫자처럼 보였고, 아래 학습 기록에도
+                  // 같은 숫자가 있어 뺐다(5차).
+                ]);
+                final records = <Widget>[
                   SentenceHistoryDashboard(
                     accountId: accountId,
                     language: language,
@@ -262,7 +270,8 @@ class _CharacterDashboardScreenState extends State<CharacterDashboardScreen> {
                     compact: true,
                     // 문장 기록이라 보관함 문장 탭을 연다(마지막에 본 탭이 아니라, 5차).
                     onViewAll: () {
-                      CollectionShellScreen.openTab(CollectionShellScreen.sentenceTab);
+                      CollectionShellScreen.openTab(
+                          CollectionShellScreen.sentenceTab);
                       context.go(AppRoutes.collectionPath);
                     },
                   ),
@@ -272,7 +281,8 @@ class _CharacterDashboardScreenState extends State<CharacterDashboardScreen> {
                     accountId: accountId,
                     language: language,
                     onViewAll: () {
-                      CollectionShellScreen.openTab(CollectionShellScreen.wordTab);
+                      CollectionShellScreen.openTab(
+                          CollectionShellScreen.wordTab);
                       context.go(AppRoutes.collectionPath);
                     },
                   ),
@@ -281,32 +291,89 @@ class _CharacterDashboardScreenState extends State<CharacterDashboardScreen> {
                     language: language,
                     onViewAll: () => openSharedSentences(context),
                     onOpenLibrary: () {
-                      CollectionShellScreen.openTab(CollectionShellScreen.sentenceTab);
+                      CollectionShellScreen.openTab(
+                          CollectionShellScreen.sentenceTab);
                       context.go(AppRoutes.collectionPath);
                     },
                   ),
-                  const SizedBox(height: 30),
-                  StudyGardenPreview(
-                    practiceCounts: practiceCounts,
-                    practiceGoals: practiceGoals,
-                    wordReviewCounts: wordReviewCounts,
-                    dailyGoal: dailyGoal,
-                  ),
-                  const SizedBox(height: 30),
-                  // 캘린더는 '어느 날 했는지', 그래프는 '얼마나 했는지'를
-                  // 보여 준다. 같은 기록을 읽으므로 수가 어긋나지 않는다.
-                  StudyTrendChart(
-                    practiceCounts: practiceCounts,
-                    wordReviewCounts: wordReviewCounts,
-                  ),
-                ]
-                    .map((child) => child is StagePreviewScreen
-                        ? child
-                        : Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 24),
-                            child: child))
-                    .toList(),
-              ),
+                ];
+                final garden = StudyGardenPreview(
+                  practiceCounts: practiceCounts,
+                  practiceGoals: practiceGoals,
+                  wordReviewCounts: wordReviewCounts,
+                  dailyGoal: dailyGoal,
+                );
+                // 캘린더는 '어느 날 했는지', 그래프는 '얼마나 했는지'를
+                // 보여 준다. 같은 기록을 읽으므로 수가 어긋나지 않는다.
+                final trendChart = StudyTrendChart(
+                  practiceCounts: practiceCounts,
+                  wordReviewCounts: wordReviewCounts,
+                );
+
+                if (!usesWideDashboard(screen)) {
+                  return ListView(
+                    controller: scrollController,
+                    padding: EdgeInsets.only(bottom: bottomSpace),
+                    children: [
+                      stage,
+                      padded(startBar),
+                      const SizedBox(height: 20),
+                      padded(languageRow),
+                      const SizedBox(height: 16),
+                      ...records.map(padded),
+                      const SizedBox(height: 30),
+                      padded(garden),
+                      const SizedBox(height: 30),
+                      padded(trendChart),
+                    ],
+                  );
+                }
+
+                // 아이패드처럼 넓은 화면은 두 칸으로 나눈다(2026-12-09, 사용자
+                // 요청). 왼쪽은 앵무새 무대·오늘 목표 아래에 학습 캘린더와 그래프,
+                // 오른쪽은 기록(문장·단어·공유 문장)이다. 전에는
+                // 아이폰 한 줄 화면을 가로로 늘려서 카드마다 화면 폭을 다 썼다.
+                // 왼쪽은 아이폰 폭쯤으로 두어 무대가 익숙한 모양으로 보이고,
+                // 기록을 내려 보는 동안에도 무대와 '학습하기'가 자리를 지킨다.
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(
+                      key: const ValueKey('dashboard-stage-pane'),
+                      width: wideDashboardStageWidth(screen.width),
+                      child: SingleChildScrollView(
+                        padding: EdgeInsets.only(bottom: bottomSpace),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            stage,
+                            padded(startBar),
+                            const SizedBox(height: 20),
+                            padded(languageRow),
+                            const SizedBox(height: 20),
+                            padded(garden),
+                            const SizedBox(height: 30),
+                            padded(trendChart),
+                          ],
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      key: const ValueKey('dashboard-records-pane'),
+                      child: ListView(
+                        controller: scrollController,
+                        padding: EdgeInsets.fromLTRB(
+                          8,
+                          MediaQuery.paddingOf(context).top + 24,
+                          24,
+                          bottomSpace,
+                        ),
+                        children: records,
+                      ),
+                    ),
+                  ],
+                );
+              }),
             ),
             Positioned(
                 right: 16,

@@ -9,8 +9,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'package:parrokit/core/shared/theme/app_spacing.dart';
 import 'package:parrokit/core/state/provider/theme_provider.dart';
 import '../widgets/practice_reminder_tile.dart';
+import '../widgets/text_size_tile.dart';
 import '../widgets/theme_tile.dart';
 
 /// 앱 설정 섹션.
@@ -28,6 +30,14 @@ class AppSettingsSection extends StatelessWidget {
             value: context.watch<ThemeProvider>().themeMode,
             onChanged: (mode) {
               context.read<ThemeProvider>().setTheme(mode);
+            },
+          ),
+          // 테마 줄과 붙어 보이지 않게 연습 알림 줄과 같은 만큼 띄운다.
+          const SizedBox(height: AppSpacing.sm),
+          TextSizeTile(
+            value: context.watch<ThemeProvider>().textSize,
+            onChanged: (size) {
+              context.read<ThemeProvider>().setTextSize(size);
             },
           ),
           const PracticeReminderTile(),

@@ -27,18 +27,26 @@ class CollectionHeaderSlot {
   final ValueNotifier<int> revision = ValueNotifier<int>(0);
 
   List<double> _heights = const [];
+  List<int> _textLines = const [];
   Widget Function(int index)? _builder;
 
   bool get isEmpty => _heights.isEmpty;
 
   /// 안쪽 화면이 자기 단을 올려 둔다. build 안에서 바로 부르지 않고
   /// addPostFrameCallback으로 부른다(그리는 중에 다시 그리라고 하면 터진다).
+  /// [textLines]는 단마다 세로로 쌓인 글줄 수다. 큰 글자에서 단을 그만큼
+  /// 높인다([HeaderTier.textLines]). 비우면 단마다 한 줄로 본다.
   void put({
     required List<double> heights,
     required Widget Function(int index) build,
+    List<int>? textLines,
   }) {
     _builder = build;
-    final changed = !listEquals(_heights, heights);
+    final lines = List<int>.unmodifiable(textLines ?? const <int>[]);
+    // 글줄 수가 바뀌어도 단 높이가 바뀐다(큰 글자에서).
+    final changed =
+        !listEquals(_heights, heights) || !listEquals(_textLines, lines);
+    _textLines = lines;
     _heights = List<double>.unmodifiable(heights);
     revision.value++;
     if (changed) onHeightsChanged();
@@ -56,6 +64,7 @@ class CollectionHeaderSlot {
         for (var i = 0; i < _heights.length; i++)
           HeaderTier(
             height: _heights[i],
+            textLines: i < _textLines.length ? _textLines[i] : 1,
             child: ValueListenableBuilder<int>(
               valueListenable: revision,
               builder: (_, __, ___) =>
