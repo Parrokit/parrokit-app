@@ -21192,3 +21192,12 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5608개 통과(본 
 - `q1` 나머지(다음에 잰다): `app_config` libraryTab, `practice_reminder` #2, `reward_service` #3, `shared_sentence_repository` #1·#2
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5609개 통과. 푸시하지 않았다.
+
+## 반복 841 — 좋아요·가져간 수 칸이 없는 옛 공개 문장을 0으로 읽는지 묶는다 (테스트만)
+
+`?? 0` → `?? 1` 바꾸기(`q1`)에서 `shared_sentence_repository` #1·#2(`likeCount`·`importCount`)가 살아남았다.
+- 테스트 씨앗(`seedSentence`)이 두 칸을 늘 0으로 적어 둬서 빈 칸을 읽는 길을 아무도 안 봤다 — 뒤집히면 **옛 공개 문장마다 좋아요 1·가져간 수 1이 붙고 인기순이 흔들린다**
+- `shared_sentence_repository_test.dart`에 1개(두 칸을 지운 공개 문서를 읽으면 둘 다 0). 두 곳 다 잡힌다
+- `q1` 나머지(다음에 잰다): `app_config` libraryTab, `practice_reminder` #2(`endMinute`), `reward_service` #3(`crackers`)
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5610개 통과. 푸시하지 않았다.

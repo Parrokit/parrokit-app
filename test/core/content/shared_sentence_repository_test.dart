@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parrokit/core/content/shared_sentence_repository.dart';
@@ -26,6 +27,21 @@ void main() {
     expect(english.single.authorName, '앵무');
     expect(english.single.likeCount, 0);
     expect(english.single.liked, isFalse);
+  });
+
+  // 좋아요·가져간 수 칸이 생기기 전에 공개한 문서(정리 잡 반복 841). 위
+  // 테스트는 씨앗이 늘 0을 적어 둬서, 빈 칸의 기본값 `?? 0`을 `?? 1`로 바꿔도
+  // 통과했다 - 그러면 옛 공개 문장마다 좋아요 1·가져간 수 1이 붙는다.
+  test('좋아요·가져간 수 칸이 없는 옛 공개 문장은 둘 다 0으로 읽는다', () async {
+    await seedSentence(firestore, 'old', visibility: 'public');
+    await firestore.collection('sentences').doc('old').update({
+      'likeCount': FieldValue.delete(),
+      'importCount': FieldValue.delete(),
+    });
+    final list = await repo.list(language: '영어', viewerId: 'v');
+    expect(list.single.id, 'old');
+    expect(list.single.likeCount, 0);
+    expect(list.single.importCount, 0);
   });
 
   test('공개하면 같은 문서가 둘러보기에 나오고 좋아요와 공개 취소 뒤에도 유지된다', () async {
