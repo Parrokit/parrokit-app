@@ -23,6 +23,9 @@ class _CountingAssist implements SentenceAssist {
   final WordSuggestion reply;
   int calls = 0;
 
+  /// 마지막으로 서버에 보낸 낱말.
+  String? lastWord;
+
   @override
   int? get remainingToday => 3;
   @override
@@ -64,11 +67,13 @@ class _CountingAssist implements SentenceAssist {
     int count = 1,
   }) async {
     calls++;
+    lastWord = word;
     return reply;
   }
 }
 
-Future<MyWord> _addWord({String meaning = '', String pronunciation = ''}) async {
+Future<MyWord> _addWord(
+    {String meaning = '', String pronunciation = ''}) async {
   await MyWordStore.add('guest',
       language: '영어',
       word: 'trend',
@@ -77,7 +82,8 @@ Future<MyWord> _addWord({String meaning = '', String pronunciation = ''}) async 
   return (await MyWordStore.loadFor('guest', '영어')).single;
 }
 
-Future<void> _open(WidgetTester tester, MyWord word, SentenceAssist assist) async {
+Future<void> _open(
+    WidgetTester tester, MyWord word, SentenceAssist assist) async {
   await tester.pumpWidget(MaterialApp(
     home: Scaffold(
       body: SingleChildScrollView(
@@ -103,8 +109,8 @@ void main() {
     await _open(tester, word, assist);
 
     expect(_hint(tester), wordFillBasicsDoneHint);
-    final button = tester.widget<FilledButton>(
-        find.byKey(const ValueKey('edit-word-fill')));
+    final button = tester
+        .widget<FilledButton>(find.byKey(const ValueKey('edit-word-fill')));
     expect(button.onPressed, isNull, reason: '눌러도 할 일이 없으면 꺼 둔다');
 
     // 막혀 있으니 서버를 부르지 않는다.
@@ -180,6 +186,58 @@ void main() {
     expect(field('edit-word-pronunciation-input'), '');
     expect(find.text('받지 못했어요. 잠시 뒤 다시 해 주세요.'), findsOneWidget);
   });
+
+  // 빈칸만 든 칸(정리 잡 반복 889). 다른 테스트는 빈 칸('')과 깨끗한 답만 봐서,
+  // 채우기 쪽 `.trim()` 열 곳을 하나씩 빼도 통과했다 - 그러면 빈칸만 든 뜻·발음을
+  // 적은 것으로 보아 단추가 막히거나 채우지 않고, 서버에 ' trend '를 보내고,
+  // 서버 답의 빈칸이 칸에 그대로 들어간다.
+  testWidgets('빈칸만 든 뜻·발음은 빈 칸으로 보고, 보내고 받는 값의 빈칸을 뗀다', (tester) async {
+    final word = await _addWord();
+    final assist = _CountingAssist(
+        const WordSuggestion(translation: ' 경향 ', pronunciation: '  트렌드 '));
+    await _open(tester, word, assist);
+
+    Future<void> type(String key, String text) =>
+        tester.enterText(find.byKey(ValueKey(key)), text);
+    await type('edit-word-word-input', '  trend ');
+    await type('edit-word-meaning-input', '   ');
+    await type('edit-word-pronunciation-input', '  ');
+    await tester.pumpAndSettle();
+    expect(_hint(tester), isNull);
+
+    await tester.tap(find.byKey(const ValueKey('edit-word-fill')));
+    await tester.pumpAndSettle();
+
+    expect(assist.calls, 1);
+    expect(assist.lastWord, 'trend');
+    String field(String key) =>
+        tester.widget<TextField>(find.byKey(ValueKey(key))).controller!.text;
+    expect(field('edit-word-meaning-input'), '경향');
+    expect(field('edit-word-pronunciation-input'), '트렌드');
+  });
+
+  // 한쪽만 빈칸뿐일 때(정리 잡 반복 889). 위 테스트는 둘 다 빈칸이라 `&&`의 한쪽
+  // `.trim()`만 빼도 판단이 같았다. 한쪽을 적어 두면 다른 쪽 빈칸이 '찼다'로
+  // 보이는지 갈린다.
+  for (final (blank, filled, filledText) in [
+    ('edit-word-meaning-input', 'edit-word-pronunciation-input', '트렌드'),
+    ('edit-word-pronunciation-input', 'edit-word-meaning-input', '경향'),
+  ]) {
+    testWidgets('한쪽이 빈칸뿐이면 아직 채울 수 있다($blank)', (tester) async {
+      final word = await _addWord();
+      final assist = _CountingAssist();
+      await _open(tester, word, assist);
+
+      await tester.enterText(find.byKey(ValueKey(filled)), filledText);
+      await tester.enterText(find.byKey(ValueKey(blank)), '   ');
+      await tester.pumpAndSettle();
+      expect(_hint(tester), isNull);
+
+      await tester.tap(find.byKey(const ValueKey('edit-word-fill')));
+      await tester.pumpAndSettle();
+      expect(assist.calls, 1);
+    });
+  }
 
   testWidgets('손으로 적어 넣어도 단추가 꺼진다', (tester) async {
     final word = await _addWord(meaning: '경향');
