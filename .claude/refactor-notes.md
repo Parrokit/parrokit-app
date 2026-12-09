@@ -20836,3 +20836,21 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5560개 통과(이�
 - 같은 뒤집기에서 `speaking_xp`~`clip_cloud_metadata_datasource`는 살아남음 없음. 뒤집기는 `clip_firestore_metadata_datasource` 앞까지 돌고 멈췄다
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5561개 통과(이번 반복 +1. 커밋 안 한 단어 횟수·D-day 작업의 테스트 6개 포함). 푸시하지 않았다.
+
+## 반복 811 — `==`↔`!=` 바꾸기(lib/core) 중간 판정, 그룹 지우기의 선택 풀기는 하는 일이 없고 그 함수는 쓰는 곳이 없다 (적기만, 코드 안 바꿈)
+
+반복 810 뒤로 `clip_firestore_metadata_datasource`부터 `clip_provider`까지 돌았다. 묶을 거리는 없었다.
+- **`clip_provider` #12 `deleteGroupById`의 `if (selectedGroupId == id) selectedGroupId = null;` — 하는 일이 없다.** 바로 뒤의 `loadGroups()`가 언제나 선택을
+  비운다(그룹·콜렉션·클립 모두 초기화). 그래서 `!=`로 바꿔도 같다. '다른 그룹을 지우면 보던 그룹은 그대로'를 묶으려고 테스트를 썼다가, **원래 코드에서도 선택이
+  풀려** 기대가 틀린 것을 알고 되돌렸다(지금 동작: 어느 그룹을 지워도 그룹 목록 맨 위로 돌아간다)
+- **쓰는 곳 없음(지우지 않고 적는다, 승인 필요): `ClipProvider.deleteGroupById`** — `lib/`에서 부르는 곳이 없다(`clip_provider_library_nav_test`·`clip_provider_library_test`만
+  부른다). 지금 보관함 화면은 폴더(콜렉션) 단위로만 지운다
+- 같은 뜻: `clip_migration_repository_impl` #32~#34(옮긴 뒤 예전 원격 사본이 '지금 자리와 같은지' - 같은 저장 방식이면 위에서 먼저 건너뛰고, 서버·Drive의 계정 범위가 늘
+  달라 셋 중 하나만 뒤집으면 결과가 같다), `clip_provider` #21(로그 갈래), `backup_service` #17(진행률 다섯 개마다)
+- 플랫폼·바꿔 끼울 틈 없음: `ad_service` #2·#4, `backup_service` #11(아이폰·안드로이드 저장 창), `apple_sso_service` 다섯·`kakao_sso_service` 셋·`naver_sso_service` 둘
+  (`FirebaseAuth.instance`·플랫폼 로그인 창을 바로 부른다). **`naver_sso_service` #3(`'already-exists'` - 다른 방법으로 가입한 이메일 안내)은 실제로 깨질 수 있는 자리**인데
+  묶으려면 인증·함수·네이버 SDK를 주입받게 lib을 바꿔야 한다(따로 정할 일)
+- 테스트 없음·꾸밈: `app_logger` 둘, `audio_bg` 넷(just_audio), `phrase_recognizer` #1(iOS 판단)
+- 뒤집기는 `clip_provider`까지 돌고 멈췄다. 남은 파일: `iap_provider`부터 넷
+
+코드는 바꾸지 않았다. 테스트도 그대로다(5561개, 반복 810에서 돌린 그대로). 푸시하지 않았다.
