@@ -42,6 +42,24 @@ void main() {
     expect(await MySentenceStore.load('a'), isEmpty);
   });
 
+  // 뜻·발음 칸이 없는 옛 기기 기록(정리 잡 반복 847). 다른 테스트는 `add`로
+  // 넣어 두 칸이 늘 적혀 있어서, 빈 칸의 `?? ''`을 `?? 'x'`로 바꿔도
+  // 통과했다 - 그러면 옛 문장마다 뜻·발음 자리에 엉뚱한 글이 보인다.
+  test('뜻·발음·주제·작성자 칸이 없는 옛 기록은 빈 글과 기본 주제로 읽는다', () async {
+    SharedPreferences.setMockInitialValues({
+      'parrokit.my_sentences.v1.a':
+          '[{"id":"my-old","language":"영어","text":"Old one"}]',
+    });
+    final old = (await MySentenceStore.load('a')).single;
+    expect(old.id, 'my-old');
+    expect(old.text, 'Old one');
+    expect(old.translation, '');
+    expect(old.pronunciation, '');
+    expect(old.topic, '내 문장');
+    expect(old.author, '');
+    expect(old.addedAt, isNull);
+  });
+
   test('닉네임을 함께 저장하고 없으면 빈 값이다', () async {
     await MySentenceStore.add('a',
         language: '영어', text: 'With author', author: ' 앵무 ');
