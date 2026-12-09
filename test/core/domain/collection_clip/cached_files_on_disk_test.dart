@@ -27,6 +27,15 @@ void main() {
     expect(kept.map((e) => e.id), [1]);
   });
 
+  // 경로 앞뒤 빈칸(정리 잡 반복 876). 위 목록의 경로는 깨끗하거나 빈칸뿐이라
+  // `.trim()`을 빼도 통과했다 - 그러면 빈칸 붙은 경로로 크기를 재 0이 나오고,
+  // 멀쩡히 남아 있는 파일이 '받아 둔 영상'에서 빠진다.
+  test('경로 앞뒤 빈칸은 떼고 잰다', () async {
+    final kept = await keepFilesStillOnDisk([(id: 9, path: '  clips/a.mp4  ')],
+        filePathOf: (e) => e.path, sizeOf: fakeSize);
+    expect(kept.map((e) => e.id), [9]);
+  });
+
   test('빈 목록은 빈 목록', () async {
     final kept = await keepFilesStillOnDisk<({int id, String path})>([],
         filePathOf: (e) => e.path, sizeOf: fakeSize);

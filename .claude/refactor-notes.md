@@ -21567,3 +21567,14 @@ lib 1곳(같은 식 두 벌을 함수 하나로). analyze 깨끗, 전체 테스�
 - `q3` 남은 것: `backup_service` #2(묶음 안 'manifest.json' 이름 비교 - 빈칸 붙은 이름은 만들지 않으니 같은 뜻으로 보인다), `speech_practice_view` #1, `cached_files_on_disk` #1, `clip_remote_library_sync_datasource` #1
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5659개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 876 — 따라 말하기 문장 길이와 받아 둔 파일 경로의 앞뒤 빈칸을 묶는다 (테스트만)
+
+`q3`에서 `speech_practice_view` #1(`compactPracticePhrase`의 `phrase.trim()`)·`cached_files_on_disk` #1(`keepFilesStillOnDisk`의 경로 `.trim()`)이 살아남았다.
+- 두 함수 모두 테스트는 빈칸 없는 글만 넣었다 — 빠지면 **80자 문장도 앞뒤 빈칸 몇 개로 작은 글씨가 되고, 빈칸 붙은 경로는 크기가 0으로 재져 멀쩡한 파일이 '받아 둔 영상'에서 빠진다**
+- `practice_phrase_style_test.dart`에 1개(빈칸+80자+빈칸 → 큰 글씨, 81자 → 작은 글씨), `cached_files_on_disk_test.dart`에 1개('  clips/a.mp4  ' → 남김). 둘 다 잡힌다
+- 도구 주의: zsh에서 `$ts`(테스트 파일 여러 개를 담은 변수)는 나뉘지 않는다. 처음 돌린 변이 확인이 '파일 없음'으로 넘어져 거짓 '잡힘'이 나왔다 — 파일마다 따로 다시 돌렸다
+  (q 도구는 `${=ts}`를 써서 괜찮다)
+- `q3` 남은 것: `clip_remote_library_sync_datasource` #1(Drive에서 받은 폴더 이름 - 빈칸뿐이면 미분류. Drive 길이라 반복 873처럼 서버 길로는 못 세운다), `backup_service` #2(같은 뜻으로 보임)
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5661개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
