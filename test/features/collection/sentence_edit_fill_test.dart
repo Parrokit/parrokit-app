@@ -12,10 +12,21 @@ import 'package:parrokit/core/content/sentence_assist.dart';
 import 'package:parrokit/features/collection/shell/presentation/widgets/sentence_collection_preview.dart';
 
 class _FakeAssist implements SentenceAssist {
-  _FakeAssist({this.limit = 3, this.remaining = 3});
+  _FakeAssist({
+    this.limit = 3,
+    this.remaining = 3,
+    this.reply = const SentenceComplete(
+      text: 'What does this word mean?',
+      translation: '이 단어는 무슨 뜻이에요?',
+      pronunciation: '왓 더즈 디스 워드 민',
+    ),
+  });
 
   final int? limit;
   final int? remaining;
+
+  /// 서버가 돌려줄 답.
+  final SentenceComplete reply;
 
   /// 마지막으로 서버에 보낸 값.
   String? sentText;
@@ -56,11 +67,7 @@ class _FakeAssist implements SentenceAssist {
     sentText = text;
     sentTranslation = translation;
     sentPronunciation = pronunciation;
-    return const SentenceComplete(
-      text: 'What does this word mean?',
-      translation: '이 단어는 무슨 뜻이에요?',
-      pronunciation: '왓 더즈 디스 워드 민',
-    );
+    return reply;
   }
 
   @override
@@ -114,6 +121,33 @@ void main() {
     expect(assist.sentTranslation, '이 단어는 무슨 뜻이에요?');
     expect(assist.sentPronunciation, '');
     expect(find.text('왓 더즈 디스 워드 민'), findsOneWidget);
+  });
+
+  // 서버가 칸을 비워 보냈을 때(정리 잡 반복 855). 다른 테스트는 다 채운 답만
+  // 받아서, `(filled.text ?? '').isNotEmpty`의 `''`을 `'x'`로 바꿔도 통과했다 -
+  // 그러면 빈 답의 `filled.text!`에서 터져 아무 잘못이 없는데 '처리하지
+  // 못했어요'가 뜬다.
+  testWidgets('서버가 빈 답을 주면 칸을 비워 두고 잘못이라고 하지 않는다', (tester) async {
+    String field(String key) =>
+        tester.widget<TextField>(find.byKey(ValueKey(key))).controller!.text;
+    // 채우기는 적힌 칸이 하나는 있어야 눌린다. 두 번에 나눠 세 칸을 다 비운다.
+    for (final sentence in [
+      _sentence(text: '', translation: '뜻만 있음'),
+      _sentence(translation: ''),
+    ]) {
+      final assist = _FakeAssist(reply: const SentenceComplete());
+      await _open(tester, sentence, assist);
+
+      await tester.tap(find.byKey(const ValueKey('edit-sentence-fill')));
+      await tester.pumpAndSettle();
+
+      expect(assist.sentText, isNotNull, reason: '서버를 불렀다');
+      expect(field('edit-sentence-text'), sentence.text);
+      expect(field('edit-sentence-meaning'), sentence.translation);
+      expect(field('edit-sentence-pron'), '');
+      expect(find.byKey(const ValueKey('edit-sentence-fill-note')), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('적혀 있는 칸은 덮어쓰지 않는다', (tester) async {
