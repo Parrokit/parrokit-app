@@ -21159,3 +21159,16 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5579개 통과. 푸
 - `sentence_import_sheet_test.dart`의 '진행과 결과 글'에 1개(가져오기: 0 → 1 → 2 / 3, 되돌리기: 0 → 1 / 3. 문장마다 테스트가 끝내 준다). 둘 다 잡힌다
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5581개 통과(본 작업 폴더. 반복 837·838을 함께 돌렸다. 커밋 안 한 단어 횟수·D-day 작업의 테스트 6개 포함). 푸시하지 않았다.
+
+## 반복 838 — 단어 고치기의 예문 줄 번호가 1부터인지 묶는다 (테스트만), `+ 1`↔`- 1` 판정 마무리
+
+같은 뒤집기에서 `word_edit_sheet` #1 예문 줄 머리의 `Text('${index + 1}')`.
+- 번호를 아무도 안 봐서 `- 1`로 바꿔도 통과했다 — 뒤집히면 **첫 예문에 -1, 둘째에 0이 붙는다**
+- `word_edit_duplicate_test.dart`에 1개(예문 둘인 단어를 열면 줄 번호가 1·2). 잡힌다
+- **`+ 1`↔`- 1` 바꾸기 마무리**(56개 파일 116곳, 살아남음 26). 묶은 것: 반복 832~838의 열한 자리. 나머지 판정:
+  - 같은 뜻: `playback_control_mixin` #2(이전 구간의 위 한계 - `segIndex - 1`은 그 한계에 닿지 않는다), `community_shell_filters_section` #1·#2(고른 칸 번호의 위 한계 - 칸은
+    목록 안에서만 고른다), `sentence_affinity_bar` #2(같은 꼴), `speaking_xp` #5·`sentence_transfer` #7(반복 832·833에 적음)
+  - 꾸밈·영상: `sentence_affinity_bar` #1(단계 색), `audio_waveform_bar` 둘(파형 막대 계산), `study_trend_chart` 둘(눈금 글 간격), `today_start_bar` #1(폭), `shorts_screen` 둘
+- 다음 자 후보: `??` 기본값 뒤집기(`?? 0`·`?? ''`)
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5581개 통과. 푸시하지 않았다.

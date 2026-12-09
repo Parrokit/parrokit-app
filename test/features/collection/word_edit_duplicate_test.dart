@@ -84,4 +84,42 @@ void main() {
         await tester.runAsync(() => MyWordStore.loadFor('guest', '영어'));
     expect(words!.map((w) => w.word).toSet(), {'apple', 'trend'});
   });
+
+  // 예문 줄 번호는 1부터다(정리 잡 반복 838, `+ 1`↔`- 1` 바꾸기). 번호를 아무도
+  // 안 봐서 `'${index + 1}'`을 `- 1`로 바꿔도 통과했다 - 그러면 첫 예문에 -1,
+  // 둘째에 0이 붙는다.
+  testWidgets('예문 줄은 1부터 번호를 단다', (tester) async {
+    await MyWordStore.add('guest',
+        language: '영어',
+        word: 'trend',
+        examples: const [
+          WordExample(text: 'A new trend.', translation: '새 유행.'),
+          WordExample(text: 'Trends change.', translation: '유행은 바뀐다.'),
+        ]);
+    final trend = (await MyWordStore.loadFor('guest', '영어')).single;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child:
+              WordEditSheet(word: trend, accountId: 'guest', assist: _Assist()),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    String numberOf(int index) => tester
+        .widget<Text>(find
+            .descendant(
+                of: find
+                    .ancestor(
+                        of: find
+                            .byKey(ValueKey('edit-word-example-remove-$index')),
+                        matching: find.byType(Row))
+                    .first,
+                matching: find.byType(Text))
+            .first)
+        .data!;
+    expect(numberOf(0), '1');
+    expect(numberOf(1), '2');
+  });
 }
