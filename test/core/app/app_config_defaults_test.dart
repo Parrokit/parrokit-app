@@ -36,6 +36,7 @@ const _defaults = {
 void main() {
   test('앱을 켠 처음 값이 정한 기본값이다', () {
     expect(_now(), _defaults);
+    expect(AppConfig.libraryTab, 0); // 보관함 상단 탭: 문장
   });
 
   test('저장한 것이 없으면 정한 기본값으로 읽는다', () async {
@@ -52,6 +53,28 @@ void main() {
 
     await AppConfig.loadFromPrefs();
     expect(_now(), _defaults);
+  });
+
+  // 보관함 상단 탭(정리 잡 반복 844). 위 두 테스트는 참·거짓 칸만 봐서, 빈
+  // 칸의 `?? 0`을 `?? 1`로 바꿔도 통과했다 - 그러면 처음 설치한 사람이 보관함을
+  // 열 때 문장 대신 클립 탭이 먼저 뜬다. 범위 밖 값은 0~2로 자른다.
+  test('보관함 상단 탭은 저장한 것이 없으면 문장(0)이고, 저장한 값은 0~2로 자른다', () async {
+    AppConfig.libraryTab = 2;
+    SharedPreferences.setMockInitialValues({});
+    await AppConfig.loadFromPrefs();
+    expect(AppConfig.libraryTab, 0);
+
+    SharedPreferences.setMockInitialValues({'libraryTab': 1});
+    await AppConfig.loadFromPrefs();
+    expect(AppConfig.libraryTab, 1);
+
+    SharedPreferences.setMockInitialValues({'libraryTab': 7});
+    await AppConfig.loadFromPrefs();
+    expect(AppConfig.libraryTab, 2);
+
+    SharedPreferences.setMockInitialValues({'libraryTab': -3});
+    await AppConfig.loadFromPrefs();
+    expect(AppConfig.libraryTab, 0);
   });
 
   test('저장한 값은 예전 키 이름으로도 그대로 읽는다', () async {
