@@ -57,8 +57,50 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('새 디자인(compact)은 최근 문장을 3개까지만 보여주고 추천 문장은 뺀다',
-      (tester) async {
+  // 계정이나 배우는 말이 바뀌면 그쪽 문장으로 다시 읽는다(정리 잡 반복 828,
+  // `==`·`!=` 바꾸기). 같은 자리에서 값만 바꿔 보는 테스트가 없어서
+  // `didUpdateWidget`의 세 비교 중 계정·언어를 `==`로 뒤집어도 통과했다 -
+  // 그러면 언어를 바꿔도 앞 언어의 문장 기록이 그대로 남는다.
+  testWidgets('계정이나 배우는 말이 바뀌면 그쪽 문장 기록으로 바뀐다', (tester) async {
+    await MySentenceStore.add('guest', language: '일본어', text: 'こんにちは');
+    await MySentenceStore.add('u2', language: '일본어', text: 'Other account');
+    await tester.runAsync(() async {
+      await SentenceActivityStore.incrementPractice(
+          'guest', idOf('Hello there!'));
+      await SentenceActivityStore.incrementPractice(
+          'guest', MySentenceStore.idFor('일본어', 'こんにちは'));
+      await SentenceActivityStore.incrementPractice(
+          'u2', MySentenceStore.idFor('일본어', 'Other account'));
+    });
+    Widget build(String accountId, String language) => MaterialApp(
+        home: Scaffold(
+            body: SingleChildScrollView(
+                child: SentenceHistoryDashboard(
+                    accountId: accountId, language: language))));
+    Future<void> settle() async {
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump();
+    }
+
+    await tester.pumpWidget(build('guest', '영어'));
+    await settle();
+    expect(find.text('Hello there!'), findsOneWidget);
+
+    await tester.pumpWidget(build('guest', '일본어'));
+    await settle();
+    expect(find.text('こんにちは'), findsOneWidget);
+    expect(find.text('Hello there!'), findsNothing);
+
+    // 언어는 그대로 두고 계정만 바꾼다.
+    await tester.pumpWidget(build('u2', '일본어'));
+    await settle();
+    expect(find.text('Other account'), findsOneWidget);
+    expect(find.text('こんにちは'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('새 디자인(compact)은 최근 문장을 3개까지만 보여주고 추천 문장은 뺀다', (tester) async {
     await tester.runAsync(() async {
       for (final text in _texts) {
         await SentenceActivityStore.incrementPractice('guest', idOf(text));
@@ -70,15 +112,18 @@ void main() {
                 child: SentenceHistoryDashboard(
                     accountId: 'guest', language: '영어', compact: compact))));
 
-    int shown() => _texts.where((t) => find.text(t).evaluate().isNotEmpty).length;
+    int shown() =>
+        _texts.where((t) => find.text(t).evaluate().isNotEmpty).length;
 
     await tester.pumpWidget(build(false));
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester
+        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pump();
     expect(shown(), greaterThan(3));
 
     await tester.pumpWidget(build(true));
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester
+        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pump();
     expect(find.text('최근 연습한 문장'), findsOneWidget);
     expect(find.text('따라 말해보면 좋은 문장'), findsNothing);
@@ -97,8 +142,8 @@ void main() {
               body: SingleChildScrollView(
                   child: SentenceHistoryDashboard(
                       accountId: 'guest', language: '영어', compact: true)))));
-      await tester
-          .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)));
       await tester.pump();
     }
 
