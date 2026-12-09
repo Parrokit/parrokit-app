@@ -41,6 +41,22 @@ void main() {
     expect(store.getString('user.id'), 'u1');
   });
 
+  // 지갑·알림 칸이 생기기 전에 저장한 사람(정리 잡 반복 840). `?? 0`을
+  // `?? 1`로 바꿔도 위 테스트들이 통과했다 - 그러면 옛 캐시로 켠 사람이
+  // 서버 값을 받기 전까지 패롯·크래커가 1개, 안 읽은 알림이 1개로 보인다.
+  test('id만 있는 옛 캐시는 패롯·크래커·안 읽은 알림이 0이고 차단 목록이 비었다', () async {
+    SharedPreferences.setMockInitialValues({'user.id': 'u1'});
+    final store = await SharedPreferences.getInstance();
+    final loaded = UserPrefs(store).loadUser()!;
+    expect(loaded.id, 'u1');
+    expect(loaded.parrots, 0);
+    expect(loaded.crackers, 0);
+    expect(loaded.unreadNotificationCount, 0);
+    expect(loaded.blockedUserIds, isEmpty);
+    expect(loaded.displayName, isNull);
+    expect(loaded.lastNicknameChangedAt, isNull);
+  });
+
   test('지우면 다시 없는 사람이 된다', () async {
     SharedPreferences.setMockInitialValues({'user.id': 'u1'});
     final store = await SharedPreferences.getInstance();
