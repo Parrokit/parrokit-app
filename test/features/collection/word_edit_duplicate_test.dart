@@ -136,6 +136,51 @@ void main() {
         [('A new trend.', '새 유행.')]);
   });
 
+  // 유의어의 앞뒤 빈칸(정리 잡 반복 888). 유의어를 넣는 테스트가 깨끗한 글만 넣어서
+  // `_addSynonym`의 `.trim()`을 빼도 통과했다 - 그러면 ' fad '가 빈칸째 저장되고,
+  // ' FAD '는 'fad'와 다른 것으로 보아 겹쳐 들어간다.
+  testWidgets('유의어는 앞뒤 빈칸을 떼고 넣고, 빈칸만 다른 것은 겹친다고 막는다', (tester) async {
+    await MyWordStore.add('guest', language: '영어', word: 'trend');
+    final trend = (await MyWordStore.loadFor('guest', '영어')).single;
+    MyWord? saved;
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (context) => TextButton(
+          onPressed: () async {
+            saved = await Navigator.of(context).push<MyWord>(MaterialPageRoute(
+              builder: (_) => Scaffold(
+                body: SingleChildScrollView(
+                  child: WordEditSheet(
+                      word: trend, accountId: 'guest', assist: _Assist()),
+                ),
+              ),
+            ));
+          },
+          child: const Text('open'),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    Future<void> addSynonym(String text) async {
+      final input = find.byKey(const ValueKey('edit-word-synonym-input'));
+      await tester.ensureVisible(input);
+      await tester.enterText(input, text);
+      await tester.tap(find.byKey(const ValueKey('edit-word-synonym-add')));
+      await tester.pumpAndSettle();
+    }
+
+    await addSynonym('  fad  ');
+    await addSynonym(' FAD ');
+    expect(find.text('이미 있는 유의어예요.'), findsOneWidget);
+
+    await tester.ensureVisible(find.byKey(const ValueKey('edit-word-save')));
+    await tester.tap(find.byKey(const ValueKey('edit-word-save')));
+    await tester.pumpAndSettle();
+    expect(saved!.synonyms, ['fad']);
+  });
+
   // 예문 줄 번호는 1부터다(정리 잡 반복 838, `+ 1`↔`- 1` 바꾸기). 번호를 아무도
   // 안 봐서 `'${index + 1}'`을 `- 1`로 바꿔도 통과했다 - 그러면 첫 예문에 -1,
   // 둘째에 0이 붙는다.
