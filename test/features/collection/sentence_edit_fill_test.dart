@@ -145,9 +145,48 @@ void main() {
       expect(field('edit-sentence-text'), sentence.text);
       expect(field('edit-sentence-meaning'), sentence.translation);
       expect(field('edit-sentence-pron'), '');
-      expect(find.byKey(const ValueKey('edit-sentence-fill-note')), findsNothing);
+      expect(
+          find.byKey(const ValueKey('edit-sentence-fill-note')), findsNothing);
       await tester.pumpWidget(const SizedBox());
     }
+  });
+
+  // 칸의 앞뒤 빈칸(정리 잡 반복 880). 다른 테스트는 깨끗한 글만 넣어서, 빈 칸 판단·
+  // 서버에 보내는 값·채울 칸 판단의 `.trim()`을 빼도 통과했다 - 그러면 빈칸만 든 칸을
+  // '적힌 칸'으로 보아 채우기 단추가 꺼지거나 그 칸을 안 채우고, 서버에 빈칸 붙은 글을 보낸다.
+  testWidgets('빈칸만 든 칸은 빈 칸으로 보고, 서버에는 뗀 글을 보낸다', (tester) async {
+    String field(String key) =>
+        tester.widget<TextField>(find.byKey(ValueKey(key))).controller!.text;
+    Future<_FakeAssist> fillWith(DefaultConversationSentence sentence) async {
+      final assist = _FakeAssist(
+          reply: const SentenceComplete(
+              text: 'Hello', translation: '안녕', pronunciation: '헬로'));
+      await _open(tester, sentence, assist);
+      await tester.tap(find.byKey(const ValueKey('edit-sentence-fill')));
+      await tester.pumpAndSettle();
+      return assist;
+    }
+
+    // 발음만 빈칸: 보낼 때 원문·뜻은 떼고, 발음 칸을 채운다.
+    var assist = await fillWith(
+        _sentence(text: '  Hi  ', translation: '  뜻  ', pronunciation: '   '));
+    expect([assist.sentText, assist.sentTranslation, assist.sentPronunciation],
+        ['Hi', '뜻', '']);
+    expect(field('edit-sentence-pron'), '헬로');
+    await tester.pumpWidget(const SizedBox());
+
+    // 원문만 빈칸: 원문 칸을 채운다.
+    assist = await fillWith(
+        _sentence(text: '   ', translation: '뜻', pronunciation: 'p'));
+    expect(assist.sentText, '');
+    expect(field('edit-sentence-text'), 'Hello');
+    await tester.pumpWidget(const SizedBox());
+
+    // 뜻만 빈칸: 단추가 켜져 뜻 칸을 채운다.
+    assist = await fillWith(
+        _sentence(text: 'Hi', translation: '   ', pronunciation: 'p'));
+    expect(assist.sentTranslation, '');
+    expect(field('edit-sentence-meaning'), '안녕');
   });
 
   testWidgets('적혀 있는 칸은 덮어쓰지 않는다', (tester) async {

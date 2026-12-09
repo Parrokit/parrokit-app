@@ -21609,3 +21609,13 @@ lib 1곳(공통 함수가 앞뒤 빈칸을 뗀다). analyze 깨끗, 전체 테�
 - `q3f` 다음: `library_search` 넷(검색어 빈칸), `sentence_collection_preview` 열하나, `subtitle_burn` 둘, 온보딩·회원가입 단추 켜기·검사, `missing_video_text` #1, `segment_list` #2
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5664개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 880 — 문장 고치기 채우기가 빈칸만 든 칸을 빈 칸으로 보는지 묶는다 (테스트만)
+
+`q3f`에서 `sentence_collection_preview` #5~#11(문장 고치기 창의 `_fields` 빈 칸 판단 셋, 서버에 보내는 셋, 원문 채울지 판단)이 살아남았다.
+- 다른 테스트는 깨끗한 글만 넣었다 — 빠지면 **빈칸만 든 칸을 '적힌 칸'으로 보아 채우기 단추가 꺼지거나 그 칸을 안 채우고, 서버에 빈칸 붙은 글을 보낸다**
+- `sentence_edit_fill_test.dart`에 1개(발음만 빈칸 → 원문·뜻은 떼서 보내고 발음 채움 / 원문만 빈칸 → 원문 채움 / 뜻만 빈칸 → 단추가 켜져 뜻 채움).
+  #5~#13 아홉 곳(뜻·발음 채울지 판단 둘 포함) 다 잡힌다
+- `q3f` 다음: `library_search` 넷(검색어 빈칸), `sentence_collection_preview` #1~#4(작성자 표시·공개 막힘), `subtitle_burn` 둘, 온보딩·회원가입 단추·검사, `missing_video_text` #1, `segment_list` #2
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5665개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
