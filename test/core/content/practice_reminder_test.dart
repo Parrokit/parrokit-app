@@ -118,8 +118,8 @@ void main() {
     });
 
     test('켜고 시각을 바꾸면 그대로 남는다', () async {
-      await PracticeReminder.save(const PracticeReminderSettings(
-          enabled: true, hour: 7, minute: 5));
+      await PracticeReminder.save(
+          const PracticeReminderSettings(enabled: true, hour: 7, minute: 5));
       final s = await PracticeReminder.load();
       expect(s.enabled, isTrue);
       expect(s.label, '오전 7:05');
@@ -152,8 +152,8 @@ void main() {
     test('모르는 방식이 적혀 있으면 순서대로로 읽는다', () {
       expect(reminderPickFromKey(null), ReminderPick.inOrder);
       expect(reminderPickFromKey('없는값'), ReminderPick.inOrder);
-      expect(reminderPickFromKey('least_practiced'),
-          ReminderPick.leastPracticed);
+      expect(
+          reminderPickFromKey('least_practiced'), ReminderPick.leastPracticed);
     });
   });
 
@@ -376,13 +376,10 @@ void main() {
     });
 
     test('언제 받는지 한 줄로 말한다', () {
-      const once =
-          PracticeReminderSettings(enabled: true, hour: 20, minute: 0);
+      const once = PracticeReminderSettings(enabled: true, hour: 20, minute: 0);
       expect(once.whenLabel, '오후 8:00에');
       expect(
-          once
-              .copyWith(hour: 9, intervalMinutes: 120, endHour: 22)
-              .whenLabel,
+          once.copyWith(hour: 9, intervalMinutes: 120, endHour: 22).whenLabel,
           '오전 9:00~오후 10:00, 2시간마다');
       expect(reminderTimeLabel(22, 0), '오후 10:00');
       expect(reminderTimeLabel(0, 5), '오전 12:05');
@@ -420,7 +417,8 @@ void main() {
 
   group('문장 고르는 방식', () {
     ReminderCandidate c(String text, {int count = 0, DateTime? at}) =>
-        ReminderCandidate(text: text, practiceCount: count, lastPracticedAt: at);
+        ReminderCandidate(
+            text: text, practiceCount: count, lastPracticedAt: at);
 
     final day = DateTime(2026, 11, 1);
     final candidates = [
@@ -466,9 +464,27 @@ void main() {
           ['z', 'y', 'x']);
     });
 
+    // 문장이 많아도 같은 규칙이다(정리 잡 반복 809, `==`·`!=` 바꾸기). 위
+    // 테스트들은 문장이 서넛이라 정렬이 한쪽 방향 비교만 해서
+    // `at == null && bt != null`을 `bt == null`로 바꿔도 통과했다. 문장이
+    // 33개를 넘으면 정렬 방식이 바뀌어 그 비교가 실제로 쓰이고, 뒤집히면 한
+    // 문장과 안 한 문장이 뒤섞인다.
+    test('문장이 많아도 횟수가 같으면 안 한 문장이 모두 앞, 저장 차례대로', () {
+      final input = [
+        for (var i = 0; i < 40; i++)
+          i % 3 == 0 ? c('t$i', count: 1, at: day) : c('u$i', count: 1)
+      ];
+      expect(orderReminderLines(input, ReminderPick.leastPracticed), [
+        for (var i = 0; i < 40; i++)
+          if (i % 3 != 0) 'u$i',
+        for (var i = 0; i < 40; i++)
+          if (i % 3 == 0) 't$i',
+      ]);
+    });
+
     test('랜덤은 차례만 바꾸고 문장을 빠뜨리지 않는다', () {
-      final shuffled =
-          orderReminderLines(candidates, ReminderPick.random, random: Random(1));
+      final shuffled = orderReminderLines(candidates, ReminderPick.random,
+          random: Random(1));
       expect(shuffled..sort(), ['much', 'never', 'once-new', 'once-old']);
     });
 
