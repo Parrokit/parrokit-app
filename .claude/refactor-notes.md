@@ -20641,3 +20641,17 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5515개 통과. 푸
 - 그대로 둔 것: 카카오만 라우터를 안 깨우는 것(테스트가 '결함 후보'로 못 박아 둔 지금 동작)
 
 analyze 깨끗, 전체 테스트 5542개 통과(이번 반복 +27. 커밋 안 한 단어 횟수·D-day 작업의 테스트 6개 포함). 푸시하지 않았다.
+
+## 반복 797 — 읽는 중 꼴을 다른 파일에서 재 보고, 남은 살아남음을 판정한다 (적기만, 코드 안 바꿈)
+
+반복 796의 `_whileLoading`과 같은 꼴(`_setLoading(true)` + `try`/`finally`)이 다른 곳에도 있는지 쟀다.
+- **거리가 아니다.** 손으로 켜고 끄는 곳이 둘 이상인 파일은 커뮤니티 쪽(`community_provider_post`·`_question`·`_vote`, 알림·차단)뿐인데, 꼴이 다르다(성공·`catch`에서
+  저마다 끄고, 기다리기 `while (_isLoading)`도 있다). 그리고 이 세 파일은 사용자가 커밋 안 한 `community_provider.dart`의 `part`라 지금 손대지 않는다
+- `clip_tag_mixin` #1(`_distinctTagsStream`의 `onlyUsed = true`) — **같은 뜻.** 부르는 곳이 `startWatchingDistinctTags` 하나이고 늘 값을 넘긴다
+- `iap_provider` #3·#4 — **쓰는 곳이 없는 칸이었다**(지우지 않고 적는다, 승인 필요):
+  - `IapProvider.available` — 선언(`bool available = true;`) 말고는 `lib/`·`test/` 어디서도 읽지도 쓰지도 않는다
+  - `IapProvider.loading` — `init()`이 켜고 끄지만 `lib/`에서 읽는 곳이 없다(`iap_provider_test`만 본다). 화면은 `isPremium`·`activeEntitlements`만 쓴다
+- 쓰는 곳이 없는 것 목록(승인 대기)에 둘을 더한다: `toggleAutoNext`, `rewardMaxCrackers`, `rewardCrackerCount`(테스트만), `waitForCoinsToRise`의 늘 거짓인 첫 검사,
+  사용자 문서 `'isPremium'` 칸(쓰고 안 읽음), **`IapProvider.available`, `IapProvider.loading`(테스트만)**
+
+코드는 바꾸지 않았다. 테스트도 그대로다(5542개, 반복 796에서 돌린 그대로). 푸시하지 않았다.
