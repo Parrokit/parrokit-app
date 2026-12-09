@@ -62,6 +62,16 @@ void main() {
     expect(find.text('하루 3번으로 정하기'), findsOneWidget);
   });
 
+  // −는 하나 줄인다(정리 잡 반복 835, `+ 1`↔`- 1` 바꾸기). 위 테스트는 목표가 1일
+  // 때(꺼진 단추)만 −를 눌러서, −가 `goal + 1`로 올려도 통과했다.
+  testWidgets('−를 누르면 하나 줄어든다', (tester) async {
+    await open(tester, goal: 5);
+    await tapKey(tester, 'daily-goal-minus');
+    expect(find.byKey(const ValueKey('daily-goal-value-4')), findsOneWidget);
+    await tapKey(tester, 'daily-goal-save');
+    expect(result, 4);
+  });
+
   testWidgets('100에서는 더 오르지 않는다', (tester) async {
     await open(tester, goal: 100);
     await tapKey(tester, 'daily-goal-plus');
