@@ -68,4 +68,15 @@ void main() {
         File('$dir/clip_item_query_datasource.dart').readAsStringSync(),
         isNot(contains('fileHasContent(')));
   });
+
+  // 영상 확장자 맞추기(정리 잡 반복 861). 받아 둘 파일 이름을 정하는 자리다.
+  // 묶는 테스트가 없어서 확장자를 모를 때의 `?? ''`을 `?? 'x'`로 바꿔도
+  // 통과했다 - 그러면 확장자 없이 받은 영상이 '.mp4' 대신 '.x'로 저장된다.
+  test('영상 확장자: 모르면 .mp4, 점이 없으면 붙이고, 앞뒤 빈칸은 뗀다', () {
+    expect(ClipPathUtils.normalizedVideoExtension(null), '.mp4');
+    expect(ClipPathUtils.normalizedVideoExtension(''), '.mp4');
+    expect(ClipPathUtils.normalizedVideoExtension('  '), '.mp4');
+    expect(ClipPathUtils.normalizedVideoExtension('mov'), '.mov');
+    expect(ClipPathUtils.normalizedVideoExtension(' .webm '), '.webm');
+  });
 }

@@ -21402,3 +21402,14 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5645개 통과(작�
 - 같은 뜻으로 판정: #1(`name ?? ''`) — `''`도 'x'도 '-'로 나누면 한 조각이라 그 목소리는 빠진다
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5646개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 861 — 받아 둘 영상의 확장자 맞추기를 묶는다 (테스트만)
+
+`q2`에서 `clip_path_utils` #1(`normalizedVideoExtension`의 `extensionHint ?? ''`)이 살아남았다. 이 함수를 직접 부르는 테스트가 하나도 없었다.
+- 받아 둘 영상·원본 파일 이름을 정하는 자리다 — 뒤집히면 **확장자 없이 받은 영상이 '.mp4' 대신 '.x'로 저장된다**
+- `clip_path_has_content_test.dart`에 1개(null·빈 글·빈칸 → '.mp4', 'mov' → '.mov', ' .webm ' → '.webm'). 기본값·'.mp4'·점 붙이기·빈칸 떼기 네 변이 다 잡힌다
+- 같은 뜻으로 판정: `time_triplet_field` #1('x'도 시각 꼴이 아니라 0:00.000), `clip_form_data` #1~#3(두 지문이 같은 변환을 거치고 빈 폴더 이름은 null로 맞춘다 -
+  글자 그대로 'x'를 적을 때만 갈린다), `firebase_messaging_service` #1(`pushRoute` - 'x'도 '/'로 시작하지 않아 null)
+- `q2` 다음(실제로 갈리는 것): `clip_playback_holder` #1(미니 플레이어 제목 - 엔진이 없으면 'x'가 보인다), `captioning_provider` #4(손대지 않음 판정), `ad_service` #1(광고 id)
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5647개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
