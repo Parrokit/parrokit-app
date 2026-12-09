@@ -105,6 +105,33 @@ void main() {
     expect(three.map((s) => s.id), ['s31', 's30', 's29']);
   });
 
+  // 문장이 많아도 같은 규칙이다(정리 잡 반복 810, `==`·`!=` 바꾸기). 위
+  // 테스트들은 문장이 셋 이하라 정렬이 한쪽 방향 비교만 해서
+  // `left == null && right == null`을 `right != null`로 바꿔도 통과했다.
+  // 33개를 넘으면 정렬 방식이 바뀌어 그 비교가 실제로 쓰이고, 뒤집히면 방금
+  // 올린 문장이 맨 위로 안 오고 섞인다.
+  // 지금 동작: 그 정렬은 같은 값끼리 차례를 지키지 않아서, 시각 없는 문장이
+  // 많으면 **그들끼리의 차례는 바뀔 수 있다**(아래 '둘 다 없으면 차례를 안
+  // 바꾼다'는 문장이 적을 때만 맞다). 몇 초 뒤 시각이 생기면 풀리는 일이라 둔다.
+  test('문장이 많아도 서버 시각이 없는 문장이 모두 맨 위, 나머지는 최신순', () async {
+    for (var i = 0; i < 40; i++) {
+      final id = 's${i.toString().padLeft(2, '0')}';
+      await seedSentence(fs, id,
+          visibility: 'public',
+          createdAt: DateTime(2026, 11, 1).add(Duration(hours: i)));
+      if (i % 10 == 5) {
+        await fs.collection('sentences').doc(id).update({'createdAt': null});
+      }
+    }
+    final list = await repo.list(language: '영어', viewerId: 'v', limit: 40);
+    final pending = ['s05', 's15', 's25', 's35'];
+    expect(list.take(4).map((s) => s.id), unorderedEquals(pending));
+    expect(list.skip(4).map((s) => s.id), [
+      for (var i = 39; i >= 0; i--)
+        if (i % 10 != 5) 's${i.toString().padLeft(2, '0')}'
+    ]);
+  });
+
   test('둘 다 서버 시각이 없으면 서로 차례를 안 바꾼다', () async {
     for (final id in ['a', 'b']) {
       await seedSentence(fs, id, visibility: 'public');
