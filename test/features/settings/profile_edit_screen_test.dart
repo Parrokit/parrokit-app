@@ -102,10 +102,12 @@ void main() {
   late _User user;
 
   Future<void> open(WidgetTester tester,
-      {DateTime? lastChangedAt, String? photoUrl}) async {
+      {DateTime? lastChangedAt,
+      String? photoUrl,
+      String? displayName = '앵무'}) async {
     user = _User(AppUser(
       id: 'me',
-      displayName: '앵무',
+      displayName: displayName,
       lastNicknameChangedAt: lastChangedAt,
       photoUrl: photoUrl,
     ));
@@ -176,6 +178,18 @@ void main() {
     expect(find.text(noChangesMessage), findsOneWidget);
     expect(user.calls, isEmpty);
     expect(onProfile(), isTrue);
+  });
+
+  // 닉네임이 아직 없는 사람(정리 잡 반복 856). 다른 테스트는 늘 '앵무'로 열어서,
+  // 이름이 없을 때 쓰는 `?? ''`을 `?? 'x'`로 바꿔도 통과했다 - 그러면 빈 이름
+  // 칸에 'x'가 차 있고, 손대지 않아도 이름을 바꾼 것으로 쳐서 확인을 요구한다.
+  testWidgets('닉네임이 없으면 빈 칸으로 열고, 손대지 않으면 바뀐 것이 없다', (tester) async {
+    await open(tester, displayName: null);
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, '');
+
+    await tapDone(tester);
+    expect(find.text(noChangesMessage), findsOneWidget);
+    expect(user.calls, isEmpty);
   });
 
   group('중복 확인', () {

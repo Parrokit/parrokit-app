@@ -21344,3 +21344,15 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5640개 통과(작�
 - `q2` 화면 쪽 다음: `clip_player_view_model`·`audio_mode_mixin`(클립 제목 대체), 글쓰기 막힘 안내(`_blockedReason ?? ''` 셋)
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5641개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 856 — 닉네임이 없는 사람의 프로필 편집을 묶는다 (테스트만)
+
+`q2`에서 `profile_edit_screen` #1(이름 칸 채우기)·#3(바뀜 판정)이 살아남았다.
+- 다른 테스트는 늘 '앵무'로 열었다 — 뒤집히면 **닉네임이 없는 사람의 이름 칸에 'x'가 차 있고, 손대지 않아도 이름을 바꾼 것으로 쳐서 확인을 요구한다**
+- `profile_edit_screen_test.dart`의 `open`에 이름을 고를 칸을 두고(기본 '앵무' 그대로), 1개 더했다(이름 없음 → 빈 칸, '완료'에 바뀐 것 없음, 서버 안 부름). 두 곳 다 잡힌다
+- 같은 뜻으로 판정: #2(저장 때 지금 이름)·#4(확인한 이름) — 빈 이름은 저장 앞에서 막히므로 새 이름이 꼭 'x'일 때만 갈린다
+- 이번에 재고 넘긴 것: `audio_mode_mixin` #1(바로 앞 `resolvedSourcePath`가 `_clip!`을 써서 `clip`이 null일 수 없다), `folder_name_rules` #1(이름 바꾸기는 `currentName`이 필수라
+  `initialName`이 null이 아니다) — 둘 다 같은 뜻. `clip_player_view_model`·글쓰기 셋(`board`·`question`·`vote_write_screen`)은 사용자의 커밋 안 된 작업이 있어 미룬다
+- `q2` 화면 쪽 다음: `library_search` #1, `add_sentence_screen` #1·`trending_sentences_preview` #1(작성자 이름), `user_error_message` #1
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5642개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
