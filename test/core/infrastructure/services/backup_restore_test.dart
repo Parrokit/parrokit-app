@@ -214,6 +214,38 @@ void main() {
     }
   });
 
+  // 칸이 빠진 목록 줄(정리 잡 반복 850). 위 테스트는 경로를 늘 적어 두어, 빈 칸의
+  // `?? ''`을 `?? 'x'`로 바꿔도 통과했다 - 그러면 경로 없는 줄이 'x'라는 파일을
+  // 찾으러 가고, 그 이름의 파일이 묶음에 있으면 검사 없이 지나간다.
+  test('manifest 줄에 경로 칸이 없으면 빈 경로로 보고 막는다', () async {
+    final zip = makeBackup();
+    editManifest(zip, (m) => (m['entries'] as List).add(<String, Object>{}));
+    picker.path = zip;
+    await expectLater(
+        service.restoreBackup(),
+        throwsA(isA<StateError>()
+            .having((e) => e.message, 'message', 'Unsafe path in manifest: ')));
+    expect(read('app.db'), 'now-db');
+    expect(leftovers(), isEmpty);
+  });
+
+  // 해시 칸이 없는 줄은 검사를 건너뛴다(정리 잡 반복 850). 빈 칸의 `?? ''`을
+  // `?? 'x'`로 바꿔도 통과했다 - 그러면 해시를 적지 않은 옛 백업이 모두
+  // 'Hash mismatch'로 막힌다.
+  test('manifest 줄에 해시 칸이 없으면 그 파일은 해시를 보지 않고 되돌린다', () async {
+    final zip = makeBackup();
+    editManifest(zip, (m) {
+      for (final e in m['entries'] as List) {
+        (e as Map).remove('sha256');
+      }
+    });
+    picker.path = zip;
+    await service.restoreBackup();
+    expect(read('app.db'), 'backup-db');
+    expect(read('media/clip.mp4'), 'clip');
+    expect(restarts, 1);
+  });
+
   test('manifest에 적힌 파일이 zip에 없으면 막는다', () async {
     final zip = makeBackup();
     editManifest(

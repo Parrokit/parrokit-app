@@ -21283,3 +21283,12 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5633개 통과(작�
 - `q2` 다음 차례: `backup_service` #1·#2, `sentence_transfer` #1·#2, `clip_remote_library_sync_datasource` #1~#3, `community_notification_model` 다섯, `activity_model` #1
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5634개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 850 — 백업 목록 줄에 경로·해시 칸이 없을 때를 묶는다 (테스트만)
+
+`q2`에서 `backup_service` #1(목록 줄의 경로)·#2(해시)가 살아남았다.
+- 있던 테스트는 경로를 늘 적었고, 해시 칸이 없는 줄은 본 적이 없었다 — 뒤집히면 **경로 없는 줄이 'x'라는 파일을 찾으러 가 그 이름의 파일이 있으면 검사 없이 지나가고, 해시를 안 적은 옛 백업은 모두 'Hash mismatch'로 막힌다**
+- `backup_restore_test.dart`에 2개(경로 칸 없는 줄 → 'Unsafe path in manifest: '로 막고 지금 데이터 그대로 / 해시 칸 없는 줄 → 검사 없이 되돌리고 앱 다시 켬). 두 곳 다 잡힌다
+- `q2` 다음 차례: `sentence_transfer` #1·#2, `clip_remote_library_sync_datasource` #1~#3, `community_notification_model` 다섯, `activity_model` #1
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5636개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
