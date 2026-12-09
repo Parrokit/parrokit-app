@@ -388,6 +388,25 @@ void main() {
       expect(s.repeats, isTrue);
     });
 
+    // 간격·끝 시각 칸이 생기기 전에 알림을 켠 사람(정리 잡 반복 843). 위
+    // 테스트는 끝 분을 0으로 적어 저장해서, 빈 칸의 `?? 0`을 `?? 1`로 바꿔도
+    // 통과했다 - 그러면 옛 설정을 연 사람의 끝 시각이 '오후 10:01'이 된다.
+    test('간격·끝 시각 칸이 없는 옛 설정은 하루 한 번, 끝 시각은 기본(10:00)', () async {
+      SharedPreferences.setMockInitialValues({
+        PracticeReminder.enabledKey: true,
+        PracticeReminder.hourKey: 21,
+        PracticeReminder.minuteKey: 30,
+      });
+      final s = await PracticeReminder.load();
+      expect(s.enabled, isTrue);
+      expect(s.hour, 21);
+      expect(s.minute, 30);
+      expect(s.intervalMinutes, 0);
+      expect(s.repeats, isFalse);
+      expect(s.endHour, PracticeReminder.defaultEndHour);
+      expect(s.endMinute, 0);
+    });
+
     test('언제 받는지 한 줄로 말한다', () {
       const once = PracticeReminderSettings(enabled: true, hour: 20, minute: 0);
       expect(once.whenLabel, '오후 8:00에');
