@@ -136,16 +136,19 @@ void main() {
       expect(host.calls, ['collection -1']);
     });
 
+    // 두 갈래 모두 지웠으면 true다(정리 잡 반복 795, 참·거짓 뒤집기). 예전엔
+    // 다시 부른 화면만 봐서 `return true`를 `false`로 바꿔도 통과했다 - 그러면
+    // 지우고도 '지우지 못했어요'가 뜬다(클립 목록이 이 값으로 알린다).
     test('보던 콜렉션이 남아 있으면 그 콜렉션을, 사라졌으면 그룹을', () async {
       final col = await collection('A');
       host.selectedCollectionId = col;
       await clipIn(col);
-      await host.deleteClipById(await clipIn(col));
+      expect(await host.deleteClipById(await clipIn(col)), isTrue);
       expect(host.calls, ['collection $col']);
 
       host.calls.clear();
       host.selectedCollectionId = 999;
-      await host.deleteClipById(await clipIn(null));
+      expect(await host.deleteClipById(await clipIn(null)), isTrue);
       expect(host.calls, ['group 7']);
     });
   });
