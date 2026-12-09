@@ -21025,3 +21025,15 @@ analyze 깨끗, 깨끗한 작업 폴더에서 전체 테스트 5560개 통과(�
 - 깨끗한 작업 폴더에서 잼
 
 analyze 깨끗, 깨끗한 작업 폴더에서 전체 테스트 5560개 통과. 푸시하지 않았다.
+
+## 반복 826 — 단어 고치기에서 이미 있는 단어로 바꾸면 그렇다고 알리는지 묶는다 (테스트만), 같은 글귀가 세 곳에 있다
+
+`==`↔`!=`(widgets·sections)에서 `word_edit_sheet` #10 `_save`의 `_notice = result == WordEditResult.duplicate ? '이미 저장한 단어예요.' : saveFailedMessage`.
+- 저장소가 `duplicate`를 돌려주는 것은 `word_rename_test`가 보지만, 시트가 그것을 **저장 실패와 다른 말로** 알리는지는 아무도 안 봐서 뒤집어도 통과했다 — 뒤집히면 이미 있는
+  단어로 바꿨을 때 '저장하지 못했어요'처럼 다시 해 보라는 말이 뜬다
+- 새 `word_edit_duplicate_test.dart`에 1개('apple'·'trend'를 두고 'trend'를 'apple'로 고쳐 저장 → '이미 저장한 단어예요.', 두 단어 그대로). 잡힌다
+- **거리(이번에 안 모음):** '이미 저장한 단어예요.'가 `word_edit_sheet`·`word_collection_preview`(`wordAddResultText`와 추가 시트) 세 곳에 손으로 적혀 있다. 둘은 커밋 안 한 단어
+  작업(`word_collection_preview.dart` - 횟수·D-day)이 걸린 파일이라 그 작업이 커밋된 뒤 한 곳으로 모은다
+- `word_edit_sheet` #11(`onOpen`에서 '단어를 적어 주세요' 안내 거두기)·#1(`_usageChecked` 시작값)은 다음에 잰다. 깨끗한 작업 폴더에서 잼
+
+analyze 깨끗, 깨끗한 작업 폴더에서 전체 테스트 5561개 통과(이번 반복 +1). 푸시하지 않았다.
