@@ -110,8 +110,7 @@ void main() {
         });
     final assist = CloudSentenceAssist(functions: functions);
 
-    final filled =
-        await assist.complete(language: 'ja', translation: '안녕하세요');
+    final filled = await assist.complete(language: 'ja', translation: '안녕하세요');
 
     expect(functions.calls.single, {
       'mode': 'complete',
@@ -178,10 +177,9 @@ void main() {
   test('응답이 맵이 아니면 실패로 본다', () async {
     final assist =
         CloudSentenceAssist(functions: _FakeFunctions((_) => 'oops'));
-    await expectLater(assist.suggest(language: 'en', text: 'Hi'),
-        throwsA(isA<StateError>()));
+    await expectLater(
+        assist.suggest(language: 'en', text: 'Hi'), throwsA(isA<StateError>()));
   });
-
 
   test('서버가 대답하지 않으면 횟수 조회를 접는다(5차 446)', () {
     // 전에는 기다림에 끝이 없어서 '횟수 확인 중…'이 영영 남았다.
@@ -217,7 +215,8 @@ void main() {
         return SentenceSuggestion();
       });
 
-      async.elapse(CloudSentenceAssist.suggestTimeout + const Duration(seconds: 1));
+      async.elapse(
+          CloudSentenceAssist.suggestTimeout + const Duration(seconds: 1));
       expect(thrown, isA<TimeoutException>());
     });
   });
@@ -235,7 +234,8 @@ void main() {
       final assist = CloudSentenceAssist(functions: functions);
       assist.refreshUsage();
 
-      async.elapse(CloudSentenceAssist.usageTimeout + const Duration(seconds: 1));
+      async.elapse(
+          CloudSentenceAssist.usageTimeout + const Duration(seconds: 1));
       async.flushMicrotasks();
 
       expect(functions.calls, 2, reason: '한 번 더 물었다');
@@ -302,5 +302,29 @@ void main() {
     expect(assistCallWantsExamples({'mode': 'word', 'count': 0}), isFalse);
     expect(assistCallWantsExamples({'mode': 'suggest'}), isFalse);
     expect(assistCallWantsExamples({'mode': 'transliterate'}), isFalse);
+  });
+
+  // 서버가 돌려준 예문 목록에서 쓸 수 없는 것은 건너뛴다(정리 잡 반복 799,
+  // `&&`·`||` 바꾸기). 빈 예문·글이 아닌 예문을 넣어 보는 테스트가 없어서
+  // `text is! String || text.trim().isEmpty`를 `&&`로 바꿔도 다 통과했다 -
+  // 그러면 빈 예문이 단어장에 들어가고, 글이 아닌 값에서는 넘어진다.
+  test('예문은 다듬어 받고, 빈 것·글이 아닌 것·모양이 다른 것은 건너뛴다', () async {
+    final functions = _FakeFunctions((_) => {
+          'examples': [
+            {'text': '  I run daily. ', 'translation': ' 나는 매일 달린다. '},
+            {'text': '   ', 'translation': '빈 예문'},
+            {'text': 3, 'translation': '숫자'},
+            {'translation': '글 없음'},
+            '모양이 다름',
+            {'text': 'Run!'},
+          ],
+        });
+    final assist = CloudSentenceAssist(functions: functions);
+
+    final got = await assist.suggestWord(language: '영어', word: 'run', count: 2);
+    expect(got.examples.map((e) => (e.text, e.translation)).toList(), [
+      ('I run daily.', '나는 매일 달린다.'),
+      ('Run!', ''),
+    ]);
   });
 }
