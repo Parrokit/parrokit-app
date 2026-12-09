@@ -21527,3 +21527,12 @@ lib 1곳(같은 식 사본을 부르기로 바꿈). analyze 깨끗, 전체 테�
     `backup_service` #2(묶음 안 manifest 찾기), `study_data_transfer` #1·#3, `learning_language_picker` #1, `speech_practice_view` #1, `cached_files_on_disk` #1, `clip_remote_library_sync_datasource` #1
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5655개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 872 — 받아 둘 원본 영상의 파일 이름 짓기를 묶는다 (테스트만)
+
+`q3`에서 `clip_path_utils` #2(`defaultSourcePathForClip`의 `title.trim().isEmpty`)가 살아남았다. 이 함수를 직접 부르는 테스트가 없었다.
+- 빠지면 **빈칸뿐인 제목이 'clip_7' 대신 '_'가 되어, 어느 클립 파일인지 이름으로 알 수 없다**('media/local/__d1.mp4'). 원격 id가 붙어 이름이 겹치지는 않는다
+- `clip_path_has_content_test.dart`에 1개(빈칸 제목 → 'media/local/clip_7_d1.mp4', '여행 vlog!'·mov → 'media/local/여행_vlog__d1.mov'). 잡힌다
+- `q3` 다음: 폴더 이름 앞뒤 빈칸(`library_entity_sync_coordinator` #5·#6, `clip_repository_impl` #3·#4), `backup_service` #2, `study_data_transfer` #1·#3 등
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5656개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.

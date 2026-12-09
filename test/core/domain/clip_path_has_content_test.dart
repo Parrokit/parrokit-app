@@ -48,7 +48,8 @@ void main() {
 
   test('절대 경로도 그대로 본다', () async {
     await put('media/b.mp4', [1]);
-    expect(await ClipPathUtils.hasContentAt('${docs.path}/media/b.mp4'), isTrue);
+    expect(
+        await ClipPathUtils.hasContentAt('${docs.path}/media/b.mp4'), isTrue);
   });
 
   test('일곱 자리가 이 함수를 쓰고 경로를 따로 풀어 보지 않는다', () {
@@ -64,8 +65,7 @@ void main() {
           reason: path);
     });
     // 목록 항목은 이제 파일을 직접 들지 않는다.
-    expect(
-        File('$dir/clip_item_query_datasource.dart').readAsStringSync(),
+    expect(File('$dir/clip_item_query_datasource.dart').readAsStringSync(),
         isNot(contains('fileHasContent(')));
   });
 
@@ -78,5 +78,22 @@ void main() {
     expect(ClipPathUtils.normalizedVideoExtension('  '), '.mp4');
     expect(ClipPathUtils.normalizedVideoExtension('mov'), '.mov');
     expect(ClipPathUtils.normalizedVideoExtension(' .webm '), '.webm');
+  });
+
+  // 받아 둘 원본 파일 이름(정리 잡 반복 872). 묶는 테스트가 없어서 제목의 `.trim()`을
+  // 빼도 통과했다 - 그러면 빈칸뿐인 제목이 'clip_7' 대신 '_'가 되어, 어느 클립
+  // 파일인지 이름으로 알 수 없게 된다('__d1.mp4').
+  test('원본 파일 이름: 빈칸뿐인 제목은 clip_id, 쓸 수 없는 글자는 _', () async {
+    expect(
+        await ClipPathUtils.defaultSourcePathForClip(
+            clipId: 7, title: '   ', remoteDocId: 'd1'),
+        'media/local/clip_7_d1.mp4');
+    expect(
+        await ClipPathUtils.defaultSourcePathForClip(
+            clipId: 7,
+            title: '여행 vlog!',
+            remoteDocId: 'd1',
+            extensionHint: 'mov'),
+        'media/local/여행_vlog__d1.mov');
   });
 }
