@@ -20940,3 +20940,17 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5561개 통과(이�
   도구를 `part` 파일 본체 이름으로도 고르게 고치기
 
 analyze 깨끗, 전체 테스트 5562개 통과(이번 반복 +1. 커밋 안 한 단어 횟수·D-day 작업의 테스트 6개 포함). 푸시하지 않았다.
+
+## 반복 819 — 로그인한 사람이 전에 누른 좋아요가 둘러보기를 열 때 하트로 보이는지 묶는다 (테스트만), 도구가 `part`·import한 파일 이름으로도 테스트를 고르게 고쳤다
+
+반복 814의 도구 틈을 고쳤다: 테스트를 고를 때 그 파일의 경로·이름에 더해 **`part of`가 가리키는 본체 이름**과 **그 파일을 import하는 lib 파일 이름(한 단계)**도 본다.
+`community_provider_post`에서 `community_tab_switch_test`를 고르는 것을 확인했다. 이 도구로 `==`↔`!=`를 `lib/features`의 `widgets/`·`sections/` 88개 파일 597곳에 돌리기 시작했다.
+- `sentence_collection_preview` #6 `loadShared`의 `viewerId: requestedAccount == 'guest' ? '' : requestedAccount`. 열 때 이미 눌린 좋아요를 보는 테스트가 없어서 `!=`로
+  바꿔도 통과했다 — 뒤집히면 **로그인한 사람의 좋아요가 안 읽혀 하트가 비어 보이고**, 다시 누르면 좋아요를 한 번 더 보낸다
+- `explore_card_like_test.dart`(로그인한 'me')에 1개('me'가 Mina 문장에 좋아요를 눌러 둔 채 열면 꽉 찬 하트). 잡힌다
+- 같은 파일 #1·#3(`reloadReviews`·`loadPublishedIds`의 늦은 답 버리기) — 처음 읽기는 다른 테스트가 보지만 **바뀜 알림으로 조용히 다시 읽는 길**은 테스트가 없다. 계정 바뀜
+  쪽은 반복 804처럼 틈이 없다. 다음에 잰다
+- 앞 차례: `shorts_page` 열·`shorts_page_control_section` #1(영상 플레이어), `segment_timeline` #1(밝기 색)
+- 뒤집기는 `sentence_collection_preview`의 15번째까지 돌고 커밋하려고 멈췄다(이 파일만 96곳). 다음은 그 16번째부터
+
+analyze 깨끗, 전체 테스트 5563개 통과(이번 반복 +1. 커밋 안 한 단어 횟수·D-day 작업의 테스트 6개 포함). 푸시하지 않았다.

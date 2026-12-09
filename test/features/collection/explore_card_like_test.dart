@@ -113,4 +113,40 @@ void main() {
     await tester.pumpAndSettle();
     expect(await MySentenceStore.load('me'), isEmpty);
   });
+
+  // 로그인한 사람이 전에 누른 좋아요는 열 때 하트로 보인다(정리 잡 반복 819,
+  // `==`·`!=` 바꾸기). 읽을 때 보는 사람을 넘기는 `requestedAccount == 'guest'
+  // ? '' : requestedAccount`를 뒤집어도 통과했다 - 열 때 이미 눌린 좋아요를
+  // 보는 테스트가 없었다. 뒤집히면 로그인한 사람의 좋아요가 안 읽혀 하트가
+  // 비어 보이고, 다시 누르면 좋아요를 한 번 더 보낸다.
+  testWidgets('전에 누른 좋아요는 열 때 하트로 보인다', (tester) async {
+    await seedSentence(
+      firestore,
+      'liked-seed',
+      ownerId: 'mina',
+      authorName: 'Mina',
+      text: 'Could I get this to go?',
+      translation: '이거 포장해 주실 수 있나요?',
+      topic: '카페',
+      visibility: 'public',
+    );
+    await firestore
+        .collection('users')
+        .doc('me')
+        .collection('sentence_likes')
+        .doc('liked-seed')
+        .set({'at': DateTime(2026, 12, 1)});
+    await tester.pumpWidget(ChangeNotifierProvider<UserProvider>.value(
+      value: _User(),
+      child: MaterialApp(
+        home: Scaffold(
+          body: SentenceCollectionPreview(repository: repo, exploreOnly: true),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Could I get this to go?'), 300,
+        scrollable: find.byType(Scrollable).first);
+    expect(find.byIcon(Icons.favorite_rounded), findsOneWidget);
+  });
 }
