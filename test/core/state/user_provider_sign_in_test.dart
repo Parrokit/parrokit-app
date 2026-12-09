@@ -55,8 +55,7 @@ class _Repo implements UserRepository {
           {required String email,
           required String password,
           bool sendEmailVerification = true}) =>
-      _do('signUp $email $sendEmailVerification', signedUp)
-          .then((u) => u!);
+      _do('signUp $email $sendEmailVerification', signedUp).then((u) => u!);
   @override
   Future<AppUser?> signInWithGoogle() => _do('google', signedIn);
   @override
@@ -86,6 +85,14 @@ class _Repo implements UserRepository {
   @override
   Future<bool> isNicknameAvailable(String nickname) =>
       _do('available $nickname', false);
+
+  @override
+  Future<void> exchangeCurrency(
+          {required int amountToDeduct,
+          required int amountToAdd,
+          required bool isParrotsToCrackers,
+          required String requestId}) =>
+      _do('exchange', null);
 
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
@@ -392,5 +399,62 @@ void main() {
     expect('_adoptSignedInUser('.allMatches(code).length, 7,
         reason: '선언 하나와 가입·이메일·구글·카카오·네이버·애플');
     expect('Purchases.logIn('.allMatches(code).length, 1);
+  });
+
+  // 읽는 중 표시(정리 잡 반복 796). 열세 곳이 저마다 켜고 `finally`로 끄던 것을
+  // `_whileLoading` 하나로 모았다. 예전엔 대부분 '끝나면 꺼졌다'만 봐서, 켜는
+  // 줄을 `false`로 바꾸거나(읽는 중이 안 뜸) 끄는 줄을 `true`로 바꿔도(갇힘)
+  // 열네 자리가 살아남았다. 이제 모든 길이 켰다가 끄는지, 실패해도 끄는지 본다.
+  group('읽는 중 표시(반복 796)', () {
+    final ways = <String, Future<void> Function(UserProvider p)>{
+      'init': (p) => p.init(),
+      '이메일 가입': (p) => p.signUpWithEmail(email: 'a@b.c', password: 'pw'),
+      '이메일 로그인': (p) => p.signInWithEmail(email: 'a@b.c', password: 'pw'),
+      '구글': (p) => p.signInWithGoogle(),
+      '카카오': (p) => p.signInWithKakao(),
+      '네이버': (p) => p.signInWithNaver(),
+      '애플': (p) => p.signInWithApple(),
+      '새로 읽기': (p) => p.reloadFirebaseUser(),
+      '사진 바꾸기': (p) => p.updatePhotoUrl('p.png'),
+      '환전': (p) => p.exchangeCurrency(
+          amountToDeduct: 1,
+          amountToAdd: 10,
+          isParrotsToCrackers: true,
+          requestId: 'r1'),
+      '닉네임 바꾸기': (p) => p.updateDisplayName('새 이름'),
+      '탈퇴': (p) => p.deleteAccount(),
+      '로그아웃': (p) => p.signOut(),
+    };
+
+    for (final fail in [false, true]) {
+      for (final e in ways.entries) {
+        test('${e.key}${fail ? '(실패)' : ''}: 켰다가 끈다', () async {
+          // 환전은 사람이 있어야 시작한다.
+          repo.current = _me;
+          await provider.init();
+          repo.signedIn = repo.signedUp = repo.reloaded = _me;
+          if (fail) repo.failWith = Exception('끊김');
+          final loading = watchLoading();
+
+          try {
+            await e.value(provider);
+          } catch (_) {/* 실패는 던지는 길도, 삼키는 길도 있다 */}
+
+          expect(loading, contains(isTrue), reason: '읽는 중이 떠야 한다');
+          expect(provider.isLoading, isFalse, reason: '끝나면 꺼져야 한다');
+        });
+      }
+    }
+
+    test('켜고 끄는 곳은 한 군데다', () {
+      final code = File('lib/core/state/provider/user_provider.dart')
+          .readAsLinesSync()
+          .where((l) => !l.trimLeft().startsWith('//'))
+          .join('\n');
+      expect('_setLoading(true)'.allMatches(code).length, 1);
+      expect('_setLoading(false)'.allMatches(code).length, 1);
+      expect('await _whileLoading('.allMatches(code).length, 13,
+          reason: '열세 길');
+    });
   });
 }

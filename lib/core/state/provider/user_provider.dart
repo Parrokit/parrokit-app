@@ -58,15 +58,11 @@ class UserProvider extends ChangeNotifier {
   /// - 저장된 유저를 불러오거나
   /// - 없으면 게스트 유저를 생성합니다.
   Future<void> init() async {
-    _setLoading(true);
-
-    try {
+    await _whileLoading(() async {
       _currentUser = await _userRepository.getCurrentUser();
       _startUserSubscription();
       _checkAndNotifyRouter();
-    } finally {
-      _setLoading(false);
-    }
+    });
   }
 
   /// 내부적으로 라우팅에 영향을 주는 상태가 바뀌었는지 확인하고 알림
@@ -138,8 +134,7 @@ class UserProvider extends ChangeNotifier {
     String? nickname,
     bool sendEmailVerification = true,
   }) async {
-    _setLoading(true);
-    try {
+    await _whileLoading(() async {
       final user = await _userRepository.signUpWithEmail(
         email: email,
         password: password,
@@ -156,9 +151,7 @@ class UserProvider extends ChangeNotifier {
       _adoptSignedInUser(updatedUser ?? user);
       notifyListeners();
       _checkAndNotifyRouter();
-    } finally {
-      _setLoading(false);
-    }
+    });
   }
 
   /// 이메일 + 비밀번호 로그인 래핑
@@ -166,8 +159,7 @@ class UserProvider extends ChangeNotifier {
     required String email,
     required String password,
   }) async {
-    _setLoading(true);
-    try {
+    await _whileLoading(() async {
       final user = await _userRepository.signInWithEmail(
         email: email,
         password: password,
@@ -175,67 +167,53 @@ class UserProvider extends ChangeNotifier {
       _adoptSignedInUser(user);
       notifyListeners();
       _checkAndNotifyRouter();
-    } finally {
-      _setLoading(false);
-    }
+    });
   }
 
   /// Google 로그인 래핑
   Future<void> signInWithGoogle() async {
-    _setLoading(true);
-    try {
+    await _whileLoading(() async {
       final user = await _userRepository.signInWithGoogle();
       if (user != null) {
         _adoptSignedInUser(user);
         notifyListeners();
         _checkAndNotifyRouter();
       }
-    } finally {
-      _setLoading(false);
-    }
+    });
   }
 
   /// Kakao 로그인 래핑
   Future<void> signInWithKakao() async {
-    _setLoading(true);
-    try {
+    await _whileLoading(() async {
       final user = await _userRepository.signInWithKakao();
       if (user != null) {
         _adoptSignedInUser(user);
         notifyListeners();
       }
-    } finally {
-      _setLoading(false);
-    }
+    });
   }
 
   /// Naver 계정으로 로그인 (또는 회원가입)을 수행합니다.
   Future<void> signInWithNaver() async {
-    _setLoading(true);
-    try {
+    await _whileLoading(() async {
       final user = await _userRepository.signInWithNaver();
       if (user != null) {
         _adoptSignedInUser(user);
         _checkAndNotifyRouter();
         notifyListeners();
       }
-    } finally {
-      _setLoading(false);
-    }
+    });
   }
 
   Future<void> signInWithApple() async {
-    _setLoading(true);
-    try {
+    await _whileLoading(() async {
       final user = await _userRepository.signInWithApple();
       if (user != null) {
         _adoptSignedInUser(user);
         _checkAndNotifyRouter();
         notifyListeners();
       }
-    } finally {
-      _setLoading(false);
-    }
+    });
   }
 
   /// 비밀번호 재설정 이메일 전송
@@ -255,8 +233,7 @@ class UserProvider extends ChangeNotifier {
 
   /// Firebase 유저 정보 새로고침 (주로 이메일 인증 직후 사용)
   Future<void> reloadFirebaseUser() async {
-    _setLoading(true);
-    try {
+    await _whileLoading(() async {
       final refreshed = await _userRepository.reloadFirebaseUser();
       if (refreshed != null) {
         _currentUser = refreshed;
@@ -264,9 +241,7 @@ class UserProvider extends ChangeNotifier {
         notifyListeners();
         _checkAndNotifyRouter();
       }
-    } finally {
-      _setLoading(false);
-    }
+    });
   }
 
   /// 프로필 아바타(사진) URL 업데이트
@@ -286,22 +261,21 @@ class UserProvider extends ChangeNotifier {
       _checkAndNotifyRouter();
     }
 
-    _setLoading(true);
-    try {
-      await _userRepository.updatePhotoUrl(photoUrl);
-      AppLogger.d('[UserProvider] Repository update complete');
+    await _whileLoading(() async {
+      try {
+        await _userRepository.updatePhotoUrl(photoUrl);
+        AppLogger.d('[UserProvider] Repository update complete');
 
-      // ⚠️ 주의: reloadFirebaseUser()를 바로 호출하면
-      // Firestore의 Eventual Consistency로 인해 아직 갱신되지 않은 과거 데이터를
-      // 받아와서 UI가 롤백되는 현상이 발생할 수 있음.
-      // 이미 로컬 state와 repo/storage를 갱신했으므로 재조회 불필요.
-      // await reloadFirebaseUser();
-    } catch (e) {
-      AppLogger.d('[UserProvider] Update failed, error: $e');
-      // 에러 발생 시 롤백 로직이 필요할 수 있으나, 일단 로그만 출력
-    } finally {
-      _setLoading(false);
-    }
+        // ⚠️ 주의: reloadFirebaseUser()를 바로 호출하면
+        // Firestore의 Eventual Consistency로 인해 아직 갱신되지 않은 과거 데이터를
+        // 받아와서 UI가 롤백되는 현상이 발생할 수 있음.
+        // 이미 로컬 state와 repo/storage를 갱신했으므로 재조회 불필요.
+        // await reloadFirebaseUser();
+      } catch (e) {
+        AppLogger.d('[UserProvider] Update failed, error: $e');
+        // 에러 발생 시 롤백 로직이 필요할 수 있으나, 일단 로그만 출력
+      }
+    });
   }
 
   /// 패롯과 크래커 상호 환전
@@ -331,22 +305,21 @@ class UserProvider extends ChangeNotifier {
     );
     notifyListeners();
 
-    _setLoading(true);
-    try {
-      await _userRepository.exchangeCurrency(
-        amountToDeduct: amountToDeduct,
-        amountToAdd: amountToAdd,
-        isParrotsToCrackers: isParrotsToCrackers,
-        requestId: requestId,
-      );
-    } catch (e) {
-      // 롤백 (실패 시 데이터베이스에서 유저 정보를 다시 가져와 복구)
-      AppLogger.e('[UserProvider] 환전 실패', error: e);
-      await reloadFirebaseUser();
-      rethrow;
-    } finally {
-      _setLoading(false);
-    }
+    await _whileLoading(() async {
+      try {
+        await _userRepository.exchangeCurrency(
+          amountToDeduct: amountToDeduct,
+          amountToAdd: amountToAdd,
+          isParrotsToCrackers: isParrotsToCrackers,
+          requestId: requestId,
+        );
+      } catch (e) {
+        // 롤백 (실패 시 데이터베이스에서 유저 정보를 다시 가져와 복구)
+        AppLogger.e('[UserProvider] 환전 실패', error: e);
+        await reloadFirebaseUser();
+        rethrow;
+      }
+    });
   }
 
   /// 닉네임(DisplayName) 업데이트
@@ -363,14 +336,13 @@ class UserProvider extends ChangeNotifier {
       _checkAndNotifyRouter();
     }
 
-    _setLoading(true);
-    try {
-      await _userRepository.updateDisplayName(displayName);
-    } catch (e) {
-      AppLogger.d('[UserProvider] Update failed, error: $e');
-    } finally {
-      _setLoading(false);
-    }
+    await _whileLoading(() async {
+      try {
+        await _userRepository.updateDisplayName(displayName);
+      } catch (e) {
+        AppLogger.d('[UserProvider] Update failed, error: $e');
+      }
+    });
   }
 
   /// 닉네임 중복 여부를 확인합니다.
@@ -381,33 +353,27 @@ class UserProvider extends ChangeNotifier {
   /// 회원탈퇴.
   /// Firestore 문서, Firebase Auth 계정, 로컬 캐시를 모두 삭제합니다.
   Future<void> deleteAccount() async {
-    _setLoading(true);
-    try {
+    await _whileLoading(() async {
       await _userRepository.deleteAccount();
       _logOutPurchasesInBackground();
       _currentUser = null;
       _stopUserSubscription();
       _checkAndNotifyRouter();
       notifyListeners();
-    } finally {
-      _setLoading(false);
-    }
+    });
   }
 
   /// 로그아웃/초기화.
   /// 로컬 저장소를 비우고 메모리에 있는 유저도 제거합니다.
   Future<void> signOut() async {
-    _setLoading(true);
-    try {
+    await _whileLoading(() async {
       await _userRepository.signOut();
       _logOutPurchasesInBackground();
       _currentUser = null;
       _stopUserSubscription();
       _checkAndNotifyRouter();
       notifyListeners();
-    } finally {
-      _setLoading(false);
-    }
+    });
   }
 
   /// RevenueCat 로그아웃.
@@ -423,6 +389,20 @@ class UserProvider extends ChangeNotifier {
         AppLogger.w('[UserProvider] Purchases.logOut 실패: $e');
       }
     }());
+  }
+
+  /// 읽는 중 표시를 켜고 [body]를 돌린 뒤, 끝나거나 던져도 끈다.
+  ///
+  /// 전에는 열세 곳이 저마다 `_setLoading(true)` + `try`/`finally`를 손으로
+  /// 적었다(정리 잡 반복 796). 한 곳이라도 `finally`를 빠뜨리면 실패한 뒤
+  /// 로그인·설정 화면이 읽는 중에 갇힌다.
+  Future<T> _whileLoading<T>(Future<T> Function() body) async {
+    _setLoading(true);
+    try {
+      return await body();
+    } finally {
+      _setLoading(false);
+    }
   }
 
   void _setLoading(bool value) {
