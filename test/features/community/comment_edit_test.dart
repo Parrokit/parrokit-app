@@ -67,6 +67,44 @@ void main() {
       expect(find.text('바뀐 것이 없어요.'), findsOneWidget);
     });
 
+    // 앞뒤 빈칸(정리 잡 반복 890). 위 테스트는 돌려받은 값을 안 보고 옛 글에 빈칸이
+    // 없어서, 옛 글 쪽과 돌려주는 쪽 `.trim()`을 빼도 통과했다 - 그러면 옛 댓글에
+    // 빈칸이 붙어 있으면 손대지 않아도 저장되고, 고친 댓글에 빈칸이 붙은 채 올라간다.
+    testWidgets('옛 글의 앞뒤 빈칸은 바뀐 것으로 보지 않는다', (tester) async {
+      await openDialog(tester, content: '  그대로 ');
+      expect(
+          tester
+              .widget<FilledButton>(
+                  find.byKey(const ValueKey('comment-edit-save')))
+              .onPressed,
+          isNull);
+      expect(find.text('바뀐 것이 없어요.'), findsOneWidget);
+    });
+
+    testWidgets('저장하면 앞뒤 빈칸을 뗀 글을 돌려준다', (tester) async {
+      String? result;
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () async {
+                result = await showCommentEditDialog(context, content: '옛 글');
+              },
+              child: const Text('열기'),
+            ),
+          ),
+        ),
+      ));
+      await tester.tap(find.text('열기'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+          find.byKey(const ValueKey('comment-edit-input')), '  새 글  ');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('comment-edit-save')));
+      await tester.pumpAndSettle();
+      expect(result, '새 글');
+    });
+
     testWidgets('비우면 막고 까닭을 적는다', (tester) async {
       await openDialog(tester, content: '무언가');
       await tester.enterText(
@@ -101,11 +139,11 @@ void main() {
     });
 
     Future<void> seed() => firestore
-        .collection('posts')
-        .doc('post_1')
-        .collection('comments')
-        .doc('c1')
-        .set({
+            .collection('posts')
+            .doc('post_1')
+            .collection('comments')
+            .doc('c1')
+            .set({
           'authorId': 'user_1',
           'content': '좋은 글이네오',
           'status': 'active',
@@ -189,7 +227,8 @@ void main() {
         'lib/features/community/vote/presentation/vote_view_screen.dart',
         'lib/features/community/question/presentation/question_view_screen.dart',
       ]) {
-        expect(source(path), contains('showCommentOptionsSheet( context: context'),
+        expect(
+            source(path), contains('showCommentOptionsSheet( context: context'),
             reason: path);
       }
 
@@ -239,7 +278,9 @@ void main() {
           lessThan(sheet.indexOf('showCommunityOptionsSheet(')));
       // 셋 다 그 가드를 공용 시트에 맡긴다. 화면이 또 막을 필요는 없지만,
       // 목록에서 이름을 지우는 쪽은 그대로 `status`를 본다.
-      expect(source('lib/features/community/board/presentation/board_view_screen.dart'),
+      expect(
+          source(
+              'lib/features/community/board/presentation/board_view_screen.dart'),
           isNot(contains('confirmDeleteComment(')));
     });
   });
