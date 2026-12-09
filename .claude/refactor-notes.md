@@ -20780,3 +20780,16 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5557개 통과(이�
 - 뒤집기는 `file_hero_card` 앞까지 돌고 커밋하려고 멈췄다
 
 analyze 깨끗, 전체 테스트 5558개 통과(이번 반복 +1. 커밋 안 한 단어 횟수·D-day 작업의 테스트 6개 포함). 푸시하지 않았다.
+
+## 반복 807 — 자막 편집에서 고른 구간이 지워지면 조정 막대를 거두는지 묶는다 (테스트만)
+
+같은 뒤집기(`lib/features`)에서 `picked_state` #7 `_buildOverlayAdjustmentBar`의 `index == null || index < 0 || index >= widget.segmentForms.length`.
+- 파형에서 고른 구간 번호(`_selectedOverlaySegmentIndex`)는 구간을 지워도 따로 비우지 않는다. 이 범위 검사가 유일한 막인데 목록이 줄어드는 테스트가 없어서 `&&`로
+  바꿔도 통과했다 — 뒤집히면 **고른 구간을 지운 뒤 화면이 넘어진다**(지운 구간을 읽다 RangeError)
+- `picked_state_test.dart`의 '고른 구간 미세 조정'에 1개(구간 #1을 고른 뒤 구간 목록을 비움 → 예외 없음·막대 사라짐). 잡힌다
+- 같은 뜻: #5·#10(`startMs < 0 || endMs <= 0`) — 시각은 `mm:ss.mmm`을 풀어 늘 0 이상이고, 0 이하 끝은 바로 아래 `endMs <= startMs`가 다시 거른다
+- 같은 뒤집기의 나머지(이번에 안 묶음): `picked_state` #2·#3(끌어서 영상 접기 방향), #12·`stt_progress_card` #2·#3(글자 굵기·색 - 꾸밈), `time_triplet_field` #1,
+  `chat_bot_sheet` #3~#5(`mounted && 대기 중` - 떼어진 뒤엔 그 콜백이 안 온다), `content_studio_hub_screen` #1(영상 탭 깃발)
+- 뒤집기는 `tts_elevenlabs_models` 앞까지 돌고 커밋하려고 멈췄다
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5559개 통과(이번 반복 +1. 커밋 안 한 단어 횟수·D-day 작업의 테스트 6개 포함). 푸시하지 않았다.

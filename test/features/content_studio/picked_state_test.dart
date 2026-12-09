@@ -296,6 +296,22 @@ void main() {
       expect(find.text('구간 #1'), findsNothing);
     });
 
+    // 고른 구간이 지워져 번호가 목록 밖이 되면 막대를 거둔다(정리 잡 반복 807,
+    // `&&`·`||` 바꾸기). 고른 번호는 구간을 지워도 따로 비우지 않아서 이
+    // 범위 검사가 유일한 막이다. 목록이 줄어드는 테스트가 없어서
+    // `index < 0 || index >= 길이`를 `&&`로 바꿔도 통과했다 - 그러면 지운
+    // 구간을 읽으려다 화면이 넘어진다(RangeError).
+    testWidgets('고른 구간이 지워지면 막대를 거두고 넘어지지 않는다', (tester) async {
+      await pumpWithSegment(tester);
+      await select(tester, 0);
+      expect(find.text('구간 #1'), findsOneWidget);
+
+      await pump(tester, segmentForms: const []);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('구간 #1'), findsNothing);
+    });
+
     testWidgets('A를 끌면 시작, B를 끌면 끝을 끈 만큼(창 길이 / (폭-32)) 옮긴다', (tester) async {
       await pumpWithSegment(tester);
       await select(tester, 0);
