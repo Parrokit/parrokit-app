@@ -130,14 +130,16 @@ void main() {
   });
 
   group('편집', () {
-    Future<int> seedClip() async {
+    Future<int> seedClip({bool inFolder = true}) async {
       final clipId = await db.into(db.clips).insert(ClipsCompanion.insert(
             title: '원래 제목',
             filePath: videoPath,
             durationMs: 3000,
-            collectionId: Value(await db
-                .into(db.collections)
-                .insert(CollectionsCompanion.insert(name: '폴더'))),
+            collectionId: inFolder
+                ? Value(await db
+                    .into(db.collections)
+                    .insert(CollectionsCompanion.insert(name: '폴더')))
+                : const Value.absent(),
           ));
       await db.into(db.segments).insert(SegmentsCompanion.insert(
           clipId: clipId,
@@ -158,6 +160,18 @@ void main() {
       expect(vm.isUnchangedEdit, isTrue);
       vm.segmentForms.first.koCtl.text = '안녕하세요';
       expect(vm.isUnchangedEdit, isFalse);
+    });
+
+    // 폴더 없는 클립을 열 때(정리 잡 반복 862). 위 테스트는 폴더에 든 클립만 열어서,
+    // 폴더 칸을 채우는 `?? ''`을 `?? 'x'`로 바꿔도 통과했다 - 그러면 폴더 칸에
+    // 'x'가 차서, 저장하면 클립이 'x'라는 폴더로 옮겨 간다.
+    test('폴더 없는 클립을 열면 폴더 칸이 비어 있고, 그대로면 안 바뀐 것이다', () async {
+      final vm = open(clipId: await seedClip(inFolder: false));
+      await pumpEventQueue(times: 50);
+      expect(vm.isLoadingForEdit, isFalse);
+      expect(vm.titleCtl.text, '원래 제목');
+      expect(vm.collectionNameCtl.text, '');
+      expect(vm.isUnchangedEdit, isTrue);
     });
 
     test('불러오기가 실패하면 거짓(예전처럼 묻는다)', () async {

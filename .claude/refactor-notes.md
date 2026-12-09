@@ -21413,3 +21413,15 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5646개 통과(작�
 - `q2` 다음(실제로 갈리는 것): `clip_playback_holder` #1(미니 플레이어 제목 - 엔진이 없으면 'x'가 보인다), `captioning_provider` #4(손대지 않음 판정), `ad_service` #1(광고 id)
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5647개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 862 — 폴더 없는 클립을 자막 편집기로 열 때 폴더 칸을 묶는다 (테스트만)
+
+`q2`에서 `captioning_provider` #4(불러올 때 `form.collectionName ?? initialCollectionName ?? ''`)가 살아남았다.
+- 편집 테스트는 폴더에 든 클립만 열었다 — 뒤집히면 **폴더 없는 클립을 열면 폴더 칸에 'x'가 차서, 저장하면 클립이 'x'라는 폴더로 옮겨 간다**
+- `captioning_untouched_test.dart`의 `seedClip`에 폴더 없이 넣는 길을 두고(기본은 그대로), 1개 더했다(폴더 칸 빈 글, 그대로면 안 바뀐 것). 잡힌다
+- 같은 뜻으로 판정: `clip_playback_holder` #1(엔진이 없을 때의 제목 - 셸은 `isActive`일 때만 읽고 그때는 엔진이 있다)
+- 적기만: `captioning_provider` #2(`picked!.path ?? ''`) — 경로가 null이면 지금은 '파일 없음' 안내, 'x'면 다음 줄 `picked!.path!`에서 터진다. 경로가 null인 파일은
+  모바일 고르기에서는 오지 않아 묶지 않는다
+- `q2` 남은 것: `ad_service` #1(광고 id - dotenv), 챗봇 셋, `clip_load_service` #1, `clip_file_sync_datasource` 둘, `activity_screen`·`activity_repository_impl` 각 하나, 작성자 이름 둘
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5648개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
