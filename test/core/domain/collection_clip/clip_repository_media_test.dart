@@ -178,9 +178,8 @@ void main() {
         pron: '헬로',
         trans: '안녕');
 
-    Future<List<Segment>> rows(int clipId) => (db.select(db.segments)
-          ..where((s) => s.clipId.equals(clipId)))
-        .get();
+    Future<List<Segment>> rows(int clipId) =>
+        (db.select(db.segments)..where((s) => s.clipId.equals(clipId))).get();
 
     void expectCopied(List<Segment> got, int clipId) {
       expect(got, hasLength(1));
@@ -388,6 +387,15 @@ void main() {
         inA1,
         inB
       ]);
+      // 고른 콜렉션만 준다(정리 잡 반복 800, `&&`·`||` 바꾸기). 예전엔 있는
+      // 콜렉션을 다 골라서 물어 `!= null && 들어 있음`을 `||`로 바꿔도
+      // 통과했다 - 그러면 그룹 안 모든 클립 보기에 다른 그룹의 클립이 섞인다.
+      expect([
+        for (final c in await repo.getVisibleClipsForCollections([b])) c.id
+      ], [
+        inB
+      ]);
+      expect(await repo.getVisibleClipsForCollections([]), isEmpty);
       expect(await repo.countVisibleClipsInCollection(a), 2);
     });
 
@@ -542,8 +550,8 @@ void main() {
       final logs = <String>[];
       try {
         final ok = await runZoned(() => repo.deleteClipById(id),
-            zoneSpecification: ZoneSpecification(
-                print: (_, __, ___, line) => logs.add(line)));
+            zoneSpecification:
+                ZoneSpecification(print: (_, __, ___, line) => logs.add(line)));
         expect(ok, isTrue, reason: 'DB 행은 이미 지웠으니 성공으로 본다');
       } finally {
         Process.runSync('chmod', ['755', media]);
@@ -553,8 +561,8 @@ void main() {
       expect(exists('media/thumbnails/r1.jpg'), isFalse);
       expect(await db.select(db.clips).get(), isEmpty);
       expect(
-          logs.where((l) =>
-              l.startsWith('[WARNING] [ClipRepository] 원본 파일 삭제 실패 clipId=$id')),
+          logs.where((l) => l
+              .startsWith('[WARNING] [ClipRepository] 원본 파일 삭제 실패 clipId=$id')),
           hasLength(1),
           reason: logs.join('\n'));
     });
@@ -565,7 +573,8 @@ void main() {
           .readAsLinesSync()
           .where((l) => !l.trimLeft().startsWith('//'))
           .join('\n');
-      expect('if (await f.exists()) await f.delete();'.allMatches(code).length, 1);
+      expect(
+          'if (await f.exists()) await f.delete();'.allMatches(code).length, 1);
       for (final label in ['원본 파일', '캐시 파일', '썸네일']) {
         expect(code, contains("label: '$label'"), reason: label);
       }

@@ -20682,3 +20682,12 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5549개 통과(이�
   **둘 다 쓰는 곳이 없었다** — 임시 작업 폴더(`git worktree`)에서 두 getter 이름을 바꾸고 `dart analyze lib test`를 돌려 오류 0개. 지우지 않고 승인 대기 목록에 더한다
 
 analyze 깨끗, 전체 테스트 5552개 통과(반복 799~801을 함께 돌렸다. 커밋 안 한 단어 횟수·D-day 작업의 테스트 6개 포함). 푸시하지 않았다.
+
+## 반복 800 — 그룹 안 모든 클립 보기가 고른 콜렉션만 주는지 조인다 (테스트만)
+
+같은 뒤집기에서 `clip_repository_impl` #1 `getVisibleClipsForCollections`의 `clip.collectionId != null && idSet.contains(...)`.
+- 그룹을 열고 '모든 클립'을 볼 때 그 그룹의 콜렉션 id들로 부른다(`clip_provider.selectCollection`). 있던 테스트는 **있는 콜렉션을 다 골라** 물어서 `||`로 바꿔도
+  통과했다 — 뒤집히면 **그룹 안 모든 클립 보기에 다른 그룹의 클립이 섞인다**
+- `clip_repository_media_test.dart`의 같은 테스트에 두 줄(B 하나만 고르면 B 것만 / 아무것도 안 고르면 빈 목록). 테스트 수 그대로. 잡힌다
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5552개 통과. 푸시하지 않았다.
