@@ -359,6 +359,20 @@ void main() {
       }
     }
 
+    // 사진 칸에는 지금 사진을 보이고, 지운 사진('')만 빈 얼굴로 보인다(정리 잡
+    // 반복 818, `==`·`!=` 바꾸기). 사진 칸에 무엇을 넘기는지 아무도 안 봐서
+    // `_selectedPhotoUrl == ''`를 `!=`로 바꿔도 통과했다 - 그러면 사진이 있어도
+    // 빈 얼굴로 보이고, 지운 사진은 빈 주소('')를 넘긴다.
+    testWidgets('사진 칸은 지금 사진을 보이고, 지우면 빈 얼굴이다', (tester) async {
+      String? shown() =>
+          tester.widget<EditableAvatar>(find.byType(EditableAvatar)).photoUrl;
+      await open(tester, photoUrl: 'https://r2/old.jpg');
+      expect(shown(), 'https://r2/old.jpg');
+
+      await pickPhoto(tester, '');
+      expect(shown(), isNull);
+    });
+
     testWidgets('기기 사진을 고르면 올리고, 그 주소로 저장하고, 예전 사진을 지운다', (tester) async {
       await open(tester, photoUrl: 'https://r2/old.jpg');
       // 저장 차례를 한 줄로 본다: 사람 쪽 부름도 저장소 log에 섞는다.
