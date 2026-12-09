@@ -31,9 +31,9 @@ App Store Connect의 **App Previews and Screenshots**에 올릴 이미지입니�
 
 **애플이 받는 최대 장수(10장)를 꽉 채웠다.** 줄이려면 뒤에서부터 빼면 된다.
 
-`04-add-sentence`, `06-clips`는 **사용자가 직접 찍어 준 사진**이다
-(`raw/12-add-sentence.png`, `raw/13-clips.png`). 시뮬레이터 입력이 한글을 깨뜨려서,
-그리고 안내 띠를 닫은 상태로 다시 찍어야 해서 그렇게 했다.
+**2026-12-09에 열 장 모두 다시 찍었다**(아이폰 17 Pro Max 시뮬레이터, 상태 줄 9:41 고정,
+글자 크기 '시스템'). `raw/` 파일 이름이 `captioned/`와 같아졌다. 한글은 붙여넣기로 넣어서
+`04-add-sentence`도 시뮬레이터에서 찍었다.
 
 `02-captions`가 가장 세다. 앱의 핵심인 자동 자막이 원문·발음·뜻 세 줄로 한눈에 보인다.
 애플은 10장까지 받으니 앞 5~6장만 올려도 됩니다.
@@ -73,6 +73,12 @@ App Store Connect의 **App Previews and Screenshots**에 올릴 이미지입니�
 
 ```bash
 xcrun simctl io <시뮬레이터 UDID> screenshot --type=png <절대경로>.png
+```
+
+문구를 얹어 `captioned/`(1206)와 `alt-1320/`을 한 번에 만든다.
+
+```bash
+python3 store-assets/screenshots/caption_iphone.py store-assets/screenshots/raw store-assets/screenshots/captioned store-assets/screenshots/alt-1320
 ```
 
 문구를 얹는 쪽은 이렇게 짰습니다.
