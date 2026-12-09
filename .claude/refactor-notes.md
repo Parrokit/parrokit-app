@@ -21642,3 +21642,13 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5666개 통과(작�
     `word_edit_sheet` #1~#12(채우기·유의어), `exchange_screen` 둘(환전 수), `post_validator` 둘·`comment_edit_dialog` 둘, 영상 만들기 칸 판단 여럿
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5667개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 883 — 글 쓰기 검사가 빈칸만 든 내용·주제를 빈 것으로 보는지 묶는다 (테스트만)
+
+`q3f`에서 `post_validator` #2·#3(`validateForCreate`의 `content.trim()`·`category.trim()`)이 살아남았다.
+- `post_validator_test.dart`는 제목만 빈칸으로 보고 내용·주제는 빈 글('')로만 봤다 — 빠지면 **빈칸만 적은 내용이나 주제로 글이 올라간다**
+- 그 파일에 사용자의 커밋 안 된 고침(태그 안내 문구)이 있어 새 파일 `post_validator_blank_test.dart`에 2개(빈칸·줄바꿈만 든 내용 → '내용을 적어 주세요.', 빈칸 주제 → '주제를 골라 주세요.'). 둘 다 잡힌다
+- 같은 뜻으로 판정: `exchange_screen` #1·#2 — `int.tryParse`가 앞뒤 빈칸을 스스로 무시하고(' 10 ' → 10), 빈칸뿐이면 `inputAmount`가 0이라 환전 단추가 꺼져 `_onExchange`에 닿지 않는다
+- `q3f` 다음: `captioning_provider` #3~#15, `sentence_collection_preview` #14~#31, `word_edit_sheet` #1~#12, `comment_edit_dialog` 둘, 영상 만들기 칸 판단
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5669개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
