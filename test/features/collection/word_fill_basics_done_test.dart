@@ -15,6 +15,12 @@ import 'package:parrokit/features/collection/shell/presentation/widgets/word_edi
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _CountingAssist implements SentenceAssist {
+  _CountingAssist(
+      [this.reply =
+          const WordSuggestion(translation: '경향', pronunciation: '트렌드')]);
+
+  /// 서버가 돌려줄 답.
+  final WordSuggestion reply;
   int calls = 0;
 
   @override
@@ -58,7 +64,7 @@ class _CountingAssist implements SentenceAssist {
     int count = 1,
   }) async {
     calls++;
-    return const WordSuggestion(translation: '경향', pronunciation: '트렌드');
+    return reply;
   }
 }
 
@@ -154,6 +160,25 @@ void main() {
       isNull,
       reason: '한 번 채우면 끝이다. 또 누르면 한도만 쓴다',
     );
+  });
+
+  // 서버가 뜻·발음 칸을 비워 보냈을 때(정리 잡 반복 854). 다른 테스트는 둘 다
+  // 채운 답만 받아서, 빈 답의 `?? ''`을 `?? 'x'`로 바꿔도 통과했다 - 그러면
+  // 아무것도 못 받았는데 뜻·발음 칸에 'x'가 들어가고 '받지 못했어요'가 안 뜬다.
+  testWidgets('서버가 뜻·발음을 안 보내면 칸을 비워 두고 받지 못했다고 한다', (tester) async {
+    final word = await _addWord();
+    final assist = _CountingAssist(const WordSuggestion());
+    await _open(tester, word, assist);
+
+    await tester.tap(find.byKey(const ValueKey('edit-word-fill')));
+    await tester.pumpAndSettle();
+
+    expect(assist.calls, 1);
+    String field(String key) =>
+        tester.widget<TextField>(find.byKey(ValueKey(key))).controller!.text;
+    expect(field('edit-word-meaning-input'), '');
+    expect(field('edit-word-pronunciation-input'), '');
+    expect(find.text('받지 못했어요. 잠시 뒤 다시 해 주세요.'), findsOneWidget);
   });
 
   testWidgets('손으로 적어 넣어도 단추가 꺼진다', (tester) async {
