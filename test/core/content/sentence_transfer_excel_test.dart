@@ -13,6 +13,7 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:parrokit/core/content/default_conversation_sentences.dart';
 import 'package:parrokit/core/content/sentence_transfer.dart';
 
 /// 엑셀처럼 공유 글 표를 쓰는 xlsx. [rows]의 칸은 (자리, 글 번호 또는 숫자 값).
@@ -141,5 +142,48 @@ void main() {
     final got = SentenceTransfer.parse(bytes, 'wide.xlsx').single;
     expect(
         [got.text, got.translation, got.pronunciation], ['Hello', '안녕', '헬로']);
+  });
+
+  // 내보낸 xlsx의 줄·칸 자리(정리 잡 반복 832, `+ 1`↔`- 1` 바꾸기). 왕복 테스트는
+  // 머리글로 열을 찾아서, 줄 번호를 `r - 1`로(첫 줄이 -1) 바꾸거나 열 이름을
+  // 두 칸 밀어도 통과했다 - 그러면 앱끼리는 읽히지만 엑셀·구글 시트에서는 자리가
+  // 틀린(또는 열리지 않는) 파일이 나간다.
+  test('내보낸 xlsx는 줄을 1부터, 칸을 A열부터 적는다', () {
+    final bytes = SentenceTransfer.exportXlsx(const [
+      DefaultConversationSentence(
+          id: 'my-1',
+          language: '영어',
+          text: 'Hello',
+          translation: '안녕',
+          pronunciation: '헬로',
+          topic: '내 문장'),
+    ]);
+    final sheet = ZipDecoder()
+        .decodeBytes(bytes)
+        .files
+        .singleWhere((f) => f.name == 'xl/worksheets/sheet1.xml');
+    final xml = String.fromCharCodes(sheet.content as List<int>);
+    expect(RegExp(r'<row r="(-?\d+)">').allMatches(xml).map((m) => m[1]),
+        ['1', '2']);
+    expect(RegExp(r'<c r="([A-Z]+-?\d+)"').allMatches(xml).map((m) => m[1]),
+        ['A1', 'B1', 'C1', 'D1', 'A2', 'B2', 'C2', 'D2']);
+  });
+
+  // 칸 자리의 열 글자는 A가 0번이다. 머리글과 값 줄이 같은 꼴이면 열 번호가 통째로
+  // 밀려도 서로 맞아서 `_columnIndex`의 `index - 1`을 `+ 1`로 바꿔도 통과했다.
+  // 머리글에는 자리가 없고 값 줄에만 있으면 어긋난다.
+  test('머리글에 자리가 없고 값 줄에만 있어도 A열이 첫 칸이다', () {
+    const sheet = '<?xml version="1.0" encoding="UTF-8"?>'
+        '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'
+        '<row><c t="inlineStr"><is><t>문장</t></is></c>'
+        '<c t="inlineStr"><is><t>뜻</t></is></c></row>'
+        '<row r="2"><c r="A2" t="inlineStr"><is><t>Hello</t></is></c>'
+        '<c r="B2" t="inlineStr"><is><t>안녕</t></is></c></row>'
+        '</sheetData></worksheet>';
+    final bytes = Uint8List.fromList(ZipEncoder().encode(
+        Archive()..add(ArchiveFile.string('xl/worksheets/sheet1.xml', sheet))));
+
+    final got = SentenceTransfer.parse(bytes, 'mixed-ref.xlsx').single;
+    expect([got.text, got.translation], ['Hello', '안녕']);
   });
 }
