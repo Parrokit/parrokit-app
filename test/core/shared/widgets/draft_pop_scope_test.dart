@@ -57,4 +57,19 @@ void main() {
     expect(find.text('닫기'), findsNothing);
     expect(find.text('글쓰기'), findsOneWidget);
   });
+
+  // 창 밖을 눌러 확인 창을 닫으면(답 없음) 버리지 않고 남는다(정리 잡 반복 794,
+  // 참·거짓 뒤집기). 답 없음을 만드는 테스트가 없어서 `discard ?? false`를
+  // `true`로 바꿔도 다 통과했다 - 그러면 창 밖을 잘못 눌러도 쓰던 글이 사라진다.
+  testWidgets('창 밖을 눌러 확인 창을 닫으면 쓰던 화면에 남는다', (tester) async {
+    await openWriter(tester, hasDraft: true);
+    await tester.tap(find.text('닫기'));
+    await tester.pumpAndSettle();
+    expect(find.text('쓰던 내용을 버릴까요?'), findsOneWidget);
+
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    expect(find.text('쓰던 내용을 버릴까요?'), findsNothing);
+    expect(find.text('닫기'), findsOneWidget);
+  });
 }
