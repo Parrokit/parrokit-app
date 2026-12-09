@@ -21292,3 +21292,12 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5634개 통과(작�
 - `q2` 다음 차례: `sentence_transfer` #1·#2, `clip_remote_library_sync_datasource` #1~#3, `community_notification_model` 다섯, `activity_model` #1
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5636개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 851 — xlsx의 값 없는 칸과 표에 없는 글 번호를 빈 칸으로 읽는지 묶는다 (테스트만)
+
+`q2`에서 `sentence_transfer` #1(칸의 값 `v`)·#2(공유 글 표 번호가 표 밖)가 살아남았다.
+- 있던 테스트는 칸마다 값을 적고 번호도 표 안이었다 — 뒤집히면 **엑셀이 서식만 남긴 빈 칸과 깨진 번호 칸이 'x'로 들어온다**
+- `sentence_transfer_excel_test.dart`에 1개(서식만 있는 `<c s="1"/>`과 표에 없는 번호 99 → 뜻·발음 빈 글). 두 곳 다 잡힌다
+- `q2` 다음 차례: `clip_remote_library_sync_datasource` #1~#3(자막 칸), `community_notification_model` 다섯, `activity_model` #1
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5637개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.

@@ -129,6 +129,31 @@ void main() {
     expect([got.text, got.translation], ['Hello', '안녕']);
   });
 
+  // 값(v)이 없는 칸과 표에 없는 글 번호(정리 잡 반복 851). 위 테스트들은 칸마다
+  // 값을 적고 번호도 표 안에 있어서, 빈 칸의 `?? ''`을 `?? 'x'`로 바꿔도
+  // 통과했다 - 그러면 엑셀이 서식만 남긴 빈 칸과 깨진 번호 칸이 'x'로 들어온다.
+  test('값이 없는 칸과 표에 없는 글 번호는 빈 칸으로 읽는다', () {
+    String text(String ref, String value) =>
+        '<c r="$ref" t="inlineStr"><is><t>$value</t></is></c>';
+    final sheet = '<?xml version="1.0" encoding="UTF-8"?>'
+        '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'
+        '<row r="1">${text('A1', '문장')}${text('B1', '뜻')}${text('C1', '발음')}</row>'
+        '<row r="2">${text('A2', 'Hello')}<c r="B2" s="1"/>'
+        '<c r="C2" t="s"><v>99</v></c></row>'
+        '</sheetData></worksheet>';
+    final sst = '<?xml version="1.0" encoding="UTF-8"?>'
+        '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+        '<si><t>only</t></si></sst>';
+    final bytes = Uint8List.fromList(ZipEncoder().encode(Archive()
+      ..add(ArchiveFile.string('xl/worksheets/sheet1.xml', sheet))
+      ..add(ArchiveFile.string('xl/sharedStrings.xml', sst))));
+
+    final got = SentenceTransfer.parse(bytes, 'blank-cells.xlsx').single;
+    expect(got.text, 'Hello');
+    expect(got.translation, '');
+    expect(got.pronunciation, '');
+  });
+
   // Z(90)는 열 이름의 마지막 글자다. 끝 경계를 '보다 작다'로 잘못 두면 Z를
   // 글자가 아닌 것으로 보아 멈추고 A 열로 읽는다(정리 잡 반복 759).
   test('Z 열과 AA 열을 제자리로 읽는다', () {
