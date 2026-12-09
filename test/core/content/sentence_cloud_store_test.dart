@@ -6,6 +6,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:parrokit/core/content/cloud_owner_field.dart';
 import 'package:parrokit/core/content/sentence_cloud_store.dart';
 
 void main() {
@@ -74,6 +75,34 @@ void main() {
     await store.add('other', language: '영어', text: '남의 것');
 
     expect((await store.load('me')).map((s) => s.text), ['내 것']);
+  });
+
+  // 칸이 빠진 옛 문서(정리 잡 반복 845). 위 테스트들은 늘 `add`로 넣어 모든 칸이
+  // 차 있어서, 빈 칸의 `?? ''`을 `?? 'x'`로 바꿔도 통과했다 - 그러면 옛 문장마다
+  // 뜻·발음·원작자 칸에 엉뚱한 글이 붙고, 'x'라는 문장은 중복이라며 안 들어간다.
+  test('칸이 빠진 옛 문서는 빈 글로 읽고, 글 없는 문서를 같은 문장으로 보지 않는다', () async {
+    await firestore.collection('sentences').doc('my-old').set({
+      ownerIdField: 'me',
+      SentenceCloudStore.languageField: '영어',
+    });
+    await firestore.collection('sentences').doc('my-bare').set({
+      ownerIdField: 'me',
+    });
+
+    final loaded = {for (final s in await store.load('me')) s.id: s};
+    final old = loaded['my-old']!;
+    expect(old.language, '영어');
+    expect(old.text, '');
+    expect(old.translation, '');
+    expect(old.pronunciation, '');
+    expect(old.topic, '내 문장');
+    expect(old.author, '');
+    expect(old.authorId, '');
+    expect(old.sourceSharedId, '');
+    expect(loaded['my-bare']!.language, '');
+
+    // 글 칸이 없는 옛 문서가 있어도 'x'는 새 문장이다.
+    expect(await store.add('me', language: '영어', text: 'x'), isTrue);
   });
 
   test('고치면 글만 바뀌고 공개 여부·좋아요는 그대로다', () async {
