@@ -119,6 +119,33 @@ void main() {
     expect(w.addedAt, isNotNull);
   });
 
+  // 위 테스트는 단어 칸이 있고 예문 칸이 하나도 없는 문서만 봤다(정리 잡 반복 849).
+  // 그래서 단어·옛 예문 칸의 `?? ''`을 `?? 'x'`로 바꿔도 통과했다 - 그러면 단어 없는
+  // 옛 문서가 'x'로 읽히고, 예문 없는 단어에 'x' 예문이 생기고, 'x'라는 단어는
+  // 중복이라며 안 들어간다.
+  test('단어·옛 예문 칸이 빠진 문서는 빈 글로 읽고 예문을 지어내지 않는다', () async {
+    final words = firestore.collection(FirestoreWordCloud.collection);
+    await words.doc('bare').set({'ownerId': 'u1', 'language': 'en'});
+    await words.doc('legacy').set({
+      'ownerId': 'u1',
+      'language': 'en',
+      'word': 'old',
+      'example': 'An old example',
+    });
+
+    final loaded = {for (final w in await cloud.load('u1')) w.id: w};
+    expect(loaded['bare']!.word, '');
+    expect(loaded['bare']!.pronunciation, '');
+    expect(loaded['bare']!.examples, isEmpty);
+    final legacy = loaded['legacy']!.examples.single;
+    expect(legacy.text, 'An old example');
+    expect(legacy.translation, '');
+    expect(legacy.sourceSentenceId, '');
+
+    // 단어 칸이 없는 옛 문서가 있어도 'x'는 새 단어다.
+    expect(await cloud.add('u1', _word('x')), isTrue);
+  });
+
   // 서버에 공백 붙은 채 남은 옛 단어도 같은 단어로 본다(정리 잡 반복 578).
   // 빼도 다 통과했다. 빠지면 같은 단어가 서버에 둘 생긴다.
   test('서버에 공백 붙은 옛 단어가 있으면 또 넣지 않는다', () async {
