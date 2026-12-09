@@ -102,6 +102,14 @@ void main() {
       functions.error = Exception('down');
       expect(await service.levelReward(level: 7), 0);
     });
+
+    // 받을 것이 없을 때 서버가 칸을 빼고 돌려줘도 0이어야 한다(정리 잡
+    // 반복 842). 연습 보상만 이 경우를 봐서, 보따리 쪽 `?? 0`을 `?? 1`로
+    // 바꿔도 통과했다 - 그러면 레벨이 오를 때마다 없는 크래커 1개를 받았다고 뜬다.
+    test('칸이 없으면 0', () async {
+      functions.answers['claimLevelReward'] = <Object?, Object?>{};
+      expect(await service.levelReward(level: 7), 0);
+    });
   });
 
   test('서버 상한 이름 옮기기, 모르면 null', () {

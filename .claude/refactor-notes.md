@@ -21201,3 +21201,12 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5609개 통과. 푸
 - `q1` 나머지(다음에 잰다): `app_config` libraryTab, `practice_reminder` #2(`endMinute`), `reward_service` #3(`crackers`)
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5610개 통과. 푸시하지 않았다.
+
+## 반복 842 — 레벨 보따리 응답에 크래커 칸이 없으면 0인지 묶는다 (테스트만)
+
+`?? 0` → `?? 1` 바꾸기(`q1`)에서 `reward_service` #3(`levelReward`의 `crackers`)이 살아남았다.
+- 칸이 빠진 응답은 연습 보상 쪽만 봤다 — 뒤집히면 **받을 보따리가 없는데도 레벨이 오를 때마다 크래커 1개를 받았다고 뜬다**
+- `reward_service_test.dart`의 '레벨 보따리'에 1개(빈 응답이면 0). 잡힌다
+- `q1` 나머지(다음에 잰다): `app_config` libraryTab, `practice_reminder` #2(`endMinute`)
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5611개 통과. 푸시하지 않았다.
