@@ -21301,3 +21301,13 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5636개 통과(작�
 - `q2` 다음 차례: `clip_remote_library_sync_datasource` #1~#3(자막 칸), `community_notification_model` 다섯, `activity_model` #1
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5637개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 852 — 칸이 빠진 커뮤니티 알림 문서의 기본값을 묶는다 (테스트만)
+
+`q2`에서 `community_notification_model` 다섯(받는 사람·글·보낸 사람·제목·본문)이 살아남았다.
+- `fromJson`을 부르는 테스트는 시각 칸만 보거나 칸을 다 채운 문서만 썼다 — 뒤집히면 **칸 없는 옛 알림이 'x'라는 글로 데려가고, 목록에 'x' 제목·본문이 뜬다**
+- 새 파일 `test/features/community/notification/data/notification_model_defaults_test.dart`에 1개(빈 문서 → 빈 글, 종류 `post_comment`, 게시판 `boardPostType`, 안 읽음, 댓글·이름·읽은 때 없음).
+  빈 글 다섯과 종류·게시판·읽음 기본값 셋, 여덟 곳 다 잡힌다
+- `q2` 다음 차례: `clip_remote_library_sync_datasource` #1~#3(Drive 길이라 쓰는 곳부터 잰다), `activity_model` #1
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5638개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
