@@ -21557,3 +21557,13 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5657개 통과(작�
 - `q3` 다음: `backup_service` #2(묶음 안 manifest 찾기), `study_data_transfer` #1·#3, `learning_language_picker` #1, `speech_practice_view` #1, `cached_files_on_disk` #1, `clip_remote_library_sync_datasource` #1
 
 lib 1곳(같은 식 두 벌을 함수 하나로). analyze 깨끗, 전체 테스트 5658개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 875 — 학습 언어 검색어의 앞뒤 빈칸을 묶는다 (테스트만)
+
+`q3`에서 `learning_language_picker` #1(`query = searchController.text.trim()`)이 살아남았다.
+- 있던 테스트는 빈칸 없는 검색어만 쳤다 — 빠지면 **' japanese '처럼 앞뒤 빈칸이 들어가면 아무 언어도 안 나오고, 빈칸 하나만 쳐도 목록이 다 사라진다**
+- `learning_language_picker_test.dart`에 1개(' japanese ' → 일본어만, 빈칸뿐 → 전부 보이고 '검색어 지우기' 없음). 잡힌다
+- 같은 뜻으로 판정: `study_data_transfer` #1·#3(가져올 때 글·단어 trim) — `MySentenceStore.add`·`MyWordStore.add`가 다시 떼고 빈 것은 거절해서 결과가 같다
+- `q3` 남은 것: `backup_service` #2(묶음 안 'manifest.json' 이름 비교 - 빈칸 붙은 이름은 만들지 않으니 같은 뜻으로 보인다), `speech_practice_view` #1, `cached_files_on_disk` #1, `clip_remote_library_sync_datasource` #1
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5659개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.

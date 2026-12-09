@@ -51,6 +51,30 @@ void main() {
     }
   });
 
+  // 검색어의 앞뒤 빈칸(정리 잡 반복 875). 위 테스트는 빈칸 없는 검색어만 쳐서
+  // `.trim()`을 빼도 통과했다 - 그러면 ' japanese '처럼 앞뒤에 빈칸이 들어가면
+  // 아무 언어도 안 나오고, 빈칸 하나만 쳐도 목록이 다 사라진다.
+  testWidgets('검색어 앞뒤 빈칸은 떼고, 빈칸뿐이면 전부 보인다', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: LearningLanguagePicker(value: '영어', onChanged: (_) {}),
+      ),
+    ));
+    await tester.tap(find.text('영어'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), ' japanese ');
+    await tester.pump();
+    expect(find.text('일본어'), findsOneWidget);
+    expect(find.text('중국어'), findsNothing);
+
+    await tester.enterText(find.byType(TextField), '   ');
+    await tester.pump();
+    expect(find.text('일본어'), findsOneWidget);
+    expect(find.text('중국어'), findsOneWidget);
+    expect(find.byTooltip('검색어 지우기'), findsNothing, reason: '빈칸뿐이면 지울 것이 없다');
+  });
+
   // 좁은 자리(compact)에서는 '학습 언어' 이름표와 사이 띄움을 빼고 국기·언어
   // 이름만 둔다. 넓은 자리에서는 이름표를 둔다(정리 잡 반복 763, 부정 빼기).
   testWidgets('좁은 자리에서는 이름표를 빼고, 넓은 자리에서는 둔다', (tester) async {
