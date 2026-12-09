@@ -42,6 +42,19 @@ void main() {
       expect(draftHasBlankFields(const [SegmentInput()]), isFalse);
     });
 
+    // 빈칸만 든 칸(정리 잡 반복 894). 위·아래 테스트는 원문과 해석을 빈 글('')로만
+    // 비워서 두 `.trim()`을 빼도 통과했다 - 그러면 빈칸만 든 원문 구간까지 '채워야
+    // 한다'고 말하고, 빈칸만 든 해석은 찬 것으로 보아 저장이 막히는데도 알리지 않는다.
+    test('빈칸만 든 원문·해석은 빈 칸으로 본다', () {
+      expect(draftHasBlankFields(const [SegmentInput(original: '   ', ko: '')]),
+          isFalse);
+      expect(
+          draftHasBlankFields(const [
+            SegmentInput(original: 'Hello', pron: '헬로', ko: ' \n '),
+          ]),
+          isTrue);
+    });
+
     test('여러 구간 가운데 하나만 비어도 찾는다', () {
       expect(
           draftHasBlankFields(const [
@@ -62,8 +75,8 @@ void main() {
 
   group('알림 글', () {
     test('빈 칸이 없으면 값만 적는다', () {
-      expect(captionDraftToast(charged: 1, hasBlank: false),
-          '자막 생성 완료! (1패롯 소모)');
+      expect(
+          captionDraftToast(charged: 1, hasBlank: false), '자막 생성 완료! (1패롯 소모)');
     });
 
     test('패롯을 안 썼으면 값을 적지 않는다', () {
