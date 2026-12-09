@@ -21356,3 +21356,14 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5641개 통과(작�
 - `q2` 화면 쪽 다음: `library_search` #1, `add_sentence_screen` #1·`trending_sentences_preview` #1(작성자 이름), `user_error_message` #1
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5642개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 857 — 보관함 검색에서 제목으로 찾은 클립은 둘째 줄이 없는지 묶는다 (테스트만)
+
+`q2`에서 `library_search` #1(`subtitle: c.line ?? ''`)이 살아남았다.
+- 있던 화면 테스트는 자막으로 찾은 클립만 그렸다 — 뒤집히면 **제목으로 찾은 클립마다 'x'라는 둘째 줄이 붙는다**
+- `library_search_test.dart`에 1개('여행 영어'로 찾으면 그 클립 줄에 둘째 줄 없음, 'see you'로 찾으면 그 자막 줄). 잡힌다
+- 같은 뜻으로 판정: `user_error_message` #1(`ArgumentError`의 빈 메시지 — `''`도 `'x'`도 한글이 없어 둘 다 대신 말로 간다)
+- 미룸: `add_sentence_screen` #1·`trending_sentences_preview` #1(작성자 이름) — `addSentenceFlow`를 끝까지 도는 테스트가 없고 `CloudSentenceAssist`를 세워야 한다
+- `q2` 화면 쪽 남은 것: 콘텐츠 스튜디오(자막 초안·챗봇·영상 모델·음성 목록), `clip_library_home` #1, `activity_screen` #1, `apple_sso_service` 둘 등
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5643개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.

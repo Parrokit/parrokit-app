@@ -197,6 +197,26 @@ void main() {
           .data, "'zzz' 검색 결과가 없어요.");
     });
 
+    // 제목으로 찾은 클립은 자막 줄이 없다(정리 잡 반복 857). 위 테스트는 자막으로
+    // 찾은 클립만 그려서, 빈 줄의 `?? ''`을 `?? 'x'`로 바꿔도 통과했다 - 그러면
+    // 제목으로 찾은 클립마다 'x'라는 둘째 줄이 붙는다.
+    testWidgets('제목으로 찾은 클립은 둘째 줄이 없고, 자막으로 찾은 클립은 그 줄을 보인다',
+        (tester) async {
+      await open(tester);
+      ListTile tileOf(String title) => tester.widget<ListTile>(find.ancestor(
+          of: find.text(title), matching: find.byType(ListTile)));
+
+      await tester.enterText(
+          find.byKey(const ValueKey('library-search-field')), '여행 영어');
+      await tester.pump();
+      expect(tileOf('여행 영어').subtitle, isNull);
+
+      await tester.enterText(
+          find.byKey(const ValueKey('library-search-field')), 'see you');
+      await tester.pump();
+      expect((tileOf('드라마 장면').subtitle! as Text).data, 'See you');
+    });
+
     testWidgets('어디에도 없으면 고른 종류를 탓하지 않는다(5차 485)', (tester) async {
       await open(tester);
       await tester.enterText(
