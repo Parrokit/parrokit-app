@@ -102,6 +102,15 @@ void main() {
       expect(vm.isUntouchedNew, isFalse);
     });
 
+    // 앞뒤 빈칸만 붙인 폴더 이름(정리 잡 반복 884). 위 테스트는 글자를 바꾼 경우만 봐서
+    // 견주는 양쪽의 `.trim()`을 빼도 통과했다 - 그러면 빈칸만 쳐도 '적은 내용이
+    // 사라져요'를 묻는다.
+    test('폴더 이름에 앞뒤 빈칸만 붙이면 그대로 본다', () {
+      final vm = open(initialCollectionName: '여행');
+      vm.collectionNameCtl.text = '  여행  ';
+      expect(vm.isUntouchedNew, isTrue);
+    });
+
     test('제목·태그 칸·태그 하나라도 건드리면 거짓', () {
       for (final touch in <void Function(_Vm)>[
         (vm) => vm.titleCtl.text = '제목',
@@ -160,6 +169,29 @@ void main() {
       expect(vm.isUnchangedEdit, isTrue);
       vm.segmentForms.first.koCtl.text = '안녕하세요';
       expect(vm.isUnchangedEdit, isFalse);
+    });
+
+    // 앞뒤 빈칸만 붙인 칸(정리 잡 반복 884). 비교 지문은 저장할 값(`_buildFormData`)으로
+    // 만든다. 위 테스트는 글자를 바꾼 경우만 봐서 제목·폴더·구간 칸의 `.trim()`을
+    // 빼도 통과했다 - 그러면 빈칸만 쳐도 바뀐 것으로 보고, 저장하면 빈칸이 붙은 채 들어간다.
+    test('제목·폴더·구간 칸에 앞뒤 빈칸만 붙이면 바뀐 것이 없다', () async {
+      final vm = open(clipId: await seedClip());
+      await pumpEventQueue(times: 50);
+      expect(vm.isUnchangedEdit, isTrue);
+      String pad(String v) => '  $v  ';
+      vm.titleCtl.text = pad(vm.titleCtl.text);
+      vm.collectionNameCtl.text = pad(vm.collectionNameCtl.text);
+      final seg = vm.segmentForms.first;
+      for (final c in [
+        seg.startCtl,
+        seg.endCtl,
+        seg.originalCtl,
+        seg.pronCtl,
+        seg.koCtl
+      ]) {
+        c.text = pad(c.text);
+      }
+      expect(vm.isUnchangedEdit, isTrue);
     });
 
     // 폴더 없는 클립을 열 때(정리 잡 반복 862). 위 테스트는 폴더에 든 클립만 열어서,

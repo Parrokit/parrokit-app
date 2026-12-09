@@ -21652,3 +21652,13 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5667개 통과(작�
 - `q3f` 다음: `captioning_provider` #3~#15, `sentence_collection_preview` #14~#31, `word_edit_sheet` #1~#12, `comment_edit_dialog` 둘, 영상 만들기 칸 판단
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5669개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 884 — 자막 편집기에서 앞뒤 빈칸만 붙인 칸은 바뀐 것이 아닌지 묶는다 (테스트만)
+
+`q3f`에서 `captioning_provider` #3~#15가 살아남았다. 그중 #3(새 클립 폴더 이름 견주기)·#7~#13(`_buildFormData`·`_segmentInputs` - 저장할 값이자 편집 지문의 재료)을 묶었다.
+- 있던 테스트는 글자를 바꾼 경우만 봤다 — 빠지면 **빈칸만 쳐도 '적은 내용이 사라져요'를 묻고, 저장하면 제목·폴더·구간 칸에 빈칸이 붙은 채 들어간다**
+- `captioning_untouched_test.dart`에 2개(새 클립: 넘겨받은 '여행'에 빈칸만 붙임 → 안 건드림 / 편집: 제목·폴더·구간 다섯 칸에 빈칸만 붙임 → 안 바뀜). 여덟 곳 잡힌다
+- 같은 뜻으로 판정: #4(`initialCollectionName`의 trim - 저장된 폴더 이름에서 오고 폴더 이름은 뗀 채 저장된다, 반복 873·874), #5·#6·#14·#15(`int.tryParse`가 앞뒤 빈칸을 스스로 무시)
+- `q3f` 다음: `sentence_collection_preview` #14~#31(문장 고치기 저장·같은 문장 찾기), `word_edit_sheet` #1~#12, `comment_edit_dialog` 둘, 영상 만들기 칸 판단
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5671개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
