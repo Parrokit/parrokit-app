@@ -146,12 +146,17 @@ void main() {
           {'script': ' 안녕 ', 'prompt': ' 바다 '},
           {'script': '', 'prompt': ' '},
           {'script': '대본만'},
+          // 대본 칸이 없는 쌍(정리 잡 반복 863). 프롬프트만 빠진 쌍은 봤지만 대본만
+          // 빠진 쌍은 없어서, `?? ''`을 `?? 'x'`로 바꿔도 통과했다 - 그러면
+          // 대본 없는 추천에 'x'라는 대본이 붙어 그대로 영상 만들기로 넘어간다.
+          {'prompt': '프롬프트만'},
           'not a map',
         ]
       }));
       expect(p.pendingVideoRecommendations, [
         {'script': '안녕', 'prompt': '바다'},
         {'script': '대본만', 'prompt': ''},
+        {'script': '', 'prompt': '프롬프트만'},
       ]);
       p.consumeVideoRecommendations();
       expect(p.pendingVideoRecommendations, isNull);

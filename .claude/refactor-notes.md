@@ -21425,3 +21425,14 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5647개 통과(작�
 - `q2` 남은 것: `ad_service` #1(광고 id - dotenv), 챗봇 셋, `clip_load_service` #1, `clip_file_sync_datasource` 둘, `activity_screen`·`activity_repository_impl` 각 하나, 작성자 이름 둘
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5648개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 863 — 대본 칸이 빠진 영상 추천 쌍을 묶는다 (테스트만, 있던 테스트를 넓힘)
+
+`q2`에서 `chat_bot_provider` #1(`item['script']?.toString().trim() ?? ''`)이 살아남았다.
+- 있던 '영상 추천' 테스트는 프롬프트만 빠진 쌍은 봤지만 대본만 빠진 쌍은 없었다 — 뒤집히면 **대본 없는 추천에 'x'라는 대본이 붙어 그대로 영상 만들기로 넘어간다**
+- `chat_bot_provider_actions_test.dart`의 그 테스트에 `{'prompt': '프롬프트만'}` 한 쌍을 더했다(→ 대본 빈 글). 대본·프롬프트 기본값 둘 다 잡힌다. 새 테스트가 아니라 넓힌 것이라 수는 그대로
+- 같은 뜻으로 판정: `clip_load_service` #1(바로 앞에서 그 id로 클립을 찾았으니 `stored`가 null인 것은 지우는 사이뿐), `clip_file_sync_datasource` #1·#2(`p.extension('x')`도 `''`)
+- 못 묶음: `ad_service` #1 — `_resolveAdUnitId`가 `Platform.isAndroid/isIOS`를 먼저 보고 테스트 기계(mac)에서는 `.env`를 읽기 전에 빈 글을 돌려준다
+- `q2` 남은 것: `chat_bubble` #1·`video_prompt_recommendation_sheet` 셋(추천 화면), `activity_screen`·`activity_repository_impl` 각 하나, 작성자 이름 둘(미룸)
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5648개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
