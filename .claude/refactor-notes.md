@@ -20904,3 +20904,14 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5561개 통과(이�
 - 그때 도구가 고른 테스트는 38개(파일 이름을 주석에 적은 테스트들)였고, 탭 바꾸기를 보는 `community_tab_switch_test`는 빠져 있었다
 
 코드는 바꾸지 않았다. 테스트도 그대로다(5561개). 푸시하지 않았다.
+
+## 반복 816 — 커뮤니티 `part` 파일의 이번 살아남음도 다 거짓이었다 (적기만, 코드 안 바꿈)
+
+`==`↔`!=`(lib/features)에서 커뮤니티 `part` 파일 셋이 살아남거나 'NO TESTS'로 나왔다. 반복 814의 틈대로 본체를 부르는 테스트로 다시 돌렸다.
+- `community_provider_question` #1~#4(답 채택 뒤 글·댓글 표시 바꾸기) — `community_question_crackers_test`로 **넷 다 잡힌다**
+- `community_provider_user_action` #3(늦게 끝난 앞 글의 공감·스크랩 버리기) — `community_user_actions_race_test`·`community_user_action_load_test`로 **잡힌다**(3개 실패)
+- `community_repository_question` #1('NO TESTS'로 나옴) — `community_repository_question_test`가 있고 **잡힌다**(3개 실패)
+- 그 밖의 이번 차례: `debug_fake_community` #1(개발용 가짜 글), `openai_api_exception` 일곱·`video_picker_files` 셋·`video_picker_gallery` 둘(테스트 없음 - 적힌 곳)
+- 도구 틈은 앞으로 `part` 파일이면 본체 이름으로도 테스트를 고르게 고친다(지금 도는 차례가 끝난 뒤)
+
+코드는 바꾸지 않았다. 테스트도 그대로다(5561개). 푸시하지 않았다.
