@@ -21447,3 +21447,16 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5648개 통과(작�
 - `q2` 남은 것: `activity_screen` #1(로그인 안 했을 때 사용자 id)·`activity_repository_impl` #1(댓글 문서의 부모 글 id - 댓글은 늘 글 아래라 같은 뜻으로 보인다), 작성자 이름 둘(미룸)
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5649개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 865 — 로그인하지 않고 내 활동 화면을 열 때를 묶는다 (테스트만)
+
+`q2`에서 `activity_screen` #1(`currentUser?.id ?? ''`)이 살아남았다.
+- 있던 테스트는 늘 'me'로 열었다 — 뒤집히면 **로그인하지 않은 채 열면 남(id 'x')의 활동을 읽으러 간다**
+- `community_activity_screen_list_test.dart`에 1개(사용자 없음 → 빈 id로 한 번 묻는다, '지금 동작'). 잡힌다
+  - 빈 id로 묻는 것 자체를 막을지(안 묻고 로그인 안내)는 사용자 몫이다. 서버가 빈 id 물음을 어떻게 받는지는 재지 않았다
+- 같은 뜻으로 보이는 것: `activity_repository_impl` #1(댓글 문서의 부모 글 id - 댓글은 늘 `posts/{id}/comments` 아래라 부모가 있다)
+- **`q2` 훑기 마무리**: 살아남은 116 중 묶은 자리 반복 845~865, 같은 뜻·못 묶음·미룸은 각 반복에 적었다. 미룬 것은 작성자 이름 둘
+  (`add_sentence_screen`·`trending_sentences_preview` - 흐름 전체를 도는 테스트가 없다)과 사용자의 커밋 안 된 파일에 든 자리(`word_collection_preview` 셋,
+  `clip_player_view_model` 둘, 글쓰기 셋)
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5650개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.

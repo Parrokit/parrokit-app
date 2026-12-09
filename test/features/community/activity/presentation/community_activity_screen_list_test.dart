@@ -149,6 +149,15 @@ void main() {
       expect(repo.asked, ['me question liked null']);
     });
 
+    // 로그인하지 않은 채 열었을 때(정리 잡 반복 865). 위 테스트는 늘 'me'로 열어서,
+    // 사용자 id의 `?? ''`을 `?? 'x'`로 바꿔도 통과했다 - 그러면 남(id 'x')의
+    // 활동을 읽으러 간다. 지금 동작: 빈 id로 한 번 묻는다.
+    testWidgets('지금 동작: 로그인하지 않았으면 빈 사용자 id로 묻는다', (tester) async {
+      user.user = null;
+      await open(tester);
+      expect(repo.asked, [' board written null']);
+    });
+
     testWidgets('목록이 있으면 개수와 함께 카드로 보여 준다', (tester) async {
       repo.pages = [
         [_item('a'), _item('b')]
