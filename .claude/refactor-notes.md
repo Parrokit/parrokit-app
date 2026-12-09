@@ -21502,3 +21502,15 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5654개 통과(작�
 - `q3`(`.trim()` 빼기)는       60/128곳까지 돌았고, 반복 867·868 뒤로 새 살아남음이 없다. 이번 반복은 묶을 자리가 없어 판정만 적는다
 
 코드와 테스트는 바꾸지 않았다. 푸시하지 않았다.
+
+## 반복 870 — 폴더 경로 다듬기 두 벌을 `_normPath` 하나로 모은다
+
+`q3`(`.trim()` 빼기)에서 `library_entity_sync_coordinator` #1(`_normPath`의 `s.trim()`)이 살아남았다. 재 보니 같은 식이 **바로 아래 `renamedFolderPath` 안에 한 벌 더**
+(`norm`) 적혀 있었다. 테스트('경로 계산', `' 여행 / 일본 '`)는 그 사본만 지켰고, 이름 바꾸기·지우기(`renameCollection`·하위 폴더 찾기)가 쓰는 `_normPath`는 닿지 않았다.
+- `renamedFolderPath`가 `_normPath`를 쓰게 했다(로컬 `norm` 삭제 - 같은 식의 사본이라 동작은 같다). 이제 있던 '경로 계산' 테스트가 하나 남은 식을 지킨다
+- `_normPath`의 `trim` 빼기와 `isNotEmpty` 거르기 빼기 둘 다 '경로 계산'에서 잡힌다(`'여행2/일본'` 대신 null)
+- **쓰는 곳 없음(지우지 않았다)**: `sentence_assist.dart`의 `WordSuggestion.isEmpty`·`SentenceSuggestion.isEmpty` — 이름을 바꿔 analyze를 돌려도 `lib`·`test` 어디서도
+  깨지지 않는다(`q3` #1~#4가 살아남은 까닭). 지울지는 사용자 몫
+- `q3` 남은 살아남음(다음에 잰다): `study_data_transfer` #1·#3(가져올 때 글·단어 trim - 저장소가 다시 떼는지 재야 한다), `cached_files_on_disk` #1, `clip_remote_library_sync_datasource` #1
+
+lib 1곳(같은 식 사본을 부르기로 바꿈). analyze 깨끗, 전체 테스트 5654개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.

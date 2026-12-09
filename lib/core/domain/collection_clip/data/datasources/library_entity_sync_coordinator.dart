@@ -194,11 +194,11 @@ class LibraryEntitySyncCoordinator {
   /// renamedFolderPath('여행/일본', '여행', '여행2') == '여행2/일본'
   static String? renamedFolderPath(
       String name, String oldPath, String newPath) {
-    String norm(String v) =>
-        v.split('/').map((s) => s.trim()).where((s) => s.isNotEmpty).join('/');
-    final from = norm(oldPath);
-    final to = norm(newPath);
-    final current = norm(name);
+    // 경로 다듬기는 [_normPath] 하나다(정리 잡 반복 870). 전에는 여기에 같은 식을
+    // 한 벌 더 적어 두어, 이름 바꾸기·지우기가 쓰는 쪽은 테스트가 닿지 않았다.
+    final from = _normPath(oldPath);
+    final to = _normPath(newPath);
+    final current = _normPath(name);
     if (from.isEmpty || to.isEmpty || from == to) return null;
     if (!current.startsWith('$from/')) return null;
     return '$to${current.substring(from.length)}';
