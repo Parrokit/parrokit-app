@@ -21600,3 +21600,12 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5662개 통과(작�
   `subtitle_burn` 둘, `folder_picker_sheet` #1(새 폴더 이름), `missing_video_text` #1, `segment_list` #2
 
 lib 1곳(공통 함수가 앞뒤 빈칸을 뗀다). analyze 깨끗, 전체 테스트 5663개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 879 — 새 폴더·이름 바꾸기 창이 앞뒤 빈칸을 뗀 이름을 돌려주는지 묶는다 (테스트만)
+
+`q3f`에서 `folder_picker_sheet` #1(`_submit`의 `Navigator.pop(context, _controller.text.trim())`)이 살아남았다.
+- 다른 테스트는 창을 열고 닫기만 했다 — 빠지면 **'  여행  '이라는 빈칸 붙은 폴더가 '여행' 옆에 따로 생기고, 이름을 바꿀 때도 빈칸이 붙는다**(받는 쪽 `_collectionIdFor`는 떼지만 폴더 고르기·이름 바꾸기 경로는 이 값을 그대로 쓴다)
+- `folder_picker_cancel_test.dart`에 1개(만들기 '  여행  ' → '여행', 바꾸기 ' 해외여행 ' → '해외여행'). 잡힌다
+- `q3f` 다음: `library_search` 넷(검색어 빈칸), `sentence_collection_preview` 열하나, `subtitle_burn` 둘, 온보딩·회원가입 단추 켜기·검사, `missing_video_text` #1, `segment_list` #2
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5664개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.

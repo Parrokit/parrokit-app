@@ -80,6 +80,32 @@ void main() {
     expect(find.text(_helper), findsNothing);
   });
 
+  // 돌려주는 이름의 앞뒤 빈칸(정리 잡 반복 879). 다른 테스트는 창을 열고 닫기만 해서
+  // `Navigator.pop(context, _controller.text.trim())`의 `.trim()`을 빼도 통과했다 -
+  // 그러면 '  여행  '이라는 빈칸 붙은 폴더가 '여행' 옆에 따로 생기고, 이름을 바꿀 때도 빈칸이 붙는다.
+  testWidgets('만들기·바꾸기는 앞뒤 빈칸을 뗀 이름을 돌려준다', (tester) async {
+    String? result;
+    await openDialog(tester, (c) async {
+      result = await showNewFolderDialog(c, createsNow: true);
+      return result;
+    });
+    await tester.enterText(
+        find.byKey(const ValueKey('new-folder-name')), '  여행  ');
+    await tester.tap(find.byKey(const ValueKey('confirm-new-folder')));
+    await tester.pumpAndSettle();
+    expect(result, '여행');
+
+    await openDialog(tester, (c) async {
+      result = await showRenameFolderDialog(c, currentName: '여행');
+      return result;
+    });
+    await tester.enterText(
+        find.byKey(const ValueKey('new-folder-name')), ' 해외여행 ');
+    await tester.tap(find.byKey(const ValueKey('confirm-new-folder')));
+    await tester.pumpAndSettle();
+    expect(result, '해외여행');
+  });
+
   // 반복 704: 고른 폴더 표시(`folder.path == widget.selected`)를 `!=`로
   // 바꿔도 통과했다. 그러면 고른 폴더만 체크가 빠지고 나머지에 다 붙는다.
   testWidgets('지금 고른 폴더 줄에만 체크가 붙는다', (tester) async {
