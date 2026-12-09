@@ -21460,3 +21460,16 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5649개 통과(작�
   `clip_player_view_model` 둘, 글쓰기 셋)
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5650개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 866 — 홈 '문장 추가'가 저장하는 작성자 이름을 묶는다 (테스트만), 새 자 `.trim()` 빼기
+
+`q2`에서 미뤄 둔 `add_sentence_screen` #1(`addSentenceFlow`의 `currentUser?.displayName ?? ''`).
+- 이 흐름을 끝까지 도는 테스트가 없었다 — 뒤집히면 **이름 없는 사람이 넣은 문장마다 작성자 'x'가 적히고, 공개하면 남에게도 보인다**
+- 새 파일 `test/features/home/add_sentence_flow_author_test.dart`에 2개(이름 없음 → 작성자 빈 글 / 이름 '앵무' → '앵무'). 서버에 묻지 않게
+  `CloudSentenceAssist`를 이어받아 `refreshUsage`만 비운 도우미를 `Provider`로 넣었다(`functions`를 바꿔 끼울 수 있어서 가능했다)
+- 기본값 뒤집기와 작성자 칸 빼기 둘 다 잡힌다
+- 같은 꼴의 `trending_sentences_preview` #1은 남았다(인기 문장 저장)
+- **새 자 `q3`**: `.trim()`(`?.trim()` 포함) 빼기. 쓰지 않은 자다(경계·부정 빼기·참거짓·`&&`·`==`·`??`·`±1` 다음). `lib/core` 31개 파일 128곳,
+  사용자의 커밋 안 된 파일은 뺐다. `wt_sweep`에서 도는 중, 결과는 scratchpad `q3/results.txt`
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5652개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
