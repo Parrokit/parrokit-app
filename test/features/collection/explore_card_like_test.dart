@@ -71,4 +71,46 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.favorite_rounded), findsNothing);
   });
+
+  // 남이 올린 문장은 '내 문장'이 아니다(정리 잡 반복 804, `&&`·`||` 바꾸기).
+  // `isMine`은 로그인했고 글쓴이가 나일 때만 참이다. 로그인한 채로 남의 문장을
+  // 저장·빼기 해 보는 테스트가 없어서 `&&`를 `||`로 바꿔도 통과했다 - 그러면
+  // 로그인한 사람에게 모든 공개 문장이 '내가 올린 문장'이 되어, 저장해도 가져간
+  // 수가 안 오르고 빼려 해도 '내 문장에서 지워 주세요'만 뜨며 빠지지 않는다.
+  testWidgets('남의 문장은 저장하면 가져간 수가 오르고, 다시 누르면 빠진다', (tester) async {
+    await seedSentence(
+      firestore,
+      'mina-seed',
+      ownerId: 'mina',
+      authorName: 'Mina',
+      text: 'Could I get this to go?',
+      translation: '이거 포장해 주실 수 있나요?',
+      topic: '카페',
+      visibility: 'public',
+    );
+    await tester.pumpWidget(ChangeNotifierProvider<UserProvider>.value(
+      value: _User(),
+      child: MaterialApp(
+        home: Scaffold(
+          body: SentenceCollectionPreview(repository: repo, exploreOnly: true),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Could I get this to go?'), 300,
+        scrollable: find.byType(Scrollable).first);
+
+    final save = find.byTooltip('내 문장에 저장').first;
+    await tester.ensureVisible(save);
+    await tester.pumpAndSettle();
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(await MySentenceStore.load('me'), hasLength(1));
+    final list = await repo.list(language: '영어', viewerId: 'me');
+    expect(list.single.importCount, 1, reason: '남의 문장을 가져갔다');
+
+    await tester.tap(find.byTooltip('내 문장에서 빼기').first);
+    await tester.pumpAndSettle();
+    expect(await MySentenceStore.load('me'), isEmpty);
+  });
 }

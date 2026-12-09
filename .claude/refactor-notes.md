@@ -20737,3 +20737,17 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5552개 통과. 푸
 - 뒤집기는 140개 파일 중 29번째(`sentence_collection_preview`)까지 돌고 커밋하려고 멈췄다. 다음은 `sentence_import_sheet`부터
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5555개 통과(이번 반복 +3. 커밋 안 한 단어 횟수·D-day 작업의 테스트 6개 포함). 푸시하지 않았다.
+
+## 반복 804 — 로그인한 사람에게 남의 공개 문장이 '내 문장'이 아닌지 묶는다 (테스트만)
+
+같은 뒤집기(`lib/features`)에서 `sentence_collection_preview` #7 `isMine`의 `accountId != 'guest' && sentence.authorId == accountId`.
+- 있던 둘러보기 테스트는 대부분 로그인 안 한 채(`'guest'`) 돌아서 `||`로 바꿔도 통과했다 — 뒤집히면 **로그인한 사람에게 모든 공개 문장이 '내가 올린 문장'이 되어**,
+  저장해도 가져간 수가 안 오르고, 빼려 하면 '내가 올린 문장이에요. 지우려면 내 문장에서 지워 주세요.'만 뜨고 안 빠진다
+- `explore_card_like_test.dart`(로그인한 'me'로 둘러보기)에 1개(Mina의 문장을 저장 → 내 문장 1개·가져간 수 1 / 다시 누르면 빠짐). `isMine`의 `||`·`toggleSave`의
+  갈래 뒤집기 둘 다 잡힌다
+- 같은 뜻: #9 `countImport`의 `accountId == 'guest' || isMine(...)`을 `&&`로 바꿔도 — 내 문장이면 저장소(`recordImport`)가 글쓴이와 보는 사람이 같을 때 다시 거른다
+- 못 묶음(틈 없음): #1~#4 계정이 바뀐 뒤 늦게 온 답 버리기(`requested != accountId`). 네 곳이 같은 꼴이지만 저장소(`MySentenceStore` 등)를 바꿔 끼울 틈이 없어 늦은
+  답을 만들 수 없다. 묶으려면 읽는 길을 주입받게 lib을 바꿔야 한다(따로 정할 일)
+- 뒤집기는 `activity_repository_impl`까지 돌고 커밋하려고 멈췄다. 다음은 `activity_empty_text`부터
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5556개 통과(이번 반복 +1. 커밋 안 한 단어 횟수·D-day 작업의 테스트 6개 포함). 푸시하지 않았다.
