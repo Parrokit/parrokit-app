@@ -48,7 +48,8 @@ class _Repo implements VideoGenerationRepository {
     String resolution = '720p',
     bool debug = false,
   }) async {
-    generateCalls.add('$dialogue|$scenePrompt|$ratio|$duration|$model|$resolution');
+    generateCalls
+        .add('$dialogue|$scenePrompt|$ratio|$duration|$model|$resolution');
     if (generateError != null) throw generateError!;
     return 'op/1';
   }
@@ -142,6 +143,21 @@ void main() {
       await vp.generateVideo();
       expect(repo.generateCalls, isEmpty);
       expect(vp.isGenerating, isFalse);
+    });
+
+    // 패롯이 넉넉할 때(정리 잡 반복 892). 위 테스트는 패롯이 0이라 빈칸 검사를 빼도
+    // 패롯 검사에서 돌아섰다 - 그러면 빈칸만 적고 눌러도 만드는 중이 켜졌다가 뒤의
+    // 검사에 막혀 에러 글이 뜬다.
+    test('패롯이 넉넉해도 대사·장면이 빈칸뿐이면 부르지 않는다', () async {
+      wallet.coins = vp.estimatedCost * 10;
+      vp.updateDialogue('   ');
+      vp.updateScenePrompt('  ');
+      await vp.generateVideo();
+      expect(repo.generateCalls, isEmpty);
+      expect(vp.isGenerating, isFalse);
+      // 뒤의 검사(`VideoValidator`)가 막아도 그때는 에러 글이 뜬다. 여기서 조용히
+      // 돌아서야 한다.
+      expect(vp.errorMessage, isNull);
     });
 
     test('패롯이 모자라면 서버를 부르지 않는다', () async {

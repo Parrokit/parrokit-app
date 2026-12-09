@@ -21731,3 +21731,14 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5680개 통과(반�
 - `q3f` 다음: 영상 만들기 칸 판단
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5681개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 892 — 영상 만들기가 빈칸만 든 대사·장면을 빈 것으로 보는지 묶는다 (테스트만)
+
+`video_validator` 둘, `video_provider` 둘, `video_remote_data_source` 넷을 하나씩 빼고 `test/features/content-studio`·`content_studio`(739개)를 돌렸더니 다섯 곳이 통과했다.
+- `VideoValidator.validatePrompts` #1·#2 — 보는 테스트가 없었다. 새 파일 `video_validator_test.dart`에 2개(둘 다 빈칸 → 막음 / 하나라도 있으면 통과). 빠지면 **빈칸만 적은 대사·장면으로 서버까지 간다**
+- `_buildPrompt` #1(장면 `.isNotEmpty` 앞) — 장면이 빈칸뿐일 때 대사가 없는 경우만 봤다. `video_remote_data_source_test.dart`에 1개(대사 'hi' + 장면 '   ' → 대사 줄만). 빠지면 **프롬프트가 빈 줄 둘로 시작한다**
+- `generateVideo` 첫 줄 #1·#2 — 있던 테스트는 패롯이 0이라 패롯 검사에서 돌아섰다. `video_provider_test.dart`에 1개(패롯 넉넉 + 둘 다 빈칸 → 안 부르고 에러 글도 없음). 처음엔 에러 글을 안 봐서 살아남았다 — 빠져도 뒤의 `VideoValidator`가 막지만 **만드는 중이 켜졌다가 에러 글이 뜬다**. `errorMessage`가 null인지 더해 둘 다 잡힌다
+- 같은 파일의 줄 하나를 `dart format`이 다시 감쌌다(내용 같음)
+- 다음: `video_screen` 열 곳 — 재 보니 열 곳 다 통과(화면 테스트 없음). 반복 893에서 본다
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5685개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
