@@ -21172,3 +21172,14 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5581개 통과(본 
 - 다음 자 후보: `??` 기본값 뒤집기(`?? 0`·`?? ''`)
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5581개 통과. 푸시하지 않았다.
+
+## 반복 839 — 옛 기록에 없는 횟수·점수·걸린 시간 칸을 0으로 읽는지 묶는다 (테스트만)
+
+`?? 0` → `?? 1` 바꾸기(`q1`, 59개 파일 137곳)에서 `sentence_activity_store` 넷(따라 말하기·연습·듣기 횟수, 하루 점수)과 `practice_log` 하나(`durationMs`)가 살아남았다.
+- 칸이 없는 옛 기록을 읽는 길을 아무도 안 봤다 — 뒤집히면 **처음 연 옛 기록이 이미 한 번 연습한 것처럼 보이고, 걸린 시간이 1ms로 적힌다**
+- `old_record_defaults_test.dart`에 2개(옛 문장 기록은 횟수·점수가 모두 0, 옛 시도는 걸린 시간 0·들은 글 ''). 다섯 곳 다 잡힌다
+- `q1`의 나머지 살아남음(다음에 잰다): `app_config` libraryTab, `practice_reminder` #2(`endMinute`), `reward_service` #3(`crackers`), `shared_sentence_repository` #1·#2(좋아요·가져오기 수),
+  `user_prefs` 셋(패롯·크래커·안 읽은 알림 수). 같은 뜻: `word_grade` #1(뒤 `?? 0`이 정한다), `r2_storage_service` #1(dio가 먼저 던진다). Drive 길(`clip_remote_library_sync_datasource` 넷,
+  `google_drive_storage_service` 둘)은 안 쓰는 길이라 미룬다
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5608개 통과(본 작업 폴더. 같이 작업 중인 아이패드·글자 크기 변경의 테스트 25개 포함, 그 변경은 커밋하지 않았다). 푸시하지 않았다.

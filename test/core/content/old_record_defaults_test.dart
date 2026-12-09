@@ -28,4 +28,27 @@ void main() {
         {'at': 1000, 'sentenceId': 's1', 'success': true})!;
     expect(ok.success, isTrue);
   });
+
+  // 횟수·점수 칸이 없으면 0이다(정리 잡 반복 839, `?? 0` 기본값 뒤집기). 칸이 빠진
+  // 기록을 읽어 수를 보는 테스트가 없어서 `?? 0`을 `?? 1`로 바꿔도 통과했다 -
+  // 그러면 한 번도 안 들은 옛 문장이 '듣기 1회·연습 1회'로 보이고, 오늘 몫도
+  // 1점 쓴 것으로 센다.
+  test('횟수·점수 칸이 없는 옛 문장 기록은 모두 0으로 읽는다', () {
+    final old = SentenceActivity.fromJson({'routineEnabled': true});
+    expect([
+      old.parrotSpeakCount,
+      old.practiceCount,
+      old.listenCount,
+      old.dayPoints,
+      old.listenDayPoints,
+    ], everyElement(0));
+    expect(old.practicePoints, isNull, reason: '점수 칸은 없으면 없는 채로 둔다');
+    expect(old.listenPoints, isNull);
+  });
+
+  test('걸린 시간 칸이 없는 옛 시도는 0으로 읽는다', () {
+    final old = PracticeAttempt.fromJson({'at': 1000, 'sentenceId': 's1'})!;
+    expect(old.durationMs, 0);
+    expect(old.heard, '');
+  });
 }
