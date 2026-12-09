@@ -66,6 +66,28 @@ import 'package:parrokit/core/shared/widgets/tiered_header.dart';
 import 'package:parrokit/features/collection/shell/presentation/widgets/sentence_filter_row.dart';
 import 'collection_header_slot.dart';
 
+/// 둘러보기에 공유할 수 없는 문장이면 그 이유, 공유할 수 있으면 null.
+///
+/// 카드 메뉴(`_MySentenceTile._canPublish`)와 상세 시트(`publishBlockedReason`)가
+/// 같은 기준을 저마다 손으로 적고 있었다(정리 잡 반복 822). 내가 등록한
+/// 문장(`my-`)만, 글쓴이가 비었거나 나일 때만 공유한다. 로그인 여부는 부르는
+/// 쪽이 따로 본다(카드는 숨기고, 시트는 공유를 누를 때 막는다).
+String? sentencePublishBlockedReason({
+  required String sentenceId,
+  required String authorId,
+  required String accountId,
+  required bool hasRepository,
+}) {
+  if (!hasRepository) return '지금은 공유 기능을 쓸 수 없어요.';
+  if (!sentenceId.startsWith('my-')) {
+    return '기본 문장은 공유할 수 없어요. 내가 등록한 문장만 공유할 수 있어요.';
+  }
+  if (authorId.isNotEmpty && authorId != accountId) {
+    return '다른 사람이 만든 문장은 공유할 수 없어요.';
+  }
+  return null;
+}
+
 class SentenceCollectionPreview extends StatefulWidget {
   const SentenceCollectionPreview({
     super.key,
@@ -1182,12 +1204,17 @@ class _MySentenceTile extends StatelessWidget {
 
   bool get _isMine => sentence.id.startsWith('my-');
 
-  /// 둘러보기에 공유할 수 있는 문장. 상세 시트의 canPublish와 같은 기준.
+  /// 둘러보기에 공유할 수 있는 문장. 상세 시트와 같은 기준
+  /// ([sentencePublishBlockedReason])에 로그인한 사람만 더한다.
   bool get _canPublish =>
-      _isMine &&
-      repository != null &&
       accountId != 'guest' &&
-      (sentence.authorId.isEmpty || sentence.authorId == accountId);
+      sentencePublishBlockedReason(
+            sentenceId: sentence.id,
+            authorId: sentence.authorId,
+            accountId: accountId,
+            hasRepository: repository != null,
+          ) ==
+          null;
 
   void _toast(BuildContext context, String message) =>
       ScaffoldMessenger.of(context)
@@ -2191,17 +2218,12 @@ class _SentenceDetailSheetState extends State<_SentenceDetailSheet>
   bool get canPublish => widget.saved && publishBlockedReason == null;
 
   /// 공유할 수 없는 문장이면 그 이유. 공유할 수 있으면 null.
-  String? get publishBlockedReason {
-    if (widget.repository == null) return '지금은 공유 기능을 쓸 수 없어요.';
-    if (!widget.sentence.id.startsWith('my-')) {
-      return '기본 문장은 공유할 수 없어요. 내가 등록한 문장만 공유할 수 있어요.';
-    }
-    if (widget.sentence.authorId.isNotEmpty &&
-        widget.sentence.authorId != widget.accountId) {
-      return '다른 사람이 만든 문장은 공유할 수 없어요.';
-    }
-    return null;
-  }
+  String? get publishBlockedReason => sentencePublishBlockedReason(
+        sentenceId: widget.sentence.id,
+        authorId: widget.sentence.authorId,
+        accountId: widget.accountId,
+        hasRepository: widget.repository != null,
+      );
 
 
   Future<void> loadPublished() async {

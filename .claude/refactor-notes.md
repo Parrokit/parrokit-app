@@ -20975,3 +20975,18 @@ analyze 깨끗, 깨끗한 작업 폴더에서 전체 테스트 5554개 통과. �
 - 깨끗한 작업 폴더(`git worktree`, HEAD + 이번 1개)에서 잼
 
 analyze 깨끗, 깨끗한 작업 폴더에서 전체 테스트 5555개 통과. 푸시하지 않았다.
+
+## 반복 822 — 둘러보기 공유 기준을 `sentencePublishBlockedReason` 하나로 모은다
+
+`==`↔`!=`(widgets·sections)에서 `sentence_collection_preview` #39~#41(카드 메뉴의 `_canPublish`)이 살아남았다. 재 보니 **같은 기준이 두 곳에 손으로** 있었다(거리 1·2):
+카드 메뉴(`_MySentenceTile._canPublish` - '내 문장 `my-` · 저장소 있음 · 로그인 · 글쓴이가 비었거나 나')와 상세 시트(`publishBlockedReason` - 같은 셋에 까닭 글귀). 한쪽만
+바뀌면 카드엔 '공유하기'가 뜨는데 시트에선 막히는 식으로 어긋난다.
+- 최상위 `sentencePublishBlockedReason({sentenceId, authorId, accountId, hasRepository})` 하나로 모았다(검사 차례·까닭 글귀 그대로). 시트의 `publishBlockedReason`은 이것을
+  그대로 돌려주고, 카드의 `_canPublish`는 `accountId != 'guest' && … == null`이다(로그인 거르기는 카드만 - 시트는 공유를 누를 때 막는다). **동작 안 바뀜**
+- 새 `sentence_publish_rule_test.dart`에 4개(공유되는 둘 / 막히는 셋과 글귀 / 까닭 차례 / 두 곳이 이 함수를 쓰고 카드가 로그인을 거르며 글쓴이 비교를 손으로 다시 적은 곳이 없다는
+  가드). 남의 문장 비교·`my-`·저장소·카드 로그인 빼기 넷 다 잡힌다
+- 이 파일은 원래 포맷이 17줄 어긋나 있어 `dart format`을 돌리지 않고 수정만 넣었다(전후 모두 17줄)
+- 뒤집기가 같은 파일을 도는 동안 깨끗한 작업 폴더에서 고치고 재고, 뒤집기가 그 파일을 떠난 뒤 옮겼다(옮긴 파일이 작업 폴더와 같은지 확인)
+- 같은 파일 #67(따라 말하기 점수를 백분율로 - `score`가 null이면 null) 살아남음: 다음에 잰다
+
+analyze 깨끗, 깨끗한 작업 폴더에서 전체 테스트 5559개 통과(이번 반복 +4). 푸시하지 않았다.
