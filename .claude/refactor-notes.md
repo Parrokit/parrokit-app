@@ -20706,3 +20706,20 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5552개 통과. 푸
   - 아직 안 잰 것: `clip_provider` #7~#9(옮기기 진행 표시의 오류 갈래), `speech_practice_view` #7·#8·#9·#15·#17(자동 듣기·늦은 이벤트), `audio_bg` #1, `speak_controls` #1
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5552개 통과. 푸시하지 않았다.
+
+## 반복 802 — `&&`·`||` 바꾸기(lib/core)의 남은 살아남음 아홉을 판정한다 (적기만, 코드 안 바꿈)
+
+반복 801에 '아직 안 잰 것'으로 남긴 아홉을 실제 코드로 쟀다. **묶을 거리가 없었다.**
+- `clip_provider` #7~#9(`_setGoogleDriveLinkState`) — 갈래마다 **로그만** 다르게 남긴다. 더 쓰지 않는 Drive 연결 길이다
+- `speech_practice_view` #7(`didUpdateWidget`의 `autoListen && !oldWidget.autoListen`) — 같은 뜻. 스스로 듣는 동안엔 마이크 단추가 없어 `autoStopped`가 켜질 길이 없고
+  (켜지는 곳은 내 차례가 아닐 때 손으로 멈추기뿐), 내 차례가 아니면 `canAutoListen`이 어차피 거짓이다
+- `speech_practice_view` #8·#9(`scheduleAutoListen`의 들어가기 검사) — 같은 뜻. 예약된 타이머가 울릴 때 `canAutoListen`·`listening`을 다시 본다
+- `speech_practice_view` #15(`completePass`의 `!mounted || !listening`) — 같은 뜻. `listening`을 끄는 세 길(`stopListening`·`handleDone`·오류) 모두 그 전에
+  `passTimer`를 취소해서, 듣지 않는데 `completePass`가 불릴 길이 없다
+- `speech_practice_view` #17(`handleLevel`) — 사실상 같은 뜻. 막대는 `listening && level > 문턱`일 때만 그려서 멈춘 뒤 늦게 온 크기는 안 보인다
+- `speak_controls` #1(`_stopSpeaking`의 `mounted && _repeating`) — 같은 뜻. 이 콜백은 `dispose`에서 소리 차례 목록에서 빠져, 떼어진 뒤엔 불리지 않는다
+- `audio_bg` #1(`_clipStart != null && _clipEnd != null`) — just_audio 플레이어를 띄워야 갈린다(반복 7xx에 '못 묶음'으로 적은 곳)
+
+다음 자: 같은 `&&`↔`||` 바꾸기를 `lib/features`(커밋 안 된 파일·개발 화면 뺌) 140개 파일 506곳에 돌리기 시작했다.
+
+코드는 바꾸지 않았다. 테스트도 그대로다(5552개). 푸시하지 않았다.
