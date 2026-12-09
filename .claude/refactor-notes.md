@@ -21619,3 +21619,13 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5664개 통과(작�
 - `q3f` 다음: `library_search` 넷(검색어 빈칸), `sentence_collection_preview` #1~#4(작성자 표시·공개 막힘), `subtitle_burn` 둘, 온보딩·회원가입 단추·검사, `missing_video_text` #1, `segment_list` #2
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5665개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 881 — 보관함 검색어의 앞뒤 빈칸을 묶는다 (테스트만)
+
+`q3f`에서 `library_search` #1~#4(`query.trim()` 넷)가 살아남았다.
+- 있던 테스트는 빈칸 없는 말만 쳤다 — 빠지면 **빈칸만 쳐도 "'   ' 검색 결과가 없어요."가 뜨고, 없다는 글에 친 빈칸이 그대로 끼어든다**
+- `library_search_kind_chip_test.dart`에 1개(빈칸만 → 처음 안내, '  zzz  ' → "'zzz' 검색 결과가 없어요.", ' 역이 '+단어 칩 → "'역이'에 맞는 단어가 없어요."). #1~#3 잡힌다
+- 같은 뜻으로 판정: #4(거르기 칩을 띄울지의 `query.trim().isNotEmpty`) — 빈칸만 친 검색은 아무것도 못 찾아 바로 뒤 `kindCount(...) > 0`이 칩을 숨긴다
+- `q3f` 다음: `sentence_collection_preview` #1~#4(작성자 표시·공개 막힘), `subtitle_burn` 둘, 온보딩·회원가입 단추·검사, `missing_video_text` #1, `segment_list` #2
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5666개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 세션의 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.

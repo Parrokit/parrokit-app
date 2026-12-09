@@ -79,6 +79,35 @@ void main() {
         "'역이'에 맞는 단어가 없어요.");
   });
 
+  // 검색어 앞뒤 빈칸(정리 잡 반복 881). 위 테스트는 빈칸 없는 말만 쳐서, 빈 화면
+  // 판단과 '없어요' 글의 `.trim()`을 빼도 통과했다 - 그러면 빈칸만 쳐도 "'   ' 검색
+  // 결과가 없어요."가 뜨고, 없다는 글에 친 빈칸이 그대로 끼어든다.
+  testWidgets('빈칸만 치면 처음 안내, 없다는 글에는 뗀 검색어를 쓴다', (tester) async {
+    await openAndSearch(tester, '   ');
+    expect(find.text(librarySearchScopeHint), findsOneWidget);
+    expect(find.byKey(const ValueKey('library-search-empty')), findsNothing);
+
+    await tester.enterText(
+        find.byKey(const ValueKey('library-search-field')), '  zzz  ');
+    await tester.pump();
+    expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('library-search-empty')))
+            .data,
+        "'zzz' 검색 결과가 없어요.");
+
+    await tester.enterText(
+        find.byKey(const ValueKey('library-search-field')), ' 역이 ');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('library-search-kind-words')));
+    await tester.pump();
+    expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('library-search-empty')))
+            .data,
+        "'역이'에 맞는 단어가 없어요.");
+  });
+
   // 반복 749: 커버리지(반복 743)에서 안 돌던 두 길. 검색 칸의 지우기 단추와,
   // 단어를 열었다 닫으면 목록을 다시 읽는 것(그 사이 고쳤을 수 있다).
   group('지우기·다시 읽기', () {
