@@ -117,6 +117,23 @@ void main() {
     expect(await db.select(db.clipTags).get(), hasLength(2));
   });
 
+  // 칸이 빠진 구간(정리 잡 반복 853). 위 테스트는 원문·뜻을 적고 발음만 뺐는데
+  // 발음을 보지 않아서, 빈 칸의 `?? ''`을 `?? 'x'`로 바꿔도 통과했다 - 그러면
+  // 서버에서 받은 클립의 자막에 'x' 원문·발음·뜻이 붙는다. 시각이 없으면 0이다.
+  test('칸이 빠진 구간은 빈 자막과 0초로 넣는다', () async {
+    await remote('d1', {
+      'remoteDocId': 'd1',
+      'segments': [
+        <String, Object>{},
+      ],
+    });
+    expect(await sync.pullServerClips('u1'), 1);
+
+    final seg = (await db.select(db.segments).get()).single;
+    expect([seg.original, seg.pron, seg.trans], ['', '', '']);
+    expect([seg.startMs, seg.endMs], [0, 0]);
+  });
+
   test('이미 있는 클립은 다시 넣지 않는다', () async {
     final folder = await db.into(db.collections).insert(
         CollectionsCompanion.insert(
