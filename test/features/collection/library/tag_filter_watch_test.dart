@@ -113,4 +113,29 @@ void main() {
     await filter.startWatching();
     expect(filter.items, isEmpty);
   });
+
+  // 구간이 바뀌면 알리는지(정리 잡 반복 910). 캐시 테스트는 항목을 새로 만드는지만
+  // 보고 알림은 안 봐서 `if (dirty.isNotEmpty) notifyListeners()`를 뒤집어도
+  // 통과했다 - 그러면 만들어 둔 클립의 자막을 고쳐도 거르기 화면이 다시 그려지지
+  // 않고, 상관없는 클립의 구간이 바뀔 때만 다시 그린다.
+  test('만들어 둔 클립의 구간이 바뀌면 알리고, 상관없는 클립이면 알리지 않는다', () async {
+    final a = await clip('a');
+    final b = await clip('b');
+    await filter.startWatching();
+    await settle();
+    filter.filteredClipIds = [a];
+    await filter.fetchItemsForCurrentFilter();
+
+    var heard = 0;
+    filter.addListener(() => heard++);
+    await db.into(db.segments).insert(SegmentsCompanion.insert(
+        clipId: b, startMs: 0, endMs: 1, original: 'b', pron: '', trans: ''));
+    await settle();
+    expect(heard, 0, reason: '만들어 두지 않은 클립');
+
+    await db.into(db.segments).insert(SegmentsCompanion.insert(
+        clipId: a, startMs: 0, endMs: 1, original: 'a', pron: '', trans: ''));
+    await settle();
+    expect(heard, greaterThan(0), reason: '만들어 둔 클립');
+  });
 }
