@@ -411,12 +411,14 @@ void main() {
 
   group('답변 보내기', () {
     // 지금 동작: 게시판은 까닭('댓글을 적어야…')을 말하는데 여기는 말이 없다.
-    testWidgets('빈 채로 누르면 말없이 보내지 않는다(지금 동작)', (tester) async {
+    // 전에는 말없이 아무 일도 없었다(2026-12-04, 사용자 요청으로 알린다).
+    testWidgets('빈 채로 누르면 보내지 않고 답변을 적으라고 알린다', (tester) async {
       await open(tester);
       await send(tester, '   ');
 
       expect(repo.added, isEmpty);
-      expect(find.byType(SnackBar), findsNothing);
+      expect(find.text(questionBlockedReason(replying: false)), findsOneWidget);
+      expect(find.text('답변을 적어야 보낼 수 있어요.'), findsOneWidget);
     });
 
     testWidgets('이 질문에, 빈칸을 걷고, 내 이름으로 보내고 칸을 비운다', (tester) async {
@@ -488,6 +490,15 @@ void main() {
       expect(comment.parentId, 'a1');
       expect(find.text(replyingToLabel('답하는새')), findsNothing);
       expect(inputHint(tester), questionInputHint(replying: false));
+    });
+
+    testWidgets('답글을 빈 채로 보내려 하면 답글을 적으라고 알린다', (tester) async {
+      await open(tester);
+      await tapReply(tester);
+      await send(tester, '');
+
+      expect(repo.added, isEmpty);
+      expect(find.text('답글을 적어야 보낼 수 있어요.'), findsOneWidget);
     });
 
     testWidgets('닫기를 누르면 답변으로 돌아간다', (tester) async {

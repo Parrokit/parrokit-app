@@ -16,6 +16,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
+import 'package:parrokit/features/community/shared/presentation/comment_input_text.dart';
 import 'package:parrokit/core/infrastructure/services/firebase/firebase_user_service.dart';
 import 'package:parrokit/core/shared/theme/app_theme.dart';
 import 'package:parrokit/core/shared/utils/show_toast.dart';
@@ -255,7 +256,7 @@ void main() {
       await write(tester);
       await submit(tester);
 
-      expect(repo.sent.single.post.authorNickname, '익명');
+      expect(repo.sent.single.post.authorNickname, commentUnknownNickname);
       expect(repo.sent.single.post.authorAvatarUrl, isNull);
     });
 

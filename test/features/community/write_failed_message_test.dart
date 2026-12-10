@@ -106,7 +106,7 @@ void main() {
         contains("showToast( '사진은 \${PostValidator.maxBoardImages}장까지 넣을 수 있어요.')"));
     // 반복 420부터 태그 수도 PostValidator.maxTags에서 꺼낸다.
     expect(board,
-        contains("showToast( '태그는 \${PostValidator.maxTags}개까지 붙일 수 있어요.')"));
+        contains('showToast( writeTooManyTagsMessage(PostValidator.maxTags))'));
     // 한도 숫자를 글에 손으로 적지 않는다(판단과 글이 따로 바뀌지 않게).
     expect(board, isNot(contains('태그는 20개')));
   });

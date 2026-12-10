@@ -106,4 +106,21 @@ void main() {
       expect(_code(path), isNot(contains('failedAsReply')), reason: path);
     }
   });
+
+  // 글을 쓰는 세 화면도 같은 이름을 쓴다(2026-12-04 사용자 결정). 전에는
+  // 투표·질문 글만 '익명'이었다.
+  test('글쓰기 셋도 닉네임이 없으면 같은 이름으로 올린다', () {
+    const writers = [
+      'lib/features/community/board/presentation/board_write_screen.dart',
+      'lib/features/community/question/presentation/question_write_screen.dart',
+      'lib/features/community/vote/presentation/vote_write_screen.dart',
+    ];
+    for (final path in writers) {
+      final code = _code(path);
+      expect(code, contains('displayName ?? commentUnknownNickname'),
+          reason: path);
+      expect(code, isNot(contains("?? '익명'")), reason: path);
+      expect(code, isNot(contains("?? '알 수 없음'")), reason: path);
+    }
+  });
 }

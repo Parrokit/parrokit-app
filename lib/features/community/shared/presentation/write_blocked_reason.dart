@@ -36,7 +36,9 @@ const String writeNeedsFilledOptionsMessage = '빈 항목 칸을 채워 주세�
 String voteTooManyOptionsMessage(int max) => '항목은 $max개까지 넣을 수 있어요.';
 
 /// 태그 수·길이 제한을 넘겼을 때.
-String writeTooManyTagsMessage(int max) => '태그는 $max개까지 넣을 수 있어요.';
+/// 태그 수 한도 안내. 글쓰기 화면의 토스트와 저장 검사가 같은 말을 쓴다
+/// (2026-12-04 사용자 결정: '붙일'로 맞춘다 - 태그는 붙이는 것이다).
+String writeTooManyTagsMessage(int max) => '태그는 $max개까지 붙일 수 있어요.';
 
 /// 올릴 수 없는 까닭. 올릴 수 있으면 null.
 ///

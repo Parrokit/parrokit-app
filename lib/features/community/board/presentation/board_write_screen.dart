@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:parrokit/features/community/shared/presentation/comment_input_text.dart';
 import 'package:parrokit/features/community/shared/presentation/write_blocked_reason.dart';
 import 'package:parrokit/core/shared/widgets/draft_pop_scope.dart';
 import 'package:parrokit/features/community/shared/presentation/write_failed_message.dart';
@@ -222,7 +223,7 @@ class _BoardWriteScreenState extends State<BoardWriteScreen> {
         _contentController.text.trim(),
         _selectedBoardTopic!,
         authorId: currentUser.id,
-        authorNickname: currentUser.displayName ?? '알 수 없음',
+        authorNickname: currentUser.displayName ?? commentUnknownNickname,
         authorAvatarUrl: currentUser.photoUrl,
         tags: _tags,
         imageFiles: _selectedImages.map((x) => File(x.path)).toList(),
@@ -543,7 +544,7 @@ class _BoardWriteScreenState extends State<BoardWriteScreen> {
                             }
                             if (_tags.length >= PostValidator.maxTags) {
                               showToast(
-                                  '태그는 ${PostValidator.maxTags}개까지 붙일 수 있어요.');
+                                  writeTooManyTagsMessage(PostValidator.maxTags));
                               return;
                             }
 

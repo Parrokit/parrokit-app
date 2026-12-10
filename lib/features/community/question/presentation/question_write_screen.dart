@@ -11,6 +11,7 @@
 // ============================================================================
 
 import 'package:flutter/material.dart';
+import 'package:parrokit/features/community/shared/presentation/comment_input_text.dart';
 import 'package:parrokit/features/community/question/presentation/question_limits.dart';
 import 'package:parrokit/features/community/shared/presentation/write_blocked_reason.dart';
 import 'package:parrokit/core/shared/widgets/draft_pop_scope.dart';
@@ -95,7 +96,7 @@ class _QuestionWriteScreenState extends State<QuestionWriteScreen> {
       ),
       category: 'Q&A', // 기본 카테고리
       authorId: user.id,
-      authorNickname: user.displayName ?? '익명',
+      authorNickname: user.displayName ?? commentUnknownNickname,
       authorAvatarUrl: user.photoUrl,
       rewardCrackers: _rewardCrackers,
       expireAt: DateTime.now().add(Duration(days: _deadlineDays)),

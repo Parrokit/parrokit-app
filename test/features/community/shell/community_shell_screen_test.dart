@@ -389,11 +389,10 @@ void main() {
     expect(fabLabel(tester), '투표 만들기');
   });
 
-  // 결함 후보(refactor-notes 반복 371). 탭 넷은 살려 두는데(5차 466) 글 목록은
-  // Provider의 **한 목록**을 탭들이 같이 쓴다. 다른 탭이 제 글을 읽으면 그
-  // 목록이 갈리고, 살아 있던 탭은 다시 읽지 않는다 - 돌아오면 비어 보인다.
-  // 고치면 이 테스트를 바꾼다.
-  testWidgets('다른 탭에 다녀오면 그 목록이 비어 보이고 다시 읽지 않는다(지금 동작)', (tester) async {
+  // 탭 넷은 살려 두는데(5차 466) 글 목록은 Provider의 한 목록을 탭들이 같이
+  // 쓴다. 전에는 다른 탭에 다녀오면 그 목록이 갈려 비어 보이고 다시 읽지
+  // 않았다(반복 371에서 찾음, 2026-12-03 고침). 이제 돌아온 탭이 제 글을 읽는다.
+  testWidgets('다른 탭에 다녀오면 그 탭의 글을 다시 읽어 보인다', (tester) async {
     await open(tester);
     expect(find.text('b1 제목'), findsOneWidget);
 
@@ -401,16 +400,26 @@ void main() {
     expect(find.text('q1 제목'), findsOneWidget);
 
     await goTab(tester, '게시판');
-    expect(find.text('b1 제목'), findsNothing);
-    expect(find.text('아직 올라온 글이 없어요.'), findsOneWidget);
-    expect(repo.reads, ['board', 'question']);
-    expect([for (final post in community.posts) post.id], ['q1', 'q2']);
+    await ready(tester);
+    expect(find.text('b1 제목'), findsOneWidget);
+    expect(find.text('아직 올라온 글이 없어요.'), findsNothing);
+    // 처음 여는 탭은 제 화면이 읽고, 다시 연 탭만 셸이 다시 읽는다.
+    expect(repo.reads, ['board', 'question', 'board']);
 
-    // 질문 탭도 마찬가지다 - 투표에 다녀오면 빈다.
     await goTab(tester, '투표');
     await goTab(tester, '질문');
-    expect(find.text('q1 제목'), findsNothing);
-    expect(find.text('아직 질문이 없어요.'), findsOneWidget);
-    expect(repo.reads, ['board', 'question', 'vote']);
+    await ready(tester);
+    expect(find.text('q1 제목'), findsOneWidget);
+    expect(repo.reads, ['board', 'question', 'board', 'vote', 'question']);
+  });
+
+  testWidgets('문장 탭에 다녀와도 목록이 그대로면 다시 읽지 않는다', (tester) async {
+    await open(tester);
+    await goTab(tester, '문장');
+    await goTab(tester, '게시판');
+    await ready(tester);
+
+    expect(find.text('b1 제목'), findsOneWidget);
+    expect(repo.reads, ['board']);
   });
 }

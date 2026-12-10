@@ -21,6 +21,14 @@ const String questionWriteAnswerLabel = '답변 쓰기';
 String questionInputHint({required bool replying}) =>
     replying ? '답글을 남겨 보세요' : '답변을 남겨 보세요';
 
+/// 빈 채로 보내려 할 때 알리는 말(2026-12-04, 사용자 요청).
+///
+/// 전에는 질문 화면만 말없이 아무 일도 없었다. 게시판·투표는
+/// `commentBlockedReason`으로 까닭을 알린다. 질문 화면은 질문에 바로 다는
+/// 글을 '답변'이라 부르므로 그 말로 맞춘다.
+String questionBlockedReason({required bool replying}) =>
+    replying ? '답글을 적어야 보낼 수 있어요.' : '답변을 적어야 보낼 수 있어요.';
+
 /// 채택 확인 창.
 const String questionAcceptTitle = '답변 채택';
 

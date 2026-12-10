@@ -1,3 +1,4 @@
+import 'package:parrokit/features/community/shared/presentation/widgets/post_action_taps.dart';
 import 'package:flutter/material.dart';
 import 'package:parrokit/core/state/provider/user_provider.dart';
 import 'package:parrokit/data/models/comment.dart';
@@ -83,10 +84,13 @@ class BoardCommentsSection extends StatelessWidget {
       currentUser: currentUser,
       cachedUser: provider.getCachedUser(comment.authorId),
       onLike: () {
-        if (currentUser == null) return;
+        // 전에는 로그인하지 않았으면 말없이 돌아섰다. 질문 화면처럼 알린다
+        // (반복 360에서 찾음, 2026-12-03 고침).
+        final user = signedInUserOrNotify(context);
+        if (user == null) return;
         context
             .read<CommunityProvider>()
-            .toggleCommentLike(postId, comment.id, currentUser.id);
+            .toggleCommentLike(postId, comment.id, user.id);
       },
       onReply: () {
         context.read<CommunityProvider>().setReplyingTo(comment);

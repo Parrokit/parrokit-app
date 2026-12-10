@@ -77,6 +77,11 @@ class _QuestionViewScreenState extends State<QuestionViewScreen>
   /// 보내는 일은 게시판·투표와 같은 곳에서 한다([CommentSubmit], 반복 363).
   /// 못 올렸을 때 여기는 답변이든 답글이든 '답글'이라 한다(지금 동작).
   void _submitReply() {
+    if (_replyController.text.trim().isEmpty) {
+      showToast(questionBlockedReason(
+          replying: context.read<CommunityProvider>().replyingTo != null));
+      return;
+    }
     submitComment(
       postId: widget.questionId,
       controller: _replyController,

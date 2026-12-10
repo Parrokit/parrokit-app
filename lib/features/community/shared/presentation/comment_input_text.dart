@@ -26,8 +26,13 @@ String? commentBlockedReason({required bool hasText, required bool replying}) {
 String commentSendFailedText({required bool replying}) =>
     replying ? '답글을 올리지 못했어요. 다시 해 주세요.' : '댓글을 올리지 못했어요. 다시 해 주세요.';
 
-/// 닉네임이 없을 때 댓글에 적을 이름.
+/// 닉네임이 없을 때 글·댓글에 적을 이름.
 ///
 /// 투표 화면만 빈 문자열을 넘겨, 닉네임이 없으면 **이름 없이** 올라갔다
 /// (5차 398). 게시판은 '알 수 없음', 질문은 '익명'이라 셋이 다 달랐다.
+///
+/// 글(게시판·질문·투표)도 같은 이름을 쓴다(2026-12-04, 사용자 결정 "익명,
+/// 알 수 없음은 통일해"). 전에는 투표·질문 글만 '익명'이었다. 서버가 질문을
+/// 받을 때 닉네임이 아예 없으면 '익명'을 넣는다(`functions/src/questionInput.ts`)
+/// - 앱은 늘 이 이름을 넣어 보내므로 그 갈래로 가지 않는다.
 const String commentUnknownNickname = '알 수 없음';

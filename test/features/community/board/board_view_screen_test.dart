@@ -443,16 +443,16 @@ void main() {
       expect(repo.calls, contains('comment-like p1 c1 me true'));
     });
 
-    // 지금 동작: 아무 말 없이 아무 일도 없다. 질문 화면의 답변 좋아요는 같은
-    // 때에 '로그인하고 다시 해 주세요.'를 띄운다(결함 후보, refactor-notes 360).
-    testWidgets('로그인하지 않았으면 조용히 아무 일도 없다(지금 동작)', (tester) async {
+    // 전에는 말없이 돌아섰다(반복 360에서 찾음, 2026-12-03 고침). 질문 화면의
+    // 답변 좋아요처럼 로그인하라고 알린다.
+    testWidgets('로그인하지 않았으면 좋아요를 안 하고 로그인하라고 알린다', (tester) async {
       user.user = null;
       await open(tester);
       await tester.tap(find.byTooltip('좋아요'));
       await settle(tester);
 
       expect(repo.calls.where((c) => c.startsWith('comment-like')), isEmpty);
-      expect(find.text(communityLoginRequiredText), findsNothing);
+      expect(find.text(communityLoginRequiredText), findsOneWidget);
     });
   });
 

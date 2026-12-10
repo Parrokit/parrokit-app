@@ -171,6 +171,10 @@ class CommunityProvider with ChangeNotifier {
 
   String _currentPostType = boardPostType;
 
+  /// 지금 [posts]가 담고 있는 글의 종류(게시판·질문·투표). 탭들이 한 목록을
+  /// 같이 쓰므로, 돌아온 탭이 제 글인지 보는 데 쓴다(2026-12-03).
+  String get currentPostType => _currentPostType;
+
   /// 종류(게시판·질문·투표)를 정해 부른 fetchPosts마다 1씩 늘린다. 다른 종류를
   /// 읽는 중에 기다리던 요청이 그 사이 더 새 요청이 왔는지 보는 데 쓴다.
   int _postTypeRequest = 0;

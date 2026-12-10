@@ -401,10 +401,12 @@ class _VoteViewScreenState extends State<VoteViewScreen>
                     Row(
                       children: [
                         GestureDetector(
+                          // 전에는 로그인하지 않았으면 말없이 돌아섰다(반복 360).
                           onTap: () {
-                            if (currentUser == null) return;
+                            final user = signedInUserOrNotify(context);
+                            if (user == null) return;
                             provider.toggleCommentLike(
-                                widget.voteId, comment.id, currentUser.id);
+                                widget.voteId, comment.id, user.id);
                           },
                           child: Row(
                             children: [

@@ -65,7 +65,7 @@ void main() {
           tags: tags,
         ),
         throwsA(isA<ArgumentError>().having((e) => e.message, 'message',
-            '태그는 ${PostValidator.maxTags}개까지 넣을 수 있어요.')),
+            '태그는 ${PostValidator.maxTags}개까지 붙일 수 있어요.')),
       );
     });
 

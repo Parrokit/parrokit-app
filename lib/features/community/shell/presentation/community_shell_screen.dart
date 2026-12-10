@@ -1,3 +1,5 @@
+import 'package:parrokit/data/models/post.dart';
+import 'package:parrokit/features/community/shell/presentation/providers/community_provider.dart';
 import 'package:parrokit/core/app/router/tab_reselect.dart';
 import 'package:flutter/material.dart';
 import 'package:parrokit/core/shared/theme/app_tokens.dart';
@@ -70,6 +72,7 @@ class _CommunityShellScreenState extends State<CommunityShellScreen>
     CommunityShellScreen.requestedTab.addListener(_handleTabRequest);
     final requested = CommunityShellScreen.requestedTab.value;
     if (requested != null) _tabController.index = requested;
+    _visitedTabs.add(_tabController.index);
     _outerScrollController.addListener(_checkHeaderVisibility);
     TabReselect.instance.addListener(_onTabReselected);
   }
@@ -94,6 +97,33 @@ class _CommunityShellScreenState extends State<CommunityShellScreen>
   void _onTabChanged() {
     if (_currentIndex == _tabController.index) return;
     setState(() => _currentIndex = _tabController.index);
+    _reloadSharedListIfNeeded(_tabController.index);
+  }
+
+  /// 한 번이라도 열어 본 탭. 처음 여는 탭은 제 화면이 스스로 읽는다.
+  /// 처음 보이는 탭은 initState에서 넣는다(탭이 바뀐 뒤에 채우면 새 탭이
+  /// 이미 본 탭으로 잡힌다).
+  final Set<int> _visitedTabs = {};
+
+  /// 글 목록 탭(게시판·질문·투표)이 읽는 글의 종류. 문장 탭은 따로 읽는다.
+  static String? _postTypeOfTab(int index) => switch (index) {
+        0 => boardPostType,
+        2 => questionPostType,
+        3 => votePostType,
+        _ => null,
+      };
+
+  /// 탭들은 살려 두지만(5차 466) 글 목록은 `CommunityProvider`의 한 목록을
+  /// 같이 쓴다. 다른 탭이 제 글을 읽으면 그 목록이 그 종류로 바뀌어, 돌아온
+  /// 탭이 비어 보이고 다시 읽지 않았다(반복 371에서 찾음, 2026-12-03 고침).
+  /// 다시 연 탭의 종류와 목록이 다르면 그 탭의 글을 새로 읽는다.
+  void _reloadSharedListIfNeeded(int index) {
+    final firstVisit = _visitedTabs.add(index);
+    final postType = _postTypeOfTab(index);
+    if (firstVisit || postType == null) return;
+    final provider = context.read<CommunityProvider>();
+    if (provider.currentPostType == postType) return;
+    provider.fetchPosts(postType: postType, refresh: true);
   }
 
   void _checkHeaderVisibility() {

@@ -12,6 +12,7 @@
 // ============================================================================
 
 import 'package:flutter/material.dart';
+import 'package:parrokit/features/community/shared/presentation/comment_input_text.dart';
 import 'package:parrokit/features/community/shared/presentation/write_blocked_reason.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:provider/provider.dart';
@@ -202,7 +203,7 @@ class _VoteWriteScreenState extends State<VoteWriteScreen> {
       '투표', // category
       postType: votePostType,
       authorId: user.id,
-      authorNickname: user.displayName ?? '익명',
+      authorNickname: user.displayName ?? commentUnknownNickname,
       authorAvatarUrl: null, // 임시 프사 지원 시 수정 가능
       voteOptions: voteOptions,
       voteEndTime: voteEndTime,

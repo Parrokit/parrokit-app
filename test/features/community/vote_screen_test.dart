@@ -483,17 +483,15 @@ void main() {
       expect(shown(tester), containsAll(['open1', 'open2', 'done2']));
     });
 
-    // 지금 동작: 확인 창에서 '투표하기'를 눌렀는데 아무 일도 없다. 투표 보기
-    // 화면은 같은 때에 '로그인하고 다시 해 주세요.'를 띄운다(결함 후보,
-    // refactor-notes 366).
-    testWidgets('로그인하지 않았으면 말없이 아무 일도 없다(지금 동작)', (tester) async {
+    // 전에는 확인 창에서 '투표하기'를 눌렀는데 아무 일도 없었다(반복 366에서
+    // 찾음, 2026-12-03 고침). 투표 보기 화면처럼 로그인하라고 알린다.
+    testWidgets('로그인하지 않았으면 투표하지 않고 로그인하라고 알린다', (tester) async {
       user.user = null;
       await open(tester, on: _all);
       await vote(tester, 'open1-가');
 
       expect(votes(), isEmpty);
-      expect(find.text(communityLoginRequiredText), findsNothing);
-      expect(find.byType(SnackBar), findsNothing);
+      expect(find.text(communityLoginRequiredText), findsOneWidget);
     });
   });
 
@@ -510,8 +508,8 @@ void main() {
       expect(repo.calls, contains('scrap open2 me true'));
     });
 
-    // 지금 동작: 글 보기 화면들은 같은 때에 알린다(`togglePostLike`).
-    testWidgets('로그인하지 않았으면 말없이 아무 일도 없다(지금 동작)', (tester) async {
+    // 전에는 말없이 돌아섰다(반복 366). 글 보기 화면들처럼 알린다.
+    testWidgets('로그인하지 않았으면 켜지 않고 로그인하라고 알린다', (tester) async {
       user.user = null;
       await open(tester, on: _all);
       await tester.tap(inCard('open1', find.byIcon(Icons.thumb_up_outlined)));
@@ -523,7 +521,7 @@ void main() {
           repo.calls
               .where((c) => c.startsWith('like') || c.startsWith('scrap')),
           isEmpty);
-      expect(find.text(communityLoginRequiredText), findsNothing);
+      expect(find.text(communityLoginRequiredText), findsWidgets);
     });
   });
 
@@ -550,8 +548,7 @@ void main() {
       expect(repo.calls, contains('scrap open3 me true'));
     });
 
-    // 지금 동작: 목록과 같다(결함 후보, refactor-notes 366).
-    testWidgets('로그인하지 않았으면 말없이 아무 일도 없다(지금 동작)', (tester) async {
+    testWidgets('로그인하지 않았으면 켜지 않고 로그인하라고 알린다', (tester) async {
       user.user = null;
       await open(tester, on: _random);
       await tester.tap(find.byIcon(Icons.thumb_up_outlined));
@@ -563,7 +560,7 @@ void main() {
           repo.calls
               .where((c) => c.startsWith('like') || c.startsWith('scrap')),
           isEmpty);
-      expect(find.text(communityLoginRequiredText), findsNothing);
+      expect(find.text(communityLoginRequiredText), findsWidgets);
     });
   });
 
@@ -574,8 +571,10 @@ void main() {
             .readAsLinesSync()
             .where((line) => !line.trimLeft().startsWith('//'))
             .join('\n');
-    expect('.toggleLike('.allMatches(code).length, 1);
-    expect('.toggleScrap('.allMatches(code).length, 1);
+    // 글 보기 화면들과 같은 togglePostLike·togglePostScrap을 쓴다(2026-12-03).
+    expect('togglePostLike(context, postId)'.allMatches(code).length, 1);
+    expect('togglePostScrap(context, postId)'.allMatches(code).length, 1);
+    expect(code, isNot(contains('.toggleLike(')));
     // 카드 둘(랜덤·목록)이 그 한 곳을 부른다.
     expect('_toggleLike(posts['.allMatches(code).length, 2);
     expect('_toggleScrap(posts['.allMatches(code).length, 2);
