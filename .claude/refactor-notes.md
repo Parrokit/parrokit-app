@@ -21804,3 +21804,14 @@ lib·test는 손대지 않았다. 다음 자 후보: `.where(...)` 거르기 빼
 - 다음 자 `q7`: `.isEmpty`↔`.isNotEmpty`를 `lib/core`(반복 621이 본 `lib/core/content`는 뺌) 46개 파일 153곳에 돌리는 중
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5694개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 899 — R2 '조용히 지우기'가 주소만·경로만 보내는 값을 묶는다 (테스트만), 새 자 `q7` 도는 중
+
+`q7`(`.isEmpty`↔`.isNotEmpty`, `lib/core`에서 반복 621이 본 `lib/core/content`를 뺀 46개 파일 153곳)을 `wt_sweep`에서 돌리는 중이다(지금 111곳, 결과는 scratchpad `q7/results.txt`).
+- 묶은 것: `r2_storage_service` #10(`deleteQuietly`의 `url.isNotEmpty`) — `deleteQuietly`를 보는 테스트가 없었다. 주소만 넘기는 곳은 옛 프로필 사진(`profile_edit_screen`)과 글 사진(`community_image_service`)이다. 뒤집히면 **그 둘을 지울 때 주소 없이 빈 요청을 보낸다**. `r2_storage_more_test.dart`에 2개(주소만 → `{"url":…}`, 경로만 → `{"path":…}` / 둘 다 비면 묻지 않고 거짓). #9(경로 쪽)까지 둘 다 잡힌다
+- 'COMPILE ERROR' 셋은 진짜였다(`BackupParts`·`RewardGrant`는 `isEmpty`만 있다) — 뒤집을 수 없는 자리라 셈에서 뺀다
+- 못 묶음: `revenuecat_step`·`kakao_step`(앱 시작의 SDK 키, 테스트 없음), `has_internet` 둘(진짜 망을 묻는다), `ad_service` #1(플랫폼 갈래), `naver_sso_service` 둘·`apple_sso_service` #1(`FirebaseAuth.instance`를 안에서 쥔다, 앞서 적음)
+- 기록용이라 거리 아님: `google_drive_storage_service` #14(`_maskAccount` - 로그에 찍을 메일을 가린다)
+- 아직 안 봄: `clip_cloud_metadata_datasource` #1(`groupNames`를 적는지), `clip_file_sync_datasource` #4 — 다음 반복
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5696개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.

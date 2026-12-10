@@ -144,6 +144,27 @@ void main() {
     });
   });
 
+  // 조용히 지우기에 보내는 값(정리 잡 반복 899). 주소만 넘기는 길을 아무도 안 봐서
+  // `url.isNotEmpty`를 `url.isEmpty`로 뒤집어도 통과했다. 주소만 넘기는 곳은 옛
+  // 프로필 사진(`profile_edit_screen`)과 글 사진(`community_image_service`)이다 -
+  // 뒤집히면 그 둘을 지울 때 주소 없이 빈 요청을 보낸다.
+  group('조용히 지우기', () {
+    test('주소만 알면 주소만, 경로만 알면 경로만 보낸다', () async {
+      functions.answers['r2DeleteObject'] = (_) => {'deleted': true};
+      expect(await r2.deleteQuietly(url: 'https://r2/old.jpg'), isTrue);
+      expect(await r2.deleteQuietly(path: 'users/u1/a.jpg'), isTrue);
+      expect(functions.calls, [
+        'r2DeleteObject {"url":"https://r2/old.jpg"}',
+        'r2DeleteObject {"path":"users/u1/a.jpg"}',
+      ]);
+    });
+
+    test('둘 다 비었으면 묻지 않고 거짓', () async {
+      expect(await r2.deleteQuietly(path: '', url: ''), isFalse);
+      expect(functions.calls, isEmpty);
+    });
+  });
+
   group('올리다 끊기면', () {
     Future<UserFileStorageException> uploadError(DioExceptionType type) async {
       functions.answers['r2SignUpload'] =
