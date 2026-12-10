@@ -186,7 +186,15 @@ class _ClipPlayerViewState extends State<_ClipPlayerView>
           foregroundColor: fg,
           title: const Text('재생'),
         ),
-        body: const Center(child: Text(clipNotFoundMessage)),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              vm.clip == null ? clipNotFoundMessage : clipHasNoSegmentsMessage,
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ),
       );
     }
 

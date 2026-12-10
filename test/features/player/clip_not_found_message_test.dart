@@ -15,6 +15,12 @@ void main() {
     expect(clipNotFoundMessage, '클립을 찾을 수 없어요.');
   });
 
+  test('구간이 없는 클립은 없는 클립이라 하지 않고 할 일을 적는다', () {
+    expect(clipHasNoSegmentsMessage, isNot(clipNotFoundMessage));
+    expect(clipHasNoSegmentsMessage, contains('구간이 없어요'));
+    expect(clipHasNoSegmentsMessage, contains('클립 편집'));
+  });
+
   test('lib 어디에도 이 말을 손으로 적은 곳이 없다', () {
     final handWritten = <String>[];
     var users = 0;
@@ -40,8 +46,13 @@ void main() {
 
   test('플레이어 화면과 뷰모델이 그 이름을 쓴다', () {
     const dir = 'lib/features/collection/clip/player/presentation';
-    expect(File('$dir/clip_player_screen.dart').readAsStringSync(),
-        contains('Text(clipNotFoundMessage)'));
+    // 클립이 없으면 이 말, 클립은 있는데 구간이 없으면 다른 말(2026-12-03).
+    expect(
+        File('$dir/clip_player_screen.dart')
+            .readAsStringSync()
+            .replaceAll(RegExp(r'\s+'), ' '),
+        contains(
+            'vm.clip == null ? clipNotFoundMessage : clipHasNoSegmentsMessage'));
     expect(File('$dir/clip_player_view_model.dart').readAsStringSync(),
         contains('_errorMessage = clipNotFoundMessage;'));
   });
