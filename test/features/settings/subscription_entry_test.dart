@@ -42,19 +42,9 @@ void main() {
   });
 
   group('Paywall 고르기', () {
-    test('출시 빌드는 늘 진짜 Paywall', () {
-      expect(usesRealPaywall(releaseMode: true, realPaywallFlag: false), isTrue);
-      expect(
-          resolvePaywallPresenter(releaseMode: true, realPaywallFlag: false),
-          isA<RevenueCatPaywallPresenter>());
-    });
-
-    test('개발 빌드는 미리보기, 깃발을 켜면 진짜', () {
-      expect(
-          resolvePaywallPresenter(releaseMode: false, realPaywallFlag: false),
-          isA<PreviewPaywallPresenter>());
-      expect(resolvePaywallPresenter(releaseMode: false, realPaywallFlag: true),
-          isA<RevenueCatPaywallPresenter>());
+    // 2026-12-09부터 개발 빌드(테스트도 개발 모드다)도 진짜 Paywall을 띄운다.
+    test('늘 진짜 Paywall', () {
+      expect(resolvePaywallPresenter(), isA<RevenueCatPaywallPresenter>());
     });
   });
 

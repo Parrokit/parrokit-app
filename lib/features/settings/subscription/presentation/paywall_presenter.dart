@@ -1,12 +1,10 @@
-// 구독 화면을 여는 길. 둘 중 하나를 쓴다.
+// 구독 화면을 여는 길.
 //
-// - 진짜: RevenueCat Paywall(대시보드에서 만든 화면). 출시 빌드는 늘 이것.
-// - 미리보기: 우리가 만든 시트. 스토어 상품과 Paywall이 준비되기 전까지
-//   개발 빌드에서 화면과 글귀를 확인하는 용도.
-//
-// 바꾸는 법: --dart-define=PK_REAL_PAYWALL=true 로 개발 빌드에서도 진짜를 띄운다.
+// - 진짜: RevenueCat Paywall(대시보드에서 만든 화면). 출시·개발 빌드 모두 이것.
+// - 미리보기: 우리가 만든 시트. 스토어 상품과 Paywall이 준비되기 전에 개발
+//   빌드에서 화면과 글귀를 보던 것. 2026-12-09부터 개발 빌드도 진짜를 띄워
+//   (사용자 요청) 앱에서 고르는 곳은 없다.
 
-import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
@@ -102,19 +100,7 @@ class PreviewPaywallPresenter implements PaywallPresenter {
       showSubscriptionPreviewSheet(context);
 }
 
-const bool kRealPaywall = bool.fromEnvironment('PK_REAL_PAYWALL');
-
-/// 출시 빌드이거나 PK_REAL_PAYWALL이면 진짜 Paywall, 그 밖에는 미리보기.
-bool usesRealPaywall({
-  bool releaseMode = kReleaseMode,
-  bool realPaywallFlag = kRealPaywall,
-}) =>
-    releaseMode || realPaywallFlag;
-
-PaywallPresenter resolvePaywallPresenter({
-  bool releaseMode = kReleaseMode,
-  bool realPaywallFlag = kRealPaywall,
-}) =>
-    usesRealPaywall(releaseMode: releaseMode, realPaywallFlag: realPaywallFlag)
-        ? const RevenueCatPaywallPresenter()
-        : const PreviewPaywallPresenter();
+/// 구독 화면을 여는 길. 출시·개발 빌드 모두 RevenueCat Paywall이다
+/// (2026-12-09 사용자 요청). 전에는 개발 빌드면 미리보기 시트였고
+/// `--dart-define=PK_REAL_PAYWALL=true`로만 진짜를 띄웠다.
+PaywallPresenter resolvePaywallPresenter() => const RevenueCatPaywallPresenter();

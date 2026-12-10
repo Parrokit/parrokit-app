@@ -22,7 +22,11 @@ const _userWorkInProgress = {
 
 /// 지금 아무도 부르지 않는 타입. 반복 404에 찾은 여덟을 사용자 승인으로
 /// 지웠다(2026-12-04). 새로 생기면 여기 적고 사용자에게 알린다.
-const _knownUnused = <String>{};
+///
+/// - `PreviewPaywallPresenter`: 2026-12-09 개발 빌드도 진짜 Paywall을 띄우게
+///   바꾼 뒤(사용자 요청) 앱에서 고르는 곳이 없다. 미리보기 시트와 함께
+///   지울지는 사용자 몫이다.
+const _knownUnused = <String>{'PreviewPaywallPresenter'};
 
 final _decl = RegExp(
     r'^(?:abstract |final |sealed |base )*(?:class|enum|mixin) ([A-Z]\w*)',
