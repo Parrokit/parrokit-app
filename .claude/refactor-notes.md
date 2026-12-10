@@ -22116,3 +22116,11 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5743개 통과(작�
 - 빠진 곳: `spaced_review_book`(복습 덱 키)은 사용자의 커밋 안 된 고침이 있어 이번에 안 봤다
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5744개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 930 — 새 자 `q20`(원격 경로·키의 사용자 id 바꾸기): 묶을 자리가 없다 (적기만)
+
+`$uid`·`$userId`를 쓰는 26곳을 셌는데 대부분 로그 글(`uid=$uid`)이라 빼고, 진짜 경로·키 여섯을 손으로 쟀다(그 줄의 사용자 id를 상수 `x`로).
+- `progress_cloud_sync` 셋(기기 진행 키 `'$prefix$uid'`), `clip_migration_repository_impl` 둘(서버 저장 경로 `users/$uid/clips/...`), `community_image_service` 하나(글 사진 경로 `users/$userId/posts/...`) — **여섯 다 잡힌다**
+- 로그 줄은 자에서 뺐다(바뀌어도 동작이 같다)
+
+lib·test는 손대지 않았다.
