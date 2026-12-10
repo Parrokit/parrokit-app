@@ -21954,3 +21954,12 @@ analyze 깨끗, 전체 테스트 5722개 통과(작업 폴더에 같이 있는 P
 - 다음 자 `q14`: 같은 뒤집기를 `lib/features`의 home·settings·auth 화면 쪽 24개 파일 62곳에
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5722개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 913 — 앱의 앵무새 그림을 칸까지 읽는지 묶는다 (테스트만), `q14` 훑기 끝 — 화면 쪽 `.isEmpty` 뒤집기 끝
+
+**`q14` 훑기 끝**(`lib/features`의 home·settings·auth 화면 쪽, 커밋 안 된 파일 뺌, 24개 파일 62곳): 잡힘 51, **살아남음 11**, 전부 되돌림 확인. 결과는 scratchpad `q14/results.txt`.
+- `parrot_frames` #1(`ParrotFrames.load`의 `if (frames.isEmpty) return null`) — 못 읽는 길(없는 그림)만 보는 테스트뿐이었다. 뒤집으면 **칸을 다 읽고도 null을 돌려 홈 무대에 앵무새가 안 그려진다**. `parrot_frames_test.dart`에 1개(앱 그림 `assets/characters/new_parrot/parrot_character.gif`를 읽으면 칸이 있고 길이 수가 같다, 다 본 뒤 그림을 놓는다). 잡힌다
+- 화면 표시라 거리 아님(10): `sign_up_screen` #1·`onboarding_screen` #1(이름이 빌 때 '확인 중' 빙글이를 켤지 - 결과가 오면 끈다), `stage_preview_screen` #3·#6·#7·#8·#9·#10(음성 입력 중 판단·말풍선 차례·뜻 줄·경험치 알림에 붙는 말·'나' 표시·말풍선 그리기), `storage_cache_management_screen` #1(처음 불러오는 중 표시), `reminder_sentence_picker` #5(뜻 줄)
+- **화면 쪽 `.isEmpty`↔`.isNotEmpty` 네 묶음 끝**(`q11` collection 142 · `q12` community 53 · `q13` content-studio 77 · `q14` home·settings·auth 62 = 334곳): 잡힘 277, 살아남음 56 → 묶음 9(반복 908~913), 나머지는 화면 표시·닿지 않음·화면을 띄우는 테스트 없음
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5723개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.

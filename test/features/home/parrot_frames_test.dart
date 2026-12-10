@@ -46,6 +46,19 @@ void main() {
     zero.frames[1].dispose();
   });
 
+  // 실제 그림은 칸을 모두 읽는다(정리 잡 반복 913). 못 읽는 길만 보는 테스트뿐이라
+  // `if (frames.isEmpty) return null`을 뒤집어도 통과했다 - 그러면 칸을 다 읽고도
+  // null을 돌려 홈 무대에 앵무새가 안 그려진다.
+  testWidgets('앱의 앵무새 그림은 칸을 읽어 돌려준다', (tester) async {
+    final frames = await tester.runAsync(() => ParrotFrames.load());
+    expect(frames, isNotNull);
+    expect(frames!.frames, isNotEmpty);
+    expect(frames.durationsMs, hasLength(frames.frames.length));
+    for (final image in frames.frames) {
+      image.dispose();
+    }
+  });
+
   testWidgets('그림을 읽지 못하면 null', (tester) async {
     final loaded = await tester
         .runAsync(() => ParrotFrames.load('assets/no/such/parrot.gif'));
