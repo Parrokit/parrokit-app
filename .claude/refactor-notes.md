@@ -22019,3 +22019,13 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5727개 통과(`q17
 - 다음(데이터가 걸린 `q17` 살아남음): `clip_remote_library_sync_datasource` #2(`_deleteLocalClip`의 캐시 줄 고르기 - 빠지면 원격에 없는 클립 하나를 치울 때 **모든 클립의 캐시 파일을 지운다**)·#3(`_backfillUncategorizedIfNeeded`의 클립 고르기)·#4(같은 함수의 `update(clips)` - 빠지면 **모든 클립을 '미분류'로 옮긴다**), `library_entity_sync_coordinator` #2·#4·#5·#9, `clip_item_query_datasource` #1
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5728개 통과(`q17`이 함께 도는 중, 작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 920 — 서버 당겨오기의 미분류 채우기·지워진 클립 치우기가 다른 클립을 건드리지 않는지 묶는다 (테스트만)
+
+`q17`에서 `clip_remote_library_sync_datasource`의 세 거르기가 살아남았다.
+- #3·#4(`_backfillUncategorizedIfNeeded`의 클립 고르기와 `update(clips)`) — '폴더 없이 있던 클립은 미분류로' 테스트는 클립이 하나뿐이었다. #4가 빠지면 **폴더에 든 다른 클립까지 모두 '미분류'로 옮기고**, #3이 빠지면 첫 클립(폴더 있음)을 골라 채우지 않는다
+- #2(`_deleteLocalClip`의 캐시 줄 고르기) — 받아 둔 파일이 지워진 클립 것뿐이었다. 빠지면 **서버에서 지워진 클립 하나를 치울 때 남는 클립의 받아 둔 영상까지 지운다**
+- `server_clip_pull_test.dart`에 2개(폴더 A에 든 클립을 먼저 넣고 폴더 없는 클립 → A는 A, 없던 것만 미분류 / 지워진 클립·남는 클립이 각자 받아 둔 파일 → 남는 것의 파일은 그대로). 셋 다 잡힌다
+- 다음: `library_entity_sync_coordinator` #2·#4·#5·#9, `clip_item_query_datasource` #1, `clip_cloud_metadata_datasource` #2, `clip_activity_provider` #1
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5730개 통과(`q17`이 함께 도는 중, 작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.

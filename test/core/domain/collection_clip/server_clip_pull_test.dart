@@ -154,6 +154,25 @@ void main() {
     expect(folder!.name, '미분류');
   });
 
+  // 미분류 채우기는 그 클립만(정리 잡 반복 920). 위 테스트는 클립이 하나뿐이라
+  // 고르기·고치기의 `..where(id)`를 빼도 통과했다 - 빠지면 **폴더에 든 다른
+  // 클립까지 모두 '미분류'로 옮기거나**, 첫 클립을 잘못 골라 채우지 않는다.
+  test('폴더에 든 다른 클립은 미분류로 옮기지 않는다', () async {
+    final folder = await db.into(db.collections).insert(
+        CollectionsCompanion.insert(
+            name: 'A', storageMode: const Value('server')));
+    await localServerClip('inA', collectionId: folder);
+    await localServerClip('loose');
+    await remote('inA', {'remoteDocId': 'inA'});
+    await remote('loose', {'remoteDocId': 'loose'});
+    expect(await sync.pullServerClips('u1'), 1);
+    final names = {
+      for (final c in await clips())
+        c.title: (await db.collectionsDao.findById(c.collectionId!))!.name,
+    };
+    expect(names, {'inA': 'A', 'loose': '미분류'});
+  });
+
   // 폴더 이름이 빈칸뿐인 서버 클립(정리 잡 반복 877). 다른 테스트는 이름이 없거나
   // 제대로 된 이름만 받아서, 빈 이름 판단의 `.trim()`을 빼도 통과했다 - 그러면
   // 빈칸뿐인 이름이 '미분류' 대신 이름 없는('') 폴더가 된다.
@@ -183,6 +202,23 @@ void main() {
       expect(cache.existsSync(), isFalse);
       expect(await db.collectionsDao.findById(folder), isNull,
           reason: '비게 된 폴더도 치운다');
+    });
+
+    // 지워진 클립의 파일만(정리 잡 반복 920). 받아 둔 파일이 지워진 클립 것뿐인
+    // 테스트라 캐시 줄 고르기의 `..where(clipId)`를 빼도 통과했다 - 빠지면 **남는
+    // 클립의 받아 둔 영상까지 지운다.**
+    test('남는 클립의 받아 둔 파일은 지우지 않는다', () async {
+      final goneCache = File('${tmp.path}/gone.mp4')..writeAsBytesSync([1]);
+      final keptCache = File('${tmp.path}/kept.mp4')..writeAsBytesSync([1]);
+      await localServerClip('gone', cachePath: goneCache.path);
+      await localServerClip('kept', cachePath: keptCache.path);
+      await remote('kept', {'remoteDocId': 'kept'});
+
+      await sync.pullServerClips('u1');
+
+      expect((await clips()).map((c) => c.title), ['kept']);
+      expect(goneCache.existsSync(), isFalse);
+      expect(keptCache.existsSync(), isTrue);
     });
 
     // 지금 동작(결함 후보, 반복 338): 이 길은 받아 둔 영상만 지우고 썸네일은
