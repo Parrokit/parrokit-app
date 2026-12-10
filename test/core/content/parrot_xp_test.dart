@@ -302,5 +302,19 @@ void main() {
       expect(affinityOf(fresh).level, 1);
       expect(needsReview(fresh, now: now), isFalse);
     });
+
+    // 주기가 꽉 찬 날부터 복습할 때다(정리 잡 반복 938). 위 테스트는 3일 주기에 4일을
+    // 넣어서 `>=`를 `>`로 바꿔도 통과했다 - 바뀌면 **복습 날짜가 하루씩 늦게 뜬다**
+    // (3일 주기 문장이 4일째에야 '복습할 문장'에 나온다).
+    test('주기 날수가 꼭 찬 날부터 복습할 때다', () {
+      final now = DateTime(2026, 11, 23);
+      SentenceActivity after(int days) => SentenceActivity(
+            practicePoints: 3,
+            lastPracticedAt: now.subtract(Duration(days: days)),
+          );
+      expect(affinityOf(after(3)).level, 2);
+      expect(needsReview(after(2), now: now), isFalse);
+      expect(needsReview(after(3), now: now), isTrue);
+    });
   });
 }

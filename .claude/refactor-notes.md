@@ -22194,3 +22194,15 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5754개 통과(작�
 - 못 묶음(적기만): `clip_remote_library_sync_datasource` #2·`clip_source_ref_datasource` #1(원격 문서 id·제공자·주인으로 연결 찾기) — 기본 키가 `{clipId, provider, ownerScope, ownerKey}`라 원격 문서 id가 같은 클립이 둘이면 터질 수 있다. 앱이 그런 줄을 만드는지는 확인하지 못했다
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5758개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 938 — 새 자 `q27`(`>=`·`<=` 경계 한 칸 밀기), 복습 날짜와 영상 길이 모를 때의 저장 단추를 묶는다 (테스트만)
+
+**새 자 `q27`**: ` >= `를 ` > `로, ` <= `를 ` < `로. 화면 파일(`presentation`·`widgets`·`_screen`·`_sheet`·`_dialog`)과 커밋 안 된 파일을 뺀 44개 파일 100곳. 잡힘 69, 멈춤(TIMEOUT) 1, **살아남음 30**, 전부 되돌림 확인. 결과는 scratchpad `q27/results.txt`.
+- 묶음 2:
+  - `sentence_mastery` #3(`needsReview`의 `inDays >= days`) — 기존 테스트는 3일 주기에 4일을 넣었다. 밀리면 **복습할 문장이 하루씩 늦게 뜬다**. `parrot_xp_test.dart`에 1개(2일째는 아니고 3일째는 맞다). 잡힌다
+  - `clip_validator` #1(`blockedReason`의 `durationMs <= 0`이면 구간을 안 봄) — 밀리면 **영상 길이를 읽기 전에는 멀쩡한 구간도 '영상 길이를 넘어요'로 막혀 저장 단추가 꺼진다**. `captioning_save_hint_test.dart`에 1개(0이면 null, 1초면 막고, 5초면 null). 잡힌다
+- 같은 뜻(묶을 것 없음): `progress_cloud_sync` #1·#2(같으면 어느 쪽이든 같은 값), `parrot_cost_text` #1(비용 0이면 `coins >= 0`도 참), `practice_reminder` #3·#6(지터 0이면 `h % 1`, 개수 0이면 빈 목록), `my_word_store` #7(`clipToLength` 딱 맞는 길이면 다시 이어 붙여도 같음), `format_bytes` #1(0이면 '0 B'), `speech_match` #3(딱 맞으면 `allowed / b.length`도 1.0), `subtitle_burn` #2(10초면 둘째 갈래도 '10초쯤'), `storage_segment_bar` #2·#3(모자람·남는 몫 0이면 고칠 것 없음), `video_generation_models` #1(0초면 0), Drive `_folderSegmentsForStoragePath`(하나면 빈 목록)
+- 실제로는 같음(적기만): R2 #1·Drive 응답 확인 12곳(`>= 300`이 `> 300`이면 300만 다름 — presigned PUT/GET·Drive API는 300을 안 준다)
+- 로그 글만 다름(적기만): Drive `_maskAccount`(`@`가 둘째 자리면 가리는 모양)·`_maskFileName`(12자면 가리는 모양)
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5760개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.

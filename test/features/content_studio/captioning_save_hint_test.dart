@@ -3,6 +3,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:parrokit/features/content-studio/captioning/domain/models/clip_form_data.dart';
 import 'package:parrokit/features/content-studio/captioning/domain/validators/clip_validator.dart';
 
 void main() {
@@ -34,5 +35,27 @@ void main() {
             filePath: '/tmp/a.mp4', folder: '일상', title: '제목'),
         isNull,
         reason: '구간을 주지 않으면 구간은 보지 않는다');
+  });
+
+  // 영상 길이를 아직 모르면(0) 구간으로 막지 않는다(정리 잡 반복 938). `durationMs <= 0`을
+  // `< 0`으로 바꿔도 통과했다 - 바뀌면 **영상 길이를 읽기 전에는 멀쩡한 구간도 '영상보다
+  // 길다'로 막혀 저장 단추가 꺼진다.** 길이를 알면 구간까지 보는 것도 함께 본다.
+  test('영상 길이를 모를 때(0)는 구간으로 막지 않는다', () {
+    const segment = SegmentInput(
+        start: '00:00.000',
+        end: '00:02.000',
+        original: 'hi',
+        pron: '하이',
+        ko: '안녕');
+    String? reason(int durationMs) => ClipValidator.blockedReason(
+          filePath: '/v.mp4',
+          folder: '폴더',
+          title: '제목',
+          segments: const [segment],
+          durationMs: durationMs,
+        );
+    expect(reason(0), isNull);
+    expect(reason(1000), isNotNull, reason: '길이를 알면 영상보다 긴 구간은 막는다');
+    expect(reason(5000), isNull);
   });
 }
