@@ -22125,3 +22125,11 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5744개 통과(작�
 
 lib·test는 손대지 않았다.
 - 덧붙여 drift 넣기 방식 둘(`InsertMode.insertOrIgnore` → `insert`, `library_entity_sync_coordinator`·`clip_tagging`)도 손으로 쟀다 — 둘 다 잡힌다(같은 연결·같은 태그를 두 번 넣는 테스트가 있다)
+
+## 반복 931 — 새 자 `q21`(drift `.go()` 빼기), 그룹의 폴더 목록을 줄이면 뺀 폴더가 빠지는지 묶는다 (테스트만)
+
+**새 자 `q21`**: 지우기·고치기를 실제로 하는 `.go()`를 빼면 그 줄이 **조용히 아무것도 안 한다**. 커밋 안 된 파일을 뺀 10개 파일 26곳. 잡힘 24, **살아남음 2**, 전부 되돌림 확인. 결과는 scratchpad `q21/results.txt`.
+- `clip_provider` #2(`updateCollectionsForGroup`의 옛 연결 지우기) — '그룹·콜렉션 매핑을 통째로 바꾼다' 테스트는 더하기만 봤다. 빠지면 **그룹에서 폴더를 빼도 그대로 남는다**. `clip_provider_library_test.dart`에 1개(c1·c2를 [c2]로 줄이면 c1이 빠짐). 잡힌다
+- 같은 뜻: `clip_row_deletion` #4(`deleteClipRows`의 `clipTags` 지우기) — `clip_tags.clipId`가 `onDelete: KeyAction.cascade`이고 `PRAGMA foreign_keys = ON`이라 클립을 지우면 따라 지워진다
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5745개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
