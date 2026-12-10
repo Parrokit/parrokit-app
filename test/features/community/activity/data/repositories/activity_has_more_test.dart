@@ -80,6 +80,8 @@ void main() {
       final first = await page('vote', writtenActivity, 2);
       expect(first.items.length, 2);
       expect(first.hasMore, isTrue);
+      // 다음 쪽 자리는 이 쪽 마지막 것(정리 잡 반복 903).
+      expect(first.nextCursor?.documentId, 'v2');
     });
 
     test('덜 찬 쪽이면 더 없다고 한다', () async {
@@ -108,6 +110,7 @@ void main() {
       final first = await page('board', commentedActivity, 2);
       expect(first.items.length, 2);
       expect(first.hasMore, isTrue);
+      expect(first.nextCursor?.documentId, 'c2');
     });
 
     test('일반 게시판엔 답글 갈래가 없어 늘 빈다', () async {
@@ -140,6 +143,55 @@ void main() {
       final first = await page('board', likedCommentActivity, 2);
       expect(first.items.length, 2);
       expect(first.hasMore, isTrue);
+      expect(first.nextCursor?.documentId, 'b1_c2');
     });
+  });
+
+  // 쓴 글(정리 잡 반복 903). 이 갈래는 아무도 안 봐서 '시각 순 질의가 비었는지'를
+  // 뒤집어도 통과했다 - 그러면 글이 딱 한 쪽만큼일 때 '더 있음'을 두 번째 길
+  // (`_fetchFallbackPostDocs`, '한 쪽보다 많은지')로 답해 꽉 찬 쪽에서 '더 없음'이 된다.
+  group('쓴 글', () {
+    setUp(() async {
+      for (var day = 1; day <= 2; day++) {
+        await firestore.collection('posts').doc('m$day').set({
+          'postType': 'board',
+          'category': 'free',
+          'title': 'mine $day',
+          'content': 'content $day',
+          'authorId': 'me',
+          'authorNickname': 'me',
+          'snippet': 's',
+          'createdAt': DateTime(2026, 6, day),
+          'likeCount': 0,
+          'commentCount': 0,
+          'viewCount': 0,
+        });
+      }
+    });
+
+    test('꽉 찬 쪽이면 더 있다고 하고 다음 쪽 자리를 준다', () async {
+      final first = await page('board', writtenActivity, 2);
+      expect([for (final i in first.items) i.id], ['m2', 'm1']);
+      expect(first.hasMore, isTrue);
+      expect(first.nextCursor?.documentId, 'm1');
+    });
+  });
+
+  // 아무것도 없는 사람(정리 잡 반복 903). '이 쪽에 문서가 있을 때만 다음 쪽 자리를
+  // 만든다'를 뒤집어도 통과했다 - 그러면 꽉 찬 쪽에 다음 자리가 없어 넘기기가
+  // 멈추고, 빈 쪽은 `docs.last`에서 던진다.
+  group('빈 쪽', () {
+    for (final (board, activity) in [
+      ('vote', writtenActivity),
+      ('board', commentedActivity),
+      ('board', likedCommentActivity),
+    ]) {
+      test('$board/$activity: 던지지 않고 다음 자리도 없다', () async {
+        final empty = await page(board, activity, 2);
+        expect(empty.items, isEmpty);
+        expect(empty.hasMore, isFalse);
+        expect(empty.nextCursor, isNull);
+      });
+    }
   });
 }

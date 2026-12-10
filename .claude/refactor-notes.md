@@ -21845,3 +21845,13 @@ analyze 깨끗, 전체 테스트 5700개 통과(작업 폴더에 같이 있는 P
 - `video_picker_files` #1(`result.files.isEmpty`) — 이 고르개를 부르는 테스트가 없었다(반복 700대에 '테스트 없음'으로 적었다). 백업 테스트가 이미 쓰던 꼴(`FilePicker` + `MockPlatformInterfaceMixin`)로 가짜를 끼우면 닿는다. 새 파일 `test/features/content_studio/video_picker_files_test.dart`에 3개(닫음·빈 목록 → null / 고른 파일은 경로와 **실제 파일 크기**, 고를 수 있는 확장자에 영상·소리가 있음 / 경로 없는 파일·갤러리 요청 → null). 빈 목록 뒤집기, 경로 null 검사 빼기, 크기를 고르개가 준 값으로 바꾸기 셋 다 잡힌다
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5703개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 903 — 내 활동의 다음 쪽 자리와 '쓴 글' 더 있음을 묶는다 (테스트만), `q8` 훑기 끝
+
+`q8`에서 `activity_repository_impl` 넷이 살아남았다.
+- #2·#6·#9(참여한 투표·쓴 댓글·공감한 댓글의 `if (snap.docs.isNotEmpty) nextCursor = …`) — 다음 쪽 자리를 아무도 안 봤다. 뒤집으면 **꽉 찬 쪽에 다음 자리가 없어 넘기기가 멈추고, 빈 쪽은 `docs.last`에서 던진다**
+- #5(쓴 글의 `hasMore = snap.docs.isNotEmpty ? … : fallbackPage.hasMore`) — 쓴 글 갈래를 보는 테스트가 없었다. 뒤집으면 글이 딱 한 쪽만큼일 때 두 번째 길의 '한 쪽보다 많은지'로 답해 **꽉 찬 쪽에서 '더 없음'**이 된다
+- `activity_has_more_test.dart`: 세 갈래의 꽉 찬 쪽에 `nextCursor.documentId`(v2·c2·b1_c2) 줄을 더하고, '쓴 글' 1개(m2·m1, 더 있음, 다음 자리 m1), '빈 쪽' 3개(세 갈래 - 던지지 않고 빈 목록·더 없음·다음 자리 없음). 넷 다 잡힌다. 다음 쪽을 실제로 읽는 것은 `activity_scraps_paging_test`가 적었듯 가짜 저장소의 내림차순 `startAfter` 탓에 못 본다 - 자리 값까지만 본다
+- **`q8` 훑기 끝**(`lib/features`의 data·domain 32개 파일 93곳): 잡힘 83, **살아남음 10**, 테스트 없음·뒤집을 수 없음 0, 전부 되돌림 확인. 살아남은 10은 `SegmentInput.isEmpty` 다섯(쓰는 곳 없음, 남은 결정), `video_picker_files` 하나(반복 902), 이 넷
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5707개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
