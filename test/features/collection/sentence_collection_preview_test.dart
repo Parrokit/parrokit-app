@@ -866,6 +866,35 @@ void main() {
     expect(tester.widget<TextField>(memo).controller!.text, '인사할 때 쓰기');
   });
 
+  // 내보내기의 '문장이 없어요' 판단(정리 잡 반복 909). 내보내기를 여는 테스트가
+  // 없어서 두 `mine.isEmpty`를 뒤집어도 통과했다 - 그러면 문장이 있는데 '내보낼
+  // 문장이 없어요'로 막히고, 없을 때 양식 고르는 창이 뜬다.
+  Future<void> openExport(WidgetTester tester) async {
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('내 문장'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('가져오기·내보내기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('문장 내보내기'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('내 문장이 있으면 내보낼 양식을 묻고, 골라도 없다고 하지 않는다', (tester) async {
+    await seedSentences();
+    await openExport(tester);
+    expect(find.byKey(const ValueKey('export-format-dialog')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('export-csv')));
+    await tester.pumpAndSettle();
+    expect(find.text('내보낼 문장이 없어요.'), findsNothing);
+  });
+
+  testWidgets('내 문장이 없으면 양식을 묻지 않고 없다고 한다', (tester) async {
+    await openExport(tester);
+    expect(find.byKey(const ValueKey('export-format-dialog')), findsNothing);
+    expect(find.text('내보낼 문장이 없어요.'), findsOneWidget);
+  });
+
   testWidgets('메모는 다른 활동 기록을 지우지 않는다', (tester) async {
     await seedSentences();
     await SentenceActivityStore.incrementPractice(
