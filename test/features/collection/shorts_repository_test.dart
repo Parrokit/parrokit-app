@@ -127,6 +127,10 @@ void main() {
     final item = all.firstWhere((i) => i.clip.id == id);
     expect([for (final t in item.tags) t.name], ['노래']);
     expect([for (final s in item.segments) s.startMs], [100, 300]);
+    // 다른 클립에는 a의 구간이 붙지 않는다(정리 잡 반복 927). 이 줄이 없을 때는 구간
+    // 고르기의 `..where(clipId)`를 빼도 통과했다 - 빠지면 쇼츠마다 모든 클립의 구간이 뜬다.
+    expect(all.where((i) => i.clip.id != id).every((i) => i.segments.isEmpty),
+        isTrue);
     expect(item.thumbnail, isNull, reason: '파일이 없으면 썸네일 없이');
   });
 

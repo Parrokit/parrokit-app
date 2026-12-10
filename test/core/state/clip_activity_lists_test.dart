@@ -119,6 +119,9 @@ void main() {
       expect([for (final r in all) r.$3], ['a', 'c', 'b']);
       expect(all.first.$4, '여행');
       expect(all.first.$2, Uint8List.fromList([a]));
+      // 썸네일은 그 클립 것(정리 잡 반복 927). 맨 앞이 처음 넣은 클립이라 썸네일 고르기의
+      // `..where(id)`를 빼도 통과했다 - 빠지면 모든 줄에 첫 클립 썸네일이 뜬다.
+      expect(all[1].$2, Uint8List.fromList([c]));
       expect([for (final r in await p.fetchRecentClips(limit: 2)) r.$3],
           ['a', 'c']);
     });
