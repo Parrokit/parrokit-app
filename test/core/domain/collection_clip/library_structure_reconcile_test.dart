@@ -89,6 +89,28 @@ void main() {
       expect(await db.select(db.groupCollections).get(), isEmpty);
     });
 
+    // 사라진 그 폴더만 본다(정리 잡 반복 926). 위 테스트들은 폴더가 하나뿐이라 '클립이
+    // 남았나'와 연결 지우기의 `..where(collectionId)`를 빼도 통과했다 - 빠지면 **다른
+    // 폴더에 클립이 있다는 까닭으로 사라진 빈 폴더를 못 치우고**, 치울 때 **남는 폴더의
+    // 그룹 연결까지** 지운다.
+    test('사라진 빈 폴더만 치우고, 남는 폴더의 클립·연결은 그 판단에 끼지 않는다', () async {
+      await remote('groups', 'g-keep', {'name': '묶음'});
+      final g = await addGroup('묶음', remoteId: 'g-keep');
+      await remote('collections', 'c-keep', {'name': '남는 폴더'});
+      final keep = await folder('남는 폴더', remoteId: 'c-keep');
+      await db.into(db.clips).insert(ClipsCompanion.insert(
+          title: 'c', filePath: '', durationMs: 1, collectionId: Value(keep)));
+      final gone = await folder('사라진 폴더', remoteId: 'c-gone');
+      await link(g, keep);
+      await link(g, gone);
+
+      expect(await coordinator.reconcileServerAfterClips('u1'), 1);
+      expect(await folderNames(), {'남는 폴더'});
+      expect(
+          [for (final gc in await db.select(db.groupCollections).get()) gc.collectionId],
+          [keep]);
+    });
+
     test('클립이 남은 폴더는 서버에서 지워져도 둔다', () async {
       final f = await folder('클립 있음', remoteId: 'c-gone');
       await db.into(db.clips).insert(ClipsCompanion.insert(

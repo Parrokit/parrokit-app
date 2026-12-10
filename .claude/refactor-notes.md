@@ -22080,3 +22080,12 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5739개 통과(작�
 - 다음(`q17` 남은 것): `library_entity_sync_coordinator` #4·#5, `shorts_repository` #1, `clip_activity_provider` #1, 그 밖은 화면·읽기 하나
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5740개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 926 — 원격에서 사라진 폴더 치우기가 그 폴더만 보는지 묶는다 (테스트만)
+
+`q17`에서 `library_entity_sync_coordinator` #4·#5(`_reconcileGoneEntities`의 '클립이 남았나'·연결 지우기)가 살아남았다.
+- 있던 정리 테스트는 폴더가 하나씩이었다. #4가 빠지면 **다른 폴더에 클립이 있다는 까닭으로 사라진 빈 폴더를 못 치우고**, #5가 빠지면 치울 때 **남는 폴더의 그룹 연결까지** 지운다
+- `library_structure_reconcile_test.dart`에 1개(서버에 남은 '남는 폴더'(클립 있음)와 사라진 빈 폴더를 같은 그룹에 이음 → 사라진 것만 치우고 연결은 남는 폴더 것만). 둘 다 잡힌다
+- `q17` 남은 것: `shorts_repository` #1, `clip_activity_provider` #1(썸네일 고를 클립), 그 밖은 화면·읽기 쪽 몇
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5741개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
