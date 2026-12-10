@@ -294,6 +294,34 @@ void main() {
     expect(await db.collectionsDao.findById(oldCollection), isNull);
   });
 
+  // 옆 클립은 그대로(정리 잡 반복 923). 위 테스트는 클립이 하나뿐이라 클립 줄 고치기와
+  // 콜렉션 고르기의 `..where(...)`를 통째로 빼도 통과했다 - 빠지면 **클립 하나를
+  // 올리는데 기기의 모든 클립이 서버 것(빈 경로)으로 바뀌고**, 서버 문서의 폴더
+  // 이름이 첫 폴더 이름이 된다.
+  test('클립 하나를 올려도 옆의 기기 클립은 기기 것 그대로', () async {
+    final sideFolder = await db.collectionsDao
+        .findOrCreate('B', ClipStorageConstants.storageModeLocal);
+    final side = await db.into(db.clips).insert(ClipsCompanion.insert(
+        title: '옆',
+        filePath: '/docs/side.mp4',
+        durationMs: 1,
+        collectionId: Value(sideFolder.id)));
+    final (id, _) = await localClip();
+
+    await repo.moveClipToServer(id);
+
+    expect((await doc().get())!['collectionName'], 'A');
+    final after = await row(side);
+    expect(
+        [after.storageMode, after.ownerScope, after.filePath, after.collectionId],
+        [
+          ClipStorageConstants.storageModeLocal,
+          'device',
+          '/docs/side.mp4',
+          sideFolder.id
+        ]);
+  });
+
   // 자막 구간도 서버 문서에 적는다. 이 줄이 깨지면 서버 사본(다른 기기·
   // 다시 받기)에서 자막이 사라진다. 전에는 구간 없는 클립만 옮겨 봤다
   // (정리 잡 반복 441).

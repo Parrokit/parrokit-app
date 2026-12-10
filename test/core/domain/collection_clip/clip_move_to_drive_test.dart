@@ -265,6 +265,32 @@ void main() {
   // 영상(9)과 썸네일(2)을 **합친 하나의 진행률**(11)로 알린다. 파일마다 0부터
   // 다시 세면 막대가 두 번 되돌아가는 것처럼 보이고, 서비스가 끝에 보내는 가짜
   // 총량 (1, 1)을 그대로 넘기면 막대가 100%로 튀었다가 돌아온다(정리 잡 반복 444).
+  // 옆 클립은 그대로(정리 잡 반복 923). 위 테스트는 클립이 하나뿐이라 클립 줄 고치기의
+  // `..where(id)`를 빼도 통과했다 - 빠지면 **클립 하나를 드라이브로 옮기는데 기기의
+  // 모든 클립이 드라이브 것(빈 경로)으로 바뀐다.**
+  test('클립 하나를 옮겨도 옆의 기기 클립은 기기 것 그대로', () async {
+    final sideFolder = await db.collectionsDao
+        .findOrCreate('B', ClipStorageConstants.storageModeLocal);
+    final side = await db.into(db.clips).insert(ClipsCompanion.insert(
+        title: '옆',
+        filePath: '/docs/side.mp4',
+        durationMs: 1,
+        collectionId: Value(sideFolder.id)));
+    final (id, _) = await localClip();
+
+    await repo.moveClipToGoogleDrive(id);
+
+    final after = await row(side);
+    expect(
+        [after.storageMode, after.ownerScope, after.filePath, after.collectionId],
+        [
+          ClipStorageConstants.storageModeLocal,
+          'device',
+          '/docs/side.mp4',
+          sideFolder.id
+        ]);
+  });
+
   test('진행률은 두 파일을 합쳐 하나로 세고 가짜 총량 (1, 1)은 거른다', () async {
     final (id, _) = await localClip();
     final seen = <(int, int, String)>[];

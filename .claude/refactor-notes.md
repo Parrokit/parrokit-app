@@ -22049,3 +22049,12 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5732개 통과(`q17
 - 전체 테스트 첫 실행이 5700개에서 'Some tests failed'로 끝났는데 실패 줄이 없었다 — 그 사이 다른 테스트 파일(반복 923)을 고치고 `wt_main`에서 테스트를 돌렸다. 아무것도 안 건드리고 다시 돌리니 전부 통과했다. **전체 테스트가 도는 동안 테스트 파일을 고치지 않는다**
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5737개 통과(반복 923의 테스트 2개와 작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 뒤의 둘은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 923 — 클립 하나를 서버·드라이브로 옮겨도 옆의 기기 클립은 그대로인지 묶는다 (테스트만)
+
+`q17`에서 `clip_migration_repository_impl` #1(`moveClipToServer`의 콜렉션 고르기)·#2(`moveClipToServer`의 클립 줄 고치기)·#3(`moveClipToGoogleDrive`의 클립 줄 고치기)이 살아남았다. #4(`moveClipToLocal`)는 이미 잡혔다.
+- 있던 테스트는 클립이 하나뿐이었다. #2·#3이 빠지면 **클립 하나를 옮기는데 기기의 모든 클립이 서버·드라이브 것(빈 경로, 계정 소유)으로 바뀐다** — 영상 파일 경로를 잃는다. #1이 빠지면 서버 문서의 폴더 이름이 첫 폴더 이름이 된다
+- `clip_move_to_server_test.dart`·`clip_move_to_drive_test.dart`에 1개씩(폴더 B의 기기 클립을 먼저 두고 A의 클립을 옮김 → B의 클립은 저장 방식·소유·경로·폴더 그대로, 서버 문서 폴더는 'A'). 셋 다 잡힌다
+- 다음(`q17` 남은 데이터 쪽): `library_entity_sync_coordinator` #4·#5(원격에서 사라진 폴더 치우기), `collections_dao` #8, `clip_item_query_datasource` #1, `clip_cloud_metadata_datasource` #2, `collection_group_mirror_datasource` #1, `tag_filter_provider` #2·#4, `clip_load_service` #1, `shorts_repository` #1, `clip_activity_provider` #1
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5737개 통과(반복 922와 같은 실행). 푸시하지 않았다.
