@@ -12,6 +12,9 @@
 // Core > Collection Media > Data > Datasources
 // ============================================================================
 
+import 'package:parrokit/core/domain/collection_clip/data/utils/clip_row_deletion.dart';
+import 'package:parrokit/core/domain/collection_clip/data/utils/clip_tagging.dart';
+import 'package:parrokit/core/domain/collection_clip/data/utils/collection_pruning.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -24,24 +27,28 @@ import 'package:parrokit/core/domain/collection_clip/data/utils/clip_path_utils.
 import 'package:parrokit/core/infrastructure/services/cloud/google_drive_storage_service.dart';
 import 'clip_firestore_metadata_datasource.dart';
 import 'clip_source_ref_datasource.dart';
+import 'library_entity_sync_coordinator.dart';
 
 class ClipRemoteLibrarySyncDatasource {
   final AppDatabase db;
   final ClipFirestoreMetadataDatasource firestoreMetadataDatasource;
   final ClipSourceRefDatasource sourceRefDatasource;
   final GoogleDriveStorageService googleDriveStorageService;
+  final LibraryEntitySyncCoordinator libraryEntitySyncCoordinator;
 
   ClipRemoteLibrarySyncDatasource(
     this.db,
     this.firestoreMetadataDatasource,
     this.sourceRefDatasource,
     this.googleDriveStorageService,
+    this.libraryEntitySyncCoordinator,
   );
 
   /// [uid] 계정의 서버 클립 중 이 기기에 없는 것을 로컬로 받아옵니다.
   /// 새로 반영된 클립 개수를 반환합니다.
   Future<int> pullServerClips(String uid) async {
-    final snapshot = await firestoreMetadataDatasource.libraryClipsRef(uid).get();
+    final snapshot =
+        await firestoreMetadataDatasource.libraryClipsRef(uid).get();
     AppLogger.i(
       '[Clip][RemoteSync] server-pull start uid=$uid docs=${snapshot.docs.length}',
     );
@@ -87,8 +94,47 @@ class ClipRemoteLibrarySyncDatasource {
       pulledCount++;
     }
 
+    // 서버가 source of truth. 이번에 조회한 문서 목록에 없는 로컬 서버
+    // 클립은 서버에서 직접(콘솔 등 앱 밖에서) 지워진 것이므로 그대로
+    // 정리한다. (gdrive 쪽은 이미 _pruneLocalClipsGoneFromCloud로 하고
+    // 있었는데 서버 쪽엔 대응되는 정리가 빠져있었다.)
+    final remoteDocIds = snapshot.docs
+        .map((doc) => (doc.data()['remoteDocId'] as String?) ?? doc.id)
+        .toSet();
+    pulledCount += await _pruneLocalClipsGoneFromServer(
+      uid: uid,
+      remoteDocIds: remoteDocIds,
+    );
+
     AppLogger.i('[Clip][RemoteSync] server-pull done pulled=$pulledCount');
     return pulledCount;
+  }
+
+  /// [uid] 소유의 서버 클립 중, 이번에 조회한 원격 문서 목록에 더 이상
+  /// 없는 것을 찾아 로컬에서 정리합니다(캐시 파일 포함). 정리한 클립
+  /// 개수를 반환합니다.
+  Future<int> _pruneLocalClipsGoneFromServer({
+    required String uid,
+    required Set<String> remoteDocIds,
+  }) async {
+    final localRefs = await (db.select(db.clipSourceRefs)
+          ..where(
+            (r) =>
+                r.provider.equals(ClipStorageConstants.providerServer) &
+                r.ownerKey.equals(uid),
+          ))
+        .get();
+
+    var removedCount = 0;
+    for (final ref in localRefs) {
+      if (remoteDocIds.contains(ref.remoteDocId)) continue;
+      AppLogger.i(
+        '[Clip][RemoteSync] server-pull remote-gone clipId=${ref.clipId} remoteDocId=${ref.remoteDocId}',
+      );
+      final removed = await _deleteLocalClip(ref.clipId);
+      if (removed) removedCount++;
+    }
+    return removedCount;
   }
 
   /// [accountKey](gdrive 계정) 소유 클립 중 이 기기에 없는 것을 로컬로
@@ -107,7 +153,8 @@ class ClipRemoteLibrarySyncDatasource {
         remoteDocId: remoteDocId,
       );
       if (existingClipId != null) {
-        AppLogger.d('[Clip][RemoteSync] cloud-pull skip-existing remoteDocId=$remoteDocId');
+        AppLogger.d(
+            '[Clip][RemoteSync] cloud-pull skip-existing remoteDocId=$remoteDocId');
         final backfilled = await _backfillUncategorizedIfNeeded(
           existingClipId,
           ClipStorageConstants.storageModeGoogleDrive,
@@ -226,18 +273,10 @@ class ClipRemoteLibrarySyncDatasource {
           ..where((c) => c.clipId.equals(clipId)))
         .get();
 
-    await db.transaction(() async {
-      await (db.delete(db.clipCacheEntries)..where((c) => c.clipId.equals(clipId)))
-          .go();
-      await (db.delete(db.clipSourceRefs)..where((c) => c.clipId.equals(clipId)))
-          .go();
-      await (db.delete(db.segments)..where((s) => s.clipId.equals(clipId))).go();
-      await (db.delete(db.clipTags)..where((ct) => ct.clipId.equals(clipId))).go();
-      await (db.delete(db.clips)..where((c) => c.id.equals(clipId))).go();
-    });
+    await deleteClipRows(db, clipId);
 
     if (oldCollectionId != null) {
-      await db.collectionsDao.pruneIfEmpty(oldCollectionId);
+      await _pruneCollectionIfEmpty(oldCollectionId);
     }
 
     for (final cacheEntry in cacheEntries) {
@@ -250,6 +289,17 @@ class ClipRemoteLibrarySyncDatasource {
 
     return true;
   }
+
+  /// 클립이 빠져나간 콜렉션에 더 이상 클립이 없으면 콜렉션을 지운다.
+  /// 원격에 동기화된 콜렉션(server/gdrive)이면 원격 문서도 함께 지워야
+  /// 다음 pull 동기화 때 빈 콜렉션이 다시 살아나지 않는다.
+  // 치우는 일 자체는 collection_pruning.dart 한 곳에 있다(반복 102).
+  Future<void> _pruneCollectionIfEmpty(int collectionId) =>
+      pruneCollectionIfEmpty(
+        db: db,
+        libraryEntitySyncCoordinator: libraryEntitySyncCoordinator,
+        collectionId: collectionId,
+      );
 
   /// 이 기기에 이미 있는 클립이면 그 clipId를, 없으면 null을 반환합니다.
   Future<int?> _findLocalClipId({
@@ -272,7 +322,8 @@ class ClipRemoteLibrarySyncDatasource {
   /// 예전 버전에서 콜렉션 정보 없이 당겨온 클립(collectionId=null)을
   /// "미분류" 콜렉션으로 채워 넣습니다. 실제로 채워 넣었으면 true를
   /// 반환합니다.
-  Future<bool> _backfillUncategorizedIfNeeded(int clipId, String storageMode) async {
+  Future<bool> _backfillUncategorizedIfNeeded(
+      int clipId, String storageMode) async {
     final clip = await (db.select(db.clips)
           ..where((c) => c.id.equals(clipId))
           ..limit(1))
@@ -322,7 +373,8 @@ class ClipRemoteLibrarySyncDatasource {
     String? collectionRemoteId,
   }) async {
     if (collectionRemoteId != null && collectionRemoteId.isNotEmpty) {
-      final byRemoteId = await db.collectionsDao.findByRemoteId(collectionRemoteId);
+      final byRemoteId =
+          await db.collectionsDao.findByRemoteId(collectionRemoteId);
       if (byRemoteId != null) return byRemoteId.id;
     }
     final name = collectionName != null && collectionName.trim().isNotEmpty
@@ -374,18 +426,7 @@ class ClipRemoteLibrarySyncDatasource {
     if (rawTags is! List) return;
     for (final raw in rawTags) {
       if (raw is! String || raw.isEmpty) continue;
-      final tagId = await _ensureTag(raw);
-      await db.into(db.clipTags).insert(
-            ClipTagsCompanion.insert(clipId: clipId, tagId: tagId),
-            mode: InsertMode.insertOrIgnore,
-          );
+      await attachTagToClip(db, clipId, raw);
     }
-  }
-
-  Future<int> _ensureTag(String name) async {
-    final found =
-        await (db.select(db.tags)..where((t) => t.name.equals(name))).getSingleOrNull();
-    if (found != null) return found.id;
-    return db.into(db.tags).insert(TagsCompanion.insert(name: name));
   }
 }

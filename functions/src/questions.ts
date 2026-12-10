@@ -1,0 +1,239 @@
+/* eslint-disable require-jsdoc */
+// 질문 등록(크래커 차감)과 답변 채택(크래커 지급)을 서버에서 한다.
+//
+// 전에는 앱이 트랜잭션으로 자기 크래커를 깎고 글을 썼고, 채택할 때는
+// 답변자의 크래커를 직접 올렸다. 규칙은 "남의 크래커를 올리는 것"을
+// 허용해야 했고, 그래서 아무나 남의 크래커를 얼마든지 올릴 수 있었다.
+// 이제 보상 액수는 질문 글의 rewardCrackers에서 서버가 읽는다.
+
+import * as admin from "firebase-admin";
+import {onCall, HttpsError} from "firebase-functions/v2/https";
+import {onSchedule} from "firebase-functions/v2/scheduler";
+import {appCheckOptions} from "./appCheck";
+import {ledgerExists, readWallet, writeWallet} from "./wallet";
+import {questionNeedsRefund} from "./questionExpiry";
+import {buildQuestionDocument} from "./questionInput";
+
+/**
+ * 질문 글을 만들고 보상 크래커를 맡긴다(작성자 잔액에서 뺀다).
+ * 글 id는 앱이 만든다. 사진을 그 id 경로에 먼저 올리기 때문이다.
+ * 앱이 보낸 글에서 쓸 수 있는 필드만 골라 쓰고, 작성자·숫자·상태는
+ * 서버가 정한다.
+ */
+export const createQuestion = onCall(appCheckOptions, async (request) => {
+  const uid = request.auth?.uid;
+  if (!uid) {
+    throw new HttpsError("unauthenticated", "로그인이 필요해요.");
+  }
+  const post = request.data?.post;
+  if (!post || typeof post !== "object") {
+    throw new HttpsError("invalid-argument", "질문 내용이 필요합니다.");
+  }
+
+  const now = Date.now();
+  const document = buildQuestionDocument({
+    post: post as Record<string, unknown>,
+    uid,
+    now,
+  });
+  const postId = document.id as string;
+  const reward = document.rewardCrackers as number;
+
+  const db = admin.firestore();
+  const postRef = db.collection("posts").doc(postId);
+  const balance = await db.runTransaction(async (tx) => {
+    const existing = await tx.get(postRef);
+    const wallet = await readWallet(tx, uid);
+    if (existing.exists) {
+      throw new HttpsError("already-exists", "이미 등록된 질문입니다.");
+    }
+    if (!wallet.exists) {
+      throw new HttpsError(
+        "failed-precondition",
+        "사용자 정보를 찾지 못했어요."
+      );
+    }
+    if (wallet.crackers < reward) {
+      throw new HttpsError(
+        "failed-precondition",
+        "보유한 크래커가 부족합니다."
+      );
+    }
+    const after = writeWallet(tx, wallet, {crackers: -reward}, {
+      key: `question_${postId}`,
+      reason: "question",
+      meta: {postId},
+    });
+    tx.set(postRef, document);
+    return after;
+  });
+  return {post: document, parrots: balance.parrots, crackers: balance.crackers};
+});
+
+/**
+ * 질문 작성자가 답변을 채택하고, 질문에 걸린 크래커를 답변자에게 준다.
+ * 보상 액수는 질문 글에서 읽는다. 내 답변은 채택할 수 없다.
+ */
+export const acceptAnswer = onCall(appCheckOptions, async (request) => {
+  const uid = request.auth?.uid;
+  if (!uid) {
+    throw new HttpsError("unauthenticated", "로그인이 필요해요.");
+  }
+  const {postId, commentId} = request.data ?? {};
+  if (
+    typeof postId !== "string" ||
+    postId.length === 0 ||
+    postId.includes("/")
+  ) {
+    throw new HttpsError("invalid-argument", "질문 id를 확인해주세요.");
+  }
+  if (
+    typeof commentId !== "string" ||
+    commentId.length === 0 ||
+    commentId.includes("/")
+  ) {
+    throw new HttpsError("invalid-argument", "답변 id를 확인해주세요.");
+  }
+
+  const db = admin.firestore();
+  const postRef = db.collection("posts").doc(postId);
+  const commentRef = postRef.collection("comments").doc(commentId);
+
+  await db.runTransaction(async (tx) => {
+    const [postSnap, commentSnap] = await Promise.all([
+      tx.get(postRef),
+      tx.get(commentRef),
+    ]);
+    const post = postSnap.data();
+    const comment = commentSnap.data();
+    if (!post) {
+      throw new HttpsError("not-found", "글을 찾지 못했어요.");
+    }
+    if (post.postType !== "question" || post.authorId !== uid) {
+      throw new HttpsError(
+        "permission-denied",
+        "질문을 쓴 사람만 채택할 수 있어요."
+      );
+    }
+    if (post.questionStatus === "resolved") {
+      throw new HttpsError(
+        "failed-precondition",
+        "이미 채택이 완료된 질문입니다."
+      );
+    }
+    if (post.questionStatus === "expired") {
+      throw new HttpsError(
+        "failed-precondition",
+        "마감 기한이 지난 질문입니다."
+      );
+    }
+    if (!comment || comment.status === "deleted") {
+      throw new HttpsError("not-found", "답변을 찾지 못했어요.");
+    }
+    const answererId = comment.authorId;
+    if (typeof answererId !== "string" || answererId.length === 0) {
+      throw new HttpsError(
+        "failed-precondition",
+        "답변을 쓴 사람을 알 수 없어요."
+      );
+    }
+    if (answererId === uid) {
+      throw new HttpsError(
+        "failed-precondition",
+        "내 답변은 채택할 수 없어요."
+      );
+    }
+    const reward = typeof post.rewardCrackers === "number" ?
+      Math.max(0, Math.trunc(post.rewardCrackers)) :
+      0;
+    const wallet = await readWallet(tx, answererId);
+    const key = `accept_${postId}`;
+    const alreadyPaid = await ledgerExists(tx, wallet, key);
+
+    const nowIso = new Date().toISOString();
+    tx.update(postRef, {
+      questionStatus: "resolved",
+      acceptedCommentId: commentId,
+      updatedAt: nowIso,
+    });
+    tx.update(commentRef, {isAccepted: true, updatedAt: nowIso});
+    // 답변자 문서가 없으면(탈퇴 등) 보상은 건너뛴다. 전에도 그랬다.
+    if (wallet.exists && reward > 0 && !alreadyPaid) {
+      writeWallet(tx, wallet, {crackers: reward}, {
+        key,
+        reason: "accept_answer",
+        meta: {postId, commentId, questionAuthorId: uid},
+      });
+    }
+  });
+  return {ok: true};
+});
+
+/**
+ * 마감이 지난 질문의 크래커를 질문한 사람에게 돌려준다.
+ *
+ * 전에는 질문을 'expired'로 바꾸는 곳이 어디에도 없어서, 마감이 지나도
+ * 질문은 '답변 대기'로 남고 걸어 둔 크래커는 아무에게도 가지 않았다
+ * (사용자 결정 2026-11-14). 한 번 돌려준 질문은 ledger 키로 막는다.
+ *
+ * 투표 마감 알림과 같은 방식으로, 색인 없이 질문 글을 읽어 메모리에서 고른다.
+ */
+export const onExpiredQuestionRefund = onSchedule(
+  "every 30 minutes",
+  async () => {
+    const now = new Date();
+    const db = admin.firestore();
+    const snapshot = await db
+      .collection("posts")
+      .where("postType", "==", "question")
+      .get();
+    const due = snapshot.docs.filter((doc) =>
+      questionNeedsRefund(doc.data() as Record<string, unknown>, now)
+    );
+    console.log(
+      `[Question][ExpireRefund] candidates=${snapshot.size} due=${due.length}`
+    );
+
+    for (const doc of due) {
+      const postId = doc.id;
+      try {
+        await db.runTransaction(async (tx) => {
+          const postRef = db.collection("posts").doc(postId);
+          const fresh = await tx.get(postRef);
+          const post = fresh.data();
+          // 읽는 사이 채택됐을 수 있다. 다시 본다.
+          if (!post || !questionNeedsRefund(post, now)) return;
+          const authorId = typeof post.authorId === "string" ?
+            post.authorId :
+            "";
+          const reward = Math.trunc(post.rewardCrackers as number);
+          const wallet = authorId ? await readWallet(tx, authorId) : null;
+          const key = `question_expired_${postId}`;
+          const alreadyPaid = wallet ?
+            await ledgerExists(tx, wallet, key) :
+            true;
+
+          tx.update(postRef, {
+            questionStatus: "expired",
+            updatedAt: now.toISOString(),
+          });
+          // 글쓴이 문서가 없으면(탈퇴 등) 상태만 바꾸고 넘어간다.
+          if (wallet && wallet.exists && !alreadyPaid) {
+            writeWallet(tx, wallet, {crackers: reward}, {
+              key,
+              reason: "question_expired",
+              meta: {postId},
+            });
+          }
+        });
+        console.log(`[Question][ExpireRefund] done postId=${postId}`);
+      } catch (error) {
+        // 한 건이 실패해도 나머지는 계속 처리한다. 다음 차례에 다시 본다.
+        console.error(
+          `[Question][ExpireRefund] failed postId=${postId}`,
+          error
+        );
+      }
+    }
+  }
+);

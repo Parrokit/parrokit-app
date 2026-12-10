@@ -1,8 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:parrokit/core/shared/theme/app_tokens.dart';
 import 'package:parrokit/core/shared/theme/app_colors.dart';
 import 'package:parrokit/core/shared/theme/app_radius.dart';
 import 'package:parrokit/features/content-studio/tts/domain/repositories/tts_generation_repository.dart';
+import 'package:parrokit/core/shared/theme/app_spacing.dart';
 
+/// TTS 공급자 고르기.
+///
+/// 생김새는 [AppSegmentedTabs]와 같은 계열이지만 따로 만들어 둔다.
+/// 고른 공급자마다 글자색이 다르고(Google은 primary, ElevenLabs는 secondary,
+/// Gemini는 그라디언트) 그게 어느 엔진인지 알려 주는 표시 역할을 하기 때문이다.
+/// 공용 위젯으로 옮기면 그 뜻이 사라진다.
 class TtsProviderSelector extends StatelessWidget {
   const TtsProviderSelector({
     super.key,
@@ -18,16 +26,14 @@ class TtsProviderSelector extends StatelessWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    final bg = isDark
-        ? AppColors.surfaceContainerHighDark
-        : AppColors.surfaceContainerHigh;
+    final bg = context.tokens.surfaceContainerHigh;
 
     return Container(
       height: 48,
-      padding: const EdgeInsets.all(4),
+      padding: const EdgeInsets.all(AppSpacing.xs),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(AppRadius.md),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -50,15 +56,10 @@ class TtsProviderSelector extends StatelessWidget {
                 bottom: 0,
                 child: Container(
                   decoration: BoxDecoration(
-                    color: isDark ? AppColors.surfaceContainerDark : Colors.white,
-                    borderRadius: BorderRadius.circular(AppRadius.sm),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.06),
-                        blurRadius: 4,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
+                    color: isDark
+                        ? context.tokens.surfaceContainer
+                        : context.tokens.surface,
+                    borderRadius: BorderRadius.circular(AppRadius.md),
                   ),
                 ),
               ),
@@ -75,9 +76,7 @@ class TtsProviderSelector extends StatelessWidget {
                             fontWeight: FontWeight.w800,
                             color: selectedType == TtsProviderType.google
                                 ? theme.colorScheme.primary
-                                : (isDark
-                                    ? AppColors.textSecondaryDark
-                                    : AppColors.textSecondary),
+                                : (context.tokens.textSecondary),
                           ),
                           child: const Text('Google Cloud'),
                         ),
@@ -94,10 +93,8 @@ class TtsProviderSelector extends StatelessWidget {
                           style: theme.textTheme.bodyMedium!.copyWith(
                             fontWeight: FontWeight.w800,
                             color: selectedType == TtsProviderType.elevenlabs
-                                ? AppColors.secondary
-                                : (isDark
-                                    ? AppColors.textSecondaryDark
-                                    : AppColors.textSecondary),
+                                ? context.tokens.secondary
+                                : (context.tokens.textSecondary),
                           ),
                           child: const Text('ElevenLabs'),
                         ),
@@ -111,13 +108,16 @@ class TtsProviderSelector extends StatelessWidget {
                       child: Center(
                         child: selectedType == TtsProviderType.gemini
                             ? ShaderMask(
-                                shaderCallback: (bounds) => AppColors.geminiGradient.createShader(bounds),
+                                shaderCallback: (bounds) => AppColors
+                                    .geminiGradient
+                                    .createShader(bounds),
                                 blendMode: BlendMode.srcIn,
                                 child: Text(
                                   'Gemini',
                                   style: theme.textTheme.bodyMedium!.copyWith(
                                     fontWeight: FontWeight.w900,
-                                    color: Colors.white, // Required for ShaderMask
+                                    color:
+                                        Colors.white, // Required for ShaderMask
                                   ),
                                 ),
                               )
@@ -125,9 +125,7 @@ class TtsProviderSelector extends StatelessWidget {
                                 duration: const Duration(milliseconds: 200),
                                 style: theme.textTheme.bodyMedium!.copyWith(
                                   fontWeight: FontWeight.w800,
-                                  color: isDark
-                                      ? AppColors.textSecondaryDark
-                                      : AppColors.textSecondary,
+                                  color: context.tokens.textSecondary,
                                 ),
                                 child: const Text('Gemini'),
                               ),

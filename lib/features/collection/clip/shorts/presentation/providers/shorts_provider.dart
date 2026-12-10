@@ -84,12 +84,10 @@ class ShortsProvider extends ChangeNotifier {
   /// 목록 새로고침.
   ///
   /// 사용자가 당겨서 새로고침(Pull-to-refresh)을 수행할 때 사용됩니다.
-  /// [loadInitial]과 유사하게 목록을 비우고 다시 로드합니다.
-  Future<void> refresh() async {
-    _resetWarmupState();
-    _shorts.clear();
-    await _loadRandomClips(limit: pageSize);
-  }
+  /// [loadInitial]과 같은 일이다 — 전에는 세 줄을 글자까지 같게 따로 적어,
+  /// 한쪽만 '미리 받기 상태 비우기'를 빠뜨리면 새로고침 뒤 다음 배치를
+  /// 못 당겨왔다(정리 잡 반복 299).
+  Future<void> refresh() => loadInitial();
 
   /// 추가 데이터 로드 (무한 스크롤).
   ///
@@ -139,6 +137,17 @@ class ShortsProvider extends ChangeNotifier {
   void removeItems(int count) {
     if (count <= 0 || count > _shorts.length) return;
     _shorts.removeRange(0, count);
+
+    // prefetchNextBatch는 "이 길이에서는 이미 당겨왔다"를 _lastPrefetchAtLength로
+    // 기억한다. 여기서 길이가 줄어드는 건 미리 불러왔기 때문이 아니라 앞 배치를
+    // 버렸기 때문이므로, 그 기억은 더 이상 맞지 않는다. 지우지 않으면
+    // 줄어든 길이가 마침 기억된 값과 같을 때 다음 배치를 영영 못 불러온다.
+    //
+    // 실제로 그렇게 됐다. 10개 로드 → 5번에서 당겨서 20개 → 10번에서 앞 10개
+    // 버리면 길이가 다시 10인데 _lastPrefetchAtLength도 10이다. 그 뒤로는
+    // 무한 스크롤이 멈추고 같은 10개만 돌았다.
+    _lastPrefetchAtLength = -1;
+
     notifyListeners();
   }
 

@@ -6,6 +6,8 @@ import 'package:video_player/video_player.dart';
 import '../../domain/utils/timecode_service.dart';
 import 'labeled_text_field.dart';
 import 'time_triplet_field.dart';
+import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
+import 'package:parrokit/core/shared/theme/app_radius.dart';
 
 class SegmentCard extends StatelessWidget {
   const SegmentCard({
@@ -51,7 +53,7 @@ class SegmentCard extends StatelessWidget {
               padding: const EdgeInsets.all(AppSpacing.md),
               decoration: BoxDecoration(
                 color: theme.colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(AppRadius.md),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -63,6 +65,7 @@ class SegmentCard extends StatelessWidget {
                       children: [
                         _SegmentTimeButton(
                           label: 'A',
+                          hint: '지금 보고 있는 자리를 시작으로',
                           onPressed: _registerA,
                           color: theme.colorScheme.primary,
                           isDark: isDark,
@@ -78,6 +81,7 @@ class SegmentCard extends StatelessWidget {
                         const SizedBox(width: 8),
                         _SegmentTimeButton(
                           label: 'B',
+                          hint: '지금 보고 있는 자리를 끝으로',
                           onPressed: _registerB,
                           color: theme.colorScheme.primary,
                           isDark: isDark,
@@ -98,7 +102,8 @@ class SegmentCard extends StatelessWidget {
                               Material(
                                 color: theme.colorScheme.onSurface
                                     .withValues(alpha: 0.1),
-                                borderRadius: BorderRadius.circular(8),
+                                borderRadius:
+                                    BorderRadius.circular(AppRadius.sm),
                                 clipBehavior: Clip.antiAlias,
                                 child: InkWell(
                                   onTap: onDelete,
@@ -117,13 +122,10 @@ class SegmentCard extends StatelessWidget {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                '삭제',
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w600,
-                                  color: theme.colorScheme.onSurface
-                                      .withValues(alpha: 0.5),
-                                ),
+                                '지우기',
+                                style: context.texts.labelSmall.copyWith(
+                                    color: theme.colorScheme.onSurface
+                                        .withValues(alpha: 0.5)),
                               ),
                             ],
                           ),
@@ -133,7 +135,7 @@ class SegmentCard extends StatelessWidget {
                   const SizedBox(height: AppSpacing.md),
                   LabeledTextField(
                     label: '원문',
-                    hint: '원문 입력',
+                    hint: '원문 적기',
                     controller: originalCtl,
                     clearable: true,
                     horizontal: true,
@@ -141,7 +143,7 @@ class SegmentCard extends StatelessWidget {
                   const SizedBox(height: AppSpacing.sm),
                   LabeledTextField(
                     label: '해석',
-                    hint: '해석 입력',
+                    hint: '해석 적기',
                     controller: koCtl,
                     clearable: true,
                     horizontal: true,
@@ -149,7 +151,7 @@ class SegmentCard extends StatelessWidget {
                   const SizedBox(height: AppSpacing.sm),
                   LabeledTextField(
                     label: '발음',
-                    hint: '발음 입력',
+                    hint: '발음 적기',
                     controller: pronCtl,
                     clearable: true,
                     horizontal: true,
@@ -192,32 +194,29 @@ class SegmentCard extends StatelessWidget {
   int? _currentPositionMs() {
     final c = playerController;
     if (c == null || !c.value.isInitialized) {
-      showToast('재생 위치를 확인할 수 없습니다.');
+      showToast('재생 위치를 확인하지 못했어요.');
       return null;
     }
     return c.value.position.inMilliseconds;
   }
 
-  int? _parseMs(String value) {
-    final text = value.trim();
-    if (text.isEmpty) return null;
-    try {
-      return TimecodeService().parseToMs(text);
-    } catch (_) {
-      return null;
-    }
-  }
+  // 바꾸는 일은 TimecodeService.tryParseToMs 한 곳에 있다(반복 116).
+  int? _parseMs(String value) => TimecodeService.tryParseToMs(value);
 }
 
 class _SegmentTimeButton extends StatelessWidget {
   const _SegmentTimeButton({
     required this.label,
+    required this.hint,
     required this.onPressed,
     required this.color,
     required this.isDark,
   });
 
   final String label;
+
+  /// 길게 눌렀을 때와 화면 읽기에 들려줄 말.
+  final String hint;
   final VoidCallback? onPressed;
   final Color color;
   final bool isDark;
@@ -226,41 +225,47 @@ class _SegmentTimeButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final symbol = label.isNotEmpty ? label.substring(0, 1) : '';
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Material(
-          color: color.withValues(alpha: 0.15),
-          borderRadius: BorderRadius.circular(8),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onPressed,
-            child: Container(
-              width: 32,
-              height: 32,
-              alignment: Alignment.center,
-              child: Text(
-                symbol,
-                style: TextStyle(
-                  color: color,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 14,
+    // 이 단추는 구간을 더하는 것이 아니라 **지금 보고 있는 자리**를 시작·끝에
+    // 넣는다. 아래 글이 '추가'라서 옆의 '+ 추가'(구간 더하기)와 같은 일로
+    // 읽혔다(5차).
+    return Semantics(
+      button: true,
+      label: '$symbol, $hint',
+      excludeSemantics: true,
+      child: Tooltip(
+        message: hint,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Material(
+              color: color.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: onPressed,
+                child: Container(
+                  width: 32,
+                  height: 32,
+                  alignment: Alignment.center,
+                  child: Text(
+                    symbol,
+                    style: context.texts.bodyMedium.copyWith(color: color),
+                  ),
                 ),
               ),
             ),
-          ),
+            const SizedBox(height: 2),
+            Text(
+              '지금',
+              style: context.texts.labelSmall.copyWith(
+                  color: Theme.of(context)
+                      .colorScheme
+                      .onSurface
+                      .withValues(alpha: 0.5)),
+            ),
+          ],
         ),
-        const SizedBox(height: 2),
-        Text(
-          '추가',
-          style: TextStyle(
-            fontSize: 10,
-            fontWeight: FontWeight.w600,
-            color:
-                Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
-          ),
-        ),
-      ],
+      ),
     );
   }
 }

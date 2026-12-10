@@ -1,3 +1,5 @@
+import 'package:parrokit/features/content-studio/shared/server_charge.dart';
+import 'package:parrokit/core/shared/utils/remote_call_timeout.dart';
 import 'dart:async';
 
 import 'package:cloud_functions/cloud_functions.dart';
@@ -5,7 +7,11 @@ import 'package:parrokit/core/shared/utils/app_logger.dart';
 import '../../domain/models/video_generation_models.dart';
 
 class VideoRemoteDataSource {
-  final FirebaseFunctions _functions = FirebaseFunctions.instance;
+  /// 안 주면 FirebaseFunctions.instance를 쓴다.
+  VideoRemoteDataSource({FirebaseFunctions? functions})
+      : _functions = functions ?? FirebaseFunctions.instance;
+
+  final FirebaseFunctions _functions;
 
   Future<String> generateVideo({
     required String dialogue,
@@ -13,10 +19,11 @@ class VideoRemoteDataSource {
     required String ratio,
     int duration = 5,
     String model = veo31LiteModelId,
+    String resolution = '720p',
     bool debug = false,
   }) async {
     AppLogger.i(
-        '[VideoDataSource][Generate] start ratio=$ratio duration=$duration model=$model debug=$debug');
+        '[VideoDataSource][Generate] start ratio=$ratio duration=$duration model=$model resolution=$resolution debug=$debug');
     try {
       final prompt = _buildPrompt(
         dialogue: dialogue,
@@ -28,8 +35,14 @@ class VideoRemoteDataSource {
         'aspectRatio': ratio,
         'duration': duration,
         'model': model,
+        // 서버는 modelId를 읽는다. 전에는 model만 보내서 무엇을 골라도
+        // 서버 기본값(Lite)으로 만들어졌다.
+        'modelId': model,
+        'resolution': resolution,
         'debug': debug,
-      });
+        // 패롯은 서버가 깎는다. 실패하면 서버가 돌려준다.
+        serverChargeField: true,
+      }).timeout(generateCallTimeout);
 
       final operationName = result.data['operationName'] as String;
       AppLogger.i(
@@ -73,7 +86,7 @@ class VideoRemoteDataSource {
       final callable = _functions.httpsCallable('getVideoOperationStatus');
       final result = await callable.call<Map<String, dynamic>>({
         'operationName': operationName,
-      });
+      }).timeout(shortCallTimeout);
 
       AppLogger.i(
           '[VideoDataSource][CheckOperation] success done=${result.data['done']}');
@@ -89,7 +102,8 @@ class VideoRemoteDataSource {
     AppLogger.i('[VideoDataSource][ListRecent] start');
     try {
       final callable = _functions.httpsCallable('listVideoGenerations');
-      final result = await callable.call<Map<String, dynamic>>();
+      final result =
+          await callable.call<Map<String, dynamic>>().timeout(shortCallTimeout);
       final items = result.data['items'];
       if (items is! List) {
         return const [];

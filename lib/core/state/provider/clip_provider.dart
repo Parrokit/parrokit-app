@@ -1,3 +1,5 @@
+import 'package:parrokit/core/shared/utils/user_error_message.dart';
+import 'package:parrokit/features/collection/shared/drive_disconnect.dart';
 // ============================================================================
 // lib/core/state/provider/clip_provider.dart
 // ============================================================================
@@ -9,6 +11,7 @@
 // Core > State > Provider
 // ============================================================================
 
+import 'package:parrokit/core/shared/utils/action_failed_text.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -21,6 +24,8 @@ import '../../../../data/models/clip_item.dart';
 import 'package:parrokit/core/shared/utils/app_logger.dart';
 import 'package:parrokit/core/infrastructure/services/cloud/google_drive_storage_service.dart';
 import 'package:parrokit/core/domain/collection_clip/data/constants/clip_storage_constants.dart';
+import 'package:parrokit/core/domain/collection_clip/data/services/storage_quota_service.dart';
+import 'package:parrokit/core/infrastructure/services/cloud/user_file_storage.dart';
 import 'package:parrokit/core/domain/collection_clip/data/datasources/remote_doc_id_resolver.dart';
 import 'package:parrokit/core/domain/collection_clip/data/datasources/clip_source_ref_datasource.dart';
 import 'package:parrokit/core/domain/collection_clip/data/datasources/clip_thumbnail_datasource.dart';
@@ -33,6 +38,8 @@ import 'package:parrokit/core/domain/collection_clip/data/datasources/clip_fires
 import 'package:parrokit/core/domain/collection_clip/data/datasources/clip_cloud_metadata_datasource.dart';
 import 'package:parrokit/core/domain/collection_clip/data/datasources/library_entity_remote_sync_datasource.dart';
 import 'package:parrokit/core/domain/collection_clip/data/datasources/library_entity_sync_coordinator.dart';
+import 'package:parrokit/core/domain/collection_clip/data/utils/clip_cache_lookup.dart';
+import 'package:parrokit/core/domain/collection_clip/data/utils/clip_tagging.dart';
 import 'package:parrokit/core/domain/collection_clip/data/repositories/clip_repository_impl.dart';
 import 'package:parrokit/core/domain/collection_clip/data/repositories/clip_migration_repository_impl.dart';
 import 'package:parrokit/core/domain/collection_clip/data/repositories/group_repository_impl.dart';
@@ -44,9 +51,30 @@ import 'package:parrokit/core/domain/collection_clip/domain/repositories/collect
 import 'mixins/clip_tag_mixin.dart';
 import 'mixins/clip_action_mixin.dart';
 
-class ClipProvider extends ChangeNotifier with ClipTagMixin, ClipActionMixin {
-  static const int serverStorageQuotaBytes = 1024 * 1024 * 1024;
+/// 옮기기가 엎어졌을 때 사용자에게 적을 말.
+///
+/// 속사정(파일 경로, 서버 오류 코드)은 보여 주지 않고 뭉뚱그린 말을 적는다.
+/// 다만 자리가 모자라거나 구독이 없어서 막힌 것은 사용자가 고칠 수 있는
+/// 일이라 그 말을 그대로 적는다. 전에는 모두 뭉뚱그려서, "서버가 가득
+/// 찼어요. 안 보는 영상을 지우거나..."도 "서버에 저장하지 못했어요"로
+/// 보였다(5차 518).
+String clipTransferErrorText(Object error, String fallback) => switch (error) {
+      ClipTransferBlocked(:final message) => message,
+      UserFileStorageException(:final message) => message,
+      _ => fallback,
+    };
 
+/// 여러 개를 옮기다 중간에 멈췄을 때 덮개에 적을 말(5차 522).
+///
+/// 옮기기는 첫 실패에서 멈춘다. 그런데 덮개는 왜 멈췄는지만 적고 몇 개까지
+/// 갔는지는 말하지 않았다. 5개를 고르고 3개째까지 올라간 뒤 자리가 모자라
+/// 멈추면, 덮개에는 '서버가 가득 찼어요'만 뜨고 토스트에는 '3개를 서버에
+/// 백업했어요'가 떠서 둘이 엇갈렸다.
+String bulkTransferErrorText(String reason, {required int done, required int total}) =>
+    done <= 0 ? reason : '$done/$total개까지 옮겼어요. $reason';
+
+
+class ClipProvider extends ChangeNotifier with ClipTagMixin, ClipActionMixin {
   @override
   final AppDatabase db;
   late final ClipRepository _clipRepository;
@@ -65,12 +93,33 @@ class ClipProvider extends ChangeNotifier with ClipTagMixin, ClipActionMixin {
   @override
   ClipMigrationRepository get migrationService => _clipMigrationRepository;
 
-  ClipProvider(this.db) {
+  /// 지금 로그인한 앱 계정 uid. 목록 항목의 원격 캐시 경로를 고를 때 쓴다.
+  ///
+  /// 전에는 `_buildClipItems`가 `FirebaseAuth.instance`를 직접 읽어, 콜렉션을
+  /// 고르는 길(`selectCollection`)이 테스트에서 돌 수 없었다(정리 잡 반복 224).
+  /// 기본값은 그대로 FirebaseAuth다. 주면 계정을 보는 아래 셋에도 같이 넘긴다
+  /// (안 주면 셋 다 제 기본값 = 같은 FirebaseAuth).
+  /// 드라이브 서비스도 같은 까닭으로 바꿔 끼울 수 있다(기본값은 새로 만든다).
+  /// 옮기기·당겨 오기 저장소도 바꿔 끼울 수 있다(정리 잡 반복 256). 안 주면
+  /// 아래에서 전처럼 만든다. 당겨 오기는 서버·드라이브를 부르므로, 주지 않으면
+  /// '로그인 때 한 번만'·'겹치지 않게'를 테스트에서 돌릴 수 없었다.
+  final String? Function() _currentUid;
+
+  ClipProvider(
+    this.db, {
+    String? Function()? currentUid,
+    GoogleDriveStorageService? googleDriveStorageService,
+    ClipMigrationRepository? clipMigrationRepository,
+  }) : _currentUid =
+            currentUid ?? (() => fb.FirebaseAuth.instance.currentUser?.uid) {
     // datasource들은 계정 상태(GoogleSignIn 등)를 공유해야 하므로 단일
     // 인스턴스를 만들어 두 Repository(Clip/ClipMigration)에 함께 주입합니다.
-    final googleDriveStorageService = GoogleDriveStorageService();
-    final sourceRefDatasource =
-        ClipSourceRefDatasource(db, googleDriveStorageService);
+    googleDriveStorageService ??= GoogleDriveStorageService();
+    final sourceRefDatasource = ClipSourceRefDatasource(
+      db,
+      googleDriveStorageService,
+      currentUid: currentUid,
+    );
     final thumbnailDatasource = ClipThumbnailDatasource(
       db,
       sourceRefDatasource,
@@ -81,7 +130,6 @@ class ClipProvider extends ChangeNotifier with ClipTagMixin, ClipActionMixin {
       sourceRefDatasource,
       googleDriveStorageService,
     );
-    final collectionGroupMirrorDatasource = CollectionGroupMirrorDatasource(db);
     final itemQueryDatasource = ClipItemQueryDatasource(
       db,
       sourceRefDatasource,
@@ -90,12 +138,6 @@ class ClipProvider extends ChangeNotifier with ClipTagMixin, ClipActionMixin {
     final remoteDocIdResolver = RemoteDocIdResolver();
     final detailQueryDatasource = ClipDetailQueryDatasource(db);
     final firestoreMetadataDatasource = ClipFirestoreMetadataDatasource(db);
-    final remoteLibrarySyncDatasource = ClipRemoteLibrarySyncDatasource(
-      db,
-      firestoreMetadataDatasource,
-      sourceRefDatasource,
-      googleDriveStorageService,
-    );
     final cloudMetadataDatasource = ClipCloudMetadataDatasource(
       db,
       detailQueryDatasource,
@@ -108,6 +150,18 @@ class ClipProvider extends ChangeNotifier with ClipTagMixin, ClipActionMixin {
       db,
       libraryEntityRemoteSyncDatasource,
       remoteDocIdResolver,
+      currentUid: currentUid,
+    );
+    final collectionGroupMirrorDatasource = CollectionGroupMirrorDatasource(
+      db,
+      _libraryEntitySyncCoordinator,
+    );
+    final remoteLibrarySyncDatasource = ClipRemoteLibrarySyncDatasource(
+      db,
+      firestoreMetadataDatasource,
+      sourceRefDatasource,
+      googleDriveStorageService,
+      _libraryEntitySyncCoordinator,
     );
 
     _clipRepository = ClipRepositoryImpl(
@@ -117,23 +171,35 @@ class ClipProvider extends ChangeNotifier with ClipTagMixin, ClipActionMixin {
       fileSyncDatasource: fileSyncDatasource,
       itemQueryDatasource: itemQueryDatasource,
       firestoreMetadataDatasource: firestoreMetadataDatasource,
-    );
-    _clipMigrationRepository = ClipMigrationRepositoryImpl(
-      db: db,
-      sourceRefDatasource: sourceRefDatasource,
-      thumbnailDatasource: thumbnailDatasource,
-      fileSyncDatasource: fileSyncDatasource,
-      collectionGroupMirrorDatasource: collectionGroupMirrorDatasource,
-      remoteLibrarySyncDatasource: remoteLibrarySyncDatasource,
-      firestoreMetadataDatasource: firestoreMetadataDatasource,
-      cloudMetadataDatasource: cloudMetadataDatasource,
-      detailQueryDatasource: detailQueryDatasource,
-      remoteDocIdResolver: remoteDocIdResolver,
-      googleDriveStorageService: googleDriveStorageService,
       libraryEntitySyncCoordinator: _libraryEntitySyncCoordinator,
     );
+    _clipMigrationRepository = clipMigrationRepository ??
+        ClipMigrationRepositoryImpl(
+          db: db,
+          sourceRefDatasource: sourceRefDatasource,
+          thumbnailDatasource: thumbnailDatasource,
+          fileSyncDatasource: fileSyncDatasource,
+          collectionGroupMirrorDatasource: collectionGroupMirrorDatasource,
+          remoteLibrarySyncDatasource: remoteLibrarySyncDatasource,
+          firestoreMetadataDatasource: firestoreMetadataDatasource,
+          cloudMetadataDatasource: cloudMetadataDatasource,
+          detailQueryDatasource: detailQueryDatasource,
+          remoteDocIdResolver: remoteDocIdResolver,
+          googleDriveStorageService: googleDriveStorageService,
+          libraryEntitySyncCoordinator: _libraryEntitySyncCoordinator,
+          currentUid: currentUid,
+        );
     _groupRepository = GroupRepositoryImpl(db);
     _collectionRepository = CollectionRepositoryImpl(db);
+  }
+
+  @override
+  void dispose() {
+    // ClipTagMixin이 연 태그 watch 스트림은 아무 곳에서도 닫지 않고 있었다.
+    // 앱이 끝날 때까지 남아 태그 테이블이 바뀔 때마다 notifyListeners()를
+    // 불렀고, 이미 dispose된 뒤에 불리면 예외가 된다.
+    stopWatchingDistinctTags();
+    super.dispose();
   }
 
   // ─────────────────────────────────────────────────────────────────
@@ -166,23 +232,24 @@ class ClipProvider extends ChangeNotifier with ClipTagMixin, ClipActionMixin {
   bool hasGoogleDriveLinked = false;
   bool _isCollectionMenuOpen = false;
   final Set<int> _selectedClipIds = <int>{};
-  bool _isServerUploadRunning = false;
-  int _serverUploadProgress = 0;
-  int _serverUploadTotal = 0;
-  String _serverUploadMessage = '';
-  String? _serverUploadError;
-  bool _isCloudUploadRunning = false;
-  int _cloudUploadProgress = 0;
-  int _cloudUploadTotal = 0;
-  String _cloudUploadMessage = '';
-  String? _cloudUploadError;
   bool _isGoogleDriveLinking = false;
   String _googleDriveLinkMessage = '';
   String? _googleDriveLinkError;
+
+  // 저장위치 이동 진행 상태 (단일 클립 이동 + 다중 선택 이동 공용). 진행
+  // 중에는 전체 화면 오버레이로 다른 조작을 막고, 실패 시 사용자가 직접
+  // 닫을 때까지 오류 메시지를 보여준다.
   bool _isStorageTransferRunning = false;
+  bool _storageTransferSucceeded = false;
   int _storageTransferProgress = 0;
   int _storageTransferTotal = 0;
+  String _storageTransferTitle = '';
   String _storageTransferMessage = '';
+  String? _storageTransferError;
+
+  // 로그인(계정 전환 포함) 직후 원격 클립 pull을 1회만 트리거하기 위한
+  // 마지막 동기화 대상 uid.
+  String? _remoteClipsSyncedUid;
 
   // ─────────────────────────────────────────────────────────────────
   // Methods
@@ -208,13 +275,18 @@ class ClipProvider extends ChangeNotifier with ClipTagMixin, ClipActionMixin {
 
   @override
   Future<void> refreshStorageUsage() async {
-    serverStorageUsedBytes = await _clipMigrationRepository.getServerStorageUsedBytes();
-    localStorageUsedBytes = await _clipMigrationRepository.getLocalStorageUsedBytes();
-    cloudStorageUsedBytes = await _clipMigrationRepository.getCloudStorageUsedBytes();
+    serverStorageUsedBytes =
+        await _clipMigrationRepository.getServerStorageUsedBytes();
+    localStorageUsedBytes =
+        await _clipMigrationRepository.getLocalStorageUsedBytes();
+    cloudStorageUsedBytes =
+        await _clipMigrationRepository.getCloudStorageUsedBytes();
     cachedRemoteStorageUsedBytes =
         await _clipMigrationRepository.getCachedRemoteStorageUsedBytes();
-    cachedRemoteClipCount = await _clipMigrationRepository.getCachedRemoteClipCount();
-    hasGoogleDriveLinked = await _clipMigrationRepository.hasGoogleDriveLinked();
+    cachedRemoteClipCount =
+        await _clipMigrationRepository.getCachedRemoteClipCount();
+    hasGoogleDriveLinked =
+        await _clipMigrationRepository.hasGoogleDriveLinked();
 
     try {
       final quota = await _clipMigrationRepository.getGoogleDriveStorageQuota();
@@ -224,6 +296,12 @@ class ClipProvider extends ChangeNotifier with ClipTagMixin, ClipActionMixin {
       googleDriveUsedBytes = 0;
       cloudStorageQuotaBytes = null;
     }
+
+    // 일부 호출부(캐시 관리 화면, 로그아웃 등)가 이 메서드만 부르고 별도로
+    // notifyListeners를 호출하지 않아, 값은 갱신됐는데 다른 화면(더보기의
+    // 저장 공간 섹션 등)이 즉시 반영되지 않는 문제가 있었다. 이 메서드
+    // 자체에서 항상 알려주도록 통일한다.
+    notifyListeners();
   }
 
   /// [refreshStorageUsage]는 Google Drive 연동 여부/용량 조회 등 네트워크
@@ -238,20 +316,6 @@ class ClipProvider extends ChangeNotifier with ClipTagMixin, ClipActionMixin {
     );
   }
 
-  bool get isServerUploadRunning => _isServerUploadRunning;
-  int get serverUploadProgress => _serverUploadProgress;
-  int get serverUploadTotal => _serverUploadTotal;
-  String get serverUploadMessage => _serverUploadMessage;
-  String? get serverUploadError => _serverUploadError;
-  bool get shouldShowServerUploadBanner =>
-      _isServerUploadRunning || _serverUploadError != null;
-  bool get isCloudUploadRunning => _isCloudUploadRunning;
-  int get cloudUploadProgress => _cloudUploadProgress;
-  int get cloudUploadTotal => _cloudUploadTotal;
-  String get cloudUploadMessage => _cloudUploadMessage;
-  String? get cloudUploadError => _cloudUploadError;
-  bool get shouldShowCloudUploadBanner =>
-      _isCloudUploadRunning || _cloudUploadError != null;
   bool get isGoogleDriveLinking => _isGoogleDriveLinking;
   String get googleDriveLinkMessage => _googleDriveLinkMessage;
   String? get googleDriveLinkError => _googleDriveLinkError;
@@ -262,9 +326,26 @@ class ClipProvider extends ChangeNotifier with ClipTagMixin, ClipActionMixin {
   Set<int> get selectedClipIds => Set.unmodifiable(_selectedClipIds);
   bool isClipSelected(int clipId) => _selectedClipIds.contains(clipId);
   bool get isStorageTransferRunning => _isStorageTransferRunning;
+  bool get storageTransferSucceeded => _storageTransferSucceeded;
   int get storageTransferProgress => _storageTransferProgress;
   int get storageTransferTotal => _storageTransferTotal;
+  String get storageTransferTitle => _storageTransferTitle;
   String get storageTransferMessage => _storageTransferMessage;
+  String? get storageTransferError => _storageTransferError;
+
+  /// 진행 중이거나(성공 직후 짧게 보여주는 동안 포함) 오류가 남아있으면
+  /// (사용자가 닫기 전까지) 전체 화면 오버레이를 계속 보여줍니다.
+  bool get shouldShowStorageTransferOverlay =>
+      _isStorageTransferRunning ||
+      _storageTransferSucceeded ||
+      _storageTransferError != null;
+
+  /// 오버레이의 오류 상태를 사용자가 직접 닫을 때 호출합니다.
+  void dismissStorageTransferError() {
+    if (_storageTransferError == null) return;
+    _storageTransferError = null;
+    notifyListeners();
+  }
 
   void selectAllVisibleClips() {
     for (final item in clipItems) {
@@ -274,106 +355,178 @@ class ClipProvider extends ChangeNotifier with ClipTagMixin, ClipActionMixin {
   }
 
   @override
-  Future<bool> moveClipToServer(int clipId) async {
-    if (_isServerUploadRunning) return false;
+  Future<bool> moveClipToServer(int clipId) => _runSingleClipTransfer(
+        clipId: clipId,
+        title: '서버로 옮기는 중',
+        action: (onProgress) => _clipMigrationRepository.moveClipToServer(
+          clipId,
+          onProgress: onProgress,
+        ),
+        successMessage: '서버 저장을 마쳤어요',
+        failureMessage: serverSaveFailedMessage,
+        logTag: 'move-to-server',
+      );
 
-    _setServerUploadState(
-      isRunning: true,
-      progress: 0,
-      total: 0,
-      message: '서버에 올리는 중',
-      error: null,
-    );
+  @override
+  Future<bool> moveClipToGoogleDrive(int clipId) => _runSingleClipTransfer(
+        clipId: clipId,
+        title: 'Google Drive로 옮기는 중',
+        action: (onProgress) => _clipMigrationRepository.moveClipToGoogleDrive(
+          clipId,
+          onProgress: onProgress,
+        ),
+        successMessage: 'Google Drive 저장을 마쳤어요',
+        failureMessage: driveSaveFailedMessage,
+        logTag: 'move-to-gdrive',
+      );
+
+  @override
+  Future<bool> moveClipToLocal(int clipId) => _runSingleClipTransfer(
+        clipId: clipId,
+        title: '내 기기로 옮기는 중',
+        action: (onProgress) => _clipMigrationRepository.moveClipToLocal(
+          clipId,
+          onProgress: onProgress,
+        ),
+        successMessage: '내 기기로 옮겼어요',
+        failureMessage: deviceMoveFailedMessage,
+        logTag: 'move-to-local',
+      );
+
+  /// 클립 1개를 로컬/서버/Google Drive 사이로 옮기는 공용 처리. 진행 중에는
+  /// 전체 화면 오버레이(`shouldShowStorageTransferOverlay`)로 다른 조작을
+  /// 막고, 실패하면 사용자가 직접 닫을 때까지 오류를 보여준다.
+  Future<bool> _runSingleClipTransfer({
+    required int clipId,
+    required String title,
+    required Future<void> Function(ClipMigrationProgressCallback onProgress)
+        action,
+    required String successMessage,
+    required String failureMessage,
+    required String logTag,
+  }) async {
+    if (_isStorageTransferRunning) return false;
+
+    startStorageTransfer(0, '준비하고 있어요', title: title);
 
     try {
-      await _clipMigrationRepository.moveClipToServer(
-        clipId,
-        onProgress: (current, total, message) {
-          _setServerUploadState(
-            isRunning: true,
-            progress: current,
-            total: total,
-            message: message,
-            error: null,
-          );
-        },
-      );
-      _setServerUploadState(
-        isRunning: false,
-        progress: _serverUploadTotal == 0 ? 0 : _serverUploadTotal,
-        total: _serverUploadTotal,
-        message: 'server 저장 완료',
-        error: null,
-      );
+      await action((current, total, message) {
+        if (total > 0) _storageTransferTotal = total;
+        updateStorageTransfer(current, message);
+      });
+      endStorageTransfer(message: successMessage);
+      await _refreshCollectionsInBackground();
       return true;
     } catch (e, st) {
       AppLogger.e(
-        '[Clip][Storage] move-to-server error clipId=$clipId',
+        '[Clip][Storage] $logTag failed clipId=$clipId',
         error: e,
         stackTrace: st,
       );
-      _setServerUploadState(
-        isRunning: false,
-        progress: _serverUploadProgress,
-        total: _serverUploadTotal,
-        message: 'server 저장 실패',
-        error: e.toString(),
-      );
+      _failStorageTransfer(clipTransferErrorText(e, failureMessage));
       return false;
-    } finally {
-      notifyListeners();
     }
   }
 
-  @override
-  Future<bool> moveClipToGoogleDrive(int clipId) async {
-    if (_isCloudUploadRunning) return false;
+  /// 클립 이동으로 이전 콜렉션이 비어 자동 삭제됐을 수 있어, 현재 그룹의
+  /// 콜렉션 목록을 조용히 다시 불러온다. selectedCollectionId 등 클립 목록
+  /// 상태는 건드리지 않아, 클립 목록을 보고 있던 화면이 그룹 목록으로
+  /// 튕기지 않는다.
+  Future<void> _refreshCollectionsInBackground() async {
+    if (selectedGroupId == null) return;
+    try {
+      collections = await _collectionRepository.getVisibleCollectionsForGroup(
+        selectedGroupId,
+        _activeStorageMode,
+      );
+      notifyListeners();
+    } catch (e) {
+      AppLogger.w('[Clip][Storage] collections-refresh failed', error: e);
+    }
+  }
 
-    _setCloudUploadState(
-      isRunning: true,
-      progress: 0,
-      total: 0,
-      message: 'Google Drive에 올리는 중',
-      error: null,
-    );
+  /// 클립 1개 삭제. 원격(server/gdrive) 클립은 원격 파일 삭제 네트워크
+  /// 호출이 걸려 시간이 걸릴 수 있어, 이동과 같은 오버레이로 진행 중임을
+  /// 보여준다.
+  @override
+  Future<bool> deleteClipById(int clipId) async {
+    if (_isStorageTransferRunning) return false;
+
+    startStorageTransfer(0, '클립을 지우고 있어요', title: '지우는 중');
 
     try {
-      await _clipMigrationRepository.moveClipToGoogleDrive(
-        clipId,
-        onProgress: (current, total, message) {
-          _setCloudUploadState(
-            isRunning: true,
-            progress: current,
-            total: total,
-            message: message,
-            error: null,
-          );
-        },
-      );
-      _setCloudUploadState(
-        isRunning: false,
-        progress: _cloudUploadTotal == 0 ? 0 : _cloudUploadTotal,
-        total: _cloudUploadTotal,
-        message: 'Google Drive 저장 완료',
-        error: null,
-      );
+      final success = await super.deleteClipById(clipId);
+      if (!success) {
+        _failStorageTransfer(deleteFailedShortMessage);
+        return false;
+      }
+      endStorageTransfer(message: '지웠어요');
       return true;
     } catch (e, st) {
       AppLogger.e(
-        '[Clip][Storage] move-to-gdrive error clipId=$clipId',
+        '[Clip][Storage] delete-clip failed clipId=$clipId',
         error: e,
         stackTrace: st,
       );
-      _setCloudUploadState(
-        isRunning: false,
-        progress: _cloudUploadProgress,
-        total: _cloudUploadTotal,
-        message: 'Google Drive 저장 실패',
-        error: e.toString(),
-      );
+      _failStorageTransfer(deleteFailedShortMessage);
       return false;
-    } finally {
-      notifyListeners();
+    }
+  }
+
+  /// 콜렉션 삭제(안의 클립도 함께 삭제). 콜렉션 안 클립이 원격에 있으면
+  /// 삭제에 네트워크 호출이 걸리므로 오버레이로 진행 중임을 보여준다.
+  @override
+  Future<bool> deleteCollectionById(int collectionId) async {
+    if (_isStorageTransferRunning) return false;
+
+    startStorageTransfer(0, '폴더를 지우고 있어요', title: '지우는 중');
+
+    try {
+      final success = await super.deleteCollectionById(collectionId);
+      endStorageTransfer(message: '폴더를 지웠어요');
+      return success;
+    } catch (e, st) {
+      AppLogger.e(
+        '[Clip][Storage] delete-collection failed collectionId=$collectionId',
+        error: e,
+        stackTrace: st,
+      );
+      _failStorageTransfer(deleteFailedMessageFor('폴더'));
+      return false;
+    }
+  }
+
+  /// 선택한 여러 클립을 한 번에 삭제합니다. 개별 [deleteClipById]가 각자
+  /// 오버레이를 열고 닫으면 여러 개일 때 화면이 깜빡이므로, 여기서는
+  /// 저장소를 직접 호출해 하나의 오버레이 안에서 진행 개수를 보여줍니다.
+  Future<void> deleteClipsById(List<int> clipIds) async {
+    if (clipIds.isEmpty || _isStorageTransferRunning) return;
+
+    final total = clipIds.length;
+    startStorageTransfer(total, '$total개 클립을 지우고 있어요', title: '지우는 중');
+
+    try {
+      var progress = 0;
+      for (final clipId in clipIds) {
+        await _clipRepository.deleteClipById(clipId);
+        progress++;
+        updateStorageTransfer(progress, '$progress/$total개 지웠어요');
+      }
+
+      if (selectedCollectionId != null) {
+        await selectCollection(selectedCollectionId);
+      } else {
+        await refreshStorageUsage();
+      }
+      endStorageTransfer(message: '$total개 클립을 모두 지웠어요');
+      await _refreshCollectionsInBackground();
+    } catch (e, st) {
+      AppLogger.e(
+        '[Clip][Storage] bulk-delete failed',
+        error: e,
+        stackTrace: st,
+      );
+      _failStorageTransfer(deleteInterruptedMessage);
     }
   }
 
@@ -403,8 +556,8 @@ class ClipProvider extends ChangeNotifier with ClipTagMixin, ClipActionMixin {
       );
       _setGoogleDriveLinkState(
         isRunning: false,
-        message: 'Google Drive 연결 실패',
-        error: e.toString(),
+        message: driveConnectFailedMessage,
+        error: userErrorMessage(e, fallback: driveConnectFailedMessage),
       );
       return false;
     } finally {
@@ -417,7 +570,7 @@ class ClipProvider extends ChangeNotifier with ClipTagMixin, ClipActionMixin {
 
     _setGoogleDriveLinkState(
       isRunning: true,
-      message: 'Google Drive 파일을 로컬로 옮기는 중',
+      message: driveMovingToDeviceMessage,
       error: null,
     );
 
@@ -434,7 +587,7 @@ class ClipProvider extends ChangeNotifier with ClipTagMixin, ClipActionMixin {
       await refreshStorageUsage();
       _setGoogleDriveLinkState(
         isRunning: false,
-        message: 'Google Drive 연동 해제 완료',
+        message: driveDisconnectedMessage,
         error: null,
       );
       return true;
@@ -446,8 +599,8 @@ class ClipProvider extends ChangeNotifier with ClipTagMixin, ClipActionMixin {
       );
       _setGoogleDriveLinkState(
         isRunning: false,
-        message: 'Google Drive 연동 해제 실패',
-        error: e.toString(),
+        message: driveDisconnectFailedMessage,
+        error: userErrorMessage(e, fallback: driveDisconnectFailedMessage),
       );
       return false;
     } finally {
@@ -485,19 +638,12 @@ class ClipProvider extends ChangeNotifier with ClipTagMixin, ClipActionMixin {
     _isCollectionMenuOpen = false;
     _selectedClipIds.clear();
     _isStorageTransferRunning = false;
+    _storageTransferSucceeded = false;
     _storageTransferProgress = 0;
     _storageTransferTotal = 0;
+    _storageTransferTitle = '';
     _storageTransferMessage = '';
-    _isServerUploadRunning = false;
-    _serverUploadProgress = 0;
-    _serverUploadTotal = 0;
-    _serverUploadMessage = '';
-    _serverUploadError = null;
-    _isCloudUploadRunning = false;
-    _cloudUploadProgress = 0;
-    _cloudUploadTotal = 0;
-    _cloudUploadMessage = '';
-    _cloudUploadError = null;
+    _storageTransferError = null;
     _isGoogleDriveLinking = false;
     _googleDriveLinkMessage = '';
     _googleDriveLinkError = null;
@@ -519,11 +665,18 @@ class ClipProvider extends ChangeNotifier with ClipTagMixin, ClipActionMixin {
     notifyListeners();
   }
 
-  void startStorageTransfer(int total, String message) {
+  void startStorageTransfer(
+    int total,
+    String message, {
+    String title = '클립을 옮기는 중',
+  }) {
     _isStorageTransferRunning = true;
+    _storageTransferSucceeded = false;
     _storageTransferProgress = 0;
     _storageTransferTotal = total;
+    _storageTransferTitle = title;
     _storageTransferMessage = message;
+    _storageTransferError = null;
     notifyListeners();
   }
 
@@ -536,38 +689,77 @@ class ClipProvider extends ChangeNotifier with ClipTagMixin, ClipActionMixin {
     notifyListeners();
   }
 
-  void endStorageTransfer() {
+  /// 덮개를 실패로 내리고 [error]를 까닭으로 둔다. 진행 수는 그대로 둬서
+  /// 어디까지 했는지 남는다.
+  ///
+  /// 시작·끝은 함수인데 실패만 일곱 자리(옮기기 하나·여럿, 클립 지우기 둘,
+  /// 여러 개·폴더·그룹 지우기)가 네 줄을 손으로 적고 있었다(정리 잡 반복
+  /// 305). 한 자리만 `notifyListeners`를 빠뜨리면 그 일이 넘어졌을 때 덮개가
+  /// 영영 돈다.
+  void _failStorageTransfer(String error) {
     _isStorageTransferRunning = false;
-    _storageTransferProgress = _storageTransferTotal;
-    _storageTransferMessage = '전환 완료';
+    _storageTransferSucceeded = false;
+    _storageTransferError = error;
     notifyListeners();
   }
 
-  Future<void> moveClipsToStorage(
+  /// 성공적으로 끝난 뒤, 사용자가 결과를 인지할 수 있도록 잠깐 완료 상태를
+  /// 보여준 다음 오버레이를 닫습니다.
+  void endStorageTransfer({String message = '전환을 마쳤어요'}) {
+    _isStorageTransferRunning = false;
+    _storageTransferSucceeded = true;
+    _storageTransferProgress = _storageTransferTotal;
+    _storageTransferMessage = message;
+    notifyListeners();
+    unawaited(
+      Future.delayed(const Duration(milliseconds: 700), () {
+        if (_storageTransferSucceeded) {
+          _storageTransferSucceeded = false;
+          notifyListeners();
+        }
+      }),
+    );
+  }
+
+  /// 선택한 여러 클립을 한 번에 다른 저장위치로 옮깁니다. 클립 1개짜리
+  /// 이동(moveClipToServer 등)과 같은 오버레이 상태를 공유하므로, 그
+  /// 메서드들이 각자 오버레이를 열고 닫지 않도록 여기서는 저장소를 직접
+  /// 호출합니다.
+  /// 실제로 옮긴 클립 수를 돌려준다. 중간에 엎어지면 그때까지 옮긴 수다.
+  /// 호출부가 "몇 개를 백업했어요"를 참말로 적을 수 있어야 한다(5차 518).
+  Future<int> moveClipsToStorage(
     List<int> clipIds,
     String target,
   ) async {
-    if (clipIds.isEmpty || _isStorageTransferRunning) return;
+    if (clipIds.isEmpty || _isStorageTransferRunning) return 0;
 
-    startStorageTransfer(clipIds.length, '클립 전환 중');
+    final title = switch (target) {
+      ClipStorageConstants.storageModeLocal => '내 기기로 옮기는 중',
+      ClipStorageConstants.storageModeServer => '서버로 옮기는 중',
+      ClipStorageConstants.storageModeGoogleDrive => 'Google Drive로 옮기는 중',
+      _ => '클립을 옮기는 중',
+    };
 
+    final total = clipIds.length;
+    startStorageTransfer(total, '$total개 클립을 옮길 준비를 하고 있어요', title: title);
+
+    var progress = 0;
     try {
-      var progress = 0;
       for (final clipId in clipIds) {
         switch (target) {
           case ClipStorageConstants.storageModeLocal:
-            await moveClipToLocal(clipId);
+            await _clipMigrationRepository.moveClipToLocal(clipId);
             break;
           case ClipStorageConstants.storageModeServer:
-            await moveClipToServer(clipId);
+            await _clipMigrationRepository.moveClipToServer(clipId);
             break;
           case ClipStorageConstants.storageModeGoogleDrive:
-            await moveClipToGoogleDrive(clipId);
+            await _clipMigrationRepository.moveClipToGoogleDrive(clipId);
             break;
         }
 
         progress++;
-        updateStorageTransfer(progress, '클립 전환 중');
+        updateStorageTransfer(progress, '$progress/$total개 클립을 옮겼어요');
       }
 
       if (selectedCollectionId != null) {
@@ -575,10 +767,23 @@ class ClipProvider extends ChangeNotifier with ClipTagMixin, ClipActionMixin {
       } else {
         await refreshStorageUsage();
       }
+      endStorageTransfer(message: '$total개 클립을 모두 옮겼어요');
+      await _refreshCollectionsInBackground();
+    } catch (e, st) {
+      AppLogger.e(
+        '[Clip][Storage] bulk-transfer failed target=$target',
+        error: e,
+        stackTrace: st,
+      );
+      _failStorageTransfer(bulkTransferErrorText(
+        clipTransferErrorText(e, moveInterruptedMessage),
+        done: progress,
+        total: total,
+      ));
     } finally {
-      endStorageTransfer();
       closeCollectionMenu();
     }
+    return progress;
   }
 
   /// 활성 저장위치 탭을 바꾸고 그 탭의 그룹 목록을 새로 불러옵니다.
@@ -626,6 +831,22 @@ class ClipProvider extends ChangeNotifier with ClipTagMixin, ClipActionMixin {
         },
         matchingStorageMode: ClipStorageConstants.storageModeGoogleDrive,
       );
+
+  /// 로그인(계정 전환 포함) 직후 1회, 서버/클라우드로 옮겨진 클립 중 이
+  /// 기기에 없는 것을 받아옵니다. 같은 uid로 이미 동기화했다면 다시
+  /// 부르지 않습니다. 로그아웃 상태(uid null)면 다음 로그인 때 다시
+  /// 동기화하도록 기록을 초기화합니다.
+  void syncRemoteClipsOnLogin(String? uid) {
+    if (uid == null) {
+      _remoteClipsSyncedUid = null;
+      return;
+    }
+    if (_remoteClipsSyncedUid == uid) return;
+    _remoteClipsSyncedUid = uid;
+
+    pullRemoteServerClips();
+    pullRemoteCloudClips();
+  }
 
   /// 로그인 직후 자동 pull과 사용자의 수동 pull-to-refresh가 겹치면, 서로
   /// 모르는 채로 같은 remoteDocId를 동시에 로컬에 두 번 만들 수 있습니다.
@@ -676,16 +897,10 @@ class ClipProvider extends ChangeNotifier with ClipTagMixin, ClipActionMixin {
     clipItems = [];
     tagsByClip = {};
 
-    if (id == null) {
-      collections = await _collectionRepository.getVisibleCollectionsForGroup(
-          null, _activeStorageMode);
-    } else if (id == -1) {
-      collections = await _collectionRepository.getVisibleCollectionsForGroup(
-          -1, _activeStorageMode);
-    } else {
-      collections = await _collectionRepository.getVisibleCollectionsForGroup(
-          id, _activeStorageMode);
-    }
+    // null(그룹 없는 것)·allGroupsId(모든 폴더)·그룹 id를 저장소가 가른다.
+    // 전에는 세 갈래가 받은 값을 그대로 넘기기만 했다(정리 잡 반복 295).
+    collections = await _collectionRepository.getVisibleCollectionsForGroup(
+        id, _activeStorageMode);
 
     notifyListeners();
     _refreshStorageUsageInBackground();
@@ -704,25 +919,43 @@ class ClipProvider extends ChangeNotifier with ClipTagMixin, ClipActionMixin {
   }
 
   /// 그룹 삭제 후 목록 갱신. 원격에 동기화된 그룹이면 원격도 함께 삭제.
+  /// 원격 삭제는 네트워크 호출이 걸리므로 클립/콜렉션 삭제와 같은
+  /// 오버레이로 진행 중임을 보여준다.
   Future<void> deleteGroupById(int id) async {
-    await _libraryEntitySyncCoordinator.deleteGroup(id);
-    await _groupRepository.deleteGroupById(id);
-    if (selectedGroupId == id) {
-      selectedGroupId = null;
+    if (_isStorageTransferRunning) return;
+
+    startStorageTransfer(0, '그룹을 지우고 있어요', title: '지우는 중');
+
+    try {
+      await _libraryEntitySyncCoordinator.deleteGroup(id);
+      await _groupRepository.deleteGroupById(id);
+      if (selectedGroupId == id) {
+        selectedGroupId = null;
+      }
+      await loadGroups();
+      endStorageTransfer(message: '그룹을 지웠어요');
+    } catch (e, st) {
+      AppLogger.e(
+        '[Clip][Storage] delete-group failed groupId=$id',
+        error: e,
+        stackTrace: st,
+      );
+      _failStorageTransfer(deleteFailedMessageFor('그룹'));
     }
-    await loadGroups();
   }
 
   /// 모든 컬렉션 로드 (호환성 또는 필요 시 사용).
   @override
   Future<void> loadCollections() async {
-    collections =
-        await _collectionRepository.getAllVisibleCollections(_activeStorageMode);
+    collections = await _collectionRepository
+        .getAllVisibleCollections(_activeStorageMode);
     notifyListeners();
     _refreshStorageUsageInBackground();
   }
 
-  /// 컬렉션 선택 (null이면 컬렉션 없는 클립 표시).
+  /// 컬렉션 선택 (null이면 컬렉션 없는 클립 표시, -1이면 현재 스코프의
+  /// "모든 클립" 가상 뷰: 그룹 루트(-1)에서는 저장위치 전체 클립, 실제
+  /// 그룹 안에서는 그 그룹에 속한 콜렉션들의 클립을 합쳐서 보여줍니다).
   @override
   Future<void> selectCollection(int? id) async {
     selectedCollectionId = id;
@@ -732,6 +965,13 @@ class ClipProvider extends ChangeNotifier with ClipTagMixin, ClipActionMixin {
 
     if (id == null) {
       clips = await _clipRepository.getVisibleClipsForCollection(null);
+    } else if (id == allClipsCollectionId) {
+      clips = (selectedGroupId == null || selectedGroupId == allGroupsId)
+          ? await _clipRepository
+              .getVisibleClipsForStorageMode(_activeStorageMode)
+          : await _clipRepository.getVisibleClipsForCollections(
+              collections.map((c) => c.id).toList(),
+            );
     } else {
       clips = await _clipRepository.getVisibleClipsForCollection(id);
     }
@@ -762,7 +1002,7 @@ class ClipProvider extends ChangeNotifier with ClipTagMixin, ClipActionMixin {
 
   /// 새 컬렉션 생성 후 목록 갱신. 서버/클라우드 탭이면 원격에도 독립 저장.
   Future<void> createCollection(String name) async {
-    final groupIds = selectedGroupId != null && selectedGroupId != -1
+    final groupIds = selectedGroupId != null && selectedGroupId != allGroupsId
         ? [selectedGroupId!]
         : const <int>[];
     final collection = await _libraryEntitySyncCoordinator.createCollection(
@@ -782,6 +1022,19 @@ class ClipProvider extends ChangeNotifier with ClipTagMixin, ClipActionMixin {
   }
 
   /// 콜렉션 이름 변경 후 목록 갱신. 원격에 동기화된 콜렉션이면 원격도 갱신.
+  /// 새 보관함의 폴더 이름 바꾸기(경로 단위, 하위 폴더 함께). 5차.
+  Future<void> renameFolderPath(String oldPath, String newPath) async {
+    await _libraryEntitySyncCoordinator.renameFolderPath(oldPath, newPath);
+    notifyListeners();
+  }
+
+  /// 새 보관함의 빈 폴더 지우기. 클립이 남아 있으면 false.
+  Future<bool> deleteEmptyFolderPath(String path) async {
+    final ok = await _libraryEntitySyncCoordinator.deleteEmptyFolderPath(path);
+    if (ok) notifyListeners();
+    return ok;
+  }
+
   Future<void> renameCollection(int id, String name) async {
     await _libraryEntitySyncCoordinator.renameCollection(id, name);
     await selectGroup(selectedGroupId);
@@ -807,64 +1060,6 @@ class ClipProvider extends ChangeNotifier with ClipTagMixin, ClipActionMixin {
     clipItems = [];
     tagsByClip = {};
     loadGroups();
-  }
-
-  void _setServerUploadState({
-    required bool isRunning,
-    required int progress,
-    required int total,
-    required String message,
-    required String? error,
-  }) {
-    final wasRunning = _isServerUploadRunning;
-    _isServerUploadRunning = isRunning;
-    _serverUploadProgress = progress;
-    _serverUploadTotal = total;
-    _serverUploadMessage = message;
-    _serverUploadError = error;
-    if (isRunning && !wasRunning) {
-      AppLogger.d(
-        '[Clip][Storage] state=loading progress=$progress total=$total message=$message',
-      );
-    } else if (!isRunning && error == null) {
-      AppLogger.d(
-        '[Clip][Storage] state=success progress=$progress total=$total message=$message',
-      );
-    } else if (!isRunning && error != null) {
-      AppLogger.w(
-        '[Clip][Storage] state=failed progress=$progress total=$total message=$message error=$error',
-      );
-    }
-    notifyListeners();
-  }
-
-  void _setCloudUploadState({
-    required bool isRunning,
-    required int progress,
-    required int total,
-    required String message,
-    required String? error,
-  }) {
-    final wasRunning = _isCloudUploadRunning;
-    _isCloudUploadRunning = isRunning;
-    _cloudUploadProgress = progress;
-    _cloudUploadTotal = total;
-    _cloudUploadMessage = message;
-    _cloudUploadError = error;
-    if (isRunning && !wasRunning) {
-      AppLogger.d(
-        '[Clip][Cloud] state=loading progress=$progress total=$total message=$message',
-      );
-    } else if (!isRunning && error == null) {
-      AppLogger.d(
-        '[Clip][Cloud] state=success progress=$progress total=$total message=$message',
-      );
-    } else if (!isRunning && error != null) {
-      AppLogger.w(
-        '[Clip][Cloud] state=failed progress=$progress total=$total message=$message error=$error',
-      );
-    }
-    notifyListeners();
   }
 
   void _setGoogleDriveLinkState({
@@ -896,27 +1091,13 @@ class ClipProvider extends ChangeNotifier with ClipTagMixin, ClipActionMixin {
   // ─────────────────────────────────────────────────────────────────
 
   Future<void> _buildClipItems() async {
-    // 태그 매핑
+    // 태그 매핑. 읽는 동안에는 전처럼 빈 채로 둔다.
     tagsByClip = {};
-    if (clips.isNotEmpty) {
-      final clipIds = clips.map((c) => c.id).toList();
-      final jt = db.clipTags;
-      final rows = await (db.select(db.tags).join([
-        innerJoin(jt, jt.tagId.equalsExp(db.tags.id)),
-      ])
-            ..where(jt.clipId.isIn(clipIds)))
-          .get();
-
-      for (final row in rows) {
-        final tag = row.readTable(db.tags);
-        final ct = row.readTable(jt);
-        tagsByClip.putIfAbsent(ct.clipId, () => []).add(tag);
-      }
-    }
+    tagsByClip = await tagsByClipId(db, clips.map((c) => c.id));
 
     // ClipItem 구성 (segments + thumbnail)
     clipItems = [];
-    final currentAccountId = fb.FirebaseAuth.instance.currentUser?.uid;
+    final currentAccountId = _currentUid();
     for (final c in clips) {
       final segments = await (db.select(db.segments)
             ..where((s) => s.clipId.equals(c.id))
@@ -927,20 +1108,8 @@ class ClipProvider extends ChangeNotifier with ClipTagMixin, ClipActionMixin {
       if (c.storageMode == ClipStorageConstants.storageModeLocal) {
         resolvedPath = c.sourceFilePath ?? c.filePath;
       } else if (currentAccountId != null) {
-        // gdrive 클립의 캐시 엔트리는 ownerScope='cloud_account'로 저장되므로
-        // storageMode에 맞춰 분기해야 한다. (server -> app_account)
-        final cacheOwnerScope =
-            c.storageMode == ClipStorageConstants.storageModeGoogleDrive
-                ? ClipStorageConstants.ownerScopeCloudAccount
-                : ClipStorageConstants.ownerScopeAppAccount;
-        final cacheEntry = await (db.select(db.clipCacheEntries)
-              ..where((entry) =>
-                  entry.clipId.equals(c.id) &
-                  entry.provider.equals(c.storageMode) &
-                  entry.ownerScope.equals(cacheOwnerScope) &
-                  entry.ownerKey.equals(currentAccountId))
-              ..limit(1))
-            .getSingleOrNull();
+        final cacheEntry =
+            await clipCacheEntryForAccount(db, c, currentAccountId);
         if (cacheEntry != null) {
           resolvedPath = cacheEntry.filePath;
         }
@@ -960,6 +1129,11 @@ class ClipProvider extends ChangeNotifier with ClipTagMixin, ClipActionMixin {
         ),
       );
     }
+  }
+
+  /// 저장위치 하나의 보이는 컬렉션. 새 클립 탭이 위치마다 불러 이름으로 합친다.
+  Future<List<Collection>> fetchVisibleCollectionsFor(String storageMode) {
+    return _collectionRepository.getAllVisibleCollections(storageMode);
   }
 
   /// 모든 콜렉션 조회 (관리 모달용, 현재 활성 저장위치 탭 기준)

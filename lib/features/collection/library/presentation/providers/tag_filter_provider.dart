@@ -37,7 +37,6 @@ class TagFilterProvider extends ChangeNotifier {
 
   /// 현재 선택된 태그 이름 목록
   final Set<String> _activeTagNames = {};
-  List<String> get activeTagNames => _activeTagNames.toList();
 
   /// 중복 빌드 방지용 셋
   final Set<int> _building = {};
@@ -91,23 +90,6 @@ class TagFilterProvider extends ChangeNotifier {
     }
   }
 
-  /// 모든 태그 선택을 해제합니다.
-  void clearTags() {
-    if (_activeTagNames.isNotEmpty) {
-      _activeTagNames.clear();
-      notifyListeners();
-      _scheduleApply();
-    }
-  }
-
-  /// 주어진 태그 목록으로 현재 선택을 대체합니다.
-  void setTags(Iterable<String> tags) {
-    _activeTagNames.clear();
-    _activeTagNames.addAll(tags);
-    notifyListeners();
-    _scheduleApply();
-  }
-
   /// 필터 적용을 예약합니다 (디바운스 처리).
   ///
   /// 연속적인 태그 변경 시 매번 DB를 조회하지 않고,
@@ -133,10 +115,18 @@ class TagFilterProvider extends ChangeNotifier {
   /// 현재 필터 설정([activeTagNames])에 맞춰 데이터를 즉시 로드하고 상태를 갱신합니다.
   ///
   /// 캐싱된 데이터가 있다면 활용하고, 없다면 새로 로드([fetchItemsForCurrentFilter])합니다.
+  /// applyNow 요청 번호. 들어오는 쪽이 셋이라(디바운스, showAll, startWatching)
+  /// 겹칠 수 있다. 느린 조회가 나중에 끝나서 새 필터 결과를 덮지 않게 한다.
+  int _applyRequestId = 0;
+
   Future<void> applyNow() async {
+    final requestId = ++_applyRequestId;
     _setLoading(true);
     try {
       final next = await fetchItemsForCurrentFilter();
+
+      // 내가 기다리는 동안 더 새 요청이 들어왔으면 이 결과는 버린다.
+      if (requestId != _applyRequestId) return;
 
       // ✅ 결과가 이전과 동일하면 알림/교체 생략
       if (_sameIds(_items, next)) return;
@@ -146,7 +136,7 @@ class TagFilterProvider extends ChangeNotifier {
 
       notifyListeners();
     } finally {
-      _setLoading(false);
+      if (requestId == _applyRequestId) _setLoading(false);
     }
   }
 

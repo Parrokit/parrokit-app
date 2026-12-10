@@ -3,9 +3,11 @@
 // ============================================================================
 //
 // [역할]
-// 계정 섹션 위젯. 계정 정보 + 코인 충전 + 로그아웃.
+// 더보기 맨 위 프로필 한 줄과 이메일 인증 안내.
 // ============================================================================
 
+import 'package:parrokit/core/shared/utils/user_error_message.dart';
+import 'package:parrokit/core/shared/utils/app_logger.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -14,14 +16,25 @@ import 'package:parrokit/core/app/router/app_routes.dart';
 import 'package:parrokit/core/state/provider/user_provider.dart';
 import 'package:parrokit/core/shared/utils/show_toast.dart';
 import 'email_verification_section.dart';
-import '../widgets/card_container.dart';
-import '../widgets/section_title.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:shimmer/shimmer.dart';
+import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
+import 'package:parrokit/core/shared/theme/app_tokens.dart';
+import 'package:parrokit/core/shared/theme/app_radius.dart';
 
 /// 계정 섹션.
 class AccountSection extends StatelessWidget {
-  const AccountSection({super.key});
+  const AccountSection({super.key, this.emailVerified});
+
+  /// 이메일 인증을 마쳤는지 읽는 길. 비우면 Firebase에서 읽는다(지금 동작).
+  ///
+  /// 전에는 build가 `FirebaseAuth.instance`를 바로 읽어서 이 칸을 테스트로
+  /// 띄울 수 없었다(Firebase가 없으면 터진다). 테스트가 바꿔 끼운다
+  /// (정리 잡 반복 414).
+  final bool Function()? emailVerified;
+
+  static bool _firebaseEmailVerified() =>
+      FirebaseAuth.instance.currentUser?.emailVerified ?? false;
 
   Future<void> _checkEmailVerification(BuildContext context) async {
     final userProvider = context.read<UserProvider>();
@@ -29,10 +42,11 @@ class AccountSection extends StatelessWidget {
       await userProvider.reloadFirebaseUser();
       final verified = await userProvider.isEmailVerified();
       if (!context.mounted) return;
-      showToast(verified ? '이메일 인증이 완료되었습니다.' : '아직 이메일 인증이 완료되지 않았습니다.');
-    } catch (e) {
+      showToast(verified ? '이메일 인증을 마쳤어요.' : '아직 이메일 인증 전이에요.');
+    } catch (e, st) {
+      AppLogger.e('이메일 인증 상태 확인 실패', error: e, stackTrace: st);
       if (!context.mounted) return;
-      showToast('이메일 인증 상태 확인 중 오류가 발생했습니다: $e');
+      showToast(userErrorMessage(e, fallback: '인증 상태를 확인하지 못했어요. 다시 시도해 주세요.'));
     }
   }
 
@@ -41,157 +55,103 @@ class AccountSection extends StatelessWidget {
     try {
       await userProvider.sendEmailVerification();
       if (!context.mounted) return;
-      showToast('인증 메일을 전송했습니다. 메일이 보이지 않는다면 스팸 메일함도 확인해 주세요.');
-    } catch (e) {
+      showToast('인증 메일을 보냈어요. 안 보이면 스팸함도 봐 주세요.');
+    } catch (e, st) {
+      AppLogger.e('인증 메일 재전송 실패', error: e, stackTrace: st);
       if (!context.mounted) return;
-      showToast('인증 메일 재전송 중 오류가 발생했습니다: $e');
+      showToast(userErrorMessage(e, fallback: '인증 메일을 보내지 못했어요. 다시 시도해 주세요.'));
     }
-  }
-
-  void _showCurrencyInfo(BuildContext context, String title, String description) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(
-          title,
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
-        content: Text(description),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('확인'),
-          ),
-        ],
-      ),
-    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
+    final cs = Theme.of(context).colorScheme;
     final userProvider = context.watch<UserProvider>();
     final user = userProvider.currentUser;
-    final isEmailVerified =
-        FirebaseAuth.instance.currentUser?.emailVerified ?? false;
+    final isEmailVerified = (emailVerified ?? _firebaseEmailVerified)();
+    final needsVerification = user?.email != null && !isEmailVerified;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SectionTitle('계정'),
-        const SizedBox(height: 10),
-
-        // ── 계정 카드
-        CardContainer(
-          padding: const EdgeInsets.all(20),
-          child: Stack(
-            children: [
-              SizedBox(
-                width: double.infinity,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Container(
-                      width: 80,
-                      height: 80,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: cs.surfaceContainerHighest,
-                      ),
-                      child: ClipOval(
-                        child: user?.photoUrl != null
-                            ? CachedNetworkImage(
-                                imageUrl: user!.photoUrl!,
-                                fit: BoxFit.cover,
-                                placeholder: (context, url) => Shimmer.fromColors(
-                                  baseColor: Colors.grey[300]!,
-                                  highlightColor: Colors.grey[100]!,
-                                  child: Container(color: Colors.white),
-                                ),
-                                errorWidget: (context, url, error) =>
-                                    const Icon(Icons.person, size: 40),
-                              )
-                            : const Icon(Icons.person, size: 40),
-                      ),
+        // 프로필 한 줄. 전에는 가운데 정렬 큰 카드에 사진·이름·인증·잔액
+        // 배지가 세로로 쌓여 있었다. 잔액은 바로 아래 지갑 카드로 옮겼다.
+        Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            onTap: () => context.pushNamed(AppRoutes.profileEdit),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                children: [
+                  Container(
+                    width: 56,
+                    height: 56,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: cs.surfaceContainerHighest,
                     ),
-                    const SizedBox(height: 16),
-                    Text(
-                      user?.displayName ?? user?.email ?? '-',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 18,
-                      ),
-                      overflow: TextOverflow.ellipsis,
+                    child: ClipOval(
+                      child: user?.photoUrl != null
+                          ? CachedNetworkImage(
+                              imageUrl: user!.photoUrl!,
+                              fit: BoxFit.cover,
+                              placeholder: (context, url) => Shimmer.fromColors(
+                                baseColor: context.tokens.skeleton,
+                                highlightColor:
+                                    context.tokens.skeletonHighlight,
+                                child: Container(color: Colors.white),
+                              ),
+                              errorWidget: (context, url, error) =>
+                                  const Icon(Icons.person, size: 28),
+                            )
+                          : const Icon(Icons.person, size: 28),
                     ),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      alignment: WrapAlignment.center,
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        if (user?.email != null && !isEmailVerified)
-                          _StatusBadge(
-                            icon: Icons.error_outline_rounded,
-                            label: '이메일 미인증',
-                            color: cs.error,
-                            backgroundColor: cs.error.withValues(alpha: 0.1),
-                          )
-                        else if (user?.email != null)
-                          _StatusBadge(
-                            icon: Icons.verified_rounded,
-                            label: '이메일 인증됨',
-                            color: Colors.blueAccent,
-                            backgroundColor: Colors.blueAccent.withValues(alpha: 0.1),
-                          ),
-                        // 패롯 뱃지
-                        _StatusBadge(
-                          icon: Icons.auto_awesome_rounded,
-                          label: '${user?.parrots ?? 0} 패롯',
-                          color: const Color(0xFF10B981),
-                          backgroundColor: const Color(0xFF10B981).withValues(alpha: 0.1),
-                          onHelpTap: () => _showCurrencyInfo(
-                            context,
-                            '패롯(Parrot)이란?',
-                            '앱 내에서 사용되는 프리미엄 재화입니다.\n질문에 채택되거나 스토어에서 충전하여 획득할 수 있습니다.',
-                          ),
+                        Text(
+                          user?.displayName ?? user?.email ?? '-',
+                          style: context.texts.titleLarge,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        // 크래커 뱃지
-                        _StatusBadge(
-                          icon: Icons.cookie_rounded,
-                          label: '${user?.crackers ?? 0} 크래커',
-                          color: const Color(0xFFF59E0B),
-                          backgroundColor: const Color(0xFFF59E0B).withValues(alpha: 0.1),
-                          onHelpTap: () => _showCurrencyInfo(
-                            context,
-                            '크래커(Cracker)란?',
-                            '앱 내 활동을 통해 얻을 수 있는 활동 재화입니다.\n질문을 올릴 때 보상으로 제공할 수 있습니다.',
+                        const SizedBox(height: 4),
+                        if (user?.email != null)
+                          _StatusBadge(
+                            icon: needsVerification
+                                ? Icons.error_outline_rounded
+                                : Icons.verified_rounded,
+                            label: needsVerification ? '이메일 미인증' : '이메일 인증됨',
+                            color: needsVerification
+                                ? cs.error
+                                : context.tokens.primary,
+                            backgroundColor: (needsVerification
+                                    ? cs.error
+                                    : context.tokens.primary)
+                                .withValues(alpha: 0.1),
                           ),
-                        ),
                       ],
                     ),
-                  ],
-                ),
-              ),
-              // 프로필 통합 편집 버튼 (우측 상단)
-              Positioned(
-                top: -8,
-                right: -8,
-                child: IconButton(
-                  icon: Icon(
-                    Icons.edit_rounded,
-                    size: 20,
-                    color: cs.onSurface.withValues(alpha: 0.6),
                   ),
-                  onPressed: () => context.pushNamed(AppRoutes.profileEdit),
-                ),
+                  Text(
+                    '프로필 편집',
+                    style: context.texts.labelMedium
+                        .copyWith(color: cs.onSurfaceVariant),
+                  ),
+                  Icon(Icons.chevron_right_rounded, color: cs.onSurfaceVariant),
+                ],
               ),
-            ],
+            ),
           ),
         ),
 
         // ── 이메일 미인증 경고
-        if (user?.email != null && !isEmailVerified) ...[
+        if (needsVerification) ...[
           const SizedBox(height: 12),
           EmailVerificationSection(
             isLoading: userProvider.isLoading,
@@ -209,28 +169,26 @@ class _StatusBadge extends StatelessWidget {
   final String label;
   final Color color;
   final Color backgroundColor;
-  final VoidCallback? onHelpTap;
 
   const _StatusBadge({
     required this.icon,
     required this.label,
     required this.color,
     required this.backgroundColor,
-    this.onHelpTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    Widget badgeContent = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: backgroundColor,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: color),
+          Icon(icon, size: 13, color: color),
           const SizedBox(width: 4),
           Text(
             label,
@@ -239,23 +197,8 @@ class _StatusBadge extends StatelessWidget {
                   color: color,
                 ),
           ),
-          if (onHelpTap != null) ...[
-            const SizedBox(width: 4),
-            Icon(Icons.help_outline_rounded,
-                size: 14, color: color.withValues(alpha: 0.8)),
-          ]
         ],
       ),
     );
-
-    if (onHelpTap != null) {
-      return InkWell(
-        onTap: onHelpTap,
-        borderRadius: BorderRadius.circular(8),
-        child: badgeContent,
-      );
-    }
-
-    return badgeContent;
   }
 }

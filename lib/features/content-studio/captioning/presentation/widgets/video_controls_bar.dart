@@ -1,5 +1,14 @@
+import 'package:parrokit/core/shared/theme/app_radius.dart';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
+import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
+
+/// 건너뛸 초를 사람이 읽는 말로: 3 → '3초', 3.5 → '3.5초'(소수는 한 자리).
+///
+/// 조작 줄의 '3초 전/후', 영상 설정 칸의 값, 고르개 항목 네 자리가 이 식을
+/// 글자 그대로 따로 적고 있었다(정리 잡 반복 469).
+String skipSecondsText(double seconds) =>
+    '${seconds.toStringAsFixed(seconds == seconds.truncateToDouble() ? 0 : 1)}초';
 
 /// 비디오 플레이어 전용 컨트롤 바.
 /// [-3초] [처음으로] [재생/일시정지] [+3초] 버튼으로 구성된다.
@@ -132,8 +141,7 @@ class _VideoControlsBarState extends State<VideoControlsBar> {
           // -n초
           _ControlButton(
             icon: Icons.replay_5_rounded,
-            label:
-                '${widget.skipSeconds.toStringAsFixed(widget.skipSeconds == widget.skipSeconds.truncateToDouble() ? 0 : 1)}초 전',
+            label: '${skipSecondsText(widget.skipSeconds)} 전',
             onTap: _isInitialized
                 ? () => _seekRelative(Duration(
                     milliseconds: (widget.skipSeconds * 1000).toInt() * -1))
@@ -160,8 +168,7 @@ class _VideoControlsBarState extends State<VideoControlsBar> {
           // +n초
           _ControlButton(
             icon: Icons.forward_5_rounded,
-            label:
-                '${widget.skipSeconds.toStringAsFixed(widget.skipSeconds == widget.skipSeconds.truncateToDouble() ? 0 : 1)}초 후',
+            label: '${skipSecondsText(widget.skipSeconds)} 후',
             onTap: _isInitialized
                 ? () => _seekRelative(
                     Duration(milliseconds: (widget.skipSeconds * 1000).toInt()))
@@ -276,7 +283,7 @@ class _ControlButton extends StatelessWidget {
             padding: const EdgeInsets.all(6),
             decoration: BoxDecoration(
               color: Colors.transparent,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(AppRadius.md),
             ),
             child: Icon(
               icon,
@@ -290,13 +297,10 @@ class _ControlButton extends StatelessWidget {
         const SizedBox(height: 2),
         Text(
           label,
-          style: TextStyle(
-            fontSize: 9,
-            color: enabled
-                ? (isActive ? cs.primary : cs.onSurfaceVariant)
-                : cs.onSurface.withValues(alpha: 0.3),
-            fontWeight: FontWeight.w600,
-          ),
+          style: context.texts.labelSmall.copyWith(
+              color: enabled
+                  ? (isActive ? cs.primary : cs.onSurfaceVariant)
+                  : cs.onSurface.withValues(alpha: 0.3)),
         ),
       ],
     );

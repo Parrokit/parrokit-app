@@ -3,6 +3,7 @@ import 'package:parrokit/data/models/post.dart';
 import 'package:parrokit/data/models/vote_option.dart';
 import 'package:parrokit/features/community/shell/data/repositories/community_repository.dart';
 import 'package:parrokit/features/community/shell/data/services/community_image_service.dart';
+import 'package:parrokit/features/community/shell/domain/usecases/post/upload_post_images.dart';
 import 'package:parrokit/features/community/shell/domain/validators/post_validator.dart';
 
 class AddPostUseCase {
@@ -15,7 +16,7 @@ class AddPostUseCase {
     required String title,
     required String content,
     required String category,
-    String postType = 'board',
+    String postType = boardPostType,
     required String authorId,
     required String authorNickname,
     String? authorAvatarUrl,
@@ -34,23 +35,13 @@ class AddPostUseCase {
 
     final String postId = _repository.generatePostId();
 
-    List<String> uploadedUrls = [];
-    for (int i = 0; i < imageFiles.length; i++) {
-      final file = imageFiles[i];
-      final url = await _imageService.uploadImageToStorage(
-        file,
-        userId: authorId,
-        postId: postId,
-        onProgress: (progress) {
-          if (onImageProgress != null) {
-            onImageProgress(i + 1, imageFiles.length, progress);
-          }
-        },
-      );
-      if (url != null) {
-        uploadedUrls.add(url);
-      }
-    }
+    final uploadedUrls = await uploadPostImages(
+      _imageService,
+      imageFiles,
+      userId: authorId,
+      postId: postId,
+      onProgress: onImageProgress,
+    );
 
     final newPost = Post(
       id: postId,
@@ -66,9 +57,16 @@ class AddPostUseCase {
       authorAvatarUrl: authorAvatarUrl,
       voteOptions: voteOptions,
       voteEndTime: voteEndTime,
-      snippet: content.length > 50 ? '${content.substring(0, 50)}...' : content,
+      snippet: PostValidator.postSnippet(content),
     );
 
-    await _repository.addPost(newPost);
+    // 글 저장이 엎어지면 방금 올린 이미지는 아무도 가리키지 않는다.
+    // Storage에 남아 용량만 먹으므로 치우고 던진다.
+    try {
+      await _repository.addPost(newPost);
+    } catch (_) {
+      await _imageService.deleteImagesQuietly(uploadedUrls);
+      rethrow;
+    }
   }
 }

@@ -17,6 +17,17 @@ import 'package:parrokit/core/shared/utils/show_toast.dart';
 import '../../../domain/utils/timecode_service.dart';
 import '../../models/edit_state.dart';
 
+/// 구간끼리, 그리고 구간의 A·B 사이에 두는 가장 짧은 틈(ms).
+///
+/// 시작 끌기·끝 끌기·검사 세 곳이 `const gapMs = 50;`을 따로 적고 있었다
+/// (정리 잡 반복 291). 한 곳만 바꾸면 끌기는 막는데 검사는 다시 옮기는 식으로
+/// 어긋난다.
+const int minSegmentGapMs = 50;
+
+/// 하나 남은 구간을 지우려 할 때 하는 말. 구간 화면과 이 믹스인이 다른 말을
+/// 따로 적고 있었다(반복 379에서 찾음, 2026-12-03 하나로 맞춤).
+const String lastSegmentDeleteBlockedMessage = '마지막 구간은 지울 수 없어요.';
+
 /// 세그먼트 관리 mixin.
 mixin EditSegmentMixin on ChangeNotifier {
   // 의존성 (추상 getter)
@@ -65,7 +76,7 @@ mixin EditSegmentMixin on ChangeNotifier {
   /// (최소 1개는 유지해야 합니다)
   void removeSegment(int index) {
     if (segmentForms.length <= 1) {
-      showToast('세그먼트는 최소 1개 이상 필요합니다.');
+      showToast(lastSegmentDeleteBlockedMessage);
       return;
     }
     final f = segmentForms.removeAt(index);
@@ -155,7 +166,7 @@ mixin EditSegmentMixin on ChangeNotifier {
     if (startMs == null || endMs == null) return;
 
     var newStartMs = startMs + deltaMs;
-    const gapMs = 50;
+    const gapMs = minSegmentGapMs;
     var lowerBound = 0;
 
     if (index > 0) {
@@ -189,7 +200,7 @@ mixin EditSegmentMixin on ChangeNotifier {
     if (startMs == null || endMs == null) return;
 
     var newEndMs = endMs + deltaMs;
-    const gapMs = 50;
+    const gapMs = minSegmentGapMs;
     var upperBound = _maxDurationMs;
 
     if (index < segmentForms.length - 1) {
@@ -210,6 +221,24 @@ mixin EditSegmentMixin on ChangeNotifier {
     notifyListeners();
   }
 
+  /// [validateSegmentAt]이 시각을 고친 이유. 입력값([startMs], [endMs])과 앞뒤
+  /// 구간·영상 길이로 정한 범위([lowerBound]~[upperBound])로 판단한다.
+  @visibleForTesting
+  static String adjustReasonFor(
+      int startMs, int endMs, int lowerBound, int upperBound,
+      {required bool upperIsVideoEnd}) {
+    if (endMs <= startMs) return 'B는 A보다 뒤여야 해서 B를 A 바로 뒤로 옮겼어요.';
+    if (endMs > upperBound && upperIsVideoEnd) {
+      return '영상 길이에 맞춰 B를 옮겼어요.';
+    }
+    return '앞뒤 구간과 겹치지 않게 시각을 옮겼어요.';
+  }
+
+  String _adjustReason(
+          int startMs, int endMs, int lowerBound, int upperBound) =>
+      adjustReasonFor(startMs, endMs, lowerBound, upperBound,
+          upperIsVideoEnd: upperBound == _maxDurationMs);
+
   /// 편집 중인 특정 세그먼트를 검증하고, 겹치면 자동 보정합니다.
   bool validateSegmentAt(int index) {
     if (index < 0 || index >= segmentForms.length) return true;
@@ -225,7 +254,7 @@ mixin EditSegmentMixin on ChangeNotifier {
       return false;
     }
 
-    const gapMs = 50;
+    const gapMs = minSegmentGapMs;
     var adjustedStart = startMs;
     var adjustedEnd = endMs;
     var lowerBound = 0;
@@ -283,7 +312,9 @@ mixin EditSegmentMixin on ChangeNotifier {
     );
     _syncSnapshotAt(index);
     if (changed) {
-      showToast('겹침 방지를 위해 구간을 자동 조정했습니다.');
+      // 예전엔 이유와 상관없이 '겹침 방지' 문구였다. B가 A보다 앞이어서 고친
+      // 것인데도 겹쳤다고 해서 헷갈렸다(5차). 고친 이유를 그대로 말한다.
+      showToast(_adjustReason(startMs, endMs, lowerBound, upperBound));
     }
     notifyListeners();
     return true;
@@ -326,15 +357,8 @@ mixin EditSegmentMixin on ChangeNotifier {
     _syncSnapshotAt(index);
   }
 
-  int? _parseMs(String value) {
-    final text = value.trim();
-    if (text.isEmpty) return null;
-    try {
-      return TimecodeService().parseToMs(text);
-    } catch (_) {
-      return null;
-    }
-  }
+  // 바꾸는 일은 TimecodeService.tryParseToMs 한 곳에 있다(반복 116).
+  int? _parseMs(String value) => TimecodeService.tryParseToMs(value);
 }
 
 class _SegmentRangeSnapshot {

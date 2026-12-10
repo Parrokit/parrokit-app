@@ -1,19 +1,29 @@
+import 'package:parrokit/features/community/shared/presentation/comment_list_scroll.dart';
+import 'package:parrokit/features/community/shared/presentation/comment_submit.dart';
 import 'package:flutter/material.dart';
+import 'package:parrokit/features/community/shell/presentation/utils/community_post_ui_utils.dart';
+import 'package:parrokit/core/shared/theme/app_tokens.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:parrokit/features/community/shell/presentation/providers/community_provider.dart';
 import 'package:parrokit/data/models/post.dart';
 import 'package:parrokit/data/models/comment.dart';
+import 'package:parrokit/core/shared/utils/show_toast.dart';
 import 'package:parrokit/core/state/provider/user_provider.dart';
-import 'package:parrokit/features/community/board/presentation/board_write_screen.dart';
 import 'package:parrokit/features/community/board/presentation/widgets/board_action_tile.dart';
 import 'package:parrokit/features/community/board/presentation/widgets/board_comment_input_bar.dart';
 import 'package:parrokit/features/community/board/presentation/widgets/board_post_meta_row.dart';
 import 'package:parrokit/features/community/board/presentation/widgets/board_post_author_row.dart';
 import 'package:parrokit/features/community/board/presentation/widgets/board_post_content_section.dart';
 import 'package:parrokit/features/community/board/presentation/sections/board_comments_section.dart';
-import 'package:parrokit/features/community/board/presentation/handlers/board_options_handler.dart';
 import 'package:parrokit/core/shared/theme/app_colors.dart';
+import 'package:parrokit/features/community/shell/presentation/missing_post_view.dart';
+import 'package:parrokit/core/shared/theme/app_spacing.dart';
+import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
+import 'package:parrokit/features/community/shared/presentation/widgets/comment_options_sheet.dart';
+import 'package:parrokit/features/community/shared/presentation/widgets/post_options_sheet.dart';
+import 'package:parrokit/features/community/shared/presentation/widgets/post_action_taps.dart';
+import 'package:parrokit/features/community/shared/presentation/comment_input_text.dart';
 
 class BoardViewScreen extends StatefulWidget {
   final String postId;
@@ -24,10 +34,11 @@ class BoardViewScreen extends StatefulWidget {
   State<BoardViewScreen> createState() => _BoardViewScreenState();
 }
 
-class _BoardViewScreenState extends State<BoardViewScreen> {
+class _BoardViewScreenState extends State<BoardViewScreen>
+    with CommentListScroll<BoardViewScreen>,
+        CommentSubmit<BoardViewScreen> {
   final TextEditingController _commentController = TextEditingController();
   final FocusNode _commentFocusNode = FocusNode();
-  final ScrollController _scrollController = ScrollController();
 
   bool get _canSubmitComment => _commentController.text.trim().isNotEmpty;
 
@@ -64,145 +75,47 @@ class _BoardViewScreenState extends State<BoardViewScreen> {
     });
   }
 
-  String _formatTimeAgo(DateTime? time) {
-    if (time == null) return '';
-    final diff = DateTime.now().difference(time);
-    if (diff.inDays > 0) return '${diff.inDays}일 전';
-    if (diff.inHours > 0) return '${diff.inHours}시간 전';
-    if (diff.inMinutes > 0) return '${diff.inMinutes}분 전';
-    return '방금 전';
-  }
-
-  void _submitComment() async {
-    final text = _commentController.text.trim();
-    if (text.isEmpty) return;
-
-    final currentUser = context.read<UserProvider>().currentUser;
-    if (currentUser == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('로그인이 필요합니다.')),
-      );
-      return;
-    }
-
-    _commentController.clear();
-    _commentFocusNode.unfocus();
-
-    final provider = context.read<CommunityProvider>();
-    final success = await provider.addComment(
-      widget.postId,
-      text,
-      authorId: currentUser.id,
-      authorNickname: currentUser.displayName ?? '알 수 없음',
-      authorAvatarUrl: currentUser.photoUrl,
+  /// 보내는 일은 질문·투표와 같은 곳에서 한다([CommentSubmit], 반복 363).
+  void _submitComment() {
+    submitComment(
+      postId: widget.postId,
+      controller: _commentController,
+      focusNode: _commentFocusNode,
     );
-
-    if (success) {
-      _scrollToBottom();
-    } else if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(provider.errorMessage ?? '댓글 등록에 실패했습니다.')),
-      );
-    }
   }
 
-  void _scrollToBottom({bool animated = true}) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_scrollController.hasClients) return;
-      final target = _scrollController.position.maxScrollExtent;
-      if (animated) {
-        _scrollController.animateTo(
-          target,
-          duration: const Duration(milliseconds: 240),
-          curve: Curves.easeOut,
-        );
-      } else {
-        _scrollController.jumpTo(target);
-      }
-    });
-  }
 
+  /// 댓글 옵션. 투표·질문과 **같은 시트**를 쓴다(6차 반복 93).
+  ///
+  /// 전에는 게시판만 제 핸들러에 따로 두었다(반복 96에 지웠다). 셋이 같은 다섯 가지를
+  /// 저마다 들고 있어서, 하나만 빠뜨리면 그 화면에서만 안 됐다(5차 399·400,
+  /// 6차 반복 75·80).
+  ///
+  /// 보고에 넘기는 글 id도 `widget.postId` 하나로 맞췄다. 전에는 지우기·고치기는
+  /// `widget.postId`, 신고는 `comment.postId`를 썼다. 지금 댓글은 둘이 같지만
+  /// (`AddCommentUseCase`가 `postId`를 넣는다), **그 칸이 생기기 전에 쓴 옛
+  /// 댓글은 빈 값**이라 신고가 글을 못 가리켰다.
   void _showCommentOptionsSheet(Comment comment) {
-    final currentUser = context.read<UserProvider>().currentUser;
-    final isMyComment = currentUser != null && comment.authorId == currentUser.id;
-    BoardOptionsHandler.showCommentOptionsSheet(
+    showCommentOptionsSheet(
       context: context,
-      isMyComment: isMyComment,
-      blockedUserId: comment.authorId,
-      blockedUserDisplayName: comment.authorNickname,
-      onDelete: () async {
-        final provider = context.read<CommunityProvider>();
-        final colorScheme = Theme.of(context).colorScheme;
-        final confirm = await showDialog<bool>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            title: const Text('댓글 삭제', style: TextStyle(fontWeight: FontWeight.bold)),
-            content: const Text('정말로 이 댓글을 삭제하시겠습니까?\n삭제 후에는 복구할 수 없습니다.'),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: Text('취소', style: TextStyle(color: colorScheme.onSurfaceVariant)),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('삭제', style: TextStyle(color: AppColors.danger, fontWeight: FontWeight.bold)),
-              ),
-            ],
-          ),
-        );
-        if (confirm != true || !mounted) return false;
-        return provider.deleteComment(widget.postId, comment.id);
-      },
+      postId: widget.postId,
+      comment: comment,
     );
   }
 
+  /// 글 옵션. 투표·질문과 **같은 시트**를 쓴다(6차 반복 95).
+  ///
+  /// 전에는 게시판만 제 핸들러에 따로 두었다(반복 96에 지웠다). 셋이 같은 네 가지를 저마다
+  /// 들고 있어서, 지우기 확인이 게시판에만 있던 일이 생겼다(5차 400).
   void _showPostOptionsSheet(Post post) {
-    final currentUser = context.read<UserProvider>().currentUser;
-    final isMyPost = currentUser != null && post.authorId == currentUser.id;
-
-    BoardOptionsHandler.showPostOptionsSheet(
-      context: context,
-      post: post,
-      isMyPost: isMyPost,
-      onEdit: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (context) => BoardWriteScreen(editPost: post)),
-        );
-      },
-      onDelete: () async {
-        final provider = context.read<CommunityProvider>();
-        final colorScheme = Theme.of(context).colorScheme;
-        final confirm = await showDialog<bool>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            title: const Text('게시글 삭제', style: TextStyle(fontWeight: FontWeight.bold)),
-            content: const Text('정말로 이 게시글을 삭제하시겠습니까?\n삭제 후에는 복구할 수 없습니다.'),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: Text('취소', style: TextStyle(color: colorScheme.onSurfaceVariant)),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('삭제', style: TextStyle(color: AppColors.danger, fontWeight: FontWeight.bold)),
-              ),
-            ],
-          ),
-        );
-        if (confirm != true || !mounted) return false;
-        return provider.deletePost(post.id);
-      },
-    );
+    showPostOptionsSheet(context: context, post: post, kind: '글');
   }
 
   @override
   void dispose() {
     _commentController.dispose();
     _commentFocusNode.dispose();
-    _scrollController.dispose();
+    disposeScroll();
     super.dispose();
   }
 
@@ -210,45 +123,37 @@ class _BoardViewScreenState extends State<BoardViewScreen> {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final backgroundColor = colorScheme.surface;
-    const likeAccent = AppColors.primary; // blue[600] 느낌
+    final likeAccent = context.tokens.primary; // blue[600] 느낌
     const scrapAccent = AppColors.communityScrapAccent; // 부드러운 노랑 느낌
-    const sendAccent = AppColors.primary;
+    final sendAccent = context.tokens.primary;
 
     final provider = context.watch<CommunityProvider>();
     final liked = provider.isCurrentPostLiked;
     final scrapped = provider.isCurrentPostScrapped;
 
-    final likeMetaColor = liked ? likeAccent : AppColors.textDisabled;
-    final likeIconColor = liked ? likeAccent : AppColors.textDisabled;
-
-    final post = provider.posts.firstWhere(
-      (p) => p.id == widget.postId,
-      orElse: () => Post(
-        id: widget.postId,
-        postType: 'board',
-        category: '알 수 없음',
-        title: '게시글을 찾을 수 없습니다.',
-        content: '삭제되었거나 접근할 수 없는 게시글입니다.',
-        authorId: '',
-        authorNickname: '알 수 없음',
-        snippet: '',
-        createdAt: DateTime.now(),
-      ),
-    );
-
-    final currentUser = context.watch<UserProvider>().currentUser;
-    final isMe = currentUser != null && post.authorId == currentUser.id;
-    final cachedAuthor = provider.getCachedUser(post.authorId);
+    // 지워졌거나 못 여는 글은 가짜 글로 그리지 않는다(5차). 전에는 제목이
+    // 없는 글을 글처럼 보여 줘서 공감·스크랩·댓글칸이
+    // 그대로 살아 있었다.
+    final found = provider.posts.where((p) => p.id == widget.postId).toList();
+    final post = found.isEmpty ? null : found.first;
 
     final comments = provider.currentPostComments;
     if (_isFetchingDetails) {
       return Scaffold(
         backgroundColor: backgroundColor,
-        body: const Center(
+        body: Center(
           child: CircularProgressIndicator(color: likeAccent),
         ),
       );
     }
+
+    if (post == null) {
+      return const MissingPostView(boardType: boardPostType, appBarTitle: '게시판');
+    }
+
+    final currentUser = context.watch<UserProvider>().currentUser;
+    final isMe = currentUser != null && post.authorId == currentUser.id;
+    final cachedAuthor = provider.getCachedUser(post.authorId);
 
     return Scaffold(
       backgroundColor: backgroundColor,
@@ -261,16 +166,24 @@ class _BoardViewScreenState extends State<BoardViewScreen> {
               child: Row(
                 children: [
                   IconButton(
+                    tooltip: '뒤로',
                     onPressed: () => Navigator.maybePop(context),
-                    icon: const Icon(Icons.arrow_back_ios_new, size: 24),
+                    icon:
+                        const Icon(Icons.arrow_back_ios_new_rounded, size: 24),
+                  ),
+                  // 질문('질문')·투표('투표') 상세에는 제목이 있는데 여기만
+                  // 없었다. 스크롤을 내리면 어느 탭의 글을 보는 중인지 알 수
+                  // 없었다(5차).
+                  Text(
+                    '게시판',
+                    style: context.texts.titleMedium.copyWith(
+                        color: Theme.of(context).colorScheme.onSurface),
                   ),
                   const Spacer(),
+                  // 글별 알림 끄기 버튼은 뺐다(5차). 기능이 없어 흐린 종 아이콘만
+                  // 있었고, 글자도 없어 무엇인지 알 수 없었다(원칙 3·5).
                   IconButton(
-                    onPressed: () {},
-                    icon:
-                        const Icon(Icons.notifications_off_outlined, size: 24),
-                  ),
-                  IconButton(
+                    tooltip: '글 옵션',
                     onPressed: () => _showPostOptionsSheet(post),
                     icon: const Icon(Icons.more_vert_rounded, size: 24),
                   ),
@@ -279,26 +192,21 @@ class _BoardViewScreenState extends State<BoardViewScreen> {
             ),
             Expanded(
               child: SingleChildScrollView(
-                controller: _scrollController,
+                controller: scrollController,
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const SizedBox(height: 28),
-                    BoardPostMetaRow(
-                      post: post,
-                      likeMetaColor: likeMetaColor,
-                      likeIconColor: likeIconColor,
-                    ),
+                    BoardPostMetaRow(post: post),
                     const SizedBox(height: 26),
                     BoardPostAuthorRow(
                       post: post,
                       currentUser: currentUser,
                       cachedAuthor: cachedAuthor,
                       isMe: isMe,
-                      timeAgoText:
-                          '${_formatTimeAgo(post.createdAt)}${post.editHistory.isNotEmpty ? ' (수정됨)' : ''}',
+                      timeAgoText: boardPostTimeLabel(post),
                     ),
                     const SizedBox(height: 28),
                     BoardPostContentSection(post: post),
@@ -310,21 +218,12 @@ class _BoardViewScreenState extends State<BoardViewScreen> {
                           icon:
                               liked ? Icons.thumb_up : Icons.thumb_up_outlined,
                           label: '공감',
+                          count: post.likeCount,
                           selected: liked,
                           accentColor: likeAccent,
-                          onTap: () {
-                            final user =
-                                context.read<UserProvider>().currentUser;
-                            if (user == null) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('로그인이 필요합니다.')),
-                              );
-                              return;
-                            }
-                            provider.toggleLike(widget.postId, user.id);
-                          },
+                          onTap: () => togglePostLike(context, widget.postId),
                         ),
-                        const SizedBox(width: 26),
+                        const SizedBox(width: AppSpacing.md),
                         BoardActionTile(
                           icon: scrapped
                               ? Icons.bookmark
@@ -332,17 +231,7 @@ class _BoardViewScreenState extends State<BoardViewScreen> {
                           label: '스크랩',
                           selected: scrapped,
                           accentColor: scrapAccent,
-                          onTap: () {
-                            final user =
-                                context.read<UserProvider>().currentUser;
-                            if (user == null) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('로그인이 필요합니다.')),
-                              );
-                              return;
-                            }
-                            provider.toggleScrap(widget.postId, user.id);
-                          },
+                          onTap: () => togglePostScrap(context, widget.postId),
                         ),
                       ],
                     ),
@@ -352,7 +241,7 @@ class _BoardViewScreenState extends State<BoardViewScreen> {
                       postId: widget.postId,
                       onFocusCommentInput: _focusCommentInput,
                       onCommentMore: _showCommentOptionsSheet,
-                      formatTimeAgo: _formatTimeAgo,
+                      formatTimeAgo: formatCommunityTimeAgo,
                     ),
                     const SizedBox(height: 280),
                   ],
@@ -367,6 +256,11 @@ class _BoardViewScreenState extends State<BoardViewScreen> {
               onFocusInput: _focusCommentInput,
               onChanged: (_) => setState(() {}),
               onSubmit: _submitComment,
+              onBlocked: () => showToast(commentBlockedReason(
+                    hasText: _canSubmitComment,
+                    replying: provider.replyingTo != null,
+                  ) ??
+                  ''),
               canSubmit: _canSubmitComment,
               sendAccent: sendAccent,
               backgroundColor: backgroundColor,
@@ -376,5 +270,12 @@ class _BoardViewScreenState extends State<BoardViewScreen> {
       ),
     );
   }
-
 }
+
+/// 글 머리의 시각 줄. 고친 적이 있으면 '(수정됨)'을 붙인다.
+///
+/// 화면 안 한 줄이던 것을 그대로 뗐다(정리 잡 반복 911) - 화면을 띄우지 않고
+/// 표시를 볼 수 있게. 투표·질문 화면은 이 표시를 쓰지 않는다.
+String boardPostTimeLabel(Post post, {DateTime? now}) =>
+    '${formatCommunityTimeAgo(post.createdAt, now: now)}'
+    '${post.editHistory.isNotEmpty ? ' (수정됨)' : ''}';

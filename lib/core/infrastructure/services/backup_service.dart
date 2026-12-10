@@ -1,3 +1,5 @@
+import 'package:parrokit/core/infrastructure/services/backup_file_name.dart';
+import 'package:parrokit/data/models/user.dart' show guestAccountId;
 // ============================================================================
 // lib/core/services/backup_service.dart
 // ============================================================================
@@ -10,9 +12,10 @@
 // ============================================================================
 
 import 'dart:convert';
+import 'dart:typed_data' show Uint8List;
 import 'dart:io' show File, Directory, Platform;
 
-import 'package:flutter/foundation.dart' show compute;
+import 'package:flutter/foundation.dart' show compute, visibleForTesting;
 import 'package:archive/archive_io.dart';
 import 'package:archive/archive.dart' as a;
 import 'package:crypto/crypto.dart';
@@ -23,15 +26,40 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:restart_app/restart_app.dart';
 
+import 'package:parrokit/core/content/progress_transfer.dart';
+import 'package:parrokit/core/content/study_data_transfer.dart';
+import 'package:parrokit/core/shared/utils/app_logger.dart';
+import 'package:parrokit/core/infrastructure/services/backup_cancelled.dart';
 import 'package:parrokit/features/settings/more/presentation/widgets/backup_progress_dialog.dart'
     show BackupProgress, BackupProgressState;
+
+/// 압축 안의 이름을 풀어 둘 자리로 바꾼다. [root] 밖으로 나가면 null.
+///
+/// 백업 zip은 사용자가 고른 파일이라 내용이 어떻든 올 수 있다. 전에는 이름을
+/// 그대로 이어 붙여서, 이름이 '../'로 시작하면 앱 폴더 밖에 파일을 쓸 수
+/// 있었다(5차).
+String? safeExtractPath(String root, String entryName) {
+  final normalizedName = entryName.replaceAll('\\', '/').trim();
+  if (normalizedName.isEmpty) return null;
+  // 절대 경로(/etc/… 또는 C:\…)는 받지 않는다.
+  if (p.isAbsolute(normalizedName) || normalizedName.startsWith('/')) {
+    return null;
+  }
+  final rootPath = p.normalize(p.absolute(root));
+  final candidate = p.normalize(p.join(rootPath, normalizedName));
+  if (candidate == rootPath) return null;
+  if (!p.isWithin(rootPath, candidate)) return null;
+  return candidate;
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Isolate 압축용 파라미터
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// Isolate에 전달할 압축 작업 파라미터.
-class _CompressParams {
+///
+/// 테스트에서 [BackupService.compressBackup]을 직접 부르려고 공개했다.
+class BackupCompressParams {
   final String zipPath;
   final String? dbPath;
   final String dbRelativePath;
@@ -40,7 +68,16 @@ class _CompressParams {
   final String mediaRelativeDir;
   final String timestamp;
 
-  const _CompressParams({
+  /// 문장·단어를 담은 글(없으면 담지 않는다, 5차 345).
+  final String? studyJson;
+
+  /// 친밀도·XP·복습 진도를 담은 글(없으면 담지 않는다, 5차 566).
+  final String? progressJson;
+
+  /// 이 백업에 담은 것('clips', 'sentences', 'words').
+  final List<String> parts;
+
+  const BackupCompressParams({
     required this.zipPath,
     required this.dbPath,
     required this.dbRelativePath,
@@ -48,6 +85,9 @@ class _CompressParams {
     required this.filePaths,
     required this.mediaRelativeDir,
     required this.timestamp,
+    this.studyJson,
+    this.progressJson,
+    this.parts = const ['clips'],
   });
 }
 
@@ -65,7 +105,21 @@ class BackupService {
   // Constants
   // ───────────────────────────────────────────────────────────────────────────
 
-  final String dbRelativePath = 'paro.db';
+  /// 실제 Drift 데이터베이스 파일 이름(app_database.dart가 여는 그 파일).
+  ///
+  /// 'paro.db'로 적혀 있었다(5차 566). 그 이름의 파일은 없으므로 백업은
+  /// DB 갈래를 한 번도 타지 않았고, manifest에는 담지도 않은 'paro.db'가
+  /// 적혔다. 클립이 살아남은 것은 미디어 훑기가 Documents 전체를 쓸어
+  /// 담으면서 app.db까지 따라 들어갔기 때문이다.
+  ///
+  /// 더 나쁜 것은 **되돌리기 안전망이 꺼져 있던 것**이다. 복원 전에
+  /// 지금 DB를 복사해 두는 코드가 'paro.db'를 찾다 없어서 그냥 넘어갔고,
+  /// 복원이 중간에 엎어지면 반쯤 섞인 자료로 돌아올 길이 없었다(5차 387에서
+  /// 넣은 보호가 이름이 바뀌며 조용히 죽어 있었다).
+  final String dbRelativePath = 'app.db';
+
+  /// 예전 백업이 쓰던 이름. 그 파일로 담긴 zip도 되돌릴 수 있어야 한다.
+  static const String legacyDbRelativePath = 'paro.db';
   final String mediaRelativeDir = '';
 
   // ───────────────────────────────────────────────────────────────────────────
@@ -91,6 +145,9 @@ class BackupService {
     return d;
   }
 
+  /// 마지막 복원에서 들어온 문장·단어 수(화면에서 알려 줄 때 쓴다, 5차 345).
+  StudyRestoreCount lastStudyRestore = (sentences: 0, words: 0);
+
   /// 파일의 SHA256 해시 계산 (무결성 검증용).
   Future<String> _sha256OfFile(File f) async {
     if (!await f.exists()) return '';
@@ -107,7 +164,12 @@ class BackupService {
   /// 1. 데이터 확인: DB 및 미디어 파일 목록 수집, 용량 계산
   /// 2. 데이터 압축: Isolate에서 zip 파일 생성
   /// 3. 파일 저장: 사용자에게 저장 위치 선택
-  Future<File> createBackup({Function(BackupProgress)? onProgress}) async {
+  Future<File> createBackup({
+    Function(BackupProgress)? onProgress,
+    BackupParts parts = const BackupParts.all(),
+    String accountId = guestAccountId,
+  }) async {
+    if (parts.isEmpty) throw Exception(backupNoPartsMessage);
     // 1단계: 데이터 확인
     onProgress?.call(BackupProgress(state: BackupProgressState.checking));
 
@@ -116,9 +178,9 @@ class BackupService {
     final media = await _mediaDir();
     final ts = DateTime.now();
 
-    // 기존 backup_*.zip 정리
+    // 앱 폴더에 남은 예전 백업 찌꺼기 정리(예전 이름도 함께 본다)
     await for (final ent in appDir.list(recursive: false, followLinks: false)) {
-      if (ent is File && p.basename(ent.path).startsWith('backup_')) {
+      if (ent is File && isBackupFileName(p.basename(ent.path))) {
         try {
           await ent.delete();
         } catch (_) {}
@@ -129,15 +191,26 @@ class BackupService {
     int totalBytes = 0;
     final List<String> filePaths = [];
 
-    if (await db.exists()) {
+    if (parts.clips && await db.exists()) {
       totalBytes += await db.length();
     }
 
-    if (await media.exists()) {
+    if (parts.clips && await media.exists()) {
       await for (final ent in media.list(recursive: true, followLinks: false)) {
         if (ent is! File) continue;
         final base = p.basename(ent.path);
-        if (base.startsWith('backup_') || base == 'manifest.json') continue;
+        // 앱 폴더를 훑어 담는데, 되돌리기가 거기에 남겨 둔 제 파일까지
+        // 같이 담겼다(5차). study.json·progress.json·manifest.json은
+        // 아래에서 지금 값으로 새로 만들어 넣으므로, 훑다 만난 것은
+        // 건너뛴다. 안 그러면 zip 안에 같은 이름이 둘 들어가고
+        // manifest에도 서로 다른 sha256이 둘 적혀, 되돌릴 때
+        // 'Hash mismatch for progress.json'으로 통째로 막혔다.
+        if (isBackupFileName(base) ||
+            base == 'manifest.json' ||
+            base == studyDataFileName ||
+            base == progressDataFileName) {
+          continue;
+        }
         filePaths.add(ent.path);
         totalBytes += await ent.length();
       }
@@ -155,16 +228,31 @@ class BackupService {
       totalBytes: totalBytes,
     ));
 
-    final name =
-        'backup_${ts.year}${pad2(ts.month)}${pad2(ts.day)}_${pad2(ts.hour)}${pad2(ts.minute)}${pad2(ts.second)}.zip';
+    final name = backupFileName(ts);
     final backupZipPath = p.join(appDir.path, name);
+
+    // 문장·단어는 기기(또는 서버)에 따로 있어서 글로 만들어 함께 담는다(5차 345).
+    final studyJson = parts.needsStudyFile
+        ? await exportStudyData(accountId,
+            sentences: parts.sentences, words: parts.words)
+        : null;
+
+    // 진도는 문장을 담을 때 함께 담는다. 문장 없이 친밀도만 있어도
+    // 쓸 데가 없다(5차 566).
+    final progressJson = parts.needsStudyFile
+        ? await exportProgress(
+            sentences: parts.sentences, words: parts.words)
+        : null;
 
     // compute()로 별도 Isolate에서 압축 실행
     await compute(
-      _doCompress,
-      _CompressParams(
+      compressBackup,
+      BackupCompressParams(
         zipPath: backupZipPath,
-        dbPath: await db.exists() ? db.path : null,
+        dbPath: parts.clips && await db.exists() ? db.path : null,
+        studyJson: studyJson,
+        progressJson: progressJson,
+        parts: parts.names,
         dbRelativePath: dbRelativePath,
         mediaPath: media.path,
         filePaths: filePaths,
@@ -179,12 +267,17 @@ class BackupService {
     onProgress?.call(BackupProgress(state: BackupProgressState.saving));
     final saved = await _save(backupZip, name);
 
-    if (saved) {
+    if (saved == BackupSaveResult.saved) {
       try {
         await backupZip.delete();
       } catch (_) {}
     } else {
-      throw Exception('파일 저장이 취소되었거나 실패했습니다.');
+      try {
+        await backupZip.delete();
+      } catch (_) {}
+      // 스스로 닫은 것은 실패가 아니다(5차 362).
+      if (saved == BackupSaveResult.cancelled) throw const BackupCancelled();
+      throw Exception('파일을 저장하지 못했어요.');
     }
 
     return backupZip;
@@ -195,25 +288,59 @@ class BackupService {
   // ─────────────────────────────────────────────────────────────────────────────
 
   /// 별도 Isolate에서 실행되는 압축 로직.
-  static void _doCompress(_CompressParams params) {
+  ///
+  /// 전에는 파일을 읽다 실패하면 빈 catch로 넘기고, manifest에는 그 파일이
+  /// 들어간 것처럼 적었다. 그래서 이런 일이 생겼다.
+  ///
+  /// - DB를 못 읽으면 zip에 DB 없이 백업이 "완료"된다. 사용자는 성공했다고
+  ///   믿고 원본을 지울 수도 있다.
+  /// - manifest는 DB가 있다고 적혀 있으니, 나중에 복원할 때
+  ///   `Missing file from archive`로 실패한다. **백업이 쓸모없다는 걸 복원하는
+  ///   순간에야 알게 된다.** 보통 그때는 원본이 이미 없다.
+  ///
+  /// 그래서 DB를 못 읽으면 백업 자체를 실패시킨다. 미디어 파일 하나를 못
+  /// 읽는 건 넘어가되, 실제로 담은 것만 manifest에 적는다.
+  ///
+  /// 파일 선택창 없이 압축만 부를 수 있게 공개했다. 전에는 private static이라
+  /// 위 버그에 회귀 테스트를 붙일 수 없었다.
+  @visibleForTesting
+  static void compressBackup(BackupCompressParams params) {
     final encoder = ZipFileEncoder();
     encoder.create(params.zipPath);
+
+    final entries = <Map<String, dynamic>>[];
 
     // DB 추가
     if (params.dbPath != null) {
       final dbFile = File(params.dbPath!);
+      final Uint8List bytes;
       try {
-        final bytes = dbFile.readAsBytesSync();
-        final archiveFile = a.ArchiveFile(
-          params.dbRelativePath,
-          bytes.length,
-          bytes,
-        );
-        encoder.addArchiveFile(archiveFile);
-      } catch (_) {
-        // DB 파일 읽기 실패 시 무시하거나 에러 처리
+        bytes = dbFile.readAsBytesSync();
+      } catch (e) {
+        encoder.closeSync();
+        throw StateError('백업할 데이터베이스를 읽지 못했습니다: $e');
       }
+      encoder.addArchiveFile(
+        a.ArchiveFile(params.dbRelativePath, bytes.length, bytes),
+      );
+      entries.add({
+        'path': params.dbRelativePath,
+        'sha256': sha256.convert(bytes).toString(),
+        'bytes': bytes.length,
+      });
     }
+
+    // 압축하는 쪽이 스스로 적는 이름. 훑어 담는 파일이 같은 이름으로
+    // 들어오면 건너뛴다. 되돌리기가 앱 폴더에 남긴 progress.json이 새로
+    // 만든 것과 함께 담겨, manifest에 sha256이 서로 다른 줄이 둘 적혔다.
+    // 그러면 방금 만든 백업도 'Hash mismatch for progress.json'으로
+    // 되돌릴 수 없다(5차).
+    final addedPaths = <String>{
+      ...entries.map((e) => e['path'] as String),
+      studyDataFileName,
+      progressDataFileName,
+      'manifest.json',
+    };
 
     // Media 추가
     for (final filePath in params.filePaths) {
@@ -226,40 +353,54 @@ class BackupService {
         final inZip =
             p.join(params.mediaRelativeDir, rel).replaceAll('\\', '/');
 
-        if (file.existsSync()) {
-          // 대용량 파일일 수 있지만, 확실한 저장을 위해 바이트로 읽음
-          final bytes = file.readAsBytesSync();
-          final archiveFile = a.ArchiveFile(inZip, bytes.length, bytes);
-          encoder.addArchiveFile(archiveFile);
-        }
+        // 같은 이름을 두 번 담지 않는다. manifest에 sha256이 둘 적히면
+        // 되돌릴 때 하나는 반드시 어긋나 전체가 막힌다(5차).
+        if (!addedPaths.add(inZip)) continue;
+
+        if (!file.existsSync()) continue;
+
+        // 대용량 파일일 수 있지만, 확실한 저장을 위해 바이트로 읽음
+        final bytes = file.readAsBytesSync();
+        encoder.addArchiveFile(a.ArchiveFile(inZip, bytes.length, bytes));
+
+        // 실제로 담은 것만 적는다. 전에는 담기 실패한 파일도 manifest에
+        // 들어가서 복원이 "Missing file from archive"로 넘어졌다.
+        entries.add({
+          'path': inZip,
+          'sha256': sha256.convert(bytes).toString(),
+          'bytes': bytes.length,
+        });
       } catch (_) {
-        // 파일 처리 실패 시 무시
+        // 미디어 파일 하나를 못 읽어도 나머지는 백업한다. manifest에 안 적으니
+        // 복원할 때 없는 파일을 찾지 않는다.
+        continue;
       }
     }
 
-    // manifest 생성
-    final entries = <Map<String, dynamic>>[];
-
-    if (params.dbPath != null) {
-      final dbFile = File(params.dbPath!);
+    // 문장·단어 파일. 무결성 검사는 다른 파일과 같게 entries에 적는다.
+    final studyJson = params.studyJson;
+    if (studyJson != null) {
+      final bytes = utf8.encode(studyJson);
+      encoder.addArchiveFile(
+          a.ArchiveFile(studyDataFileName, bytes.length, bytes));
       entries.add({
-        'path': params.dbRelativePath,
-        'sha256': _sha256OfFileSync(dbFile),
-        'bytes': dbFile.lengthSync(),
+        'path': studyDataFileName,
+        'sha256': sha256.convert(bytes).toString(),
+        'bytes': bytes.length,
       });
     }
 
-    for (final filePath in params.filePaths) {
-      final file = File(filePath);
-      final inZipPath = p.joinAll([
-        params.mediaRelativeDir,
-        p.relative(filePath, from: params.mediaPath)
-      ]).replaceAll('\\', '/');
-
+    // 학습 진도. 문장·단어와 함께 담는다 - 문장만 돌아오고 익힌 기록이
+    // 사라지면 되돌린 것이 아니다(5차 566).
+    final progressJson = params.progressJson;
+    if (progressJson != null) {
+      final bytes = utf8.encode(progressJson);
+      encoder.addArchiveFile(
+          a.ArchiveFile(progressDataFileName, bytes.length, bytes));
       entries.add({
-        'path': inZipPath,
-        'sha256': _sha256OfFileSync(file),
-        'bytes': file.lengthSync(),
+        'path': progressDataFileName,
+        'sha256': sha256.convert(bytes).toString(),
+        'bytes': bytes.length,
       });
     }
 
@@ -268,6 +409,8 @@ class BackupService {
       'db': params.dbRelativePath,
       'mediaDir': params.mediaRelativeDir,
       'entries': entries,
+      // 무엇을 담았는지. 적혀 있지 않은 예전 백업은 클립만 담긴 것으로 읽는다.
+      'parts': params.parts,
       'version': 1,
     };
 
@@ -280,20 +423,12 @@ class BackupService {
     encoder.close();
   }
 
-  /// 별도 Isolate에서 사용하는 동기적 SHA256 계산.
-  static String _sha256OfFileSync(File f) {
-    if (!f.existsSync()) return '';
-    final bytes = f.readAsBytesSync();
-    final digest = sha256.convert(bytes);
-    return digest.toString();
-  }
-
   // ─────────────────────────────────────────────────────────────────────────────
   // File Save Helpers
   // ─────────────────────────────────────────────────────────────────────────────
 
   /// 플랫폼별 파일 저장 다이얼로그 호출.
-  Future<bool> _save(File backupZip, String suggestedName) async {
+  Future<BackupSaveResult> _save(File backupZip, String suggestedName) async {
     try {
       if (Platform.isAndroid || Platform.isIOS) {
         final params = SaveFileDialogParams(
@@ -301,7 +436,10 @@ class BackupService {
           fileName: suggestedName,
         );
         final savedPath = await FlutterFileDialog.saveFile(params: params);
-        return savedPath != null;
+        // 저장 창을 그냥 닫으면 null이 온다. 실패와 가려 쓴다(5차 362).
+        return savedPath == null
+            ? BackupSaveResult.cancelled
+            : BackupSaveResult.saved;
       } else {
         final bytes = await backupZip.readAsBytes();
         await FileSaver.instance.saveFile(
@@ -309,10 +447,10 @@ class BackupService {
           bytes: bytes,
           mimeType: MimeType.zip,
         );
-        return true;
+        return BackupSaveResult.saved;
       }
     } catch (_) {
-      return false;
+      return BackupSaveResult.failed;
     }
   }
 
@@ -325,7 +463,16 @@ class BackupService {
   /// 1. 파일 분석: zip 파일 선택 및 manifest 확인
   /// 2. 압축 해제: 임시 디렉터리에 파일 추출
   /// 3. 데이터 복원: 파일 무결성 검증 후 이동, 앱 재시작
-  Future<void> restoreBackup({Function(BackupProgress)? onProgress}) async {
+  Future<void> restoreBackup({
+    Function(BackupProgress)? onProgress,
+    BackupParts only = const BackupParts.all(),
+    String accountId = guestAccountId,
+  }) async {
+    // 지난 되돌리기의 숫자를 지운다. 이 값을 안 비우면, 글을 못 읽고 넘어간
+    // 되돌리기 뒤에 화면이 '문장 3개를 불러왔어요' 같은 지난번 숫자를 그대로
+    // 보여 준다(5차).
+    lastStudyRestore = (sentences: 0, words: 0);
+
     // 1단계: 파일 분석
     onProgress?.call(BackupProgress(state: BackupProgressState.analyzing));
 
@@ -334,25 +481,19 @@ class BackupService {
       allowedExtensions: ['zip'],
     );
     if (res == null || res.files.isEmpty) {
-      throw Exception('파일 선택이 취소되었습니다.');
+      // 고르기 창을 그냥 닫은 것은 실패가 아니다(5차 362).
+      throw const BackupCancelled();
     }
 
     final appDir = await _appDocDir();
     final zipPath = res.files.single.path!;
     final ts = DateTime.now().millisecondsSinceEpoch;
 
-    // 이전 임시 폴더 정리
-    try {
-      await for (final ent
-          in appDir.list(recursive: false, followLinks: false)) {
-        if (ent is Directory &&
-            p.basename(ent.path).startsWith('.restore_tmp_')) {
-          try {
-            await ent.delete(recursive: true);
-          } catch (_) {}
-        }
-      }
-    } catch (_) {}
+    // 이전 임시 폴더와 예전에 떠 둔 DB 사본 정리(5차 388).
+    //
+    // 사본(paro.db.bak_*)은 387 전까지 지워지지 않아 되돌릴 때마다 쌓였다.
+    // DB 하나가 수십 MB라 그대로 두면 기기 용량을 갉아먹는다.
+    await cleanRestoreLeftovers(appDir);
 
     final tmpDir = Directory(p.join(appDir.path, '.restore_tmp_$ts'));
     await tmpDir.create(recursive: true);
@@ -376,9 +517,11 @@ class BackupService {
       for (final file in archive) {
         await Future.delayed(const Duration(milliseconds: 1)); // UI 양보
 
-        // 경로 구분자 정규화 (백슬래시 → 슬래시)
-        final normalizedName = file.name.replaceAll('\\', '/');
-        final outPath = p.join(tmpDir.path, normalizedName);
+        // 압축 안 이름이 묶음 밖을 가리키면(../) 풀지 않는다(5차).
+        final outPath = safeExtractPath(tmpDir.path, file.name);
+        if (outPath == null) {
+          throw StateError('백업 파일 안에 이상한 경로가 있어요: ${file.name}');
+        }
 
         if (file.isFile) {
           await File(outPath).parent.create(recursive: true);
@@ -463,12 +606,71 @@ class BackupService {
       }
     }
 
-    // 현재 DB 백업
+    // 백업에 무엇이 담겼는지. 예전 백업에는 이 칸이 없어 클립만 담긴 것으로 읽는다.
+    final inFile = BackupParts.fromManifest(manifestMap['parts']);
+    final restoring = only.intersect(inFile);
+
+    // 고른 것이 이 파일에 하나도 없으면 여기서 멈춘다(5차).
+    //
+    // 전에는 그대로 끝까지 가서 '다 됐어요 / 다 불러왔어요.'를 띄웠다.
+    // 클립만 고르고 문장·단어만 담긴 파일을 고르면 아무것도 안 들어오는데
+    // 다 들어온 것처럼 말했다. 되찾는 자리라 더 나쁘다 - 다 돌아온 줄 알고
+    // 진짜 백업 파일을 지운다.
+    if (restoring.isEmpty) {
+      try {
+        await _deleteDir(tmpDir);
+      } catch (_) {}
+      throw Exception(backupNothingRestoredMessage);
+    }
+
+    // 문장·단어 되돌리기. 파일 옮기기 전에 해 둔다(앱이 다시 켜지기 때문).
+    if (restoring.needsStudyFile) {
+      final studyFile = File(p.join(manifestDir.path, studyDataFileName));
+      if (await studyFile.exists()) {
+        try {
+          lastStudyRestore = await importStudyData(
+            accountId,
+            await studyFile.readAsString(),
+            sentences: restoring.sentences,
+            words: restoring.words,
+          );
+        } catch (_) {
+          // 문장·단어를 못 읽어도 클립 되돌리기는 이어 간다.
+        }
+      }
+    }
+
+    // 진도 되돌리기. 백업에 없는 칸은 건드리지 않는다(5차 566).
+    if (restoring.needsStudyFile) {
+      final progressFile = File(p.join(manifestDir.path, progressDataFileName));
+      if (await progressFile.exists()) {
+        try {
+          await importProgress(
+            await progressFile.readAsString(),
+            sentences: restoring.sentences,
+            words: restoring.words,
+          );
+        } catch (_) {
+          // 진도를 못 읽어도 나머지 되돌리기는 이어 간다.
+        }
+      }
+    }
+
+    // 클립을 고르지 않았으면 파일은 건드리지 않는다(앱도 다시 켜지 않는다).
+    if (!restoring.clips) {
+      try {
+        await _deleteDir(tmpDir);
+      } catch (_) {}
+      return;
+    }
+
+    // 현재 DB 백업. 되돌리다 멈추면 이 파일로 제자리에 돌려놓는다(5차 387).
+    final dbFileNow = await _dbFile();
+    String? dbBackupPath;
     try {
-      final dbFile = await _dbFile();
-      if (await dbFile.exists()) {
-        final bakPath = '${dbFile.path}.bak_$ts';
-        await dbFile.copy(bakPath);
+      if (await dbFileNow.exists()) {
+        dbBackupPath = '${dbFileNow.path}.bak_$ts';
+        await dbFileNow.copy(dbBackupPath);
       }
     } catch (_) {
       try {
@@ -480,6 +682,7 @@ class BackupService {
     // 3단계: 데이터 복원
     onProgress?.call(BackupProgress(state: BackupProgressState.restoring));
 
+    var restored = false;
     try {
       for (final e in entries) {
         if (entries.indexOf(e) % 5 == 0) {
@@ -487,6 +690,10 @@ class BackupService {
         }
 
         final rel = e['path'] as String;
+        // 문장·단어 글과 진도는 위에서 이미 읽었다. 앱 폴더에 남기지
+        // 않는다. 전에는 progress.json만 남겨서, 다음 백업이 앱 폴더를
+        // 훑을 때 그 묵은 파일이 새로 만든 것과 함께 담겼다(5차).
+        if (rel == studyDataFileName || rel == progressDataFileName) continue;
         // manifest 디렉토리 기준으로 소스 파일 찾기
         final src = File(p.join(manifestDir.path, rel));
         final dst = File(p.join(appDir.path, rel));
@@ -516,17 +723,21 @@ class BackupService {
         } catch (_) {}
       }
 
-      // paro.db 보장
+      // DB가 제자리에 놓였는지 본다. 예전 백업은 'paro.db'로 담겨 있어
+      // 그 이름도 함께 찾는다(5차 566).
       final dbRel = dbRelativePath;
       final dbSrc = File(p.join(tmpDir.path, dbRel));
       final dbDst = File(p.join(appDir.path, dbRel));
-      if (!await dbSrc.exists()) {
+      if (!await dbSrc.exists() && !await dbDst.exists()) {
         ArchiveFile? dbEntry;
-        for (final f in archive.files) {
-          if (f.isFile && f.name.replaceAll('\\', '/') == dbRel) {
-            dbEntry = f;
-            break;
+        for (final name in [dbRel, legacyDbRelativePath]) {
+          for (final f in archive.files) {
+            if (f.isFile && f.name.replaceAll('\\', '/') == name) {
+              dbEntry = f;
+              break;
+            }
           }
+          if (dbEntry != null) break;
         }
         if (dbEntry != null) {
           await dbDst.parent.create(recursive: true);
@@ -535,19 +746,63 @@ class BackupService {
           await out.close();
         }
       }
+      restored = true;
     } catch (e) {
+      // 되돌리다 멈췄다. 백업해 둔 paro.db를 제자리로 돌려놓는다(5차 387).
+      // 전에는 여기서도 앱을 다시 켜서, 반쯤 섞인 자료로 돌아왔다.
+      if (dbBackupPath != null) {
+        try {
+          final bak = File(dbBackupPath);
+          if (await bak.exists()) await bak.copy(dbFileNow.path);
+        } catch (error) {
+          AppLogger.e('[Backup] 되돌리기 실패 뒤 DB 복구도 실패', error: error);
+        }
+      }
       rethrow;
     } finally {
       try {
         await _deleteDir(tmpDir);
       } catch (_) {}
-      Restart.restartApp();
+      // 다 끝났을 때만 앱을 다시 켠다. 실패하면 화면이 까닭을 보여 줘야 한다.
+      if (restored) {
+        if (dbBackupPath != null) {
+          try {
+            await File(dbBackupPath).delete();
+          } catch (_) {}
+        }
+        Restart.restartApp();
+      }
     }
   }
 
   // ───────────────────────────────────────────────────────────────────────────
   // Utilities
   // ───────────────────────────────────────────────────────────────────────────
+
+  /// 되돌리기가 남긴 임시 폴더와 예전 DB 사본을 치운다(5차 388).
+  ///
+  /// 되돌리기를 시작할 때 한 번 부른다. 지금 쓰는 paro.db는 건드리지 않는다.
+  @visibleForTesting
+  Future<void> cleanRestoreLeftovers(Directory appDir) async {
+    try {
+      await for (final ent
+          in appDir.list(recursive: false, followLinks: false)) {
+        final name = p.basename(ent.path);
+        final isTempDir = ent is Directory && name.startsWith('.restore_tmp_');
+        final isOldDbCopy = ent is File &&
+            (name.startsWith('$dbRelativePath.bak_') ||
+                name.startsWith('$legacyDbRelativePath.bak_'));
+        if (!isTempDir && !isOldDbCopy) continue;
+        try {
+          if (ent is Directory) {
+            await ent.delete(recursive: true);
+          } else {
+            await ent.delete();
+          }
+        } catch (_) {}
+      }
+    } catch (_) {}
+  }
 
   /// 디렉터리 삭제 (존재 시).
   Future<void> _deleteDir(Directory dir) async {

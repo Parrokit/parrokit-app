@@ -1,24 +1,28 @@
 import 'package:flutter/material.dart';
-import 'package:parrokit/core/shared/theme/app_colors.dart';
+import 'package:parrokit/core/shared/theme/app_tokens.dart';
 import '../chat_bot_provider.dart';
+import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
+import 'package:parrokit/core/shared/theme/app_radius.dart';
+import 'package:parrokit/core/shared/widgets/app_bottom_sheet.dart';
 
-void showModelSelectorBottomSheet(BuildContext context, ChatBotProvider provider) {
+/// 아직 고를 수 없는 모델의 까닭. 카드 안에 적는다(5차 370).
+const String chatbotProLockedReason = '출시 후 이용할 수 있어요.';
+
+void showModelSelectorBottomSheet(
+    BuildContext context, ChatBotProvider provider) {
   final theme = Theme.of(context);
   final isDark = theme.brightness == Brightness.dark;
-  final bg = isDark ? AppColors.surfaceContainerDark : AppColors.surface;
+  final bg = isDark ? context.tokens.surfaceContainer : context.tokens.surface;
 
-  showModalBottomSheet(
+  showAppSheet(
     context: context,
-    backgroundColor: Colors.transparent,
-    barrierColor: Colors.black.withValues(alpha: 0.4),
-    showDragHandle: false,
     builder: (context) {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
         decoration: BoxDecoration(
           color: bg,
           borderRadius: const BorderRadius.vertical(
-            top: Radius.circular(24),
+            top: Radius.circular(AppRadius.xxl),
           ),
         ),
         child: Column(
@@ -26,50 +30,51 @@ void showModelSelectorBottomSheet(BuildContext context, ChatBotProvider provider
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'AI 모델 선택',
+              'AI 모델 고르기',
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w900,
               ),
             ),
             const SizedBox(height: 6),
             Text(
-              '작업 성격에 맞는 Gemini AI 모델을 선택하세요.',
+              '하려는 일에 맞는 Gemini AI 모델을 골라 주세요.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: isDark
-                    ? AppColors.textTertiaryDark
-                    : AppColors.textSecondary,
+                    ? context.tokens.textTertiary
+                    : context.tokens.textSecondary,
               ),
             ),
             const SizedBox(height: 20),
 
-            // 모델 1: Gemini 2.5 Flash
+            // 모델 1: Flash-Lite. 서버는 이 모델만 쓴다(Gemini 2.5는 Vertex에서
+            // 2026-10 종료, 5차). 내부 값 'gemini-2.5-flash'는 선택 표시용으로만 남는다.
             ModelOptionCard(
-              title: 'Gemini 2.5 Flash',
-              description: '빠르고 경량화된 모델로 간단한 아이디어 구상과 신속한 생성 요청에 이상적입니다.',
+              title: 'Gemini 3.1 Flash-Lite',
+              description: '가볍고 빨라요. 간단한 아이디어를 떠올리거나 빨리 만들어 볼 때 좋아요.',
               speedText: '매우 빠름',
               costText: '가장 저렴함',
-              isSelected: provider.selectedModel == 'gemini-2.5-flash',
-              accentColor: AppColors.primary,
+              isSelected: provider.selectedModel == chatBotFlashModel,
+              accentColor: context.tokens.primary,
               onTap: () {
-                provider.updateSelectedModel('gemini-2.5-flash');
+                provider.updateSelectedModel(chatBotFlashModel);
                 Navigator.pop(context);
               },
             ),
             const SizedBox(height: 12),
 
-            // 모델 2: Gemini 2.5 Pro
+            // 모델 2: Pro (유료 플랜 전용, 현재는 잠금)
             ModelOptionCard(
-              title: 'Gemini 2.5 Pro',
-              description:
-                  '정교한 논리 추론과 긴 문맥 파악에 특화되어 복잡한 씬 연출 및 고품질 대사 다듬기에 적합합니다.',
+              title: 'Gemini Pro',
+              description: '긴 글을 잘 따라가요. 장면을 짜거나 대사를 꼼꼼히 다듬을 때 좋아요.',
               speedText: '보통',
               costText: '보통',
               isSelected: provider.selectedModel == 'gemini-2.5-pro',
-              accentColor: AppColors.secondary,
-              onTap: () {
-                provider.updateSelectedModel('gemini-2.5-pro');
-                Navigator.pop(context);
-              },
+              accentColor: context.tokens.secondary,
+              locked: true,
+              // 눌렀을 때 토스트로 알렸는데, 이 화면은 바텀시트라 시트가
+              // 아래를 덮어 보이지 않았다(5차 369). 카드에 적어 둔다.
+              lockedReason: chatbotProLockedReason,
+              onTap: null,
             ),
             const SizedBox(height: 16),
           ],
@@ -89,6 +94,8 @@ class ModelOptionCard extends StatelessWidget {
     required this.isSelected,
     required this.accentColor,
     required this.onTap,
+    this.locked = false,
+    this.lockedReason,
   });
 
   final String title;
@@ -97,7 +104,15 @@ class ModelOptionCard extends StatelessWidget {
   final String costText;
   final bool isSelected;
   final Color accentColor;
-  final VoidCallback onTap;
+
+  /// 고를 수 없는 모델이면 null.
+  final VoidCallback? onTap;
+
+  /// 유료 플랜 전용 등 아직 이용할 수 없는 모델인지 여부.
+  final bool locked;
+
+  /// 고를 수 없는 까닭. 카드 안에 적는다(5차 370).
+  final String? lockedReason;
 
   @override
   Widget build(BuildContext context) {
@@ -107,92 +122,111 @@ class ModelOptionCard extends StatelessWidget {
     final cardBg = isDark
         ? (isSelected
             ? accentColor.withValues(alpha: 0.1)
-            : AppColors.surfaceContainerHighDark)
+            : context.tokens.surfaceContainerHigh)
         : (isSelected
             ? accentColor.withValues(alpha: 0.05)
-            : AppColors.surfaceContainerHigh);
+            : context.tokens.surfaceContainerHigh);
 
-    final borderColor = isSelected
-        ? accentColor
-        : (isDark ? AppColors.dividerSubtleDark : AppColors.dividerSubtle);
+    final borderColor =
+        isSelected ? accentColor : (context.tokens.dividerSubtle);
 
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: cardBg,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: borderColor,
-            width: isSelected ? 2.0 : 1.0,
-          ),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Text(
-                        title,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w900,
-                          color: isSelected
-                              ? (isDark ? Colors.white : accentColor)
-                              : null,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      // 특성 칩
-                      FeatureChip(label: speedText, isDark: isDark),
-                      const SizedBox(width: 4),
-                      FeatureChip(label: costText, isDark: isDark),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    description,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: isDark
-                          ? AppColors.textSecondaryDark
-                          : AppColors.textSecondary,
-                      height: 1.35,
-                    ),
-                  ),
-                ],
-              ),
+    return Opacity(
+      opacity: locked ? 0.5 : 1.0,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: cardBg,
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            border: Border.all(
+              color: borderColor,
+              width: isSelected ? 2.0 : 1.0,
             ),
-            const SizedBox(width: 12),
-            Container(
-              width: 20,
-              height: 20,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: isSelected ? accentColor : Colors.transparent,
-                border: Border.all(
-                  color: isSelected
-                      ? accentColor
-                      : (isDark
-                          ? AppColors.textDisabledDark
-                          : AppColors.textDisabled),
-                  width: 2,
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Text(
+                          title,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w900,
+                            color: isSelected
+                                ? (isDark
+                                    ? context.tokens.textPrimary
+                                    : accentColor)
+                                : null,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        // 특성 칩
+                        if (locked)
+                          FeatureChip(label: '유료 플랜 전용', isDark: isDark)
+                        else ...[
+                          FeatureChip(label: speedText, isDark: isDark),
+                          const SizedBox(width: 4),
+                          FeatureChip(label: costText, isDark: isDark),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      description,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: context.tokens.textSecondary,
+                        height: 1.35,
+                      ),
+                    ),
+                    if (locked && lockedReason != null) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        lockedReason!,
+                        key: const ValueKey('model-locked-reason'),
+                        style: theme.textTheme.bodySmall
+                            ?.copyWith(color: theme.colorScheme.error),
+                      ),
+                    ],
+                  ],
                 ),
               ),
-              child: isSelected
-                  ? const Icon(
-                      Icons.check,
-                      color: Colors.white,
-                      size: 12,
+              const SizedBox(width: 12),
+              locked
+                  ? Icon(
+                      Icons.lock_rounded,
+                      size: 20,
+                      color: context.tokens.textDisabled,
                     )
-                  : null,
-            ),
-          ],
+                  : Container(
+                      width: 20,
+                      height: 20,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: isSelected ? accentColor : Colors.transparent,
+                        border: Border.all(
+                          color: isSelected
+                              ? accentColor
+                              : (context.tokens.textDisabled),
+                          width: 2,
+                        ),
+                      ),
+                      child: isSelected
+                          ? const Icon(
+                              Icons.check,
+                              color: Colors.white,
+                              size: 12,
+                            )
+                          : null,
+                    ),
+            ],
+          ),
         ),
       ),
     );
@@ -211,21 +245,18 @@ class FeatureChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
         color: isDark
             ? Colors.white.withValues(alpha: 0.08)
             : Colors.black.withValues(alpha: 0.04),
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: BorderRadius.circular(AppRadius.xs),
       ),
       child: Text(
         label,
-        style: theme.textTheme.labelSmall?.copyWith(
-          fontSize: 9,
-          fontWeight: FontWeight.w700,
-          color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondary,
+        style: context.texts.labelSmall.copyWith(
+          color: context.tokens.textSecondary,
         ),
       ),
     );

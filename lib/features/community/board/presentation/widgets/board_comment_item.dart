@@ -1,9 +1,15 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:parrokit/features/community/shared/presentation/community_delete_text.dart';
 import 'package:parrokit/data/models/comment.dart';
 import 'package:parrokit/data/models/user.dart';
 import 'package:shimmer/shimmer.dart';
-import 'package:parrokit/core/shared/theme/app_colors.dart';
+import 'package:parrokit/core/shared/theme/app_tokens.dart';
+import 'package:parrokit/features/community/shared/presentation/widgets/comment_reply_button.dart';
+import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
+import 'package:parrokit/core/shared/theme/app_radius.dart';
+import 'package:parrokit/features/community/shared/presentation/widgets/comment_row.dart';
+import 'package:parrokit/features/community/shell/presentation/utils/community_post_ui_utils.dart';
 
 class BoardCommentItem extends StatelessWidget {
   const BoardCommentItem({
@@ -38,30 +44,34 @@ class BoardCommentItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final isDeleted = comment.status == 'deleted';
-    final photoUrl = isBlocked
-        ? null
-        : (isMyComment ? currentUser?.photoUrl : cachedUser?.photoUrl) ?? comment.authorAvatarUrl;
-    final displayName = isBlocked
-        ? '차단한 사용자'
-        : (isMyComment ? currentUser?.displayName : cachedUser?.displayName) ?? comment.authorNickname;
+    final isDeleted = comment.isDeleted;
+    final author = liveCommunityAuthor(
+      isMine: isMyComment,
+      currentUser: currentUser,
+      cached: cachedUser,
+      storedName: comment.authorNickname,
+      storedPhotoUrl: comment.authorAvatarUrl,
+    );
+    final photoUrl = isBlocked ? null : author.photoUrl;
+    final displayName = isBlocked ? blockedAuthorName : author.name;
 
-    return Container(
-      padding: EdgeInsets.fromLTRB(isReply ? 52 : 18, 18, 18, 0),
-      decoration: isReply
-          ? const BoxDecoration(
-              border: Border(left: BorderSide(color: AppColors.disabled, width: 3)),
-            )
-          : null,
+    return CommentRow(
+      isReply: isReply,
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 0),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
             width: isReply ? 36 : 44,
             height: isReply ? 36 : 44,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: colorScheme.surfaceContainerHigh),
+            decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: colorScheme.surfaceContainerHigh),
             child: ClipOval(
-              child: (photoUrl != null && photoUrl.isNotEmpty && !isDeleted && !isBlocked)
+              child: (photoUrl != null &&
+                      photoUrl.isNotEmpty &&
+                      !isDeleted &&
+                      !isBlocked)
                   ? CachedNetworkImage(
                       imageUrl: photoUrl,
                       fit: BoxFit.cover,
@@ -71,16 +81,18 @@ class BoardCommentItem extends StatelessWidget {
                         child: Container(color: colorScheme.surface),
                       ),
                       errorWidget: (context, url, error) => Center(
-                        child: Icon(Icons.person, size: isReply ? 20 : 26, color: AppColors.textDisabled),
+                        child: Icon(Icons.person,
+                            size: isReply ? 20 : 26,
+                            color: context.tokens.textDisabled),
                       ),
                     )
-                      : Center(
+                  : Center(
                       child: isDeleted
                           ? const SizedBox()
                           : Icon(
                               isBlocked ? Icons.block_rounded : Icons.person,
                               size: isReply ? 20 : 26,
-                              color: AppColors.textDisabled,
+                              color: context.tokens.textDisabled,
                             ),
                     ),
             ),
@@ -92,32 +104,43 @@ class BoardCommentItem extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Text(
-                      isDeleted
-                          ? '(삭제됨)'
-                          : isBlocked
-                              ? '차단한 사용자'
-                              : displayName,
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: isDeleted ? AppColors.textDisabled : colorScheme.onSurface,
+                    // 지운 댓글에는 이름을 적지 않는다. 게시판은 '(삭제됨)',
+                    // 투표는 '알 수 없음'이라 적었는데, 앞은 예전 말이고
+                    // 뒤는 닉네임 없는 사람과 헷갈렸다. 아래 '지운 댓글이에요.'
+                    // 한 줄이면 충분하다(5차 403).
+                    if (!isDeleted)
+                      Text(
+                        isBlocked ? blockedAuthorName : displayName,
+                        style: context.texts.titleMedium
+                            .copyWith(color: colorScheme.onSurface),
                       ),
-                    ),
                     if (!isDeleted && !isBlocked && isAuthor) ...[
                       const SizedBox(width: 6),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(color: AppColors.primarySoft, borderRadius: BorderRadius.circular(4)),
-                        child: const Text('작성자', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.primary)),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                            color: context.tokens.primarySoft,
+                            borderRadius: BorderRadius.circular(AppRadius.xs)),
+                        child: Text('작성자',
+                            style: context.texts.labelSmall
+                                .copyWith(color: context.tokens.primary)),
                       ),
                     ],
-                    if (!isDeleted && !isBlocked && isMyComment && !isAuthor) ...[
+                    if (!isDeleted &&
+                        !isBlocked &&
+                        isMyComment &&
+                        !isAuthor) ...[
                       const SizedBox(width: 6),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(color: AppColors.surfaceContainerHigh, borderRadius: BorderRadius.circular(4)),
-                        child: const Text('내 댓글', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.textTertiary)),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                            color: context.tokens.surfaceContainerHigh,
+                            borderRadius: BorderRadius.circular(AppRadius.xs)),
+                        child: Text('내 댓글',
+                            style: context.texts.labelSmall
+                                .copyWith(color: context.tokens.textTertiary)),
                       ),
                     ],
                   ],
@@ -126,57 +149,77 @@ class BoardCommentItem extends StatelessWidget {
                 if (!isDeleted && !isBlocked)
                   Text(
                     formatTimeAgo(comment.createdAt),
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textDisabled),
+                    style: context.texts.labelMedium
+                        .copyWith(color: context.tokens.textDisabled),
                   ),
                 const SizedBox(height: 8),
-                if (!isDeleted && !isBlocked && isReply && comment.replyToNickname != null)
+                if (!isDeleted &&
+                    !isBlocked &&
+                    isReply &&
+                    comment.replyToNickname != null)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 4),
                     child: Text(
                       '@${comment.replyToNickname}',
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.primary),
+                      style: context.texts.bodyMedium
+                          .copyWith(color: context.tokens.primary),
                     ),
                   ),
                 Text(
                   isDeleted
-                      ? '삭제된 댓글입니다.'
+                      ? deletedCommentText
                       : isBlocked
-                          ? '차단된 사용자의 댓글입니다.'
+                          ? blockedCommentText
                           : comment.content,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w500,
-                    color: isDeleted ? AppColors.textDisabled : colorScheme.onSurface,
-                    height: 1.35,
-                  ),
+                  // 댓글도 이름·날짜와 같이 굵어서 위아래 구분이 없었다(5차).
+                  style: context.texts.bodyReading.copyWith(
+                      color: isDeleted
+                          ? context.tokens.textDisabled
+                          : colorScheme.onSurface,
+                      height: 1.45),
                 ),
                 const SizedBox(height: 10),
                 if (!isDeleted && !isBlocked)
                   Row(
                     children: [
-                      GestureDetector(
-                        onTap: onLike,
-                        child: Row(
-                          children: [
-                            Icon(isLiked ? Icons.favorite : Icons.favorite_border, size: 18, color: isLiked ? AppColors.danger : AppColors.textDisabled),
-                            const SizedBox(width: 4),
-                            Text(
-                              comment.likeCount > 0 ? '${comment.likeCount}' : '좋아요',
-                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: isLiked ? AppColors.danger : AppColors.textDisabled),
+                      // 한 목록 안에서 어떤 댓글은 '4', 어떤 댓글은 '좋아요'로
+                      // 보여 같은 줄인데 다른 것처럼 읽혔다. 늘 수를 보이고,
+                      // 무엇을 누르는지는 이름으로 알린다(5차).
+                      Tooltip(
+                        message: '좋아요',
+                        child: Semantics(
+                          button: true,
+                          label: '좋아요 ${comment.likeCount}',
+                          excludeSemantics: true,
+                          child: GestureDetector(
+                            onTap: onLike,
+                            child: Row(
+                              children: [
+                                Icon(
+                                    isLiked
+                                        ? Icons.favorite
+                                        : Icons.favorite_border,
+                                    size: 18,
+                                    color: isLiked
+                                        ? context.tokens.danger
+                                        : context.tokens.textDisabled),
+                                const SizedBox(width: 4),
+                                Text(
+                                  '${comment.likeCount}',
+                                  style: context.texts.labelMedium.copyWith(
+                                      color: isLiked
+                                          ? context.tokens.danger
+                                          : context.tokens.textDisabled),
+                                ),
+                              ],
                             ),
-                          ],
+                          ),
                         ),
                       ),
                       const SizedBox(width: 20),
-                      GestureDetector(
+                      CommentReplyButton(
                         onTap: onReply,
-                        child: const Row(
-                          children: [
-                            Icon(Icons.chat_bubble_outline, size: 16, color: AppColors.textDisabled),
-                            SizedBox(width: 4),
-                            Text('답글쓰기', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textDisabled)),
-                          ],
-                        ),
+                        color: context.tokens.textDisabled,
                       ),
                     ],
                   ),
@@ -184,10 +227,12 @@ class BoardCommentItem extends StatelessWidget {
             ),
           ),
           if (!isDeleted && !isBlocked)
-          IconButton(
-            onPressed: onMore,
-            icon: const Icon(Icons.more_vert_rounded, color: AppColors.textDisabled, size: 20),
-          )
+            IconButton(
+              tooltip: '댓글 옵션',
+              onPressed: onMore,
+              icon: Icon(Icons.more_vert_rounded,
+                  color: context.tokens.textDisabled, size: 20),
+            )
           else
             const SizedBox(width: 48),
         ],

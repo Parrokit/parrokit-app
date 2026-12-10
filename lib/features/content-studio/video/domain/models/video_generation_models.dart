@@ -1,13 +1,44 @@
+import 'package:parrokit/core/shared/utils/operator_access.dart';
+
+/// 영상 만들기를 앱에서 보여 줄지.
+///
+/// Veo 3.1 프리뷰(lite·fast·standard)가 Gemini API에서 2026-10-22에 종료돼
+/// 지금 누르면 실패한다(패롯은 서버가 돌려준다). 대체 모델은 API가 달라
+/// 서버 함수를 다시 써야 한다. 그때까지 입구를 숨긴다(사용자 결정, 11-14).
+/// 다시 켤 때는 이 값만 true로 바꾸면 된다.
+const bool kVideoStudioEnabled = false;
+
+/// 지원하는 Veo 해상도. 4K는 원가가 크게 뛰고 일부 모델은 지원도 안 해
+/// 채택하지 않는다.
+const String veo31Resolution720p = '720p';
+const String veo31Resolution1080p = '1080p';
+
+/// 1080p(4K도 마찬가지)는 8초 영상만 지원한다.
+bool veo31ResolutionRequiresEightSeconds(String resolution) =>
+    resolution == veo31Resolution1080p;
+
 class VideoGenerationModel {
   const VideoGenerationModel({
     required this.id,
     required this.name,
     required this.description,
+    required this.costPerSecond720p,
+    required this.costPerSecond1080p,
   });
 
   final String id;
   final String name;
   final String description;
+
+  /// 720p로 1초 분량을 생성할 때 소모되는 패롯.
+  final int costPerSecond720p;
+
+  /// 1080p로 1초 분량을 생성할 때 소모되는 패롯.
+  final int costPerSecond1080p;
+
+  int costPerSecond(String resolution) => resolution == veo31Resolution1080p
+      ? costPerSecond1080p
+      : costPerSecond720p;
 }
 
 class VideoGenerationRecord {
@@ -132,16 +163,6 @@ class VideoGenerationRecord {
   }
 }
 
-const Set<String> operatorUids = {
-  '4PlLHHXdrmX1xVTkgAuRKsb5nA22',
-  'dDsWhAQWQxfCWI4xHIayCkjLD662',
-  'naver:iDj5CROn8PODq_1sTN1Yjt2tvaaKiJUppIfKR5-IXmA',
-};
-
-bool isOperatorUid(String? uid) {
-  return uid != null && operatorUids.contains(uid);
-}
-
 const String veo31LiteModelId = 'veo-3.1-lite-generate-preview';
 const String veo31FastModelId = 'veo-3.1-fast-generate-preview';
 const String veo31StandardModelId = 'veo-3.1-generate-preview';
@@ -151,16 +172,22 @@ const List<VideoGenerationModel> veo31Models = [
     id: veo31LiteModelId,
     name: 'Veo 3.1 Lite',
     description: '가장 빠른 생성, 낮은 비용',
+    costPerSecond720p: 11,
+    costPerSecond1080p: 17,
   ),
   VideoGenerationModel(
     id: veo31FastModelId,
     name: 'Veo 3.1 Fast',
     description: '속도와 품질의 균형',
+    costPerSecond720p: 21,
+    costPerSecond1080p: 26,
   ),
   VideoGenerationModel(
     id: veo31StandardModelId,
     name: 'Veo 3.1 Standard',
     description: '가장 높은 품질, 세밀한 연출',
+    costPerSecond720p: 86,
+    costPerSecond1080p: 86,
   ),
 ];
 
@@ -187,4 +214,14 @@ VideoGenerationModel veo31ModelById(String? modelId) {
     (model) => model.id == normalizedId,
     orElse: () => veo31Models.first,
   );
+}
+
+/// 모델 등급, 해상도, 길이(초)에 따른 예상 소모 패롯.
+int veo31GenerationCost({
+  required String? modelId,
+  required int durationSeconds,
+  String resolution = veo31Resolution720p,
+}) {
+  if (durationSeconds <= 0) return 0;
+  return veo31ModelById(modelId).costPerSecond(resolution) * durationSeconds;
 }

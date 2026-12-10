@@ -1,3 +1,5 @@
+import 'package:parrokit/features/community/activity/domain/entities/activity_item.dart';
+import 'package:parrokit/features/community/shell/data/community_collections.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:parrokit/core/shared/utils/app_logger.dart';
 import 'package:parrokit/data/models/comment.dart';
@@ -31,32 +33,34 @@ class ActivityRepositoryImpl implements ActivityRepository {
     var hasMore = false;
 
     try {
-      if (activityType == 'written' || activityType == 'written_posted') {
-        if (boardType == 'vote' && activityType == 'written') {
+      if (activityType == writtenActivity ||
+          activityType == writtenPostedActivity) {
+        if (boardType == votePostType && activityType == writtenActivity) {
           final query = _firestore
               .collection('users')
               .doc(userId)
-              .collection('voted_posts')
-              .orderBy('votedAt', descending: true)
+              .collection(votedPostsCollection)
+              .orderBy(votedAtField, descending: true)
               .limit(limit);
 
           final snap = await _applyCursor(
             query: query,
             cursor: startAfter,
-            cursorField: 'votedAt',
+            cursorField: votedAtField,
           ).get();
 
           final votedAtByPostId = <String, DateTime>{};
           for (final doc in snap.docs) {
-            votedAtByPostId[doc.id] = _parseDateTime(doc.data()['votedAt']);
+            votedAtByPostId[doc.id] = _parseDateTime(doc.data()[votedAtField]);
           }
 
-          final votePosts = await _fetchPostsByIds(snap.docs.map((doc) => doc.id).toList());
+          final votePosts =
+              await _fetchPostsByIds(snap.docs.map((doc) => doc.id).toList());
           final votePostMap = {for (final post in votePosts) post.id: post};
 
           for (final doc in snap.docs) {
             final post = votePostMap[doc.id];
-            if (post == null || post.postType != 'vote') continue;
+            if (post == null || post.postType != votePostType) continue;
             activities.add(
               _postToActivity(
                 post,
@@ -76,8 +80,8 @@ class ActivityRepositoryImpl implements ActivityRepository {
         } else {
           final query = _firestore
               .collection('posts')
-              .where('authorId', isEqualTo: userId)
-              .where('postType', isEqualTo: boardType)
+              .where(authorIdField, isEqualTo: userId)
+              .where(postTypeField, isEqualTo: boardType)
               .orderBy('createdAt', descending: true)
               .limit(limit);
 
@@ -108,13 +112,16 @@ class ActivityRepositoryImpl implements ActivityRepository {
               fieldName: 'createdAt',
             );
           }
-          hasMore = snap.docs.isNotEmpty ? snap.docs.length == limit : fallbackPage.hasMore;
+          hasMore = snap.docs.isNotEmpty
+              ? snap.docs.length == limit
+              : fallbackPage.hasMore;
         }
-      } else if (activityType == 'commented' || activityType == 'commented_reply') {
+      } else if (activityType == commentedActivity ||
+          activityType == commentedReplyActivity) {
         final query = _firestore
-            .collectionGroup('comments')
-            .where('authorId', isEqualTo: userId)
-            .where('postType', isEqualTo: boardType)
+            .collectionGroup(commentsCollection)
+            .where(authorIdField, isEqualTo: userId)
+            .where(postTypeField, isEqualTo: boardType)
             .orderBy('createdAt', descending: true)
             .limit(limit);
 
@@ -132,21 +139,22 @@ class ActivityRepositoryImpl implements ActivityRepository {
           });
 
           final isQuestionAnswer =
-              boardType == 'question' && comment.parentId == null;
+              boardType == questionPostType && comment.parentId == null;
           final isQuestionReply =
-              boardType == 'question' && comment.parentId != null;
+              boardType == questionPostType && comment.parentId != null;
 
-          if (activityType == 'commented' &&
-              boardType == 'question' &&
+          if (activityType == commentedActivity &&
+              boardType == questionPostType &&
               !isQuestionAnswer) {
             continue;
           }
-          if (activityType == 'commented_reply' &&
-              boardType == 'question' &&
+          if (activityType == commentedReplyActivity &&
+              boardType == questionPostType &&
               !isQuestionReply) {
             continue;
           }
-          if (activityType == 'commented_reply' && boardType != 'question') {
+          if (activityType == commentedReplyActivity &&
+              boardType != questionPostType) {
             continue;
           }
 
@@ -160,11 +168,11 @@ class ActivityRepositoryImpl implements ActivityRepository {
           );
         }
         hasMore = snap.docs.length == limit;
-      } else if (activityType == 'liked') {
+      } else if (activityType == likedActivity) {
         final query = _firestore
             .collection('users')
             .doc(userId)
-            .collection('likes')
+            .collection(likesCollection)
             .orderBy('createdAt', descending: true)
             .limit(limit);
 
@@ -192,11 +200,11 @@ class ActivityRepositoryImpl implements ActivityRepository {
           );
         }
         hasMore = snap.docs.length == limit;
-      } else if (activityType == 'liked_comment') {
+      } else if (activityType == likedCommentActivity) {
         final query = _firestore
             .collection('users')
             .doc(userId)
-            .collection('comment_likes')
+            .collection(commentLikesCollection)
             .orderBy('createdAt', descending: true)
             .limit(limit);
 
@@ -216,7 +224,7 @@ class ActivityRepositoryImpl implements ActivityRepository {
           final commentDoc = await _firestore
               .collection('posts')
               .doc(postId)
-              .collection('comments')
+              .collection(commentsCollection)
               .doc(commentId)
               .get();
           if (!commentDoc.exists) continue;
@@ -242,11 +250,11 @@ class ActivityRepositoryImpl implements ActivityRepository {
           );
         }
         hasMore = snap.docs.length == limit;
-      } else if (activityType == 'scraped') {
+      } else if (activityType == scrapedActivity) {
         final query = _firestore
             .collection('users')
             .doc(userId)
-            .collection('scraps')
+            .collection(scrapsCollection)
             .orderBy('createdAt', descending: true)
             .limit(limit);
 
@@ -299,9 +307,10 @@ class ActivityRepositoryImpl implements ActivityRepository {
   }) {
     if (cursor == null) return query;
     final cursorValue = cursor.sortValue;
-    final firestoreCursorValue = cursorField == 'createdAt' || cursorField == 'votedAt'
-        ? Timestamp.fromDate(cursorValue)
-        : cursorValue;
+    final firestoreCursorValue =
+        cursorField == 'createdAt' || cursorField == 'votedAt'
+            ? Timestamp.fromDate(cursorValue)
+            : cursorValue;
     return query.startAfter([firestoreCursorValue]);
   }
 
@@ -343,7 +352,7 @@ class ActivityRepositoryImpl implements ActivityRepository {
     return ActivityModel(
       id: comment.id,
       sourcePostId: comment.postId,
-      title: activityType == 'liked_comment' ? '공감한 댓글' : '댓글 작성',
+      title: activityType == likedCommentActivity ? '좋아요한 댓글' : '댓글 작성',
       content: comment.content,
       createdAt: createdAtOverride ?? comment.createdAt ?? DateTime.now(),
       boardType: comment.postType,
@@ -369,8 +378,7 @@ class ActivityRepositoryImpl implements ActivityRepository {
     return posts;
   }
 
-  Future<_FallbackPostDocsPage>
-      _fetchFallbackPostDocs({
+  Future<_FallbackPostDocsPage> _fetchFallbackPostDocs({
     required String userId,
     required String boardType,
     required int limit,
@@ -378,8 +386,8 @@ class ActivityRepositoryImpl implements ActivityRepository {
   }) async {
     final snapshot = await _firestore
         .collection('posts')
-        .where('authorId', isEqualTo: userId)
-        .where('postType', isEqualTo: boardType)
+        .where(authorIdField, isEqualTo: userId)
+        .where(postTypeField, isEqualTo: boardType)
         .get();
 
     final docs = snapshot.docs.toList()
@@ -418,14 +426,14 @@ class ActivityRepositoryImpl implements ActivityRepository {
     if (value is Timestamp) return value.toDate();
     if (value is DateTime) return value;
     if (value is String) {
-      return DateTime.tryParse(value) ??
-          DateTime.fromMillisecondsSinceEpoch(0);
+      return DateTime.tryParse(value) ?? DateTime.fromMillisecondsSinceEpoch(0);
     }
     return DateTime.fromMillisecondsSinceEpoch(0);
   }
 
   Map<String, dynamic> _normalizeFirestoreMap(Map<String, dynamic> data) {
-    return data.map((key, value) => MapEntry(key, _normalizeFirestoreValue(value)));
+    return data
+        .map((key, value) => MapEntry(key, _normalizeFirestoreValue(value)));
   }
 
   dynamic _normalizeFirestoreValue(dynamic value) {

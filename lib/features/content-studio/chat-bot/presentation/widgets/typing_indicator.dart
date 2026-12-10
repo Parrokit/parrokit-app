@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:parrokit/core/shared/theme/app_colors.dart';
+import 'package:parrokit/core/shared/theme/app_tokens.dart';
 import '../chat_bot_provider.dart';
 import 'gradient_helper.dart';
+import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
+import 'package:parrokit/core/shared/theme/app_radius.dart';
 
 class TypingIndicator extends StatelessWidget {
   const TypingIndicator({super.key});
@@ -40,41 +42,35 @@ class TypingIndicator extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
               color: isDark
-                  ? AppColors.surfaceContainerHighDark
-                  : AppColors.surfaceContainer,
+                  ? context.tokens.surfaceContainerHigh
+                  : context.tokens.surfaceContainer,
               borderRadius: const BorderRadius.only(
-                topLeft: Radius.circular(4),
-                topRight: Radius.circular(20),
-                bottomLeft: Radius.circular(20),
-                bottomRight: Radius.circular(20),
+                topLeft: Radius.circular(AppRadius.xs),
+                topRight: Radius.circular(AppRadius.xl),
+                bottomLeft: Radius.circular(AppRadius.xl),
+                bottomRight: Radius.circular(AppRadius.xl),
               ),
               border: Border.all(
-                color: isDark
-                    ? AppColors.dividerSubtleDark
-                    : AppColors.dividerSubtle,
+                color: context.tokens.dividerSubtle,
               ),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const SizedBox(
+                SizedBox(
                   width: 12,
                   height: 12,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
                     valueColor:
-                        AlwaysStoppedAnimation<Color>(AppColors.secondary),
+                        AlwaysStoppedAnimation<Color>(context.tokens.secondary),
                   ),
                 ),
                 const SizedBox(width: 10),
                 Text(
                   'AI가 답변을 생성하고 있어요',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: isDark
-                        ? AppColors.textSecondaryDark
-                        : AppColors.textSecondary,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
+                  style: context.texts.bodySmall.copyWith(
+                    color: context.tokens.textSecondary,
                   ),
                 ),
               ],

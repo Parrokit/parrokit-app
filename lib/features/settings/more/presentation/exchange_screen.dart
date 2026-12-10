@@ -1,8 +1,48 @@
+import 'package:parrokit/core/shared/utils/action_failed_text.dart';
+import 'package:parrokit/features/settings/more/domain/exchange_request_id.dart';
 import 'package:flutter/material.dart';
+import 'package:parrokit/core/shared/widgets/currency_icon.dart';
+import 'package:intl/intl.dart';
+import 'package:parrokit/features/settings/more/presentation/exchange_quick_amount.dart';
+import 'package:parrokit/core/shared/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:parrokit/core/state/provider/user_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:parrokit/core/shared/utils/show_toast.dart';
+import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
+import 'package:parrokit/core/shared/theme/app_tokens.dart';
+import 'package:parrokit/core/shared/theme/app_radius.dart';
+import 'package:parrokit/core/shared/widgets/app_segmented_tabs.dart';
+import 'package:parrokit/core/shared/utils/app_logger.dart';
+import 'package:parrokit/core/shared/utils/user_error_message.dart';
+
+/// 패롯 1개 = 크래커 1,000개. 양쪽 환전 모두 같은 비율이다.
+///
+/// **서버 `CRACKERS_PER_PARROT`(`functions/src/wallet.ts`)와 같아야 한다** -
+/// 다르면 화면이 말한 만큼 바뀌지 않는다. 이 화면의 빠른 칩과 지갑 안내도
+/// 이 값을 쓴다(정리 잡 반복 417, 전에는 `1000`을 따로 적었다).
+const exchangeRate = 1000;
+
+/// 입력한 수량으로 환전할 수 없는 이유. 없으면 null.
+///
+/// 예전에는 보유량보다 많이 넣거나 크래커를 1,000 단위가 아니게 넣어도
+/// '환전하기'가 눌렸고, 누른 뒤에야 토스트로 알렸다(5차). 넣는 동안 보여준다.
+String? exchangeInputProblem({
+  required bool parrotsToCrackers,
+  required int amount,
+  required int balance,
+}) {
+  if (amount <= 0) return null;
+  final format = NumberFormat.decimalPattern('ko');
+  final name = parrotsToCrackers ? '패롯' : '크래커';
+  if (amount > balance) {
+    return '가진 $name보다 많아요 (보유 ${format.format(balance)})';
+  }
+  if (!parrotsToCrackers && amount % exchangeRate != 0) {
+    return '크래커는 ${format.format(exchangeRate)}개 단위로 바꿀 수 있어요';
+  }
+  return null;
+}
 
 class ExchangeScreen extends StatefulWidget {
   const ExchangeScreen({super.key});
@@ -12,6 +52,10 @@ class ExchangeScreen extends StatefulWidget {
 }
 
 class _ExchangeScreenState extends State<ExchangeScreen> {
+  /// 두 번 눌러도 한 번만 바꾸게 하는 요청 id(6차 반복 44).
+  /// 규칙은 [ExchangeRequestId]에 있고 시험도 거기 붙어 있다.
+  final _requestId = ExchangeRequestId();
+
   bool _isParrotsToCrackers = true; // true: 패롯 -> 크래커, false: 크래커 -> 패롯
   final TextEditingController _amountController = TextEditingController();
   bool _isExchanging = false;
@@ -28,7 +72,7 @@ class _ExchangeScreenState extends State<ExchangeScreen> {
 
     final amount = int.tryParse(amountText);
     if (amount == null || amount <= 0) {
-      showToast('올바른 수량을 입력해 주세요.');
+      showToast('수량을 바르게 적어 주세요.');
       return;
     }
 
@@ -36,13 +80,16 @@ class _ExchangeScreenState extends State<ExchangeScreen> {
     final currentUser = provider.currentUser;
     if (currentUser == null) return;
 
-    if (_isParrotsToCrackers && currentUser.parrots < amount) {
-      showToast('보유하신 패롯이 부족합니다.');
-      return;
-    }
-
-    if (!_isParrotsToCrackers && currentUser.crackers < amount) {
-      showToast('보유하신 크래커가 부족합니다.');
+    // 막는 규칙은 칸 아래 안내와 똑같이 둔다(5차 365). 전에는 여기에 같은
+    // 규칙이 다른 말로 한 벌 더 있었고, 1,000이라는 수도 따로 적혀 있었다.
+    final problem = exchangeInputProblem(
+      parrotsToCrackers: _isParrotsToCrackers,
+      amount: amount,
+      balance:
+          _isParrotsToCrackers ? currentUser.parrots : currentUser.crackers,
+    );
+    if (problem != null) {
+      showToast(problem);
       return;
     }
 
@@ -50,26 +97,27 @@ class _ExchangeScreenState extends State<ExchangeScreen> {
 
     try {
       final deduct = amount;
-      final add = _isParrotsToCrackers ? amount * 1000 : (amount / 1000).floor();
-
-      if (!_isParrotsToCrackers && amount % 1000 != 0) {
-        showToast('크래커에서 패롯으로의 환전은 1000 단위로만 가능합니다.');
-        setState(() => _isExchanging = false);
-        return;
-      }
+      final add =
+          _isParrotsToCrackers ? amount * exchangeRate : amount ~/ exchangeRate;
 
       await provider.exchangeCurrency(
         amountToDeduct: deduct,
         amountToAdd: add,
         isParrotsToCrackers: _isParrotsToCrackers,
+        requestId: _requestId.of(
+          amount: deduct,
+          parrotsToCrackers: _isParrotsToCrackers,
+        ),
       );
-      
+
+      _requestId.clear();
       if (!mounted) return;
       _amountController.clear();
-      showToast('환전이 완료되었습니다!');
+      showToast('환전했어요.');
       Navigator.pop(context);
-    } catch (e) {
-      showToast(e.toString().replaceAll('Exception: ', ''));
+    } catch (e, st) {
+      AppLogger.e('환전 실패', error: e, stackTrace: st);
+      showToast(userErrorMessage(e, fallback: exchangeFailedMessage));
     } finally {
       if (mounted) setState(() => _isExchanging = false);
     }
@@ -85,11 +133,19 @@ class _ExchangeScreenState extends State<ExchangeScreen> {
     }
 
     final int inputAmount = int.tryParse(_amountController.text) ?? 0;
-    final int expectedAmount = _isParrotsToCrackers ? inputAmount * 1000 : (inputAmount / 1000).floor();
+    final int expectedAmount = _isParrotsToCrackers
+        ? inputAmount * exchangeRate
+        : (inputAmount / exchangeRate).floor();
+    final problem = exchangeInputProblem(
+      parrotsToCrackers: _isParrotsToCrackers,
+      amount: inputAmount,
+      balance: _isParrotsToCrackers ? user.parrots : user.crackers,
+    );
+    final canExchange = inputAmount > 0 && problem == null;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('코인 환전소', style: TextStyle(fontWeight: FontWeight.bold)),
+        title: const Text('환전소', style: TextStyle(fontWeight: FontWeight.bold)),
         centerTitle: true,
       ),
       body: SafeArea(
@@ -102,56 +158,89 @@ class _ExchangeScreenState extends State<ExchangeScreen> {
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-                  borderRadius: BorderRadius.circular(16),
+                  color: theme.colorScheme.surfaceContainerHighest
+                      .withValues(alpha: 0.3),
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
-                    _buildBalanceItem('패롯', user.parrots, Colors.green),
-                    const Icon(Icons.compare_arrows_rounded, color: Colors.grey),
-                    _buildBalanceItem('크래커', user.crackers, Colors.orange),
+                    _buildBalanceItem(
+                        '패롯', user.parrots, AppColors.parrotCurrency),
+                    Icon(Icons.compare_arrows_rounded,
+                        color: context.tokens.textTertiary),
+                    _buildBalanceItem(
+                        '크래커', user.crackers, AppColors.crackerCurrency),
                   ],
                 ),
               ),
+              // 더보기 지갑 줄은 구독 패롯까지 합쳐 보여 주는데 여기 값은 더
+              // 작다. 왜 다른지 한 줄로 알린다(5차).
+              if (user.subParrots > 0)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    '구독으로 받은 패롯 ${user.subParrots}개는 환전할 수 없어요.',
+                    key: const ValueKey('exchange-sub-parrots-note'),
+                    style: context.texts.bodySmall
+                        .copyWith(color: context.tokens.textTertiary),
+                  ),
+                ),
               const SizedBox(height: 32),
 
-              // 환전 모드 선택 토글
-              Row(
-                children: [
-                  Expanded(
-                    child: _buildModeToggle(
-                      title: '패롯 -> 크래커',
-                      isSelected: _isParrotsToCrackers,
-                      onTap: () {
-                        setState(() {
-                          _isParrotsToCrackers = true;
-                          _amountController.clear();
-                        });
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _buildModeToggle(
-                      title: '크래커 -> 패롯',
-                      isSelected: !_isParrotsToCrackers,
-                      onTap: () {
-                        setState(() {
-                          _isParrotsToCrackers = false;
-                          _amountController.clear();
-                        });
-                      },
-                    ),
-                  ),
+              // 환전 방향 고르기
+              AppSegmentedTabs(
+                selectedIndex: _isParrotsToCrackers ? 0 : 1,
+                onChanged: (index) {
+                  setState(() {
+                    _isParrotsToCrackers = index == 0;
+                    _amountController.clear();
+                  });
+                },
+                segments: const [
+                  AppSegment(label: '패롯 → 크래커'),
+                  AppSegment(label: '크래커 → 패롯'),
                 ],
               ),
-              const SizedBox(height: 32),
+              const SizedBox(height: 10),
+              // 비율을 숫자를 넣기 전에도 보여준다(예전엔 넣어야 받을 양이 보였다).
+              // 고른 방향대로 읽히게 좌우를 바꾼다. 예전엔 어느 쪽을 골라도
+              // '패롯 1 = 크래커 1,000'이라 거꾸로 읽혔다(5차).
+              Builder(builder: (context) {
+                final rateStyle = context.texts.labelLarge
+                    .copyWith(color: context.tokens.textSecondary);
+                final amount =
+                    NumberFormat.decimalPattern('ko').format(exchangeRate);
+                return Row(
+                  key: const ValueKey('exchange-rate'),
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: _isParrotsToCrackers
+                      ? [
+                          const CurrencyIcon(Currency.parrot, size: 16),
+                          Text(' 1 = ', style: rateStyle),
+                          const CurrencyIcon(Currency.cracker, size: 16),
+                          Text(' $amount', style: rateStyle),
+                        ]
+                      : [
+                          const CurrencyIcon(Currency.cracker, size: 16),
+                          Text(' $amount = ', style: rateStyle),
+                          const CurrencyIcon(Currency.parrot, size: 16),
+                          Text(' 1', style: rateStyle),
+                        ],
+                );
+              }),
+              const SizedBox(height: 24),
 
               // 입력 폼
               Text(
-                _isParrotsToCrackers ? '교환할 패롯 수량' : '교환할 크래커 수량 (1000단위)',
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                // 화면 제목('환전소')·버튼('환전하기')과 같은 말을 쓴다.
+                // 여기만 '교환할'이었다(5차).
+                _isParrotsToCrackers
+                    ? '환전할 패롯 수량'
+                    // 아래 안내와 같은 말로('1,000개 단위').
+                    : '환전할 크래커 수량 '
+                        '(${NumberFormat.decimalPattern('ko').format(exchangeRate)}개 단위)',
+                style: context.texts.bodyMedium,
               ),
               const SizedBox(height: 8),
               TextField(
@@ -160,36 +249,87 @@ class _ExchangeScreenState extends State<ExchangeScreen> {
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
-                  hintText: '수량을 입력하세요',
+                  // 아래 안내는 '적어 주세요'인데 여기만 '입력'이라 말이 섞였다(5차).
+                  hintText: '수량을 적어 주세요',
                   filled: true,
                   fillColor: theme.colorScheme.surface,
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: Colors.grey.shade300),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    borderSide: BorderSide(color: context.tokens.borderStrong),
                   ),
                   enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: Colors.grey.shade300),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    borderSide: BorderSide(color: context.tokens.borderStrong),
                   ),
                 ),
               ),
+              const SizedBox(height: 10),
+              // 자주 쓰는 수량을 눌러 바로 채운다. 전에는 숫자를 직접 쳐야 했고,
+              // 크래커는 1000 단위라 틀리기 쉬웠다.
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final (label, value, blocked) in _quickAmounts(
+                      _isParrotsToCrackers ? user.parrots : user.crackers))
+                    // 막힌 칩도 눌리게 두고 까닭을 말해 준다(5차). 예전에는
+                    // 흐린 채 눌러도 아무 일이 없어 왜 안 되는지 몰랐다.
+                    Opacity(
+                      opacity: blocked == null ? 1 : 0.4,
+                      child: ActionChip(
+                        label: Text(label),
+                        onPressed: blocked != null
+                            ? () => showToast(blocked)
+                            : () => setState(() {
+                                  _amountController.text = '$value';
+                                }),
+                      ),
+                    ),
+                ],
+              ),
               const SizedBox(height: 16),
 
-              // 예상 결과
-              if (inputAmount > 0)
+              // 예상 결과. 아직 아무것도 안 넣었으면 왜 버튼이 꺼져 있는지
+              // 알 수 있게 한 줄 띄운다(5차, 새 클립 화면과 같게).
+              if (inputAmount <= 0)
+                Text(
+                  '바꿀 수량을 적어 주세요.',
+                  key: const ValueKey('exchange-hint'),
+                  style: context.texts.bodySmall
+                      .copyWith(color: theme.colorScheme.onSurfaceVariant),
+                )
+              else
                 Container(
-                  padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+                  padding:
+                      const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
                   decoration: BoxDecoration(
-                    color: Colors.blue.withValues(alpha: 0.05),
-                    borderRadius: BorderRadius.circular(8),
+                    color: (problem == null
+                            ? context.tokens.info
+                            : theme.colorScheme.error)
+                        .withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.info_outline, size: 18, color: Colors.blue),
+                      Icon(
+                          problem == null
+                              ? Icons.info_outline
+                              : Icons.error_outline_rounded,
+                          size: 18,
+                          color: problem == null
+                              ? context.tokens.info
+                              : theme.colorScheme.error),
                       const SizedBox(width: 8),
-                      Text(
-                        '예상 획득량: $expectedAmount ${_isParrotsToCrackers ? '크래커' : '패롯'}',
-                        style: const TextStyle(color: Colors.blue, fontWeight: FontWeight.w600),
+                      Expanded(
+                        child: Text(
+                          problem ??
+                              '받을 양: ${NumberFormat.decimalPattern('ko').format(expectedAmount)} ${_isParrotsToCrackers ? '크래커' : '패롯'}',
+                          key: const ValueKey('exchange-preview'),
+                          style: TextStyle(
+                              color: problem == null
+                                  ? context.tokens.info
+                                  : theme.colorScheme.error,
+                              fontWeight: FontWeight.w600),
+                        ),
                       ),
                     ],
                   ),
@@ -199,10 +339,11 @@ class _ExchangeScreenState extends State<ExchangeScreen> {
 
               // 환전 버튼
               ElevatedButton(
-                onPressed: _isExchanging || inputAmount <= 0 ? null : _onExchange,
+                onPressed: _isExchanging || !canExchange ? null : _onExchange,
                 style: ElevatedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.md)),
                   backgroundColor: theme.colorScheme.primary,
                   foregroundColor: theme.colorScheme.onPrimary,
                 ),
@@ -210,11 +351,16 @@ class _ExchangeScreenState extends State<ExchangeScreen> {
                     ? const SizedBox(
                         width: 20,
                         height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.white),
                       )
-                    : const Text(
+                    : Text(
                         '환전하기',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                        // 테마 글자색이 버튼의 흰 글자를 덮어 파란 바탕에 검은 글자가 됐다
+                        style: context.texts.titleMedium.copyWith(
+                          color:
+                              canExchange ? theme.colorScheme.onPrimary : null,
+                        ),
                       ),
               ),
             ],
@@ -224,40 +370,59 @@ class _ExchangeScreenState extends State<ExchangeScreen> {
     );
   }
 
+  /// 빠른 수량 칩. 패롯은 1·5·10·전부, 크래커는 1,000 단위로 1,000·5,000·
+  /// 10,000·전부(1,000 단위로 내림). 가진 것보다 많으면 누를 수 없다.
+  /// 지금 칸에 적혀 있는 수. 숫자가 아니면 0으로 본다.
+  int get _currentAmount => int.tryParse(_amountController.text.trim()) ?? 0;
+
+  List<(String, int, String?)> _quickAmounts(int balance) {
+    final format = NumberFormat.decimalPattern('ko');
+    final steps =
+        _isParrotsToCrackers ? const [1, 5, 10] : const [1, 5, 10].map((n) => n * exchangeRate);
+    final unit = _isParrotsToCrackers ? '패롯' : '크래커';
+    final unitSize = _isParrotsToCrackers ? 1 : exchangeRate;
+    final all = (balance ~/ unitSize) * unitSize;
+    final current = _currentAmount;
+    return [
+      // 칩은 더한다(5차 566, 사용자 요청). '5'를 두 번 누르면 10이다.
+      // 전에는 갈아 끼워서 7을 만들려면 직접 쳐야 했다.
+      for (final step in steps)
+        (
+          '+${format.format(step)}',
+          current + step,
+          quickStepBlockedReason(
+            unit: unit,
+            balance: balance,
+            step: step,
+            current: current,
+          ),
+        ),
+      // '전부'는 더하지 않고 가진 것을 그대로 채운다.
+      (
+        '전부',
+        all,
+        quickAllBlockedReason(unit: unit, balance: balance, unitSize: unitSize),
+      ),
+    ];
+  }
+
   Widget _buildBalanceItem(String title, int amount, Color color) {
     return Column(
       children: [
-        Text(title, style: const TextStyle(fontSize: 13, color: Colors.grey)),
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          CurrencyIcon(title == '패롯' ? Currency.parrot : Currency.cracker,
+              size: 16),
+          const SizedBox(width: 4),
+          Text(title,
+              style: context.texts.labelMedium
+                  .copyWith(color: context.tokens.textTertiary)),
+        ]),
         const SizedBox(height: 4),
         Text(
-          '$amount',
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: color),
+          NumberFormat.decimalPattern('ko').format(amount),
+          style: context.texts.headlineSmall.copyWith(color: color),
         ),
       ],
-    );
-  }
-
-  Widget _buildModeToggle({required String title, required bool isSelected, required VoidCallback onTap}) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: BoxDecoration(
-          color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: isSelected ? Theme.of(context).colorScheme.primary : Colors.grey.shade300,
-          ),
-        ),
-        alignment: Alignment.center,
-        child: Text(
-          title,
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            color: isSelected ? Theme.of(context).colorScheme.onPrimary : Colors.grey.shade600,
-          ),
-        ),
-      ),
     );
   }
 }

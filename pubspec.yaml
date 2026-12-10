@@ -3,7 +3,9 @@ description: "Parrokit: 애니메이션 클립으로 즐기는 언어 학습 앱
 # Private Project - Do not publish to pub.dev
 publish_to: 'none'
 
-version: 1.0.5+92
+# iOS 빌드 번호 업데이트
+# flutter build ios --config-only
+version: 2.0.0+136
 
 environment:
   sdk: ^3.6.1
@@ -33,7 +35,12 @@ dependencies:
   cloud_firestore: ^6.1.0     # 클라우드 데이터베이스
   firebase_messaging: ^16.0.2 # 푸시 알림 수신
   firebase_crashlytics: ^5.0.5 # 크래시 자동 수집
-  device_info_plus: ^10.1.0   # 기기 식별자 (IDFV/Android ID)
+
+  # -----------------------------------------------------------
+  # 기기 알림 (서버 없이 예약하는 연습 알림)
+  # -----------------------------------------------------------
+  flutter_local_notifications: ^19.4.2 # 기기에서 예약하는 알림
+  timezone: ^0.10.1                    # 예약 시각을 기기 시간대로
 
   # -----------------------------------------------------------
   # Local Storage & Database
@@ -61,7 +68,7 @@ dependencies:
   #     ref: flutter_fix_retired_v6.0.3
  
   # iOS 17 + Android 호환, iOS 18에서는 파일 피커시 프리징 현상
-  ffmpeg_kit_flutter_new: ^4.1.0
+  ffmpeg_kit_flutter_new: ^4.6.7
   
   # -----------------------------------------------------------
   # Network & Utilities
@@ -71,8 +78,8 @@ dependencies:
   flutter_dotenv: ^6.0.0      # 환경 변수 (.env) 관리
   url_launcher: ^6.3.2        # URL 열기 (브라우저 등)
   flutter_inappwebview: ^6.1.5    # 인앱 브라우저
+  webview_flutter: ^4.13.1       # 웹뷰 (약관/방침 문서 표시)
   web_socket_channel: ^3.0.1  # 웹소켓 통신 (필요 시)
-  flutter_email_sender: ^7.0.0 # 이메일 앱 호출
  
   # -----------------------------------------------------------
   # File Management
@@ -84,6 +91,8 @@ dependencies:
   flutter_file_dialog: ^3.0.2 # 시스템 파일 대화상자
   archive: ^4.0.7             # 압축/해제 (ZIP 등)
   mime: ^2.0.0                # MIME 타입 확인
+  pdf: ^3.11.3                # PDF 만들기 (단어 시험지)
+  printing: ^5.14.2           # 인쇄 미리보기·공유, PDF용 Google 글꼴
 
   # -----------------------------------------------------------
   # Monetization (Ads & Payment)
@@ -100,21 +109,25 @@ dependencies:
   share_plus: ^12.0.0         # 콘텐츠 공유
   restart_app: ^1.3.2         # 앱 재실행 기능
   http_parser: ^4.1.2         # HTTP 헤더 파싱
-  purchases_flutter: ^9.14.0
-  purchases_ui_flutter: ^9.14.0
+  purchases_flutter: ^11.0.3
+  purchases_ui_flutter: ^11.0.3
   advertising_id: ^2.7.1
   google_sign_in: ^6.2.1
   kakao_flutter_sdk: ^2.0.0+1
   cloud_functions: ^6.2.0
   flutter_naver_login: ^2.1.1
   sign_in_with_apple: ^7.0.1
-  firebase_storage: ^13.4.1
   flutter_markdown: ^0.7.7+1
   markdown: ^7.2.2
   cached_network_image: ^3.4.1
   shimmer: ^3.0.0
-  google_mlkit_language_id: ^0.13.1
-  google_mlkit_commons: ^0.11.1
+  package_info_plus: ^8.1.2   # 앱 버전/빌드번호 런타임 조회
+  native_glass_navbar: 1.0.0
+  rive: ^0.13.20
+  flutter_tts: ^4.2.5
+  speech_to_text: ^7.4.0
+  xml: ^6.6.1
+  firebase_app_check: ^0.4.9
 
 # -----------------------------------------------------------
 # Dependency Overrides
@@ -131,7 +144,11 @@ dev_dependencies:
   flutter_launcher_icons: ^0.14.4 # 앱 아이콘 생성
   flutter_native_splash: ^2.4.4   # 스플래시 스크린 생성
   mockito: ^5.6.4
-  fake_cloud_firestore: ^4.1.1
+  fake_cloud_firestore: ^4.4.0
+  fake_async: ^1.3.3
+  # 테스트에서 path_provider를 가짜로 바꿀 때 쓴다
+  path_provider_platform_interface: ^2.1.2
+  plugin_platform_interface: ^2.1.8
 
 
 # -----------------------------------------------------------
@@ -143,10 +160,15 @@ flutter:
   # Assets (이미지, 로고, 데이터 파일 등)
   assets:
     - .env
+    - assets/characters/nest_parrot/
+    - assets/characters/new_parrot/parrot_character.gif
+    - assets/characters/idle_bird/
     - assets/logos/pa_logo.png
     - assets/icons/
+    - assets/badges/
+    - assets/currency/
+    - assets/help/
     - assets/intros/
-    - assets/prompts/
 
   # Custom Fonts (IBM Plex Sans KR)
   fonts:
@@ -172,13 +194,27 @@ flutter:
 # -----------------------------------------------------------
 
 # 앱 아이콘 설정
+#
+# iOS와 Android 기본 아이콘은 배경까지 들어간 꽉 찬 사각형을 쓴다.
+# Android 적응형 아이콘은 다른 그림이 필요하다 - 런처가 바깥 25%를 잘라
+# 동그라미·네모 등 제 모양으로 깎기 때문이다. 꽉 찬 그림을 그대로 전경으로
+# 주면 새의 발과 꼬리가 잘린다. 그래서 배경 없는 new_app_icon.png를
+# 안전 영역에 맞춰 줄인 전경을 따로 둔다. 그 파일은 손으로 만들지 말고
+# `python3 tool/make_adaptive_foreground.py`로 다시 만든다.
+# 배경색은 꽉 찬 그림 바깥 띠의 평균이다.
 flutter_launcher_icons:
   ios: true
   android: true
   remove_alpha_ios: true
-  image_path: "assets/icons/pa_icon.png"
-  adaptive_icon_background: "#ffffff"
-  adaptive_icon_foreground: "assets/icons/pa_icon.png"
+  image_path: "assets/icons/new_app_icon_gradient_background.png"
+  # iOS 18부터 홈 화면이 어두울 때 쓰는 아이콘을 따로 둘 수 있다.
+  # 설정 이름은 transparent지만 투명을 강요하지 않는다 - 투명하게 주면
+  # iOS가 제 어두운 바탕을 깔고, 이렇게 배경까지 준 그림은 그대로 쓴다.
+  # 우리 남색 배경이 더 어울려서 그대로 둔다. remove_alpha_ios는 기본
+  # 아이콘에만 걸리므로 이 그림은 건드리지 않는다.
+  image_path_ios_dark_transparent: "assets/icons/new_app_icon_gradient_background_dark.png"
+  adaptive_icon_background: "#F2F7FD"
+  adaptive_icon_foreground: "assets/icons/new_app_icon_foreground.png"
 
 # 스플래시 스크린 설정
 flutter_native_splash:

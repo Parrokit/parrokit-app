@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:parrokit/core/app/router/app_routes.dart';
+import 'package:parrokit/core/shared/utils/show_toast.dart';
 import 'package:parrokit/features/community/notification/domain/entities/community_notification_item.dart';
 import 'package:parrokit/features/community/notification/presentation/providers/community_notification_provider.dart';
 import 'package:parrokit/features/community/notification/presentation/widgets/community_notification_empty_state.dart';
@@ -20,8 +21,23 @@ class CommunityNotificationListSection extends StatelessWidget {
       return const Center(child: CircularProgressIndicator());
     }
 
+    // 빈 화면에서도 당겨서 새로 고칠 수 있게 둔다. 전에는 목록이 있을 때만
+    // 당길 수 있어서, 못 불러왔을 때 다시 해 볼 길이 없었다(5차).
     if (provider.notifications.isEmpty) {
-      return const CommunityNotificationEmptyState();
+      return RefreshIndicator(
+        onRefresh: provider.refresh,
+        child: LayoutBuilder(
+          builder: (context, constraints) => ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            children: [
+              ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: const CommunityNotificationEmptyState(),
+              ),
+            ],
+          ),
+        ),
+      );
     }
 
     return RefreshIndicator(
@@ -47,14 +63,14 @@ class CommunityNotificationListSection extends StatelessWidget {
                 color: Colors.white,
               ),
             ),
-            onDismissed: (_) async {
-              await provider.deleteNotification(item.id);
-              if (!context.mounted) return;
-              if (provider.errorMessage == null) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('알림을 삭제했습니다.')),
-                );
-              }
+            // 지우기는 밀어서 치우기 전에 한다. 전에는 먼저 치우고 지웠는데,
+            // 지우기가 실패하면 목록에 그 알림이 그대로 남아 다시 그려지고
+            // 'A dismissed Dismissible widget is still part of the tree'로
+            // 화면이 깨졌다(5차 396). 실패하면 false를 돌려 제자리로 돌린다.
+            confirmDismiss: (_) async {
+              final deleted = await provider.deleteNotification(item.id);
+              if (context.mounted && deleted) showToast('알림을 지웠어요.');
+              return deleted;
             },
             child: CommunityNotificationTile(
               item: item,
@@ -70,14 +86,7 @@ class CommunityNotificationListSection extends StatelessWidget {
     );
   }
 
-  String _resolveRoutePath(CommunityNotificationItem item) {
-    switch (item.boardType) {
-      case 'question':
-        return AppRoutes.communityQuestionViewPathOf(item.postId);
-      case 'vote':
-        return AppRoutes.communityVoteViewPathOf(item.postId);
-      default:
-        return AppRoutes.communityBoardViewPathOf(item.postId);
-    }
-  }
+  /// 서버가 푸시에 담아 보내는 길과 같은 규칙을 쓴다(5차 380).
+  String _resolveRoutePath(CommunityNotificationItem item) =>
+      AppRoutes.communityViewPathOf(item.boardType, item.postId);
 }

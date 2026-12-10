@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:parrokit/data/models/post.dart';
 import 'package:parrokit/data/models/user.dart';
 import 'package:shimmer/shimmer.dart';
-import 'package:parrokit/core/shared/theme/app_colors.dart';
+import 'package:parrokit/core/shared/theme/app_tokens.dart';
+import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
+import 'package:parrokit/features/community/shell/presentation/utils/community_post_ui_utils.dart';
 
 class BoardPostAuthorRow extends StatelessWidget {
   const BoardPostAuthorRow({
@@ -24,8 +26,15 @@ class BoardPostAuthorRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final photoUrl = (isMe ? currentUser?.photoUrl : cachedAuthor?.photoUrl) ?? post.authorAvatarUrl;
-    final displayName = (isMe ? currentUser?.displayName : cachedAuthor?.displayName) ?? post.authorNickname;
+    final author = liveCommunityAuthor(
+      isMine: isMe,
+      currentUser: currentUser,
+      cached: cachedAuthor,
+      storedName: post.authorNickname,
+      storedPhotoUrl: post.authorAvatarUrl,
+    );
+    final photoUrl = author.photoUrl;
+    final displayName = author.name;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 18),
@@ -48,10 +57,11 @@ class BoardPostAuthorRow extends StatelessWidget {
                         highlightColor: colorScheme.surfaceContainer,
                         child: Container(color: colorScheme.surface),
                       ),
-                      errorWidget: (context, url, error) =>
-                          Icon(Icons.person, size: 30, color: colorScheme.onSurfaceVariant),
+                      errorWidget: (context, url, error) => Icon(Icons.person,
+                          size: 30, color: colorScheme.onSurfaceVariant),
                     )
-                  : Icon(Icons.person, size: 30, color: colorScheme.onSurfaceVariant),
+                  : Icon(Icons.person,
+                      size: 30, color: colorScheme.onSurfaceVariant),
             ),
           ),
           const SizedBox(width: 10),
@@ -60,16 +70,13 @@ class BoardPostAuthorRow extends StatelessWidget {
             children: [
               Text(
                 displayName,
-                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                style: context.texts.titleMedium,
               ),
               const SizedBox(height: 2),
               Text(
                 timeAgoText,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textTertiary,
-                ),
+                style: context.texts.bodyLarge
+                    .copyWith(color: context.tokens.textTertiary),
               ),
             ],
           ),

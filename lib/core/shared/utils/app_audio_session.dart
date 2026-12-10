@@ -1,0 +1,84 @@
+// 앱이 내는 소리의 오디오 세션 설정 한 곳(사용자 요청 2026-12-03).
+//
+// 블루투스 이어폰은 두 가지 길로 소리를 낸다.
+//   - A2DP: 음악용. 소리가 좋다. 이어폰 마이크는 못 쓴다.
+//   - HFP : 통화용. 이어폰 마이크를 쓰는 대신 소리가 전화 음질로 떨어진다.
+//
+// 전에는 홈 앵무새의 읽어 주기와 따라 말하기 준비가 저마다 세션을 정하면서
+// HFP를 허락(allowBluetooth)했다. 그러면 소리가 나는 순간 iOS가 이어폰을
+// 통화용으로 돌려서, 우리 소리도 같이 나던 다른 앱의 음악도 물먹은 소리가
+// 됐다. 한 번 그렇게 정해진 세션은 앱 전체에 남아서 쇼츠·미리 듣기까지 같은
+// 소리로 났다.
+//
+// 이제는 겹쳐 나는 소리가 모두 이 설정 하나를 쓴다. HFP는 넣지 않는다.
+// 마이크는 폰 마이크를 쓰고, 소리는 A2DP로 그대로 나간다. 말하기와 듣기가
+// 같은 설정이라 둘을 오갈 때 이어폰이 길을 바꾸느라 끊기는 일도 없다.
+//
+// 플러그인(speech_to_text)이 제 손으로 넣는 HFP는 iOS 쪽
+// AudioSessionGuard.swift가 뺀다. 클립 플레이어는 주인공 소리라 제 설정
+// (playback)을 쓰고, 틀 때마다 스스로 되돌린다(NativePlayer.swift).
+
+import 'package:audio_session/audio_session.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_tts/flutter_tts.dart';
+
+import 'package:parrokit/core/shared/utils/app_logger.dart';
+
+class AppAudioSession {
+  AppAudioSession._();
+
+  /// 겹쳐 나는 소리(읽어 주기·따라 말하기·쇼츠·미리 듣기)가 쓰는 설정.
+  ///
+  /// - playAndRecord: 읽어 주기와 따라 말하기가 같은 세션을 쓴다
+  /// - defaultToSpeaker: 이어폰이 없으면 통화 스피커가 아니라 큰 스피커로
+  /// - allowBluetoothA2dp: 블루투스 이어폰으로는 음악용 길로
+  /// - mixWithOthers: 다른 앱에서 듣던 소리를 끊지 않고 겹쳐 낸다
+  static final AudioSessionConfiguration mixed = AudioSessionConfiguration(
+    avAudioSessionCategory: AVAudioSessionCategory.playAndRecord,
+    avAudioSessionCategoryOptions:
+        AVAudioSessionCategoryOptions.defaultToSpeaker |
+            AVAudioSessionCategoryOptions.allowBluetoothA2dp |
+            AVAudioSessionCategoryOptions.mixWithOthers,
+    avAudioSessionMode: AVAudioSessionMode.defaultMode,
+  );
+
+  /// flutter_tts에 넘기는 같은 설정.
+  static const IosTextToSpeechAudioCategory ttsCategory =
+      IosTextToSpeechAudioCategory.playAndRecord;
+
+  static const List<IosTextToSpeechAudioCategoryOptions> ttsOptions = [
+    IosTextToSpeechAudioCategoryOptions.defaultToSpeaker,
+    IosTextToSpeechAudioCategoryOptions.allowBluetoothA2DP,
+    IosTextToSpeechAudioCategoryOptions.mixWithOthers,
+  ];
+
+  /// 세션에 실제로 적는 길. 테스트에서 바꿔 끼운다.
+  @visibleForTesting
+  static Future<void> Function(AudioSessionConfiguration configuration) apply =
+      _configure;
+
+  static Future<void> _configure(
+      AudioSessionConfiguration configuration) async {
+    final session = await AudioSession.instance;
+    await session.configure(configuration);
+  }
+
+  static bool get _isIos =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+
+  /// 겹쳐 나는 소리를 내기 직전에 부른다. 클립 플레이어가 바꿔 놓은 세션도
+  /// 여기서 되돌린다.
+  ///
+  /// iOS에서만 한다. Android는 플러그인마다 소리 차례를 따로 다뤄서 여기서
+  /// 건드리면 재생 플레이어의 설정까지 바뀐다. [everyPlatform]은 전부터
+  /// 플랫폼을 가리지 않고 세션을 맞추던 따라 말하기만 켠다.
+  static Future<void> useMixed({bool everyPlatform = false}) async {
+    if (!everyPlatform && !_isIos) return;
+    try {
+      await apply(mixed);
+    } catch (error) {
+      // 세션을 못 맞춰도 소리는 낸다.
+      AppLogger.w('[AppAudioSession] 오디오 세션 설정 실패: $error');
+    }
+  }
+}

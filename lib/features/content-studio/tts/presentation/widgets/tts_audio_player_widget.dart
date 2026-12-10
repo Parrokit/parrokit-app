@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:parrokit/core/shared/utils/audio_focus.dart';
+import 'package:parrokit/core/shared/theme/app_tokens.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:parrokit/core/shared/theme/app_colors.dart';
 import 'package:parrokit/core/shared/theme/app_radius.dart';
 import 'package:parrokit/core/shared/theme/app_spacing.dart';
 import 'package:parrokit/features/content-studio/tts/domain/repositories/tts_generation_repository.dart';
 import 'package:parrokit/features/content-studio/tts/presentation/providers/tts_provider.dart';
+import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
 
 class TtsAudioPlayerWidget extends StatefulWidget {
   const TtsAudioPlayerWidget({super.key, required this.provider});
@@ -32,7 +35,8 @@ class _TtsAudioPlayerWidgetState extends State<TtsAudioPlayerWidget> {
     _player.playerStateStream.listen((state) {
       if (mounted) {
         setState(() {
-          _isPlaying = state.playing && state.processingState != ProcessingState.completed;
+          _isPlaying = state.playing &&
+              state.processingState != ProcessingState.completed;
         });
       }
     });
@@ -80,6 +84,8 @@ class _TtsAudioPlayerWidgetState extends State<TtsAudioPlayerWidget> {
       if (_player.processingState == ProcessingState.completed) {
         await _player.seek(Duration.zero);
       }
+      // 이어 듣던 클립이 있으면 멈춘다. 둘이 겹쳐 울리지 않게(5차).
+      await AudioFocus.instance.claim();
       await _player.play();
     }
   }
@@ -88,49 +94,61 @@ class _TtsAudioPlayerWidgetState extends State<TtsAudioPlayerWidget> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final mutedText = isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
+    final mutedText = context.tokens.textSecondary;
 
     return Container(
       height: 76,
       decoration: BoxDecoration(
-        color: isDark ? AppColors.surfaceContainerHighDark : AppColors.surfaceContainerHigh,
+        color: context.tokens.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(AppRadius.md),
       ),
       child: Row(
         children: [
           const SizedBox(width: AppSpacing.lg),
           GestureDetector(
-            onTap: widget.provider.isGenerating || widget.provider.generatedFilePath == null ? null : _togglePlay,
+            onTap: widget.provider.isGenerating ||
+                    widget.provider.generatedFilePath == null
+                ? null
+                : _togglePlay,
             child: Container(
               width: 44,
               height: 44,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: widget.provider.generatedFilePath != null && widget.provider.providerType == TtsProviderType.gemini && !widget.provider.isGenerating
+                gradient: widget.provider.generatedFilePath != null &&
+                        widget.provider.providerType ==
+                            TtsProviderType.gemini &&
+                        !widget.provider.isGenerating
                     ? AppColors.geminiGradient
                     : null,
                 color: widget.provider.isGenerating
-                    ? Colors.grey
+                    ? context.tokens.disabled
                     : (widget.provider.generatedFilePath != null
-                        ? (widget.provider.providerType == TtsProviderType.google
+                        ? (widget.provider.providerType ==
+                                TtsProviderType.google
                             ? theme.colorScheme.primary
-                            : (widget.provider.providerType == TtsProviderType.elevenlabs ? AppColors.secondary : null))
-                        : Colors.grey.shade400),
+                            : (widget.provider.providerType ==
+                                    TtsProviderType.elevenlabs
+                                ? context.tokens.secondary
+                                : null))
+                        : context.tokens.disabled),
               ),
               child: Center(
                 child: widget.provider.isGenerating
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.5,
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.5,
+                          color: Colors.white,
+                        ),
+                      )
+                    : Icon(
+                        _isPlaying
+                            ? Icons.pause_rounded
+                            : Icons.play_arrow_rounded,
                         color: Colors.white,
                       ),
-                    )
-                  : Icon(
-                      _isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                      color: Colors.white,
-                    ),
               ),
             ),
           ),
@@ -145,20 +163,22 @@ class _TtsAudioPlayerWidgetState extends State<TtsAudioPlayerWidget> {
                       ? '음성을 생성하는 중...'
                       : (widget.provider.generatedFilePath != null
                           ? '음성 생성 완료'
-                          : '아직 생성된 음성이 없습니다'),
+                          : '아직 만든 음성이 없어요'),
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
                 ),
                 const SizedBox(height: AppSpacing.xs),
-                if (widget.provider.generatedFilePath != null && !widget.provider.isGenerating)
+                if (widget.provider.generatedFilePath != null &&
+                    !widget.provider.isGenerating)
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       SizedBox(
                         width: 36,
                         child: Text(
-                          _formatDuration(_isDragging ? _dragPosition : _position),
+                          _formatDuration(
+                              _isDragging ? _dragPosition : _position),
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: mutedText,
                           ),
@@ -181,22 +201,38 @@ class _TtsAudioPlayerWidgetState extends State<TtsAudioPlayerWidget> {
                                       }
                                       setState(() {
                                         _isDragging = true;
-                                        final percent = (details.localPosition.dx / constraints.maxWidth).clamp(0.0, 1.0);
-                                        _dragPosition = Duration(milliseconds: (_duration.inMilliseconds * percent).toInt());
+                                        final percent =
+                                            (details.localPosition.dx /
+                                                    constraints.maxWidth)
+                                                .clamp(0.0, 1.0);
+                                        _dragPosition = Duration(
+                                            milliseconds:
+                                                (_duration.inMilliseconds *
+                                                        percent)
+                                                    .toInt());
                                       });
                                     }
                                   },
                                   onHorizontalDragUpdate: (details) {
-                                    if (_duration > Duration.zero && _isDragging) {
+                                    if (_duration > Duration.zero &&
+                                        _isDragging) {
                                       setState(() {
-                                        final percent = (details.localPosition.dx / constraints.maxWidth).clamp(0.0, 1.0);
-                                        _dragPosition = Duration(milliseconds: (_duration.inMilliseconds * percent).toInt());
+                                        final percent =
+                                            (details.localPosition.dx /
+                                                    constraints.maxWidth)
+                                                .clamp(0.0, 1.0);
+                                        _dragPosition = Duration(
+                                            milliseconds:
+                                                (_duration.inMilliseconds *
+                                                        percent)
+                                                    .toInt());
                                       });
                                     }
                                   },
                                   onHorizontalDragEnd: (details) {
                                     if (_isDragging) {
                                       _player.seek(_dragPosition).then((_) {
+                                        if (!mounted) return;
                                         setState(() => _isDragging = false);
                                         if (_wasPlayingBeforeDrag) {
                                           _player.play();
@@ -206,17 +242,29 @@ class _TtsAudioPlayerWidgetState extends State<TtsAudioPlayerWidget> {
                                   },
                                   onTapDown: (details) {
                                     if (_duration > Duration.zero) {
-                                      final percent = (details.localPosition.dx / constraints.maxWidth).clamp(0.0, 1.0);
-                                      final newPos = Duration(milliseconds: (_duration.inMilliseconds * percent).toInt());
+                                      final percent =
+                                          (details.localPosition.dx /
+                                                  constraints.maxWidth)
+                                              .clamp(0.0, 1.0);
+                                      final newPos = Duration(
+                                          milliseconds:
+                                              (_duration.inMilliseconds *
+                                                      percent)
+                                                  .toInt());
                                       _player.seek(newPos);
                                     }
                                   },
                                   child: Builder(
                                     builder: (context) {
-                                      final percent = (_duration.inMilliseconds > 0
-                                              ? (_isDragging ? _dragPosition : _position).inMilliseconds / _duration.inMilliseconds
-                                              : 0.0)
-                                          .clamp(0.0, 1.0);
+                                      final percent =
+                                          (_duration.inMilliseconds > 0
+                                                  ? (_isDragging
+                                                              ? _dragPosition
+                                                              : _position)
+                                                          .inMilliseconds /
+                                                      _duration.inMilliseconds
+                                                  : 0.0)
+                                              .clamp(0.0, 1.0);
                                       return Container(
                                         height: 24, // 터치 영역 확보
                                         alignment: Alignment.center,
@@ -228,8 +276,14 @@ class _TtsAudioPlayerWidgetState extends State<TtsAudioPlayerWidget> {
                                               height: 4,
                                               width: double.infinity,
                                               decoration: BoxDecoration(
-                                                color: isDark ? AppColors.dividerSubtleDark : AppColors.dividerSubtle,
-                                                borderRadius: BorderRadius.circular(2),
+                                                color: isDark
+                                                    ? AppColors
+                                                        .dividerSubtleDark
+                                                    : context
+                                                        .tokens.dividerSubtle,
+                                                borderRadius:
+                                                    BorderRadius.circular(
+                                                        AppRadius.track),
                                               ),
                                             ),
                                             FractionallySizedBox(
@@ -237,20 +291,33 @@ class _TtsAudioPlayerWidgetState extends State<TtsAudioPlayerWidget> {
                                               child: Container(
                                                 height: 4,
                                                 decoration: BoxDecoration(
-                                                  gradient: widget.provider.providerType == TtsProviderType.gemini
+                                                  gradient: widget.provider
+                                                              .providerType ==
+                                                          TtsProviderType.gemini
                                                       ? AppColors.geminiGradient
                                                       : null,
-                                                  color: widget.provider.providerType != TtsProviderType.gemini
-                                                      ? (widget.provider.providerType == TtsProviderType.google
-                                                          ? theme.colorScheme.primary
-                                                          : AppColors.secondary)
+                                                  color: widget.provider
+                                                              .providerType !=
+                                                          TtsProviderType.gemini
+                                                      ? (widget.provider
+                                                                  .providerType ==
+                                                              TtsProviderType
+                                                                  .google
+                                                          ? theme.colorScheme
+                                                              .primary
+                                                          : context
+                                                              .tokens.secondary)
                                                       : null,
-                                                  borderRadius: BorderRadius.circular(2),
+                                                  borderRadius:
+                                                      BorderRadius.circular(
+                                                          AppRadius.track),
                                                 ),
                                               ),
                                             ),
                                             Positioned(
-                                              left: (constraints.maxWidth * percent) - 6,
+                                              left: (constraints.maxWidth *
+                                                      percent) -
+                                                  6,
                                               child: Container(
                                                 width: 12,
                                                 height: 12,
@@ -259,9 +326,12 @@ class _TtsAudioPlayerWidgetState extends State<TtsAudioPlayerWidget> {
                                                   shape: BoxShape.circle,
                                                   boxShadow: [
                                                     BoxShadow(
-                                                      color: Colors.black.withValues(alpha: 0.15),
+                                                      color: Colors.black
+                                                          .withValues(
+                                                              alpha: 0.15),
                                                       blurRadius: 3,
-                                                      offset: const Offset(0, 1),
+                                                      offset:
+                                                          const Offset(0, 1),
                                                     ),
                                                   ],
                                                 ),
@@ -276,21 +346,21 @@ class _TtsAudioPlayerWidgetState extends State<TtsAudioPlayerWidget> {
                               },
                             ),
                             Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 2.0),
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 2.0),
                               child: Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
                                 children: [
                                   Text(
                                     '0:00',
-                                    style: theme.textTheme.labelSmall?.copyWith(
-                                      fontSize: 10,
+                                    style: context.texts.labelSmall.copyWith(
                                       color: mutedText.withValues(alpha: 0.7),
                                     ),
                                   ),
                                   Text(
                                     _formatDuration(_duration),
-                                    style: theme.textTheme.labelSmall?.copyWith(
-                                      fontSize: 10,
+                                    style: context.texts.labelSmall.copyWith(
                                       color: mutedText.withValues(alpha: 0.7),
                                     ),
                                   ),
@@ -306,8 +376,8 @@ class _TtsAudioPlayerWidgetState extends State<TtsAudioPlayerWidget> {
                 else
                   Text(
                     widget.provider.isGenerating
-                        ? '잠시만 기다려주세요.'
-                        : '스크립트를 입력하면 결과를 확인합니다.',
+                        ? '잠시만 기다려 주세요.'
+                        : '읽을 글을 적으면 여기서 들어 볼 수 있어요.',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: mutedText,
                     ),
@@ -317,7 +387,8 @@ class _TtsAudioPlayerWidgetState extends State<TtsAudioPlayerWidget> {
               ],
             ),
           ),
-          if (widget.provider.generatedFilePath == null || widget.provider.isGenerating)
+          if (widget.provider.generatedFilePath == null ||
+              widget.provider.isGenerating)
             const SizedBox(width: AppSpacing.lg),
         ],
       ),

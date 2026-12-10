@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
 import 'package:parrokit/data/models/user.dart';
 import 'package:parrokit/core/infrastructure/repositories/user_repository.dart';
+import 'package:parrokit/core/content/author_profile.dart';
 import 'package:parrokit/core/shared/utils/app_logger.dart';
 
 /// 앱 전역에서 사용하는 "현재 유저" 상태를 관리하는 Provider.
@@ -27,7 +28,7 @@ class UserProvider extends ChangeNotifier {
 
   /// 라우터 새로고침 전용 Notifier (로그인 상태, 온보딩 상태 변경 시에만 호출)
   final ChangeNotifier routerRefreshNotifier = ChangeNotifier();
-  
+
   // 라우팅 상태 캐싱용 변수
   bool _lastIsLoggedIn = false;
   bool _lastHasNickname = false;
@@ -57,24 +58,21 @@ class UserProvider extends ChangeNotifier {
   /// - 저장된 유저를 불러오거나
   /// - 없으면 게스트 유저를 생성합니다.
   Future<void> init() async {
-    _setLoading(true);
-
-    try {
+    await _whileLoading(() async {
       _currentUser = await _userRepository.getCurrentUser();
       _startUserSubscription();
       _checkAndNotifyRouter();
-    } finally {
-      _setLoading(false);
-    }
+    });
   }
 
   /// 내부적으로 라우팅에 영향을 주는 상태가 바뀌었는지 확인하고 알림
   void _checkAndNotifyRouter() {
     final currentIsLoggedIn = isLoggedIn;
-    final currentHasNickname = _currentUser?.displayName != null && 
+    final currentHasNickname = _currentUser?.displayName != null &&
         _currentUser!.displayName!.isNotEmpty;
-        
-    if (_lastIsLoggedIn != currentIsLoggedIn || _lastHasNickname != currentHasNickname) {
+
+    if (_lastIsLoggedIn != currentIsLoggedIn ||
+        _lastHasNickname != currentHasNickname) {
       _lastIsLoggedIn = currentIsLoggedIn;
       _lastHasNickname = currentHasNickname;
       // ignore: invalid_use_of_visible_for_testing_member, invalid_use_of_protected_member
@@ -95,6 +93,17 @@ class UserProvider extends ChangeNotifier {
     }
   }
 
+  /// 크래커를 delta 만큼 증감시키고, 변경 사항을 UI에 반영합니다(연습 보상).
+  Future<void> addCrackers(int delta) async {
+    if (_currentUser == null) return;
+
+    final updated = await _userRepository.addCrackers(delta);
+    if (updated != null) {
+      _currentUser = updated;
+      notifyListeners();
+    }
+  }
+
   /// 유저 정보를 외부(서버, 프로필 편집 화면 등)에서 갱신했을 때 호출합니다.
   Future<void> updateUser(AppUser user) async {
     await _userRepository.saveUser(user);
@@ -104,6 +113,20 @@ class UserProvider extends ChangeNotifier {
     _checkAndNotifyRouter();
   }
 
+  /// 로그인·가입으로 들어온 [user]를 지금 사람으로 걸고, 문서 지켜보기를
+  /// 켜고, 결제(RevenueCat)에 그 id로 들어간다.
+  ///
+  /// 화면·라우터 알림은 부르는 쪽이 한다 — 순서가 길마다 다르고(네이버·
+  /// 애플은 라우터 먼저), 카카오는 라우터를 안 깨운다(결함 후보, 반복 223).
+  /// 그 차이는 그대로 두고 같은 세 줄만 모았다. 여섯 길(가입·이메일·구글·
+  /// 카카오·네이버·애플)이 따로 적고 있었다(정리 잡 반복 308). 한 길만 결제
+  /// 로그인을 빠뜨리면 그 길로 들어온 사람의 구독이 앱에 안 보인다.
+  void _adoptSignedInUser(AppUser user) {
+    _currentUser = user;
+    _startUserSubscription();
+    unawaited(Purchases.logIn(user.id));
+  }
+
   /// 이메일 + 비밀번호 회원가입 래핑
   Future<void> signUpWithEmail({
     required String email,
@@ -111,34 +134,24 @@ class UserProvider extends ChangeNotifier {
     String? nickname,
     bool sendEmailVerification = true,
   }) async {
-    _setLoading(true);
-    try {
+    await _whileLoading(() async {
       final user = await _userRepository.signUpWithEmail(
         email: email,
         password: password,
         sendEmailVerification: sendEmailVerification,
       );
-      
+
       // 회원가입 직후 닉네임 설정이 있다면 연달아 세팅
       if (nickname != null && nickname.isNotEmpty) {
         await _userRepository.updateDisplayName(nickname);
       }
-      
+
       // 최신 상태 다시 불러오기
       final updatedUser = await _userRepository.getCurrentUser();
-      if (updatedUser != null) {
-        _currentUser = updatedUser;
-      } else {
-        _currentUser = user;
-      }
-      _startUserSubscription();
-
-      unawaited(Purchases.logIn(_currentUser!.id));
+      _adoptSignedInUser(updatedUser ?? user);
       notifyListeners();
       _checkAndNotifyRouter();
-    } finally {
-      _setLoading(false);
-    }
+    });
   }
 
   /// 이메일 + 비밀번호 로그인 래핑
@@ -146,86 +159,61 @@ class UserProvider extends ChangeNotifier {
     required String email,
     required String password,
   }) async {
-    _setLoading(true);
-    try {
+    await _whileLoading(() async {
       final user = await _userRepository.signInWithEmail(
         email: email,
         password: password,
       );
-      _currentUser = user;
-      _startUserSubscription();
-      unawaited(Purchases.logIn(user.id));
+      _adoptSignedInUser(user);
       notifyListeners();
       _checkAndNotifyRouter();
-    } finally {
-      _setLoading(false);
-    }
+    });
   }
 
   /// Google 로그인 래핑
   Future<void> signInWithGoogle() async {
-    _setLoading(true);
-    try {
+    await _whileLoading(() async {
       final user = await _userRepository.signInWithGoogle();
       if (user != null) {
-        _currentUser = user;
-        _startUserSubscription();
-        unawaited(Purchases.logIn(user.id));
+        _adoptSignedInUser(user);
         notifyListeners();
         _checkAndNotifyRouter();
       }
-    } finally {
-      _setLoading(false);
-    }
+    });
   }
 
   /// Kakao 로그인 래핑
   Future<void> signInWithKakao() async {
-    _setLoading(true);
-    try {
+    await _whileLoading(() async {
       final user = await _userRepository.signInWithKakao();
       if (user != null) {
-        _currentUser = user;
-        _startUserSubscription();
-        unawaited(Purchases.logIn(user.id));
+        _adoptSignedInUser(user);
         notifyListeners();
       }
-    } finally {
-      _setLoading(false);
-    }
+    });
   }
 
   /// Naver 계정으로 로그인 (또는 회원가입)을 수행합니다.
   Future<void> signInWithNaver() async {
-    _setLoading(true);
-    try {
+    await _whileLoading(() async {
       final user = await _userRepository.signInWithNaver();
       if (user != null) {
-        _currentUser = user;
-        _startUserSubscription();
-        unawaited(Purchases.logIn(user.id));
+        _adoptSignedInUser(user);
         _checkAndNotifyRouter();
         notifyListeners();
       }
-    } finally {
-      _setLoading(false);
-    }
+    });
   }
 
   Future<void> signInWithApple() async {
-    _setLoading(true);
-    try {
+    await _whileLoading(() async {
       final user = await _userRepository.signInWithApple();
       if (user != null) {
-        _currentUser = user;
-        _startUserSubscription();
-        unawaited(Purchases.logIn(user.id));
+        _adoptSignedInUser(user);
         _checkAndNotifyRouter();
         notifyListeners();
       }
-    } finally {
-      _setLoading(false);
-    }
+    });
   }
 
   /// 비밀번호 재설정 이메일 전송
@@ -245,8 +233,7 @@ class UserProvider extends ChangeNotifier {
 
   /// Firebase 유저 정보 새로고침 (주로 이메일 인증 직후 사용)
   Future<void> reloadFirebaseUser() async {
-    _setLoading(true);
-    try {
+    await _whileLoading(() async {
       final refreshed = await _userRepository.reloadFirebaseUser();
       if (refreshed != null) {
         _currentUser = refreshed;
@@ -254,9 +241,7 @@ class UserProvider extends ChangeNotifier {
         notifyListeners();
         _checkAndNotifyRouter();
       }
-    } finally {
-      _setLoading(false);
-    }
+    });
   }
 
   /// 프로필 아바타(사진) URL 업데이트
@@ -270,26 +255,27 @@ class UserProvider extends ChangeNotifier {
         photoUrl: photoUrl,
         clearPhotoUrl: photoUrl == null,
       );
+      // 공유 문장 같은 다른 화면의 작은 프로필 사진도 바로 바뀌게 한다(5차 344).
+      AuthorProfiles.remember(_currentUser!.id, photoUrl);
       notifyListeners();
       _checkAndNotifyRouter();
     }
 
-    _setLoading(true);
-    try {
-      await _userRepository.updatePhotoUrl(photoUrl);
-      AppLogger.d('[UserProvider] Repository update complete');
+    await _whileLoading(() async {
+      try {
+        await _userRepository.updatePhotoUrl(photoUrl);
+        AppLogger.d('[UserProvider] Repository update complete');
 
-      // ⚠️ 주의: reloadFirebaseUser()를 바로 호출하면
-      // Firestore의 Eventual Consistency로 인해 아직 갱신되지 않은 과거 데이터를
-      // 받아와서 UI가 롤백되는 현상이 발생할 수 있음.
-      // 이미 로컬 state와 repo/storage를 갱신했으므로 재조회 불필요.
-      // await reloadFirebaseUser();
-    } catch (e) {
-      AppLogger.d('[UserProvider] Update failed, error: $e');
-      // 에러 발생 시 롤백 로직이 필요할 수 있으나, 일단 로그만 출력
-    } finally {
-      _setLoading(false);
-    }
+        // ⚠️ 주의: reloadFirebaseUser()를 바로 호출하면
+        // Firestore의 Eventual Consistency로 인해 아직 갱신되지 않은 과거 데이터를
+        // 받아와서 UI가 롤백되는 현상이 발생할 수 있음.
+        // 이미 로컬 state와 repo/storage를 갱신했으므로 재조회 불필요.
+        // await reloadFirebaseUser();
+      } catch (e) {
+        AppLogger.d('[UserProvider] Update failed, error: $e');
+        // 에러 발생 시 롤백 로직이 필요할 수 있으나, 일단 로그만 출력
+      }
+    });
   }
 
   /// 패롯과 크래커 상호 환전
@@ -297,13 +283,14 @@ class UserProvider extends ChangeNotifier {
     required int amountToDeduct,
     required int amountToAdd,
     required bool isParrotsToCrackers,
+    required String requestId,
   }) async {
     if (_currentUser == null) return;
-    
+
     // 1. Optimistic Update (화면에 남은 돈/받은 돈 즉시 반영)
     int newParrots = _currentUser!.parrots;
     int newCrackers = _currentUser!.crackers;
-    
+
     if (isParrotsToCrackers) {
       newParrots -= amountToDeduct;
       newCrackers += amountToAdd;
@@ -311,28 +298,28 @@ class UserProvider extends ChangeNotifier {
       newCrackers -= amountToDeduct;
       newParrots += amountToAdd;
     }
-    
+
     _currentUser = _currentUser!.copyWith(
       parrots: newParrots,
       crackers: newCrackers,
     );
     notifyListeners();
 
-    _setLoading(true);
-    try {
-      await _userRepository.exchangeCurrency(
-        amountToDeduct: amountToDeduct,
-        amountToAdd: amountToAdd,
-        isParrotsToCrackers: isParrotsToCrackers,
-      );
-    } catch (e) {
-      // 롤백 (실패 시 데이터베이스에서 유저 정보를 다시 가져와 복구)
-      AppLogger.e('[UserProvider] Exchange failed: $e');
-      await reloadFirebaseUser();
-      rethrow;
-    } finally {
-      _setLoading(false);
-    }
+    await _whileLoading(() async {
+      try {
+        await _userRepository.exchangeCurrency(
+          amountToDeduct: amountToDeduct,
+          amountToAdd: amountToAdd,
+          isParrotsToCrackers: isParrotsToCrackers,
+          requestId: requestId,
+        );
+      } catch (e) {
+        // 롤백 (실패 시 데이터베이스에서 유저 정보를 다시 가져와 복구)
+        AppLogger.e('[UserProvider] 환전 실패', error: e);
+        await reloadFirebaseUser();
+        rethrow;
+      }
+    });
   }
 
   /// 닉네임(DisplayName) 업데이트
@@ -349,14 +336,13 @@ class UserProvider extends ChangeNotifier {
       _checkAndNotifyRouter();
     }
 
-    _setLoading(true);
-    try {
-      await _userRepository.updateDisplayName(displayName);
-    } catch (e) {
-      AppLogger.d('[UserProvider] Update failed, error: $e');
-    } finally {
-      _setLoading(false);
-    }
+    await _whileLoading(() async {
+      try {
+        await _userRepository.updateDisplayName(displayName);
+      } catch (e) {
+        AppLogger.d('[UserProvider] Update failed, error: $e');
+      }
+    });
   }
 
   /// 닉네임 중복 여부를 확인합니다.
@@ -367,30 +353,53 @@ class UserProvider extends ChangeNotifier {
   /// 회원탈퇴.
   /// Firestore 문서, Firebase Auth 계정, 로컬 캐시를 모두 삭제합니다.
   Future<void> deleteAccount() async {
-    _setLoading(true);
-    try {
+    await _whileLoading(() async {
       await _userRepository.deleteAccount();
-      () async { try { await Purchases.logOut(); } catch (_) {} }();
+      _logOutPurchasesInBackground();
       _currentUser = null;
       _stopUserSubscription();
       _checkAndNotifyRouter();
-    notifyListeners();
-    } finally {
-      _setLoading(false);
-    }
+      notifyListeners();
+    });
   }
 
   /// 로그아웃/초기화.
   /// 로컬 저장소를 비우고 메모리에 있는 유저도 제거합니다.
   Future<void> signOut() async {
-    _setLoading(true);
-    try {
+    await _whileLoading(() async {
       await _userRepository.signOut();
-      () async { try { await Purchases.logOut(); } catch (_) {} }();
+      _logOutPurchasesInBackground();
       _currentUser = null;
       _stopUserSubscription();
       _checkAndNotifyRouter();
-    notifyListeners();
+      notifyListeners();
+    });
+  }
+
+  /// RevenueCat 로그아웃.
+  ///
+  /// 결제 쪽이 느리거나 막혀도 앱 로그아웃·탈퇴가 기다리게 하지 않으려고
+  /// 일부러 await 하지 않는다. 다만 전에는 빈 catch로 삼켜서, 실패해서
+  /// 결제 신원이 남아 있어도 알 수가 없었다.
+  void _logOutPurchasesInBackground() {
+    unawaited(() async {
+      try {
+        await Purchases.logOut();
+      } catch (e) {
+        AppLogger.w('[UserProvider] Purchases.logOut 실패: $e');
+      }
+    }());
+  }
+
+  /// 읽는 중 표시를 켜고 [body]를 돌린 뒤, 끝나거나 던져도 끈다.
+  ///
+  /// 전에는 열세 곳이 저마다 `_setLoading(true)` + `try`/`finally`를 손으로
+  /// 적었다(정리 잡 반복 796). 한 곳이라도 `finally`를 빠뜨리면 실패한 뒤
+  /// 로그인·설정 화면이 읽는 중에 갇힌다.
+  Future<T> _whileLoading<T>(Future<T> Function() body) async {
+    _setLoading(true);
+    try {
+      return await body();
     } finally {
       _setLoading(false);
     }
@@ -419,22 +428,25 @@ class UserProvider extends ChangeNotifier {
     _userSubscription = _userRepository.watchUserById(userId).listen(
       (user) {
         if (user == null) return;
-        _currentUser = _currentUser == null ? user : _currentUser!.copyWith(
-          displayName: user.displayName,
-          email: user.email,
-          photoUrl: user.photoUrl,
-          parrots: user.parrots,
-          crackers: user.crackers,
-          unreadNotificationCount: user.unreadNotificationCount,
-          blockedUserIds: user.blockedUserIds,
-          createdAt: user.createdAt,
-          updatedAt: user.updatedAt,
-          lastNicknameChangedAt: user.lastNicknameChangedAt,
-        );
+        _currentUser = _currentUser == null
+            ? user
+            : _currentUser!.copyWith(
+                displayName: user.displayName,
+                email: user.email,
+                photoUrl: user.photoUrl,
+                parrots: user.parrots,
+                crackers: user.crackers,
+                unreadNotificationCount: user.unreadNotificationCount,
+                blockedUserIds: user.blockedUserIds,
+                createdAt: user.createdAt,
+                updatedAt: user.updatedAt,
+                lastNicknameChangedAt: user.lastNicknameChangedAt,
+              );
         notifyListeners();
       },
       onError: (error) {
-        AppLogger.e('[UserProvider] user watch failed userId=$userId', error: error);
+        AppLogger.e('[UserProvider] user watch failed userId=$userId',
+            error: error);
       },
     );
   }
@@ -448,6 +460,8 @@ class UserProvider extends ChangeNotifier {
   @override
   void dispose() {
     _stopUserSubscription();
+    // 라우터가 refreshListenable로 붙잡고 있는 Notifier도 같이 닫는다.
+    routerRefreshNotifier.dispose();
     super.dispose();
   }
 }

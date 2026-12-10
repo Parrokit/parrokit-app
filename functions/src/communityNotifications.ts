@@ -3,14 +3,22 @@
 import * as admin from "firebase-admin";
 import * as functions from "firebase-functions/v1";
 import {onSchedule} from "firebase-functions/v2/scheduler";
+import {shouldSendPush} from "./notificationPrefs";
+import {blocksActor} from "./communityBlock";
+import {
+  buildCommentTitle,
+  buildReplyTitle,
+  buildCommentBody,
+  buildReplyBody,
+  voteEndTitle,
+  buildVoteEndBody,
+} from "./communityNotificationText";
 
 const db = admin.firestore();
 
-const boardTypeLabelMap: Record<string, string> = {
-  board: "일반",
-  question: "질문",
-  vote: "투표",
-};
+// 투표 종료 알림을 한 번에 몇 명씩 보낼지. 한 명마다 트랜잭션 하나와
+// 조회 하나, 발송 하나가 들어간다.
+const FANOUT_CHUNK_SIZE = 50;
 
 type NotificationPayload = {
   recipientUserId: string;
@@ -25,6 +33,34 @@ type NotificationPayload = {
   body: string;
   routePath: string;
 };
+
+/**
+ * 받는 사람이 댓글 쓴 사람을 차단했는지 문서를 읽어 본다(6차 반복 62).
+ *
+ * 판단은 `communityBlock.ts`의 [blocksActor]가 한다(Firebase 없이 시험하려고
+ * 갈라 두었다). 못 읽으면 **알린다**(false) — 알림을 잃는 쪽이 더 나쁘고 이
+ * 읽기는 거의 실패하지 않는다.
+ *
+ * @param {string} recipientId 알림을 받을 사람.
+ * @param {string} actorId 댓글을 쓴 사람.
+ * @return {Promise<boolean>} 차단해 두었으면 true.
+ */
+async function recipientBlockedActor(
+  recipientId: string,
+  actorId: string
+): Promise<boolean> {
+  try {
+    const snap = await db.collection("users").doc(recipientId).get();
+    return blocksActor(snap.get("blockedUserIds"), actorId);
+  } catch (error) {
+    console.warn(
+      "[CommunityNotification] 차단 목록을 읽지 못해 그대로 알린다",
+      recipientId,
+      error
+    );
+    return false;
+  }
+}
 
 export const onCommunityCommentCreated = functions
   .region("asia-northeast3")
@@ -42,6 +78,7 @@ export const onCommunityCommentCreated = functions
     const postData = postSnap.data() as Record<string, unknown>;
     const boardType = asString(postData.postType) || "board";
     const postAuthorId = asString(postData.authorId);
+    const postTitle = asString(postData.title) ?? undefined;
     const actorDisplayName = asString(commentData.authorNickname);
     const parentId = asString(commentData.parentId);
 
@@ -60,8 +97,8 @@ export const onCommunityCommentCreated = functions
           actorId: authorId,
           actorDisplayName: actorDisplayName ?? undefined,
           routePath: buildRoutePath(boardType, postId),
-          title: buildCommentTitle(boardType),
-          body: buildCommentBody(boardType, actorDisplayName ?? undefined),
+          title: buildCommentTitle(boardType, actorDisplayName ?? undefined),
+          body: buildCommentBody(boardType, postTitle),
         })
       );
     }
@@ -77,7 +114,6 @@ export const onCommunityCommentCreated = functions
       if (parentSnap.exists) {
         const parentData = parentSnap.data() as Record<string, unknown>;
         const parentAuthorId = asString(parentData.authorId);
-        const parentAuthorNickname = asString(parentData.authorNickname);
 
         if (parentAuthorId && parentAuthorId !== authorId) {
           recipientMap.set(
@@ -92,12 +128,8 @@ export const onCommunityCommentCreated = functions
               actorId: authorId,
               actorDisplayName: actorDisplayName ?? undefined,
               routePath: buildRoutePath(boardType, postId),
-              title: buildReplyTitle(boardType),
-              body: buildReplyBody(
-                boardType,
-                actorDisplayName ?? undefined,
-                parentAuthorNickname ?? undefined,
-              ),
+              title: buildReplyTitle(boardType, actorDisplayName ?? undefined),
+              body: buildReplyBody(boardType, postTitle),
             })
           );
         }
@@ -106,6 +138,10 @@ export const onCommunityCommentCreated = functions
 
     await Promise.all(
       Array.from(recipientMap.values()).map(async (payload) => {
+        // 차단한 사람의 댓글은 화면에서 가려진다. 알림만 오면 차단이 반쪽이다.
+        if (await recipientBlockedActor(payload.recipientUserId, authorId)) {
+          return;
+        }
         await saveNotification(payload);
         await safeSendPushNotification(payload);
       }),
@@ -158,28 +194,38 @@ export const onVoteEndNotification = onSchedule(
         `[CommunityNotification][VoteEnd] dispatch postId=${postId} title=${postTitle} endAt=${voteEndTime?.toISOString() ?? "unknown"} voters=${votersSnapshot.size}`
       );
 
-      await Promise.all(
-        votersSnapshot.docs.map(async (doc) => {
-          const userId = doc.ref.parent.parent?.id;
-          if (!userId) return;
+      // 전에는 참여자 전원을 하나의 Promise.all에 넣었다. 한 명마다
+      // 트랜잭션 하나와 유저 문서 조회 하나, 발송 하나가 들어가므로
+      // 참여자가 많은 투표에서는 수천 개의 요청이 한꺼번에 나간다.
+      // 같은 문서를 동시에 건드려 트랜잭션이 서로 밀리고, 함수가 시간
+      // 제한에 걸리면 그 투표는 보낸 표시가 남지 않아 다음 차례에
+      // 처음부터 다시 보낸다. 한 번에 FANOUT_CHUNK_SIZE명씩 끊어서 돈다.
+      const voterIds = votersSnapshot.docs
+        .map((doc) => doc.ref.parent.parent?.id)
+        .filter((userId): userId is string => !!userId);
 
-          const payload = buildVoteEndNotification({
-            recipientUserId: userId,
-            boardType: "vote",
-            postId,
-            actorId: "system",
-            title: "투표가 종료되었어요.",
-            body: `${postTitle} 결과를 확인해 보세요.`,
-            routePath,
-          });
+      for (let i = 0; i < voterIds.length; i += FANOUT_CHUNK_SIZE) {
+        const chunk = voterIds.slice(i, i + FANOUT_CHUNK_SIZE);
+        await Promise.all(
+          chunk.map(async (userId) => {
+            const payload = buildVoteEndNotification({
+              recipientUserId: userId,
+              boardType: "vote",
+              postId,
+              actorId: "system",
+              title: voteEndTitle,
+              body: buildVoteEndBody(postTitle),
+              routePath,
+            });
 
-          await saveNotification(payload);
-          await safeSendPushNotification(payload);
-          console.log(
-            `[CommunityNotification][VoteEnd] sent recipient=${userId} postId=${postId}`
-          );
-        }),
-      );
+            await saveNotification(payload);
+            await safeSendPushNotification(payload);
+            console.log(
+              `[CommunityNotification][VoteEnd] sent recipient=${userId} postId=${postId}`
+            );
+          }),
+        );
+      }
 
       await postDoc.ref.set(
         {
@@ -236,7 +282,17 @@ async function saveNotification(payload: NotificationPayload): Promise<void> {
       return;
     }
 
-    transaction.set(docRef, notificationData, {merge: true});
+    // 이미 있는 알림에 isRead:false, readAt:null, createdAt을 다시 쓰고
+    // 있었다. Cloud Functions는 같은 이벤트를 두 번 보낼 수 있고, 투표
+    // 종료는 보내는 중에 끊기면 다음 차례에 전부 다시 보낸다. 그러면
+    // 사용자가 이미 읽은 알림이 안 읽음으로 되돌아가는데, 이 길에서는
+    // unreadNotificationCount를 올리지 않으므로 뱃지 숫자와 실제 안 읽은
+    // 개수가 어긋난다. 다시 보낼 때는 보이는 내용만 갱신한다.
+    const redeliverable = {...notificationData};
+    delete redeliverable.isRead;
+    delete redeliverable.readAt;
+    delete redeliverable.createdAt;
+    transaction.set(docRef, redeliverable, {merge: true});
   });
 }
 
@@ -246,13 +302,21 @@ async function safeSendPushNotification(payload: NotificationPayload): Promise<v
     if (!userSnap.exists) return;
 
     const userData = userSnap.data() as Record<string, unknown>;
+    // 사용자가 이 종류의 푸시를 꺼 두었으면 보내지 않는다(알림 목록에는 이미
+    // 저장됐다). 앱의 커뮤니티 > 알림 설정에서 바꾼다.
+    if (!shouldSendPush(payload.notificationType, userData.notificationPrefs)) {
+      console.log(
+        `[CommunityNotification][FCM] skipped by prefs recipient=${payload.recipientUserId} type=${payload.notificationType}`
+      );
+      return;
+    }
     const tokens = (userData.fcmTokens as unknown[] | undefined)
       ?.map((value) => String(value))
       .filter((token) => token.length > 0) ?? [];
 
     if (tokens.length === 0) return;
 
-    await admin.messaging().sendEachForMulticast({
+    const result = await admin.messaging().sendEachForMulticast({
       tokens,
       notification: {
         title: payload.title,
@@ -270,8 +334,50 @@ async function safeSendPushNotification(payload: NotificationPayload): Promise<v
         actorDisplayName: payload.actorDisplayName ?? "",
       },
     });
+
+    await pruneDeadTokens(payload.recipientUserId, tokens, result);
   } catch (error) {
     console.error("[CommunityNotification][FCM] send failed", error);
+  }
+}
+
+// 앱을 지우거나 토큰이 바뀌면 옛 토큰은 영영 쓸 수 없게 된다. 앱은 자기
+// 토큰만 arrayRemove할 수 있으므로, 못 쓰게 된 토큰은 아무도 치우지
+// 않고 fcmTokens에 계속 쌓인다. 쌓인 만큼 매번 발송 대상에 들어가고
+// 전부 실패한다. 발송 결과에서 등록이 끊긴 토큰만 골라 지운다.
+async function pruneDeadTokens(
+  recipientUserId: string,
+  tokens: string[],
+  result: admin.messaging.BatchResponse,
+): Promise<void> {
+  const deadTokens = result.responses
+    .map((response, index) => {
+      if (response.success) return null;
+      const code = response.error?.code;
+      // invalid-argument는 토큰이 아니라 보낸 내용이 잘못됐을 때도 나온다.
+      // 그걸로 지우면 멀쩡한 토큰을 날린다. 토큰 자체가 끊긴 두 코드만 본다.
+      if (
+        code === "messaging/registration-token-not-registered" ||
+        code === "messaging/invalid-registration-token"
+      ) {
+        return tokens[index];
+      }
+      return null;
+    })
+    .filter((token): token is string => token !== null);
+
+  if (deadTokens.length === 0) return;
+
+  console.log(
+    `[CommunityNotification][FCM] pruning dead tokens recipient=${recipientUserId} count=${deadTokens.length}`
+  );
+
+  try {
+    await db.collection("users").doc(recipientUserId).update({
+      fcmTokens: admin.firestore.FieldValue.arrayRemove(...deadTokens),
+    });
+  } catch (error) {
+    console.error("[CommunityNotification][FCM] prune failed", error);
   }
 }
 
@@ -307,30 +413,6 @@ function buildRoutePath(boardType: string, postId: string): string {
   }
 }
 
-function buildCommentTitle(boardType: string): string {
-  return `${boardTypeLabelMap[boardType] ?? "게시글"}에 새 댓글이 달렸어요.`;
-}
-
-function buildReplyTitle(boardType: string): string {
-  return `${boardTypeLabelMap[boardType] ?? "게시글"} 댓글에 답글이 달렸어요.`;
-}
-
-function buildCommentBody(boardType: string, actorDisplayName?: string): string {
-  const label = boardTypeLabelMap[boardType] ?? "게시글";
-  const actor = actorDisplayName && actorDisplayName.length > 0 ? actorDisplayName : "누군가";
-  return `${actor}님이 ${label}에 댓글을 남겼어요.`;
-}
-
-function buildReplyBody(
-  boardType: string,
-  actorDisplayName?: string,
-  parentDisplayName?: string,
-): string {
-  const label = boardTypeLabelMap[boardType] ?? "게시글";
-  const actor = actorDisplayName && actorDisplayName.length > 0 ? actorDisplayName : "누군가";
-  const parent = parentDisplayName && parentDisplayName.length > 0 ? parentDisplayName : "내 댓글";
-  return `${actor}님이 ${label}의 ${parent}에 답글을 남겼어요.`;
-}
 
 function asString(value: unknown): string | null {
   if (typeof value === "string" && value.length > 0) {

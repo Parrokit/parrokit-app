@@ -1,3 +1,4 @@
+import 'package:parrokit/features/content-studio/captioning/data/constants/edit_strings.dart';
 // ============================================================================
 // lib/features/content-studio/captioning/presentation/widgets/stt_confirm_dialog.dart
 // ============================================================================
@@ -10,11 +11,14 @@
 // ============================================================================
 
 import 'package:flutter/material.dart';
-import 'package:parrokit/core/shared/theme/app_colors.dart';
+import 'package:parrokit/core/shared/theme/app_tokens.dart';
 
 import '../../data/adapters/asr_engine.dart';
 import '../providers/captioning_provider.dart';
 import 'stt_progress_card.dart';
+import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
+import 'package:parrokit/core/shared/theme/app_radius.dart';
+import 'package:parrokit/core/shared/widgets/app_bottom_sheet.dart';
 
 /// STT 시작 전 안내 다이얼로그를 표시하고 진행 상황 위젯을 바텀시트 내에서 보여줍니다.
 Future<void> showSttConfirmDialog(
@@ -24,16 +28,14 @@ Future<void> showSttConfirmDialog(
 }) async {
   final theme = Theme.of(context);
   final isDark = theme.brightness == Brightness.dark;
-  final bg = isDark ? AppColors.surfaceContainerDark : AppColors.surface;
+  final bg = isDark ? context.tokens.surfaceContainer : context.tokens.surface;
   const visibleEngines = [AsrEngine.whisper];
 
-  return showModalBottomSheet<void>(
+  return showAppSheet<void>(
     context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    barrierColor: Colors.black.withValues(alpha: 0.4),
-    showDragHandle: false,
     builder: (ctx) {
+      // 시트 자체의 자리. 안쪽 빌더들이 ctx를 덮어써서 따로 잡아 둔다.
+      final sheetContext = ctx;
       AsrEngine selected =
           visibleEngines.contains(initial) ? initial : AsrEngine.whisper;
       final cs = Theme.of(ctx).colorScheme;
@@ -51,7 +53,7 @@ Future<void> showSttConfirmDialog(
             decoration: BoxDecoration(
               color: bg,
               borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(24),
+                top: Radius.circular(AppRadius.xxl),
               ),
             ),
             child: AnimatedSwitcher(
@@ -63,7 +65,7 @@ Future<void> showSttConfirmDialog(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Text(
-                          '자동 자막 생성 중',
+                          EditStrings.sttRunningLabel,
                           style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
                                 fontWeight: FontWeight.w900,
                               ),
@@ -84,7 +86,7 @@ Future<void> showSttConfirmDialog(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              '자막 자동 생성',
+                              EditStrings.sttConfirmTitle,
                               style:
                                   Theme.of(ctx).textTheme.titleMedium?.copyWith(
                                         fontWeight: FontWeight.w900,
@@ -92,12 +94,12 @@ Future<void> showSttConfirmDialog(
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              '영상의 음성을 분석해 자막 초안을 자동 생성합니다.',
+                              '영상 소리를 듣고 자막 초안을 만들어요.',
                               style:
                                   Theme.of(ctx).textTheme.bodySmall?.copyWith(
                                         color: isDark
-                                            ? AppColors.textTertiaryDark
-                                            : AppColors.textSecondary,
+                                            ? context.tokens.textTertiary
+                                            : context.tokens.textSecondary,
                                       ),
                             ),
                             const SizedBox(height: 16),
@@ -106,17 +108,31 @@ Future<void> showSttConfirmDialog(
                                   horizontal: 10, vertical: 4),
                               decoration: BoxDecoration(
                                 color: cs.primaryContainer,
-                                borderRadius: BorderRadius.circular(8),
+                                borderRadius:
+                                    BorderRadius.circular(AppRadius.sm),
                               ),
                               child: Text(
-                                '30초당 1패롯 소모',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.bold,
-                                  color: cs.onPrimaryContainer,
-                                ),
+                                sttCostLine(vm.videoDurationMs),
+                                key: const ValueKey('stt-cost-line'),
+                                style: context.texts.labelMedium
+                                    .copyWith(color: cs.onPrimaryContainer),
                               ),
                             ),
+                            // 모자라면 시작할 때 시트가 뜨지만, 누르기 전에
+                            // 알려 주는 편이 낫다(5차).
+                            if (sttShortOfParrotsLine(
+                              durationMs: vm.videoDurationMs,
+                              coins: vm.userProvider.coins,
+                            )
+                                case final short?) ...[
+                              const SizedBox(height: 8),
+                              Text(
+                                short,
+                                key: const ValueKey('stt-short-line'),
+                                style: context.texts.bodySmall
+                                    .copyWith(color: cs.error),
+                              ),
+                            ],
                             const SizedBox(height: 24),
                             ...visibleEngines.map((e) {
                               return Padding(
@@ -144,8 +160,13 @@ Future<void> showSttConfirmDialog(
                                       ? null
                                       : () async {
                                           await vm.startStt(selected);
-                                          if (context.mounted) {
-                                            Navigator.pop(context);
+                                          // 시트가 아직 떠 있을 때만 시트를
+                                          // 닫는다. 전에는 부른 쪽 context로
+                                          // 맨 위를 닫아, 도는 사이 시트를
+                                          // 내렸으면 편집 화면이 닫혔다
+                                          // (반복 355에서 찾음).
+                                          if (sheetContext.mounted) {
+                                            Navigator.pop(sheetContext);
                                           }
                                         },
                                   style: FilledButton.styleFrom(
@@ -189,24 +210,23 @@ class _ModelOptionCard extends StatelessWidget {
     final cardBg = isDark
         ? (isSelected
             ? accentColor.withValues(alpha: 0.1)
-            : AppColors.surfaceContainerHighDark)
+            : context.tokens.surfaceContainerHigh)
         : (isSelected
             ? accentColor.withValues(alpha: 0.05)
-            : AppColors.surfaceContainerHigh);
+            : context.tokens.surfaceContainerHigh);
 
-    final borderColor = isSelected
-        ? accentColor
-        : (isDark ? AppColors.dividerSubtleDark : AppColors.dividerSubtle);
+    final borderColor =
+        isSelected ? accentColor : (context.tokens.dividerSubtle);
 
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(AppRadius.lg),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: cardBg,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
           border: Border.all(
             color: borderColor,
             width: isSelected ? 2.0 : 1.0,
@@ -224,7 +244,7 @@ class _ModelOptionCard extends StatelessWidget {
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w900,
                       color: isSelected
-                          ? (isDark ? Colors.white : accentColor)
+                          ? (isDark ? context.tokens.textPrimary : accentColor)
                           : null,
                     ),
                   ),
@@ -232,9 +252,7 @@ class _ModelOptionCard extends StatelessWidget {
                   Text(
                     description,
                     style: theme.textTheme.bodySmall?.copyWith(
-                      color: isDark
-                          ? AppColors.textSecondaryDark
-                          : AppColors.textSecondary,
+                      color: context.tokens.textSecondary,
                       height: 1.35,
                     ),
                   ),
@@ -249,11 +267,8 @@ class _ModelOptionCard extends StatelessWidget {
                 shape: BoxShape.circle,
                 color: isSelected ? accentColor : Colors.transparent,
                 border: Border.all(
-                  color: isSelected
-                      ? accentColor
-                      : (isDark
-                          ? AppColors.textDisabledDark
-                          : AppColors.textDisabled),
+                  color:
+                      isSelected ? accentColor : (context.tokens.textDisabled),
                   width: 2,
                 ),
               ),

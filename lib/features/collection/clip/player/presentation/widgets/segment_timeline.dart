@@ -1,26 +1,36 @@
+import '../clip_time_format.dart';
 import 'package:flutter/material.dart';
 import 'package:parrokit/core/shared/theme/app_radius.dart';
-import 'package:video_player/video_player.dart';
+import 'package:parrokit/features/collection/clip/player/presentation/engine/clip_player_engine.dart';
 import 'seek_gesture_layer.dart';
 
 class SegmentTimeline extends StatelessWidget {
   const SegmentTimeline({
     super.key,
-    required this.controller,
-    required this.start, // ⬅️ 호출부 호환용 (미사용)
-    required this.end, // ⬅️ 호출부 호환용 (미사용)
+    required this.engine,
+    required this.start,
+    required this.end,
     required this.onSeek,
+    this.segmentScope = false,
   });
 
-  final VideoPlayerController controller;
-  final Duration start; // 미사용
-  final Duration end; // 미사용
+  final ClipPlayerEngine engine;
+
+  /// 지금 구간의 시작·끝. 막대는 영상 전체를 그리지만(다른 구간으로 건너뛸
+  /// 수 있게), 시계의 잣대는 여기서 가져온다.
+  final Duration start;
+  final Duration end;
   final ValueChanged<Duration> onSeek;
+
+  /// 구간 재생인지. 구간 재생이면 시계가 0.1초까지 보일지를 영상 길이가
+  /// 아니라 지금 구간의 길이로 가른다 - 구간 칩과 같은 잣대라야 한 화면에서
+  /// 말이 엇갈리지 않는다(5차).
+  final bool segmentScope;
 
   @override
   Widget build(BuildContext context) {
-    final pos = controller.value.position;
-    final total = controller.value.duration;
+    final pos = engine.position;
+    final total = engine.duration;
 
     double frac(double v, double max) =>
         (max <= 0 ? 0.0 : (v / max).clamp(0.0, 1.0));
@@ -106,8 +116,8 @@ class SegmentTimeline extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _timeLabel(controller.value.position, isLight),
-              _timeLabel(controller.value.duration, isLight),
+              _timeLabel(engine.position, isLight),
+              _timeLabel(engine.duration, isLight),
             ],
           ),
         ],
@@ -126,11 +136,9 @@ class SegmentTimeline extends StatelessWidget {
     );
   }
 
-  String _fmt(Duration d) {
-    final totalMs = d.inMilliseconds;
-    final mm = ((totalMs ~/ 1000) ~/ 60).toString().padLeft(2, '0');
-    final ss = ((totalMs ~/ 1000) % 60).toString().padLeft(2, '0');
-    final mmm = (totalMs % 1000).toString().padLeft(3, '0');
-    return '$mm:$ss.$mmm';
-  }
+  String _fmt(Duration d) => clipPlayClock(
+        d.inMilliseconds,
+        totalMs: engine.duration.inMilliseconds,
+        segmentMs: segmentScope ? (end - start).inMilliseconds : null,
+      );
 }

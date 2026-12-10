@@ -1,4 +1,8 @@
+import 'package:parrokit/core/shared/utils/nickname_rule.dart';
+import 'package:parrokit/core/shared/utils/action_failed_text.dart';
 import 'package:flutter/foundation.dart';
+import 'package:parrokit/core/shared/utils/app_logger.dart';
+import 'package:parrokit/core/shared/utils/user_error_message.dart';
 import 'package:parrokit/core/state/provider/user_provider.dart';
 import 'package:parrokit/data/models/user.dart';
 import 'package:parrokit/features/community/block/data/repositories/block_repository_impl.dart';
@@ -6,6 +10,7 @@ import 'package:parrokit/features/community/block/domain/entities/blocked_user.d
 import 'package:parrokit/features/community/block/domain/usecases/block_user_usecase.dart';
 import 'package:parrokit/features/community/block/domain/usecases/load_blocked_users_usecase.dart';
 import 'package:parrokit/features/community/block/domain/usecases/unblock_user_usecase.dart';
+import 'package:parrokit/features/community/shared/presentation/community_error_text.dart';
 
 class BlockProvider extends ChangeNotifier {
   final BlockRepositoryImpl _repository;
@@ -28,7 +33,8 @@ class BlockProvider extends ChangeNotifier {
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
 
-  List<String> get blockedUserIds => _userProvider.currentUser?.blockedUserIds ?? const [];
+  List<String> get blockedUserIds =>
+      _userProvider.currentUser?.blockedUserIds ?? const [];
 
   Future<void> loadBlockedUsers() async {
     final currentUser = _userProvider.currentUser;
@@ -43,12 +49,14 @@ class BlockProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final users = await _loadBlockedUsersUseCase.execute(currentUser.blockedUserIds);
+      final users =
+          await _loadBlockedUsersUseCase.execute(currentUser.blockedUserIds);
       _blockedUsers
         ..clear()
         ..addAll(users);
-    } catch (e) {
-      _errorMessage = e.toString();
+    } catch (e, st) {
+      AppLogger.e('차단 목록 불러오기 실패', error: e, stackTrace: st);
+      _errorMessage = userErrorMessage(e, fallback: '차단 목록을 불러오지 못했어요.');
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -56,31 +64,24 @@ class BlockProvider extends ChangeNotifier {
   }
 
   Future<bool> blockUserByDisplayName(String displayName) async {
-    final currentUser = _userProvider.currentUser;
-    if (currentUser == null) {
-      _errorMessage = '로그인이 필요합니다.';
-      notifyListeners();
-      return false;
-    }
+    final currentUser = _requireSignedIn();
+    if (currentUser == null) return false;
 
     final trimmedDisplayName = displayName.trim();
     if (trimmedDisplayName.isEmpty) {
-      _errorMessage = '닉네임을 입력해 주세요.';
+      _errorMessage = nicknameNeededMessage;
       notifyListeners();
       return false;
     }
 
-    if (currentUser.displayName != null && currentUser.displayName!.trim() == trimmedDisplayName) {
-      _errorMessage = '본인 닉네임은 차단할 수 없습니다.';
+    if (currentUser.displayName != null &&
+        currentUser.displayName!.trim() == trimmedDisplayName) {
+      _errorMessage = '내 닉네임은 차단할 수 없어요.';
       notifyListeners();
       return false;
     }
 
-    _isLoading = true;
-    _errorMessage = null;
-    notifyListeners();
-
-    try {
+    return _guarded(() async {
       final blockedUserId = await _blockUserUseCase.executeByDisplayName(
         uid: currentUser.id,
         blockedUserIds: currentUser.blockedUserIds,
@@ -93,34 +94,21 @@ class BlockProvider extends ChangeNotifier {
 
       await _syncCurrentUser(
         currentUser.copyWith(
-          blockedUserIds: _appendBlockedUserId(currentUser.blockedUserIds, blockedUserId),
+          blockedUserIds:
+              _appendBlockedUserId(currentUser.blockedUserIds, blockedUserId),
           updatedAt: DateTime.now(),
         ),
       );
       await loadBlockedUsers();
       return true;
-    } catch (e) {
-      _errorMessage = e.toString();
-      return false;
-    } finally {
-      _isLoading = false;
-      notifyListeners();
-    }
+    });
   }
 
   Future<bool> blockUserByUid(String blockedUserId) async {
-    final currentUser = _userProvider.currentUser;
-    if (currentUser == null) {
-      _errorMessage = '로그인이 필요합니다.';
-      notifyListeners();
-      return false;
-    }
+    final currentUser = _requireSignedIn();
+    if (currentUser == null) return false;
 
-    _isLoading = true;
-    _errorMessage = null;
-    notifyListeners();
-
-    try {
+    return _guarded(() async {
       final resolvedUserId = await _blockUserUseCase.executeByUid(
         uid: currentUser.id,
         blockedUserIds: currentUser.blockedUserIds,
@@ -133,63 +121,89 @@ class BlockProvider extends ChangeNotifier {
 
       await _syncCurrentUser(
         currentUser.copyWith(
-          blockedUserIds: _appendBlockedUserId(currentUser.blockedUserIds, resolvedUserId),
+          blockedUserIds:
+              _appendBlockedUserId(currentUser.blockedUserIds, resolvedUserId),
           updatedAt: DateTime.now(),
         ),
       );
       await loadBlockedUsers();
       return true;
-    } catch (e) {
-      _errorMessage = e.toString();
-      return false;
-    } finally {
-      _isLoading = false;
-      notifyListeners();
-    }
+    });
   }
 
   Future<bool> unblockUser(String blockedUserId) async {
-    final currentUser = _userProvider.currentUser;
-    if (currentUser == null) {
-      _errorMessage = '로그인이 필요합니다.';
-      notifyListeners();
-      return false;
-    }
+    final currentUser = _requireSignedIn();
+    if (currentUser == null) return false;
 
-    _isLoading = true;
-    _errorMessage = null;
-    notifyListeners();
-
-    try {
-      await _unblockUserUseCase.execute(uid: currentUser.id, blockedUserId: blockedUserId);
+    return _guarded(() async {
+      await _unblockUserUseCase.execute(
+          uid: currentUser.id, blockedUserId: blockedUserId);
 
       await _syncCurrentUser(
         currentUser.copyWith(
-          blockedUserIds:
-              currentUser.blockedUserIds.where((id) => id != blockedUserId).toList(),
+          blockedUserIds: currentUser.blockedUserIds
+              .where((id) => id != blockedUserId)
+              .toList(),
           updatedAt: DateTime.now(),
         ),
       );
       await loadBlockedUsers();
       return true;
-    } catch (e) {
-      _errorMessage = e.toString();
-      return false;
-    } finally {
-      _isLoading = false;
-      notifyListeners();
-    }
+    });
   }
 
   Future<void> _syncCurrentUser(AppUser user) async {
     await _userProvider.updateUser(user);
   }
 
-  List<String> _appendBlockedUserId(List<String> blockedUserIds, String blockedUserId) {
+  List<String> _appendBlockedUserId(
+      List<String> blockedUserIds, String blockedUserId) {
     final updated = List<String>.from(blockedUserIds);
     if (!updated.contains(blockedUserId)) {
       updated.add(blockedUserId);
     }
     return updated;
+  }
+
+  /// 로그인한 사람을 집는다. 없으면 **까닭을 적고** null(정리 잡 반복 119).
+  ///
+  /// 전에는 이 여섯 줄이 차단 세 곳에 같게 있었다.
+  AppUser? _requireSignedIn() {
+    final currentUser = _userProvider.currentUser;
+    if (currentUser == null) {
+      _errorMessage = communityLoginRequiredText;
+      notifyListeners();
+    }
+    return currentUser;
+  }
+
+  /// 차단·차단 해제를 **감싸서** 돌린다(정리 잡 반복 119).
+  ///
+  /// 돌기 전에 로딩을 켜고 지난 까닭을 지운다. 터지면 **예외 원문을 그대로
+  /// 띄우지 않고**(5차) 사람에게 적을 말로 바꾼다. 끝나면 어떤 길로 끝나든
+  /// 로딩을 끄고 화면을 깨운다.
+  ///
+  /// 전에는 이 열다섯 줄이 **차단(닉네임)·차단(uid)·차단 해제 셋에 글자까지
+  /// 같게** 있었다. 한 곳만 `finally`를 빠뜨리면 **그 동작이 실패했을 때
+  /// 로딩이 영영 돌고**, `catch`를 빠뜨리면 예외 원문이 사람에게 그대로 뜬다.
+  ///
+  /// `loadBlockedUsers`는 **묶지 않았다** — 적는 말과 로그 꼬리표가 다르고
+  /// (목록 불러오기) 돌려주는 것도 없다.
+  Future<bool> _guarded(Future<bool> Function() action) async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      return await action();
+    } catch (e, st) {
+      // 예외 원문(e.toString())을 토스트에 그대로 띄웠다(5차).
+      AppLogger.e('차단·차단 해제 실패', error: e, stackTrace: st);
+      _errorMessage = userErrorMessage(e, fallback: actionFailedMessage);
+      return false;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
   }
 }

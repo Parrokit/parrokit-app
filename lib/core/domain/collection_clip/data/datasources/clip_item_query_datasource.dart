@@ -11,9 +11,6 @@
 // Core > Collection Media > Data > Datasources
 // ============================================================================
 
-import 'dart:io';
-import 'dart:typed_data';
-
 import 'package:drift/drift.dart';
 import 'package:video_thumbnail/video_thumbnail.dart';
 
@@ -21,6 +18,8 @@ import 'package:parrokit/data/local/app_database.dart';
 import 'package:parrokit/data/models/clip_item.dart';
 import 'package:parrokit/core/domain/collection_clip/data/constants/clip_storage_constants.dart';
 import 'package:parrokit/core/domain/collection_clip/data/utils/clip_path_utils.dart';
+import 'package:parrokit/core/domain/collection_clip/data/utils/clip_tagging.dart';
+import 'cached_files_on_disk.dart';
 import 'clip_source_ref_datasource.dart';
 import 'clip_thumbnail_datasource.dart';
 
@@ -36,7 +35,8 @@ class ClipItemQueryDatasource {
   );
 
   Future<List<ClipItem>> fetchClipItemsByStorageMode(String storageMode) async {
-    final clips = await sourceRefDatasource.visibleClipsByStorageMode(storageMode);
+    final clips =
+        await sourceRefDatasource.visibleClipsByStorageMode(storageMode);
     return buildClipItems(clips);
   }
 
@@ -47,39 +47,23 @@ class ClipItemQueryDatasource {
 
   Future<List<Clip>> _fetchCachedRemoteClips() async {
     final remoteClips = await sourceRefDatasource.visibleRemoteClips();
-    final cachedClips = <Clip>[];
+    final pairs = <({Clip clip, String filePath})>[];
 
     for (final clip in remoteClips) {
-      final cacheEntry = await sourceRefDatasource.getCurrentClipCacheEntry(clip);
+      final cacheEntry =
+          await sourceRefDatasource.getCurrentClipCacheEntry(clip);
       if (cacheEntry == null) continue;
-      final absPath = await ClipPathUtils.absolutePathFor(cacheEntry.filePath);
-      final file = File(absPath);
-      if (await file.exists() && await file.length() > 0) {
-        cachedClips.add(clip);
-      }
+      pairs.add((clip: clip, filePath: cacheEntry.filePath));
     }
 
-    return cachedClips;
+    // 파일이 남아 있는지 가리는 규칙은 한 곳에 둔다(5차 363).
+    final kept =
+        await keepFilesStillOnDisk(pairs, filePathOf: (pair) => pair.filePath);
+    return [for (final pair in kept) pair.clip];
   }
 
   Future<List<ClipItem>> buildClipItems(List<Clip> clips) async {
-    final tagsByClip = <int, List<Tag>>{};
-
-    if (clips.isNotEmpty) {
-      final clipIds = clips.map((c) => c.id).toList();
-      final jt = db.clipTags;
-      final rows = await (db.select(db.tags).join([
-        innerJoin(jt, jt.tagId.equalsExp(db.tags.id)),
-      ])
-            ..where(jt.clipId.isIn(clipIds)))
-          .get();
-
-      for (final row in rows) {
-        final tag = row.readTable(db.tags);
-        final ct = row.readTable(jt);
-        tagsByClip.putIfAbsent(ct.clipId, () => []).add(tag);
-      }
-    }
+    final tagsByClip = await tagsByClipId(db, clips.map((c) => c.id));
 
     final items = <ClipItem>[];
     for (final clip in clips) {
@@ -88,7 +72,8 @@ class ClipItemQueryDatasource {
             ..orderBy([(s) => OrderingTerm.asc(s.startMs)]))
           .get();
 
-      Uint8List? thumbBytes = await thumbnailDatasource.loadThumbnailBytes(clip);
+      Uint8List? thumbBytes =
+          await thumbnailDatasource.loadThumbnailBytes(clip);
       String? previewPath;
       if (thumbBytes == null) {
         previewPath = await _resolveExistingPreviewPath(clip);
@@ -126,17 +111,13 @@ class ClipItemQueryDatasource {
     if (clip.storageMode == ClipStorageConstants.storageModeLocal) {
       final sourcePath = clip.sourceFilePath ?? clip.filePath;
       if (sourcePath.isEmpty) return null;
-      final absPath = await ClipPathUtils.absolutePathFor(sourcePath);
-      final file = File(absPath);
-      return await file.exists() && await file.length() > 0 ? sourcePath : null;
+      return await ClipPathUtils.hasContentAt(sourcePath) ? sourcePath : null;
     }
 
     final cacheEntry = await sourceRefDatasource.getCurrentClipCacheEntry(clip);
     if (cacheEntry == null) return null;
 
-    final absPath = await ClipPathUtils.absolutePathFor(cacheEntry.filePath);
-    final file = File(absPath);
-    return await file.exists() && await file.length() > 0
+    return await ClipPathUtils.hasContentAt(cacheEntry.filePath)
         ? cacheEntry.filePath
         : null;
   }

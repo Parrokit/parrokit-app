@@ -1,6 +1,48 @@
 // audio_bg.dart
+import 'dart:async';
+
 import 'package:audio_service/audio_service.dart';
 import 'package:just_audio/just_audio.dart';
+
+/// 백그라운드 소리 핸들러를 얻는 길(정리 잡 반복 331).
+///
+/// 클립 플레이어는 [BgAudio]를 곧바로 부르지 않고 이것을 받아 쓴다. 그래서
+/// 테스트는 audio_service 없이 가짜 핸들러를 넘겨 백그라운드 재생·멈춤과
+/// 시크를 돌려 볼 수 있다.
+typedef BgAudioHandlerOf = Future<AudioHandler> Function();
+
+/// 앱의 백그라운드 소리 핸들러가 [AudioHandler] 위에 더 가진 것(정리 잡 반복 450).
+///
+/// 전에는 부르는 곳 다섯이 `(handler as dynamic).loadSourceLocal(...)`처럼
+/// 불렀다. 이름이나 이름 붙은 인자를 틀려도 컴파일이 못 잡고, 실행 중에 난
+/// NoSuchMethodError는 부르는 곳의 넓은 catch에 묻혀 **조용히 안 들렸다.**
+/// 이제 이 타입으로 캐스팅해 부른다. 테스트의 가짜 핸들러도 이것을 따른다.
+abstract interface class LocalSourceAudioHandler implements AudioHandler {
+  /// 소리 없이 미리 읽어만 둔다. 알림은 띄우지 않는다.
+  Future<void> prepareSourceLocal({
+    required String absolutePath,
+    double speed = 1.0,
+    Duration? clipBegin,
+    Duration? clipEnd,
+    bool loop = false,
+  });
+
+  /// 기기 파일을 읽고 알림(지금 듣는 것)을 띄운다.
+  Future<void> loadSourceLocal({
+    required String absolutePath,
+    double speed = 1.0,
+    Duration? clipBegin,
+    Duration? clipEnd,
+    bool loop = false,
+    String? title,
+    String? subtitle,
+    Uri? artUri,
+    bool sourceReady = false,
+  });
+
+  /// 지금 재생 위치.
+  Duration get position;
+}
 
 /// 백그라운드 오디오를 위한 싱글톤 래퍼
 class BgAudio {
@@ -19,24 +61,35 @@ class BgAudio {
     if (_booting != null) return _booting!;
 
     // 처음 딱 한 번만 init
-    _booting = AudioService.init(
-      builder: () => _BgAudioHandler.instance,
-      config: const AudioServiceConfig(
-        androidNotificationChannelId: 'parrokit.audio',
-        androidNotificationChannelName: 'Parrokit Playback',
-        androidNotificationOngoing: true,
-        androidStopForegroundOnPause: true,
-      ),
-    ).then((h) {
-      _handler = h;
-      return h;
-    });
+    return _booting = _init();
+  }
 
-    return _booting!;
+  Future<AudioHandler> _init() async {
+    try {
+      final handler = await AudioService.init(
+        builder: () => _BgAudioHandler.instance,
+        config: const AudioServiceConfig(
+          androidNotificationChannelId: 'parrokit.audio',
+          androidNotificationChannelName: 'Parrokit Playback',
+          androidNotificationOngoing: true,
+          androidStopForegroundOnPause: true,
+        ),
+      );
+      _handler = handler;
+      return handler;
+    } catch (_) {
+      // 실패한 Future를 _booting에 그대로 들고 있으면, 그 뒤의 모든 호출이
+      // 같은 실패를 돌려받는다. 한 번 넘어지면 앱이 꺼질 때까지 백그라운드
+      // 오디오가 영영 안 살아난다. 비워 두고 다음에 다시 해 보게 한다.
+      _booting = null;
+      rethrow;
+    }
   }
 }
 
-class _BgAudioHandler extends BaseAudioHandler with SeekHandler {
+class _BgAudioHandler extends BaseAudioHandler
+    with SeekHandler
+    implements LocalSourceAudioHandler {
   // 싱글톤 인스턴스
   static final _BgAudioHandler instance = _BgAudioHandler._internal();
 
@@ -85,7 +138,48 @@ class _BgAudioHandler extends BaseAudioHandler with SeekHandler {
     return base;
   }
 
+  /// 소리를 실제로 읽어 올리는 곳. 읽는 데 시간이 걸린다.
+  Future<void> _applySource({
+    required String absolutePath,
+    required double speed,
+    Duration? clipBegin,
+    Duration? clipEnd,
+    bool loop = false,
+  }) async {
+    _currentPath = absolutePath;
+    _clipStart = clipBegin;
+    _clipEnd = clipEnd;
+    await _player.setAudioSource(_buildSource(), preload: true);
+    await _player.setSpeed(speed);
+    await _player.setLoopMode(loop ? LoopMode.one : LoopMode.off);
+  }
+
+  /// 소리 없이 미리 읽어만 둔다(5차, 사용자 신고).
+  ///
+  /// 플레이어를 나가는 순간에야 읽기 시작하면 소리가 이어지기까지 한 템포
+  /// 쉰다. 화면을 보고 있는 동안 미리 읽어 두면 나갈 때는 틀기만 하면 된다.
+  /// 알림(지금 듣는 것)은 아직 띄우지 않는다. 틀지도 않았는데 잠금 화면에
+  /// 뜨면 안 된다.
+  @override
+  Future<void> prepareSourceLocal({
+    required String absolutePath,
+    double speed = 1.0,
+    Duration? clipBegin,
+    Duration? clipEnd,
+    bool loop = false,
+  }) async {
+    assert(absolutePath.startsWith('/'), 'absolute path required');
+    await _applySource(
+      absolutePath: absolutePath,
+      speed: speed,
+      clipBegin: clipBegin,
+      clipEnd: clipEnd,
+      loop: loop,
+    );
+  }
+
   // 로컬 전용 로더
+  @override
   Future<void> loadSourceLocal({
     required String absolutePath,
     double speed = 1.0,
@@ -95,12 +189,10 @@ class _BgAudioHandler extends BaseAudioHandler with SeekHandler {
     String? title,
     String? subtitle,
     Uri? artUri,
+    bool sourceReady = false,
   }) async {
     // 안전장치: 반드시 절대경로
     assert(absolutePath.startsWith('/'), 'absolute path required');
-    _currentPath = absolutePath;
-    _clipStart = clipBegin;
-    _clipEnd = clipEnd;
 
     final item = MediaItem(
       id: absolutePath,
@@ -112,34 +204,29 @@ class _BgAudioHandler extends BaseAudioHandler with SeekHandler {
     );
     mediaItem.add(item);
 
-    final src = _buildSource();
-    await _player.setAudioSource(src, preload: true);
-    await _player.setSpeed(speed);
-    await _player.setLoopMode(loop ? LoopMode.one : LoopMode.off);
+    // 미리 읽어 둔 그대로면 다시 읽지 않는다.
+    if (sourceReady) return;
+    await _applySource(
+      absolutePath: absolutePath,
+      speed: speed,
+      clipBegin: clipBegin,
+      clipEnd: clipEnd,
+      loop: loop,
+    );
   }
-
-  // 클립 변경 시 소스 재구성(재생상태/포지션 유지)
-  Future<void> setClip({Duration? start, Duration? end}) async {
-    if (_currentPath == null) return;
-    _clipStart = start;
-    _clipEnd = end;
-
-    final wasPlaying = _player.playing;
-    final pos = _player.position;
-
-    final src = _buildSource();
-    await _player.setAudioSource(src, initialPosition: pos, preload: true);
-    if (wasPlaying) await _player.play();
-  }
-
-  Future<void> setLoop(bool on) =>
-      _player.setLoopMode(on ? LoopMode.one : LoopMode.off);
 
   @override
   Future<void> setSpeed(double s) => _player.setSpeed(s);
 
+  // just_audio의 play()가 주는 Future는 '재생이 끝날 때'까지 끝나지 않는다.
+  // 그래서 await 하면 그 뒤 코드가 영영 안 돌았다. 플레이어를 나가서 소리를
+  // 넘길 때, 소리는 났지만 '듣는 중' 줄을 띄우는 코드까지 못 가서 첫 진입에는
+  // 줄이 안 뜨고, 다음에 들어가 멈출 때에야 뒤늦게 떴다(5차, 사용자 신고).
+  // 시작만 시키고 끝은 기다리지 않는다.
   @override
-  Future<void> play() => _player.play();
+  Future<void> play() async {
+    unawaited(_player.play().catchError((_) {}));
+  }
 
   @override
   Future<void> pause() => _player.pause();
@@ -153,6 +240,7 @@ class _BgAudioHandler extends BaseAudioHandler with SeekHandler {
   @override
   Future<void> seek(Duration position) => _player.seek(position);
 
+  @override
   Duration get position => _player.position;
 
   bool get playing => _player.playing;

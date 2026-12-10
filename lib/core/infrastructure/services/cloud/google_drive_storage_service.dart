@@ -10,6 +10,7 @@ import 'package:mime/mime.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:parrokit/core/shared/utils/app_logger.dart';
+import 'package:parrokit/core/domain/collection_clip/data/constants/clip_storage_constants.dart';
 
 typedef GoogleDriveProgressCallback = void Function(
   int current,
@@ -149,10 +150,7 @@ class GoogleDriveStorageService {
     required String ownerScope,
     GoogleDriveProgressCallback? onProgress,
   }) async {
-    final account = await connect();
-    if (account == null) {
-      throw StateError('Google Drive 연결이 필요합니다.');
-    }
+    final account = await _requireConnectedAccount();
 
     final headers = await _authorizationHeaders(account);
     final accountKey = _accountKey(account);
@@ -184,8 +182,8 @@ class GoogleDriveStorageService {
         'clipId': clipId,
         'remoteDocId': remoteDocId,
         'title': title,
-        'storageMode': 'gdrive',
-        'provider': 'gdrive',
+        'storageMode': ClipStorageConstants.storageModeGoogleDrive,
+        'provider': ClipStorageConstants.providerGoogleDrive,
         'ownerScope': ownerScope,
         'ownerKey': accountKey,
         'storageBytes': storageBytes.toString(),
@@ -259,10 +257,7 @@ class GoogleDriveStorageService {
     required File destination,
     GoogleDriveProgressCallback? onProgress,
   }) async {
-    final account = await connect();
-    if (account == null) {
-      throw StateError('Google Drive 연결이 필요합니다.');
-    }
+    final account = await _requireConnectedAccount();
 
     final headers = await _authorizationHeaders(account);
     final client = http.Client();
@@ -308,10 +303,7 @@ class GoogleDriveStorageService {
     Map<String, String>? appProperties,
   }) async {
     AppLogger.i('[GoogleDrive][Json] upsert-start path=$storagePath');
-    final account = await connect();
-    if (account == null) {
-      throw StateError('Google Drive 연결이 필요합니다.');
-    }
+    final account = await _requireConnectedAccount();
 
     final headers = await _authorizationHeaders(account);
     final accountKey = _accountKey(account);
@@ -363,10 +355,7 @@ class GoogleDriveStorageService {
   }
 
   Future<void> deleteFile(String fileId) async {
-    final account = await connect();
-    if (account == null) {
-      throw StateError('Google Drive 연결이 필요합니다.');
-    }
+    final account = await _requireConnectedAccount();
 
     final headers = await _authorizationHeaders(account);
     final client = http.Client();
@@ -407,8 +396,10 @@ class GoogleDriveStorageService {
     }
 
     final headers = await _authorizationHeaders(account);
-    final clipsFolderId = await _ensureFolderPath(account, headers, const ['clips']);
-    final result = await _listChildFolders(parentId: clipsFolderId, headers: headers);
+    final clipsFolderId =
+        await _ensureFolderPath(account, headers, const ['clips']);
+    final result =
+        await _listChildFolders(parentId: clipsFolderId, headers: headers);
     AppLogger.i(
       '[GoogleDrive][List] clip-folders account=${_maskAccount(account)} '
       'clipsFolderId=$clipsFolderId count=${result.length}',
@@ -530,10 +521,7 @@ class GoogleDriveStorageService {
   }
 
   Future<Map<String, dynamic>?> fetchFileMetadata(String fileId) async {
-    final account = await connect();
-    if (account == null) {
-      throw StateError('Google Drive 연결이 필요합니다.');
-    }
+    final account = await _requireConnectedAccount();
 
     final headers = await _authorizationHeaders(account);
     final client = http.Client();
@@ -892,5 +880,25 @@ class GoogleDriveStorageService {
   String _maskFileName(String fileName) {
     if (fileName.length <= 12) return fileName;
     return '${fileName.substring(0, 8)}...${fileName.substring(fileName.length - 4)}';
+  }
+
+  /// 연결된 구글 계정을 집는다. **연결이 없으면 터진다**(정리 잡 반복 121).
+  ///
+  /// 전에는 이 네 줄이 **파일을 쓰거나 지우는 길 다섯에 같게** 있었다
+  /// (올리기·내리기·JSON 올리기·지우기·메타데이터 읽기). 터뜨리는 말이
+  /// 사람에게 간다 — `userErrorMessage`는 한글이고 짧은 글을 '앱이 적어 둔
+  /// 까닭'으로 보고 그대로 보여 준다. 다섯이 저마다 적으면 **한 곳만 다른
+  /// 말로 알린다.**
+  ///
+  /// **목록을 읽는 길 넷은 일부러 다르다** — 연결이 없으면 터뜨리지 않고 빈
+  /// 목록이나 null을 돌려준다(`listClipFolders`·`listFilesInFolderPath`·
+  /// `listFilesInFolder`·`downloadFileContent`). 보여 줄 것이 없을 뿐이고,
+  /// 그 때문에 화면이 멈추면 안 된다. 그래서 묶지 않았다.
+  Future<GoogleSignInAccount> _requireConnectedAccount() async {
+    final account = await connect();
+    if (account == null) {
+      throw StateError('Google Drive 연결이 필요합니다.');
+    }
+    return account;
   }
 }

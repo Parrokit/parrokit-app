@@ -1,10 +1,17 @@
+import 'package:parrokit/features/auth/auth_result_text.dart';
+import 'package:parrokit/features/auth/auth_input_text.dart';
+import 'package:parrokit/core/shared/utils/user_error_message.dart';
+import 'package:parrokit/core/shared/utils/app_logger.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:parrokit/core/shared/theme/app_tokens.dart';
 import 'package:go_router/go_router.dart';
 import 'package:parrokit/core/app/router/app_routes.dart';
 import 'package:parrokit/core/shared/utils/show_toast.dart';
 import 'package:provider/provider.dart';
 import 'package:parrokit/core/state/provider/user_provider.dart';
+import 'package:parrokit/core/infrastructure/services/sso/naver_sso_service.dart';
+import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
 
 class SignInScreen extends StatefulWidget {
   const SignInScreen({super.key});
@@ -17,7 +24,6 @@ class _SignInScreenState extends State<SignInScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
-  bool _isAutoLogin = true;
 
   @override
   void dispose() {
@@ -38,7 +44,7 @@ class _SignInScreenState extends State<SignInScreen> {
     try {
       await userProvider.signInWithEmail(email: email, password: password);
       if (!mounted) return;
-      showToast('로그인에 성공했습니다.');
+      showToast(signedInMessage());
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
       switch (e.code) {
@@ -46,88 +52,71 @@ class _SignInScreenState extends State<SignInScreen> {
         case 'wrong-password':
           showToast('이메일 또는 비밀번호가 올바르지 않아요.');
         case 'user-not-found':
-          showToast('등록되지 않은 이메일이에요.');
-        case 'too-many-requests':
-          showToast('요청이 너무 많아요. 잠시 후 다시 시도해 주세요.');
+          showToast(emailNotFoundMessage);
         default:
-          showToast('오류가 발생했습니다: ${e.message}');
+          showToast(userErrorMessage(e, fallback: signInFailedMessage()));
       }
+    } catch (e) {
+      // FirebaseAuthException만 잡고 있었다. Firestore 쓰기 실패나 타임아웃처럼
+      // 다른 예외가 나면 아무 데도 안 잡혀서 토스트도 안 뜬다. 사용자 눈에는
+      // 버튼을 눌러도 아무 일이 없는 것으로 보인다. SSO 경로는 이미 이렇게
+      // 일반 catch를 두고 있다.
+      AppLogger.e('[Auth] 이메일 로그인 실패', error: e);
+      if (!mounted) return;
+      showToast(signInFailedMessage());
     }
   }
 
-  Future<void> _onGoogleSignIn() async {
+  /// 소셜 로그인 단추 넷의 손잡이. [signIn]으로 로그인하고, 사람이 걸리면
+  /// '[name]로 로그인했어요', 취소면(사람 없음) 아무 말도 하지 않는다.
+  ///
+  /// Firebase 오류는 영어 원문 대신 코드에 맞는 안내로(5차), 그 밖은 '[name]
+  /// 로그인을 마치지 못했어요'로 알린다. 같은 메일로 다른 길에 가입돼
+  /// 있다는 [NaverEmailInUseException]은 네이버만 던지므로 다른 셋에는 닿지
+  /// 않는다.
+  ///
+  /// 네 손잡이가 이 열다섯 줄을 이름만 바꿔 따로 적고 있었다(정리 잡 반복
+  /// 310). 한 길만 어긋나면 그 단추로 실패했을 때 영어 원문이 뜨거나 아무
+  /// 말도 없다.
+  Future<void> _runSocialSignIn(
+    String name,
+    Future<void> Function(UserProvider users) signIn,
+  ) async {
     final userProvider = context.read<UserProvider>();
     try {
-      await userProvider.signInWithGoogle();
+      await signIn(userProvider);
       if (!mounted) return;
-      // If userProvider.currentUser is set, sign in was successful
       if (userProvider.currentUser != null) {
-        showToast('구글 로그인에 성공했습니다.');
+        showToast(signedInMessage(name));
       }
+    } on NaverEmailInUseException catch (e) {
+      if (!mounted) return;
+      showToast(e.message);
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
-      showToast('구글 로그인 오류: ${e.message}');
+      showToast(userErrorMessage(e, fallback: signInFailedMessage(name)));
     } catch (e) {
       if (!mounted) return;
-      showToast('구글 로그인 중 오류가 발생했습니다.');
+      showToast(signInFailedMessage(name));
     }
   }
 
-  Future<void> _onKakaoSignIn() async {
-    final userProvider = context.read<UserProvider>();
-    try {
-      await userProvider.signInWithKakao();
-      if (!mounted) return;
-      if (userProvider.currentUser != null) {
-        showToast('카카오 로그인에 성공했습니다.');
-      }
-    } on FirebaseAuthException catch (e) {
-      if (!mounted) return;
-      showToast('카카오 로그인 오류: ${e.message}');
-    } catch (e) {
-      if (!mounted) return;
-      showToast('카카오 로그인 중 오류가 발생했습니다.');
-    }
-  }
+  Future<void> _onGoogleSignIn() =>
+      _runSocialSignIn('구글', (users) => users.signInWithGoogle());
 
-  Future<void> _onNaverSignIn() async {
-    final userProvider = context.read<UserProvider>();
-    try {
-      await userProvider.signInWithNaver();
-      if (!mounted) return;
-      if (userProvider.currentUser != null) {
-        showToast('네이버 로그인에 성공했습니다.');
-      }
-    } on FirebaseAuthException catch (e) {
-      if (!mounted) return;
-      showToast('네이버 로그인 오류: ${e.message}');
-    } catch (e) {
-      if (!mounted) return;
-      showToast('네이버 로그인 중 오류가 발생했습니다.');
-    }
-  }
+  Future<void> _onKakaoSignIn() =>
+      _runSocialSignIn('카카오', (users) => users.signInWithKakao());
 
-  Future<void> _onAppleSignIn() async {
-    final userProvider = context.read<UserProvider>();
-    try {
-      await userProvider.signInWithApple();
-      if (!mounted) return;
-      if (userProvider.currentUser != null) {
-        showToast('애플 로그인에 성공했습니다.');
-      }
-    } on FirebaseAuthException catch (e) {
-      if (!mounted) return;
-      showToast('애플 로그인 오류: ${e.message}');
-    } catch (e) {
-      if (!mounted) return;
-      showToast('애플 로그인 중 오류가 발생했습니다.');
-    }
-  }
+  Future<void> _onNaverSignIn() =>
+      _runSocialSignIn('네이버', (users) => users.signInWithNaver());
+
+  Future<void> _onAppleSignIn() =>
+      _runSocialSignIn('애플', (users) => users.signInWithApple());
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: context.tokens.surface,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -141,16 +130,22 @@ class _SignInScreenState extends State<SignInScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Image.asset('assets/logos/pa_logo.png',
-                          width: 64, height: 64),
+                      // 화면 안에서는 배경 없는 그림을 쓴다(사용자 요청).
+                      // 앱 아이콘은 배경까지 들어간 것을 쓰지만, 글자 옆에
+                      // 놓을 때는 네모 배경이 보여서 어울리지 않는다.
+                      //
+                      // 원본이 1254px이라 64px 자리에 그대로 풀면 메모리를
+                      // 6MB 넘게 쓴다. 3배 화면에 맞춰 192px로만 푼다.
+                      Image.asset('assets/icons/new_app_icon.png',
+                          width: 64,
+                          height: 64,
+                          cacheWidth: 192,
+                          cacheHeight: 192),
                       const SizedBox(width: 8),
-                      const Text(
+                      Text(
                         '패로킷',
-                        style: TextStyle(
-                          fontSize: 32,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: -1,
-                        ),
+                        style: context.texts.headlineLarge
+                            .copyWith(letterSpacing: -1),
                       ),
                     ],
                   ),
@@ -160,34 +155,10 @@ class _SignInScreenState extends State<SignInScreen> {
                     key: _formKey,
                     child: _buildFormFields(),
                   ),
-                  const SizedBox(height: 16),
-                  // 자동 로그인
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      SizedBox(
-                        width: 24,
-                        height: 24,
-                        child: Checkbox(
-                          value: _isAutoLogin,
-                          onChanged: (val) =>
-                              setState(() => _isAutoLogin = val ?? true),
-                          activeColor: const Color(0xFF0066FF),
-                          shape: const CircleBorder(),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      const Text(
-                        '자동 로그인',
-                        style: TextStyle(
-                          color: Color(0xFF0066FF),
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                    ],
-                  ),
+                  // '자동 로그인' 체크 상자가 있었지만 값이 어디에도 쓰이지
+                  // 않았다. 꺼 두어도 로그인 상태는 그대로 남아서, 끄면 안
+                  // 남는 줄 알았던 사람에게는 거짓말이었다. 지금 로그인은
+                  // 늘 유지되므로 상자를 뺀다(5차).
                   const SizedBox(height: 32),
                   // 로그인 버튼
                   _buildSubmitButton(),
@@ -198,26 +169,24 @@ class _SignInScreenState extends State<SignInScreen> {
                     children: [
                       GestureDetector(
                         onTap: () => context.pushNamed(AppRoutes.findPw),
-                        child: const Text(
+                        child: Text(
                           '비밀번호를 잊으셨나요?',
-                          style: TextStyle(
-                              color: Color(0xFF0066FF),
-                              fontWeight: FontWeight.bold,
-                              fontSize: 13),
+                          style: context.texts.labelMedium
+                              .copyWith(color: context.tokens.primary),
                         ),
                       ),
-                      const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 8),
-                        child: Text('|', style: TextStyle(color: Colors.grey)),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: Text('|',
+                            style:
+                                TextStyle(color: context.tokens.textTertiary)),
                       ),
                       GestureDetector(
                         onTap: () => context.pushNamed(AppRoutes.signUp),
-                        child: const Text(
+                        child: Text(
                           '회원가입',
-                          style: TextStyle(
-                              color: Color(0xFF0066FF),
-                              fontWeight: FontWeight.bold,
-                              fontSize: 13),
+                          style: context.texts.labelMedium
+                              .copyWith(color: context.tokens.primary),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -231,8 +200,8 @@ class _SignInScreenState extends State<SignInScreen> {
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         child: Text('또는',
-                            style: TextStyle(
-                                color: Colors.grey.shade500, fontSize: 14)),
+                            style: context.texts.bodyMedium
+                                .copyWith(color: context.tokens.textTertiary)),
                       ),
                       const Expanded(child: Divider()),
                     ],
@@ -243,16 +212,16 @@ class _SignInScreenState extends State<SignInScreen> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       _buildSocialIcon('assets/icons/google_icon.png',
-                          onTap: _onGoogleSignIn),
+                          label: '구글로 로그인', onTap: _onGoogleSignIn),
                       const SizedBox(width: 32),
                       _buildSocialIcon('assets/icons/kakao_icon.png',
-                          onTap: _onKakaoSignIn),
+                          label: '카카오로 로그인', onTap: _onKakaoSignIn),
                       const SizedBox(width: 32),
                       _buildSocialIcon('assets/icons/naver_icon.png',
-                          onTap: _onNaverSignIn),
+                          label: '네이버로 로그인', onTap: _onNaverSignIn),
                       const SizedBox(width: 32),
                       _buildSocialIcon('assets/icons/apple_icon.png',
-                          onTap: _onAppleSignIn),
+                          label: '애플로 로그인', onTap: _onAppleSignIn),
                     ],
                   ),
                 ],
@@ -265,12 +234,11 @@ class _SignInScreenState extends State<SignInScreen> {
   }
 
   Widget _buildFormFields() {
-    final MaterialStateColor iconColor =
-        MaterialStateColor.resolveWith((states) {
-      if (states.contains(MaterialState.focused)) {
-        return const Color(0xFF0066FF);
+    final WidgetStateColor iconColor = WidgetStateColor.resolveWith((states) {
+      if (states.contains(WidgetState.focused)) {
+        return context.tokens.primary;
       }
-      return Colors.grey.shade500;
+      return context.tokens.textTertiary;
     });
 
     return Column(
@@ -282,23 +250,20 @@ class _SignInScreenState extends State<SignInScreen> {
           decoration: InputDecoration(
             labelText: '이메일',
             labelStyle: TextStyle(
-                color: Colors.grey.shade500, fontWeight: FontWeight.w500),
-            floatingLabelStyle: const TextStyle(
-                color: Color(0xFF0066FF), fontWeight: FontWeight.bold),
+                color: context.tokens.textTertiary,
+                fontWeight: FontWeight.w500),
+            floatingLabelStyle: TextStyle(
+                color: context.tokens.primary, fontWeight: FontWeight.bold),
             prefixIconColor: iconColor,
             prefixIcon: const Icon(Icons.person),
             enabledBorder: UnderlineInputBorder(
-              borderSide: BorderSide(color: Colors.grey.shade400),
+              borderSide: BorderSide(color: context.tokens.borderStrong),
             ),
-            focusedBorder: const UnderlineInputBorder(
-              borderSide: BorderSide(color: Color(0xFF0066FF), width: 2),
+            focusedBorder: UnderlineInputBorder(
+              borderSide: BorderSide(color: context.tokens.primary, width: 2),
             ),
           ),
-          validator: (value) {
-            if (value == null || value.trim().isEmpty) return '이메일을 입력해주세요.';
-            if (!value.contains('@')) return '올바른 이메일 형식이 아닙니다.';
-            return null;
-          },
+          validator: emailFieldError,
         ),
         const SizedBox(height: 16),
         // 비밀번호
@@ -308,23 +273,20 @@ class _SignInScreenState extends State<SignInScreen> {
           decoration: InputDecoration(
             labelText: '비밀번호',
             labelStyle: TextStyle(
-                color: Colors.grey.shade500, fontWeight: FontWeight.w500),
-            floatingLabelStyle: const TextStyle(
-                color: Color(0xFF0066FF), fontWeight: FontWeight.bold),
+                color: context.tokens.textTertiary,
+                fontWeight: FontWeight.w500),
+            floatingLabelStyle: TextStyle(
+                color: context.tokens.primary, fontWeight: FontWeight.bold),
             prefixIconColor: iconColor,
             prefixIcon: const Icon(Icons.lock),
             enabledBorder: UnderlineInputBorder(
-              borderSide: BorderSide(color: Colors.grey.shade400),
+              borderSide: BorderSide(color: context.tokens.borderStrong),
             ),
-            focusedBorder: const UnderlineInputBorder(
-              borderSide: BorderSide(color: Color(0xFF0066FF), width: 2),
+            focusedBorder: UnderlineInputBorder(
+              borderSide: BorderSide(color: context.tokens.primary, width: 2),
             ),
           ),
-          validator: (value) {
-            if (value == null || value.isEmpty) return '비밀번호를 입력해주세요.';
-            if (value.length < 6) return '비밀번호는 6자 이상이어야 합니다.';
-            return null;
-          },
+          validator: passwordFieldError,
         ),
       ],
     );
@@ -337,7 +299,7 @@ class _SignInScreenState extends State<SignInScreen> {
       child: ElevatedButton(
         onPressed: _isLoading ? null : _onSubmit,
         style: ElevatedButton.styleFrom(
-          backgroundColor: const Color(0xFF0066FF), // 파란색
+          backgroundColor: context.tokens.primary, // 파란색
           foregroundColor: Colors.white,
           elevation: 0,
           shape: RoundedRectangleBorder(
@@ -351,34 +313,44 @@ class _SignInScreenState extends State<SignInScreen> {
                 child: CircularProgressIndicator(
                     color: Colors.white, strokeWidth: 2),
               )
-            : const Text(
+            : Text(
                 '로그인',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                style: context.texts.titleMedium,
               ),
       ),
     );
   }
 
-  Widget _buildSocialIcon(String assetPath, {VoidCallback? onTap}) {
-    return GestureDetector(
-      onTap: _isLoading ? null : onTap,
-      child: Container(
-        width: 50,
-        height: 50,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.05),
-              blurRadius: 8,
-              offset: const Offset(0, 4),
+  /// 소셜 로그인 단추. 그림만 있어서 화면 읽기로는 무엇인지 알 수 없었고
+  /// 길게 눌러도 이름이 안 떴다(5차, 다른 아이콘 단추와 같게 맞춘다).
+  Widget _buildSocialIcon(String assetPath,
+      {required String label, VoidCallback? onTap}) {
+    return Tooltip(
+      message: label,
+      child: Semantics(
+        button: true,
+        label: label,
+        child: GestureDetector(
+          onTap: _isLoading ? null : onTap,
+          child: Container(
+            width: 50,
+            height: 50,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.05),
+                  blurRadius: 8,
+                  offset: const Offset(0, 4),
+                ),
+              ],
             ),
-          ],
-        ),
-        child: ClipOval(
-          child: Image.asset(
-            assetPath,
-            fit: BoxFit.cover,
+            child: ClipOval(
+              child: Image.asset(
+                assetPath,
+                fit: BoxFit.cover,
+              ),
+            ),
           ),
         ),
       ),

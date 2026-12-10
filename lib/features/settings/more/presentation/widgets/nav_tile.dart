@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:parrokit/core/shared/theme/app_spacing.dart';
 import 'package:parrokit/core/shared/theme/app_radius.dart';
 import 'leading_icon.dart';
+import 'package:parrokit/core/shared/theme/app_tokens.dart';
 
 // lib/widgets/nav_tile.dart
 class NavTile extends StatelessWidget {
@@ -14,6 +15,8 @@ class NavTile extends StatelessWidget {
     this.danger = false,
     this.showArrow = true,
     this.trailing,
+    this.iconAsset,
+    this.iconGradient,
   });
 
   final IconData icon;
@@ -24,11 +27,17 @@ class NavTile extends StatelessWidget {
   final bool showArrow;
   final Widget? trailing;
 
+  /// 아이콘 대신 쓸 SVG 그림(5차 465).
+  final String? iconAsset;
+
+  /// 아이콘을 감쌀 그라데이션 배지 색(5차 465).
+  final List<Color>? iconGradient;
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    final textColor = danger ? Colors.red : cs.onSurface;
+    final textColor = danger ? context.tokens.danger : cs.onSurface;
 
     return InkWell(
       borderRadius: BorderRadius.circular(AppRadius.md),
@@ -37,7 +46,12 @@ class NavTile extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
         child: Row(
           children: [
-            LeadingIcon(icon: icon, danger: danger),
+            LeadingIcon(
+              icon: icon,
+              danger: danger,
+              asset: iconAsset,
+              gradient: iconGradient,
+            ),
             const SizedBox(width: 10),
             Expanded(
               child: Column(

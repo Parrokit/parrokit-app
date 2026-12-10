@@ -1,0 +1,238 @@
+// 커뮤니티 문장 탭의 '내 문장 공유하기' 시트(정리 잡 반복 399).
+//
+// 내 문장을 둘러보기(남이 보는 곳)에 올리고 내린다. 화면 테스트가 없었다.
+// 틀리면: 묻지 않고 올라가거나, 취소했는데 올라가거나, 다른 문장이 올라간다.
+// 하루 한도·닉네임·로그인 같은 막는 까닭을 시트 안에 적는지도 본다.
+//
+// 서버(SharedSentenceRepository)만 흉내 내고 내 문장은 기기 저장소로 둔다.
+//
+// 실행: flutter test test/features/collection/share_my_sentence_sheet_test.dart
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:parrokit/core/content/my_sentence_store.dart';
+import 'package:parrokit/core/content/sentence_share_text.dart';
+import 'package:parrokit/core/content/shared_sentence_repository.dart';
+import 'package:parrokit/core/shared/utils/action_failed_text.dart';
+import 'package:parrokit/features/collection/shell/presentation/widgets/share_my_sentence_sheet.dart';
+
+class _Repo implements SharedSentenceRepository {
+  final calls = <String>[];
+  Object? failWith;
+
+  @override
+  Future<void> publish(
+      {required String sentenceId, required String authorName}) async {
+    calls.add('publish $sentenceId $authorName');
+    if (failWith != null) throw failWith!;
+  }
+
+  @override
+  Future<void> unpublish({required String sentenceId}) async {
+    calls.add('unpublish $sentenceId');
+    if (failWith != null) throw failWith!;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation i) =>
+      throw UnsupportedError('${i.memberName}');
+}
+
+void main() {
+  late _Repo repo;
+  const me = 'u1';
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    MySentenceStore.cloud = null;
+    repo = _Repo();
+  });
+
+  Future<void> seed(String account) async {
+    await MySentenceStore.add(account,
+        language: '영어', text: 'First one.', translation: '첫째');
+    await MySentenceStore.add(account,
+        language: '일본어', text: 'Second one.', translation: '둘째');
+  }
+
+  String idOf(String text, {String language = '영어'}) =>
+      MySentenceStore.idFor(language, text);
+
+  Future<void> open(WidgetTester tester,
+      {String account = me,
+      String author = '앵무',
+      SharedSentenceRepository? repository,
+      bool useRepo = true}) async {
+    tester.view.physicalSize = const Size(440, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: ShareMySentenceSheet(
+          accountId: account,
+          authorName: author,
+          repository: useRepo ? (repository ?? repo) : null,
+        ),
+      ),
+    ));
+    await tester
+        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+    await tester.pumpAndSettle();
+  }
+
+  String note(WidgetTester tester) =>
+      tester.widget<Text>(find.byKey(const ValueKey('share-sheet-note'))).data!;
+
+  Finder button(String text, String label) => find.descendant(
+      of: find.byKey(ValueKey(
+          'share-pick-${idOf(text, language: text == 'Second one.' ? '일본어' : '영어')}')),
+      matching: find.text(label));
+
+  Future<void> tap(WidgetTester tester, Finder f) async {
+    await tester.tap(f);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('내 문장이 새것부터, 언어와 뜻을 함께 보인다', (tester) async {
+    await seed(me);
+    await open(tester);
+
+    expect(find.text(shareMySentenceLabel), findsOneWidget);
+    final first = tester.getTopLeft(find.text('Second one.')).dy;
+    final second = tester.getTopLeft(find.text('First one.')).dy;
+    expect(first, lessThan(second), reason: '나중에 넣은 것이 위');
+    expect(find.text('일본어 · 둘째'), findsOneWidget);
+    expect(find.text('영어 · 첫째'), findsOneWidget);
+    expect(button('First one.', '공유'), findsOneWidget);
+  });
+
+  testWidgets('내 문장이 없으면 먼저 추가하라고 적는다', (tester) async {
+    await open(tester);
+
+    expect(find.text('아직 내 문장이 없어요. 먼저 문장을 추가해 보세요.'), findsOneWidget);
+  });
+
+  testWidgets('로그인하지 않았으면 까닭을 적고 공유 단추를 꺼 둔다', (tester) async {
+    await seed('guest');
+    await open(tester, account: 'guest');
+
+    expect(note(tester), sentenceShareNeedsLogin);
+    final share = tester.widget<FilledButton>(find
+        .ancestor(
+            of: find.text('공유').first,
+            matching: find.byWidgetPredicate((w) => w is FilledButton))
+        .first);
+    expect(share.onPressed, isNull);
+  });
+
+  testWidgets('공유는 먼저 묻고, 취소하면 올리지 않는다', (tester) async {
+    await seed(me);
+    await open(tester);
+    await tap(tester, button('First one.', '공유'));
+
+    expect(find.text(sentenceShareTitle(published: false)), findsOneWidget);
+    expect(find.textContaining('작성자 "앵무"'), findsOneWidget);
+    await tap(tester, find.text(sentenceShareCancelLabel(published: false)));
+
+    expect(repo.calls, isEmpty);
+    expect(button('First one.', '공유'), findsOneWidget);
+  });
+
+  testWidgets('확인하면 그 문장을 내 이름으로 올리고 공유 중으로 바뀐다', (tester) async {
+    await seed(me);
+    await open(tester);
+    await tap(tester, button('First one.', '공유'));
+    await tap(tester, find.byKey(const ValueKey('share-sentence-confirm')));
+
+    expect(repo.calls, ['publish ${idOf('First one.')} 앵무']);
+    expect(button('First one.', '공유 중'), findsOneWidget);
+    expect(button('Second one.', '공유'), findsOneWidget);
+    expect(note(tester), sentenceSharedMessage);
+  });
+
+  testWidgets('공유 중을 누르면 내릴지 묻고, 확인하면 내린다', (tester) async {
+    await seed(me);
+    await open(tester);
+    await tap(tester, button('First one.', '공유'));
+    await tap(tester, find.byKey(const ValueKey('share-sentence-confirm')));
+    await tap(tester, button('First one.', '공유 중'));
+
+    expect(find.text(sentenceShareTitle(published: true)), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('share-sentence-confirm')));
+
+    expect(repo.calls.last, 'unpublish ${idOf('First one.')}');
+    expect(button('First one.', '공유'), findsOneWidget);
+    expect(note(tester), sentenceShareCanceledMessage);
+  });
+
+  testWidgets('닉네임이 없으면 묻지 않고 까닭을 적는다', (tester) async {
+    await seed(me);
+    await open(tester, author: '  ');
+    await tap(tester, button('First one.', '공유'));
+
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(note(tester), sentenceShareNeedsNickname);
+    expect(repo.calls, isEmpty);
+  });
+
+  testWidgets('하루 한도에 걸리면 한도를 적고 공유로 남는다', (tester) async {
+    await seed(me);
+    repo.failWith = const ShareLimitReachedException();
+    await open(tester);
+    await tap(tester, button('First one.', '공유'));
+    await tap(tester, find.byKey(const ValueKey('share-sentence-confirm')));
+
+    expect(note(tester),
+        sentenceShareLimitMessage(SharedSentenceRepository.dailyShareLimit));
+    expect(button('First one.', '공유'), findsOneWidget);
+  });
+
+  testWidgets('그 밖의 실패는 못 했다고 적고 공유로 남는다', (tester) async {
+    await seed(me);
+    repo.failWith = StateError('INTERNAL 넘어짐');
+    await open(tester);
+    await tap(tester, button('First one.', '공유'));
+    await tap(tester, find.byKey(const ValueKey('share-sentence-confirm')));
+
+    expect(note(tester), actionFailedMessage);
+    expect(button('First one.', '공유'), findsOneWidget);
+  });
+
+  testWidgets('서버를 쓸 수 없으면 묻지 않고 지금은 안 된다고 적는다', (tester) async {
+    await seed(me);
+    // 테스트에는 Firebase가 없어 저장소를 못 만든다.
+    await open(tester, useRepo: false);
+    await tap(tester, button('First one.', '공유'));
+
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(note(tester), '지금은 공유할 수 없어요. 잠시 뒤 다시 해 주세요.');
+  });
+
+  // 반복 715: 안내 줄 색(`note != null`이면 알림 색, 아니면 기본 안내 색)을
+  // `==`로 바꿔도 통과했다. 그러면 기본 안내가 성공 색(primary)으로 뜬다.
+  group('안내 줄 색', () {
+    Color? noteColor(WidgetTester tester) => tester
+        .widget<Text>(find.byKey(const ValueKey('share-sheet-note')))
+        .style
+        ?.color;
+    ColorScheme scheme(WidgetTester tester) =>
+        Theme.of(tester.element(find.byType(ShareMySentenceSheet))).colorScheme;
+
+    testWidgets('처음엔 흐린 안내 색, 공유하면 성공 색', (tester) async {
+      await seed(me);
+      await open(tester);
+      expect(noteColor(tester), scheme(tester).onSurfaceVariant);
+
+      await tap(tester, button('First one.', '공유'));
+      await tap(tester, find.byKey(const ValueKey('share-sentence-confirm')));
+      expect(noteColor(tester), scheme(tester).primary);
+    });
+
+    testWidgets('로그인하지 않았으면 경고 색', (tester) async {
+      await seed('guest');
+      await open(tester, account: 'guest');
+      expect(noteColor(tester), scheme(tester).error);
+    });
+  });
+}

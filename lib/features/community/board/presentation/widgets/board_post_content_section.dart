@@ -2,7 +2,9 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:parrokit/data/models/post.dart';
 import 'package:shimmer/shimmer.dart';
-import 'package:parrokit/core/shared/theme/app_colors.dart';
+import 'package:parrokit/core/shared/theme/app_tokens.dart';
+import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
+import 'package:parrokit/core/shared/theme/app_radius.dart';
 
 class BoardPostContentSection extends StatelessWidget {
   const BoardPostContentSection({super.key, required this.post});
@@ -20,7 +22,7 @@ class BoardPostContentSection extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Text(
             post.title,
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, height: 1.25),
+            style: context.texts.titleLarge.copyWith(height: 1.25),
           ),
         ),
         const SizedBox(height: 16),
@@ -28,12 +30,9 @@ class BoardPostContentSection extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Text(
             post.content.replaceAll(RegExp(r'!\[.*?\]\(.*?\)'), '').trim(),
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w400,
-              height: 1.6,
-              color: AppColors.textPrimary,
-            ),
+            // 본문이 제목과 같은 굵기(w800)라 글 전체가 제목처럼 보였다(5차).
+            style: context.texts.bodyReading
+                .copyWith(height: 1.6, color: context.tokens.textPrimary),
           ),
         ),
         if (post.hasImage && post.imageUrls.isNotEmpty) ...[
@@ -47,7 +46,7 @@ class BoardPostContentSection extends StatelessWidget {
               separatorBuilder: (context, index) => const SizedBox(width: 12),
               itemBuilder: (context, index) {
                 return ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                   child: AspectRatio(
                     aspectRatio: 1,
                     child: CachedNetworkImage(
@@ -60,7 +59,8 @@ class BoardPostContentSection extends StatelessWidget {
                       ),
                       errorWidget: (context, url, error) => Container(
                         color: colorScheme.surfaceContainerHigh,
-                        child: Icon(Icons.broken_image, color: colorScheme.onSurfaceVariant),
+                        child: Icon(Icons.broken_image,
+                            color: colorScheme.onSurfaceVariant),
                       ),
                     ),
                   ),
@@ -81,11 +81,8 @@ class BoardPostContentSection extends StatelessWidget {
                   .map(
                     (tag) => Text(
                       '#$tag',
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textDisabled,
-                      ),
+                      style: context.texts.bodyLarge
+                          .copyWith(color: context.tokens.textDisabled),
                     ),
                   )
                   .toList(),

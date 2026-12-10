@@ -1,11 +1,13 @@
+import '../providers/mixins/edit_segment_mixin.dart';
 import 'package:flutter/material.dart';
-import 'package:parrokit/core/shared/theme/app_colors.dart';
+import 'package:parrokit/core/shared/theme/app_tokens.dart';
 import 'package:parrokit/core/shared/utils/show_toast.dart';
 import 'package:video_player/video_player.dart';
 
 import '../widgets/segment_card.dart';
 
 import '../providers/captioning_provider.dart';
+import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
 
 /// 자막 세그먼트 섹션.
 class SegmentsSection extends StatefulWidget {
@@ -45,7 +47,7 @@ class _SegmentsSectionState extends State<SegmentsSection> {
   void _deleteCurrentAndAdjust() {
     final total = widget.vm.segmentForms.length;
     if (total <= 1) {
-      showToast('마지막 구간은 삭제할 수 없습니다.');
+      showToast(lastSegmentDeleteBlockedMessage);
       return;
     }
 
@@ -99,6 +101,10 @@ class _SegmentsSectionState extends State<SegmentsSection> {
     final vm = widget.vm;
     final total = vm.segmentForms.length;
     final cs = Theme.of(context).colorScheme;
+    // 자동 자막이 구간 수를 줄이면 보던 구간이 사라질 수 있다. 전에는 카드가
+    // 아예 안 떠서 칩을 눌러야 돌아왔다(정리 잡 반복 379에서 찾음). 남은 마지막
+    // 구간을 보여 준다.
+    if (total > 0 && _currentPage >= total) _currentPage = total - 1;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -113,20 +119,19 @@ class _SegmentsSectionState extends State<SegmentsSection> {
             colorScheme: cs,
             scrollController: _scrollCtrl,
           ),
-          if (_currentPage < total)
-            SegmentCard(
-              playerController: widget.playerController,
-              startCtl: vm.segmentForms[_currentPage].startCtl,
-              endCtl: vm.segmentForms[_currentPage].endCtl,
-              originalCtl: vm.segmentForms[_currentPage].originalCtl,
-              pronCtl: vm.segmentForms[_currentPage].pronCtl,
-              koCtl: vm.segmentForms[_currentPage].koCtl,
-              onStartCommitted: () => vm.validateSegmentAt(_currentPage),
-              onEndCommitted: () => vm.validateSegmentAt(_currentPage),
-              onRangeUpdated: () => vm.validateSegmentAt(_currentPage),
-              enabled: !vm.isSttProcessing,
-              onDelete: vm.isSttProcessing ? null : _deleteCurrentAndAdjust,
-            ),
+          SegmentCard(
+            playerController: widget.playerController,
+            startCtl: vm.segmentForms[_currentPage].startCtl,
+            endCtl: vm.segmentForms[_currentPage].endCtl,
+            originalCtl: vm.segmentForms[_currentPage].originalCtl,
+            pronCtl: vm.segmentForms[_currentPage].pronCtl,
+            koCtl: vm.segmentForms[_currentPage].koCtl,
+            onStartCommitted: () => vm.validateSegmentAt(_currentPage),
+            onEndCommitted: () => vm.validateSegmentAt(_currentPage),
+            onRangeUpdated: () => vm.validateSegmentAt(_currentPage),
+            enabled: !vm.isSttProcessing,
+            onDelete: vm.isSttProcessing ? null : _deleteCurrentAndAdjust,
+          ),
         ],
       ],
     );
@@ -156,13 +161,10 @@ class _SegmentSwitchBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final selectedIndex = currentPage.clamp(0, total - 1).toInt();
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final segmentBg =
-        isDark ? AppColors.surfaceContainerDark : AppColors.surfaceContainer;
-    final addBg = isDark
-        ? AppColors.surfaceContainerHighDark
-        : AppColors.surfaceContainerHigh;
+    final segmentBg = context.tokens.surfaceContainer;
+    final addBg = context.tokens.surfaceContainerHigh;
     final baseBg =
-        isDark ? AppColors.surfaceContainerHighDark : AppColors.surface;
+        isDark ? context.tokens.surfaceContainerHigh : context.tokens.surface;
     final contentWidth = (total * _SegmentSwitchBarLayout.segmentWidth) +
         _SegmentSwitchBarLayout.addWidth;
 
@@ -256,11 +258,7 @@ class _SegmentSquareButton extends StatelessWidget {
             child: AnimatedDefaultTextStyle(
               duration: const Duration(milliseconds: 180),
               curve: Curves.easeOutCubic,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: textColor,
-              ),
+              style: context.texts.bodySmall.copyWith(color: textColor),
               child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
             ),
           ),
@@ -300,11 +298,8 @@ class _AddSegmentButton extends StatelessWidget {
             child: AnimatedDefaultTextStyle(
               duration: const Duration(milliseconds: 180),
               curve: Curves.easeOutCubic,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: effectiveTextColor,
-              ),
+              style:
+                  context.texts.bodySmall.copyWith(color: effectiveTextColor),
               child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
             ),
           ),

@@ -1,3 +1,6 @@
+import 'package:parrokit/features/content-studio/captioning/domain/caption_draft_notice.dart';
+import 'package:parrokit/features/content-studio/captioning/data/constants/edit_strings.dart';
+import 'dart:async';
 // ============================================================================
 // lib/features/content-studio/captioning/presentation/providers/captioning_provider.dart
 // ============================================================================
@@ -10,12 +13,16 @@
 // Presentation Layer - Provider
 // ============================================================================
 
+import 'package:parrokit/core/content/parrot_cost_text.dart';
+import 'package:parrokit/core/shared/utils/user_error_message.dart';
+import 'package:parrokit/core/shared/utils/app_logger.dart';
 import 'package:flutter/material.dart';
 
 import 'package:parrokit/core/state/provider/clip_provider.dart';
 import 'package:parrokit/core/state/provider/user_provider.dart';
 import 'package:parrokit/data/local/dao/collections_dao.dart';
 import 'package:parrokit/core/shared/utils/show_toast.dart' as utils;
+import 'package:parrokit/features/settings/subscription/presentation/not_enough_parrots_sheet.dart';
 
 import '../../data/adapters/asr_engine.dart';
 import '../../data/adapters/openai_api_exception.dart';
@@ -53,9 +60,15 @@ class CaptioningProvider extends ChangeNotifier
     required this.collectionsDao,
     this.clipId,
     this.initialCollectionName,
-  }) {
+    Map<AsrEngine, GenerateDraftUseCase>? generateDraftByEngine,
+  }) : _injectedDraftByEngine = generateDraftByEngine {
     _init();
   }
+
+  /// 자동 자막 초안 만들기를 바꿔 끼울 자리(정리 잡 반복 227). 안 주면 아래
+  /// 기본값(서버 Whisper)을 처음 쓸 때 만든다. 전에는 바꿀 수 없어서, 패롯이
+  /// 걸린 [startStt]가 테스트에서 한 줄도 안 돌았다.
+  final Map<AsrEngine, GenerateDraftUseCase>? _injectedDraftByEngine;
 
   final String? initialCollectionName;
 
@@ -81,7 +94,15 @@ class CaptioningProvider extends ChangeNotifier
 
   late final SaveClipUseCase _saveClip;
   late final LoadClipForEditUseCase _loadClipForEdit;
-  late final Map<AsrEngine, GenerateDraftUseCase> _generateDraftByEngine;
+  // 처음 쓸 때 만든다(자동 자막을 누를 때). 만들 때 Firebase 인스턴스를 잡아서,
+  // 화면을 여는 것만으로는 필요 없다.
+  late final Map<AsrEngine, GenerateDraftUseCase> _generateDraftByEngine =
+      _injectedDraftByEngine ??
+          {
+            AsrEngine.whisper: GenerateDraftUseCase(
+              service: RemoteCaptionDraftService(engine: AsrEngine.whisper),
+            ),
+          };
   final ClipValidator _validator = ClipValidator();
 
   // ─────────────────────────────────────────────────────────────────
@@ -113,6 +134,12 @@ class CaptioningProvider extends ChangeNotifier
   EditModeBase get mode => _mode;
   bool get isEdit => _mode is EditMode;
 
+  // 편집 데이터(영상 파일 포함) 로드 중 여부. 서버/gdrive 클립은 캐시가
+  // 없으면 원본을 새로 내려받아야 해서 시간이 걸릴 수 있어, 그동안 화면이
+  // 멈춘 것처럼 보이지 않도록 로딩 오버레이를 띄우는 데 사용한다.
+  bool _isLoadingForEdit = false;
+  bool get isLoadingForEdit => _isLoadingForEdit;
+
   // TextEditingControllers (View에서 직접 사용)
   final titleCtl = TextEditingController(); // 클립 제목
   final collectionNameCtl = TextEditingController(); // 컬렉션 이름 (선택)
@@ -120,17 +147,49 @@ class CaptioningProvider extends ChangeNotifier
   final durationCtl = TextEditingController();
   final tagsCtl = TextEditingController();
 
+  /// 새 클립 화면에서 아직 아무것도 고르거나 입력하지 않았는지.
+  /// 이때는 나갈 때 "입력한 내용이 삭제된다" 확인 창을 띄우지 않는다.
+  /// 편집 모드는 불러오기가 끝나야 [isEdit]가 켜지므로 [clipId]로 판단한다.
+  bool get isUntouchedNew =>
+      clipId == null &&
+      picked == null &&
+      titleCtl.text.trim().isEmpty &&
+      tagsCtl.text.trim().isEmpty &&
+      tags.isEmpty &&
+      collectionNameCtl.text.trim() == (initialCollectionName ?? '').trim();
+
+  /// 불러온 직후의 모습. 편집 모드에서 바뀐 것이 있는지 견준다(5차 523).
+  String? _loadedFingerprint;
+
+  /// 편집으로 열었는데 아무것도 바꾸지 않았는지.
+  ///
+  /// [isUntouchedNew]가 `clipId == null`을 요구해서, 편집 모드는 구경만 하고
+  /// 나가도 늘 '지금 나가면 적은 내용이 모두 사라져요'가 떴다. 파일 정보 칸을
+  /// 펼쳤다 닫기만 해도 그랬다. 매번 뜨는 경고는 읽히지 않아서, 정작 고친 것이
+  /// 있을 때도 그냥 눌러 버리게 된다.
+  ///
+  /// 불러오기가 실패해 스냅샷이 없으면 예전처럼 묻는다.
+  bool get isUnchangedEdit =>
+      clipId != null &&
+      _loadedFingerprint != null &&
+      _formFingerprint() == _loadedFingerprint;
+
+  String _formFingerprint() => clipFormFingerprint(_buildFormData());
+
   // 저장 후 닫기 플래그
   bool _shouldClose = false;
   bool get shouldClose => _shouldClose;
 
-  dynamic _closeResult;
-  dynamic get closeResult => _closeResult;
+  // 닫을 때 화면 밖으로 돌려줄 값. 저장해서 닫으면 true, 아니면 null이다.
+  // 전에는 dynamic이었다(정리 잡 반복 451) - 그 둘 말고는 넣는 곳이 없다.
+  bool? _closeResult;
+  bool? get closeResult => _closeResult;
 
   // ─────────────────────────────────────────────────────────────────
   // 초기화
   // ─────────────────────────────────────────────────────────────────
 
+  @override
   void showToast(String msg) => utils.showToast(msg);
 
   void _init() {
@@ -151,20 +210,12 @@ class CaptioningProvider extends ChangeNotifier
       service: ClipLoadService(clipProvider: clipProvider),
     );
 
-    _generateDraftByEngine = {
-      AsrEngine.diarize: GenerateDraftUseCase(
-        service: RemoteCaptionDraftService(engine: AsrEngine.diarize),
-      ),
-      AsrEngine.whisper: GenerateDraftUseCase(
-        service: RemoteCaptionDraftService(engine: AsrEngine.whisper),
-      ),
-    };
-
     // 세그먼트 폼 초기화
     initSegmentForms();
 
     // 편집 모드 로드
     if (clipId != null) {
+      _isLoadingForEdit = true;
       _loadForEdit(clipId!);
     }
 
@@ -185,7 +236,7 @@ class CaptioningProvider extends ChangeNotifier
   Future<void> startStt(AsrEngine engine) async {
     final generateDraft = _generateDraftByEngine[engine]!;
     if (picked == null || (picked!.path ?? '').isEmpty) {
-      showToast('먼저 영상 파일을 선택해 주세요.');
+      showToast(ClipValidator.noFileMessage);
       return;
     }
 
@@ -200,14 +251,20 @@ class CaptioningProvider extends ChangeNotifier
     durationMs ??= await extractDuration(path);
 
     if (durationMs == null || durationMs <= 0) {
-      showToast('영상 길이를 확인할 수 없습니다.');
+      showToast('영상 길이를 확인하지 못했어요.');
       _setSttState(SttProcessState.error);
       return;
     }
 
-    // 1) 코인 사용
-    final cost = _calculateCoinCost(durationMs);
-    final int coinsToUse = userProvider.coins.clamp(0, cost);
+    // 패롯이 모자라면 시작하지 않는다. 서버도 같은 값으로 먼저 깎고, 모자라면
+    // 거절한다. 전에는 가진 만큼만 깎고 만들어 줘서 0패롯이면 공짜였다.
+    final cost = captionParrotCost(durationMs);
+    if (userProvider.coins < cost) {
+      // 할 수 있는 일(광고 보기·구독)을 시트로 알린다(5차 4단계).
+      unawaited(showNotEnoughParrots(needed: cost, have: userProvider.coins));
+      _setSttState(SttProcessState.idle);
+      return;
+    }
 
     try {
       // Step 2: 음성 인식 (STT)
@@ -217,7 +274,6 @@ class CaptioningProvider extends ChangeNotifier
       final result = await generateDraft(
         filePath: path,
         durationMs: durationMs,
-        language: 'ja',
         onProgress: (current, total, message) {
           _sttProgress = current;
           _sttTotal = total;
@@ -233,17 +289,19 @@ class CaptioningProvider extends ChangeNotifier
         // UI에 세그먼트 채우기
         _fillSegmentsFromDraft(result.segments);
 
-        // 코인 차감 (STT 성공 후에만)
-        if (coinsToUse > 0) {
-          userProvider.addCoins(-coinsToUse);
-          Future.delayed(const Duration(milliseconds: 400), () {
-            showToast('자막 생성 완료! ($coinsToUse패롯 소모)');
-          });
-        } else {
-          Future.delayed(const Duration(milliseconds: 400), () {
-            showToast('자막 생성 완료!');
-          });
-        }
+        // 패롯은 서버(generateCaptions)가 자막을 만든 뒤 깎았다. 모자라면
+        // 가진 만큼만 깎는다. 잔액은 사용자 문서 구독으로 반영된다.
+        //
+        // 해석·발음이 비어 오면 그 자리에서 함께 말한다. 안 그러면
+        // 패롯을 쓰고 '완료'를 본 뒤에야 저장이 막힌 것을 안다(5차 567).
+        final charged = result.coinCost;
+        final message = captionDraftToast(
+          charged: charged,
+          hasBlank: draftHasBlankFields(result.segments),
+        );
+        Future.delayed(const Duration(milliseconds: 400), () {
+          showToast(message);
+        });
       }
 
       _setSttState(SttProcessState.done);
@@ -279,7 +337,7 @@ class CaptioningProvider extends ChangeNotifier
       return error.message?.toString() ?? '자동 자막 설정을 확인해 주세요.';
     }
 
-    return '자동 자막 생성 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.';
+    return EditStrings.sttFailedMessage;
   }
 
   void _setSttState(SttProcessState state) {
@@ -303,25 +361,69 @@ class CaptioningProvider extends ChangeNotifier
     }
   }
 
-  int _calculateCoinCost(int durationMs) {
-    final seconds = (durationMs / 1000).ceil();
-    if (seconds <= 0) return 0;
-    return ((seconds + 29) ~/ 30);
-  }
-
   // ─────────────────────────────────────────────────────────────────
   // 저장 (Domain Validator + UseCase 위임)
   // ─────────────────────────────────────────────────────────────────
 
   /// 클립과 세그먼트 정보를 저장합니다.
+  /// 지금 저장할 수 없는 까닭. 저장할 수 있으면 null.
+  ///
+  /// 전에는 아무것도 안 고른 새 클립 화면에서도 '저장'이 파랗게 켜져 있었다.
+  /// 눌러야만 '영상 파일을 먼저 선택해 주세요' 토스트가 떴다(5차). 못 누르게
+  /// 하고 무엇이 빠졌는지 버튼 아래에 적는다.
+  ///
+  /// 구간도 같이 본다. 영상을 고르고 제목까지 적으면 버튼이 켜지는데, 구간이
+  /// 비어 있으면 눌러도 화면이 그대로여서 고장난 것처럼 보였다(5차).
+  String? get saveBlockedReason => ClipValidator.blockedReason(
+        filePath: picked?.path ?? '',
+        folder: collectionNameCtl.text,
+        title: titleCtl.text,
+        segments: _segmentInputs(),
+        durationMs: int.tryParse(durationCtl.text.trim()),
+      );
+
+  /// 저장 버튼이 다시 판단해야 하는 입력칸들. 구간 칸은 Provider를 깨우지
+  /// 않으므로 버튼 쪽에서 직접 듣는다.
+  Listenable get saveWatchables => Listenable.merge([
+        titleCtl,
+        collectionNameCtl,
+        durationCtl,
+        for (final f in segmentForms) ...[
+          f.startCtl,
+          f.endCtl,
+          f.originalCtl,
+          f.pronCtl,
+          f.koCtl,
+        ],
+      ]);
+
+  List<SegmentInput> _segmentInputs() => segmentForms
+      .map((f) => SegmentInput(
+            start: f.startCtl.text.trim(),
+            end: f.endCtl.text.trim(),
+            original: f.originalCtl.text.trim(),
+            pron: f.pronCtl.text.trim(),
+            ko: f.koCtl.text.trim(),
+          ))
+      .toList();
+
   Future<void> save() async {
     final stagedPath = picked?.path;
     if (stagedPath == null || stagedPath.isEmpty) {
-      showToast('영상 파일을 먼저 선택해 주세요.');
+      showToast(ClipValidator.noFileMessage);
       return;
     }
 
-    final normalizedPath = await audioToVideo.ensureMp4(stagedPath);
+    // 변환이 실패하면 예전엔 예외가 그대로 밖으로 나갔다. 안내하고 멈춘다.
+    final String normalizedPath;
+    try {
+      normalizedPath = await audioToVideo.ensureMp4(stagedPath);
+    } catch (e, st) {
+      AppLogger.e('저장 전 영상 변환 실패', error: e, stackTrace: st);
+      showToast(
+          userErrorMessage(e, fallback: '영상을 준비하지 못했어요. 다른 파일로 다시 시도해 주세요.'));
+      return;
+    }
 
     // ClipFormData 생성
     final formData = _buildFormData(filePath: normalizedPath);
@@ -345,26 +447,21 @@ class CaptioningProvider extends ChangeNotifier
       _shouldClose = true;
       _closeResult = true;
       notifyListeners();
-    } catch (e) {
-      showToast('저장 실패: $e');
+    } catch (e, st) {
+      AppLogger.e('클립 저장 실패', error: e, stackTrace: st);
+      showToast(userErrorMessage(e, fallback: '저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.'));
       _saveState = EditSaveState.error;
       notifyListeners();
-    } finally {
-      _setSaving(false);
     }
+    // finally에서 _setSaving(false)를 부르고 있었다. 그건 무조건 idle을 넣기
+    // 때문에 방금 넣은 success와 error를 바로 덮어썼다. 두 상태는 밖에서
+    // 한 번도 보이지 않았다. 지금은 성공·실패 상태가 그대로 남는다.
+    // isSaving은 saving일 때만 참이라 저장 버튼은 똑같이 다시 열린다.
   }
 
   /// 현재 UI 상태에서 ClipFormData를 빌드합니다.
   ClipFormData _buildFormData({String? filePath}) {
-    final segments = segmentForms
-        .map((f) => SegmentInput(
-              start: f.startCtl.text.trim(),
-              end: f.endCtl.text.trim(),
-              original: f.originalCtl.text.trim(),
-              pron: f.pronCtl.text.trim(),
-              ko: f.koCtl.text.trim(),
-            ))
-        .toList();
+    final segments = _segmentInputs();
 
     final colName = collectionNameCtl.text.trim();
 
@@ -384,6 +481,9 @@ class CaptioningProvider extends ChangeNotifier
   Future<void> _loadForEdit(int clipId) async {
     try {
       final result = await _loadClipForEdit(clipId);
+      // 불러오는 사이 화면을 닫았으면 해제된 입력칸에 쓰지 않는다. 예전엔 그
+      // 오류로 닫은 뒤에 '클립을 불러오지 못했어요'가 떴다(5차).
+      if (_disposed) return;
 
       // 모드 설정
       _mode = result.mode;
@@ -403,18 +503,18 @@ class CaptioningProvider extends ChangeNotifier
       tags.addAll(form.tags);
 
       // 세그먼트
-      segmentForms.clear();
-      for (final seg in form.segments) {
-        final f = SegmentFormData.empty();
-        f.startCtl.text = seg.start;
-        f.endCtl.text = seg.end;
-        f.originalCtl.text = seg.original;
-        f.pronCtl.text = seg.pron;
-        f.koCtl.text = seg.ko;
-        segmentForms.add(f);
-      }
-      if (segmentForms.isEmpty) {
-        segmentForms.add(SegmentFormData.empty());
+      //
+      // EditSegmentMixin은 segmentForms와 겹침 판정용 스냅샷 목록을 짝으로
+      // 관리한다. 여기서는 그 믹스인을 건너뛰고 segmentForms를 직접
+      // clear/add 하고 있었다. 그래서 (1) 버린 폼의 컨트롤러가 해제되지 않고,
+      // (2) 스냅샷은 초기 폼 한 개짜리로 남은 채 폼만 N개가 되어, 편집으로
+      // 연 클립에서는 "겹침 방지 자동 조정"이 엉뚱한 구간을 기준으로 돌았다.
+      // 믹스인이 제공하는 경로로 지나가게 한다.
+      disposeSegmentForms();
+      if (form.segments.isEmpty) {
+        initSegmentForms();
+      } else {
+        _fillSegmentsFromDraft(form.segments);
       }
 
       // 기존 파일 경로가 있으면 Step 1에 표시
@@ -422,9 +522,15 @@ class CaptioningProvider extends ChangeNotifier
         await setExistingFile(form.filePath!);
       }
 
+      // 다 채운 뒤의 모습을 적어 둔다. 나갈 때 이것과 같으면 묻지 않는다.
+      if (!_disposed) _loadedFingerprint = _formFingerprint();
+    } catch (e, st) {
+      if (_disposed) return;
+      AppLogger.e('편집할 클립 불러오기 실패', error: e, stackTrace: st);
+      showToast(userErrorMessage(e, fallback: '클립을 불러오지 못했어요.'));
+    } finally {
+      _isLoadingForEdit = false;
       notifyListeners();
-    } catch (e) {
-      showToast('편집 데이터 로드 실패: $e');
     }
   }
 
@@ -439,8 +545,25 @@ class CaptioningProvider extends ChangeNotifier
   // ─────────────────────────────────────────────────────────────────
   // Dispose
   // ─────────────────────────────────────────────────────────────────
+  /// 화면을 닫아 dispose된 뒤인지. 저장·불러오기가 끝나기 전에 닫으면 await 뒤
+  /// 알림이 해제된 notifier에 가서 디버그에서 오류가 났다.
+  bool _disposed = false;
+
+  @override
+  void notifyListeners() {
+    if (_disposed) return;
+    super.notifyListeners();
+  }
+
+  /// 지금 고른 영상의 길이(ms). 아직 모르면 null.
+  int? get videoDurationMs {
+    final parsed = int.tryParse(durationCtl.text.trim());
+    return parsed != null && parsed > 0 ? parsed : null;
+  }
+
   @override
   void dispose() {
+    _disposed = true;
     titleCtl.dispose();
     collectionNameCtl.dispose();
     durationCtl.dispose();
@@ -450,4 +573,26 @@ class CaptioningProvider extends ChangeNotifier
     }
     super.dispose();
   }
+}
+
+/// 자동 자막 시작 전에 보여 줄 값 안내.
+///
+/// 예전에는 '10초당 1패롯 소모'라는 **비율**만 적어서, 이 영상에 몇 개가
+/// 드는지 세어 봐야 알 수 있었다(5차).
+String sttCostLine(int? durationMs) => durationMs == null || durationMs <= 0
+    ? '10초에 1패롯 들어요'
+    : '이 영상은 ${captionParrotCost(durationMs)}패롯 들어요 · 10초에 1패롯';
+
+/// 가진 패롯으로 모자랄 때 덧붙일 한 줄. 넉넉하면 null.
+/// 글은 음성 만들기와 같은 곳(parrot_cost_text.dart)에서 가져온다.
+String? sttShortOfParrotsLine({required int? durationMs, required int coins}) {
+  if (durationMs == null || durationMs <= 0) return null;
+  return parrotShortfallLine(cost: captionParrotCost(durationMs), coins: coins);
+}
+
+/// 자동 자막 가격. 10초에 1패롯, 올림. functions/src/pricing.ts의 captionCost와 같다.
+int captionParrotCost(int durationMs) {
+  final seconds = (durationMs / 1000).ceil();
+  if (seconds <= 0) return 0;
+  return (seconds + 9) ~/ 10;
 }

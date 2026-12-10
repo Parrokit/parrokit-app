@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:parrokit/core/shared/theme/app_tokens.dart';
 import 'package:go_router/go_router.dart';
 import 'package:parrokit/core/app/router/app_routes.dart';
 import 'package:parrokit/core/shared/theme/app_colors.dart';
 import 'package:parrokit/features/community/menu/domain/entities/community_menu_entry.dart';
+import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
+import 'package:parrokit/core/shared/theme/app_radius.dart';
 
 class CommunityMenuTile extends StatelessWidget {
   const CommunityMenuTile({
@@ -24,22 +27,19 @@ class CommunityMenuTile extends StatelessWidget {
         width: 36,
         height: 36,
         decoration: BoxDecoration(
-          color: _backgroundColorOf(item.colorKey),
-          borderRadius: BorderRadius.circular(12),
+          color: _backgroundColorOf(context, item.colorKey),
+          borderRadius: BorderRadius.circular(AppRadius.md),
         ),
-        child: Icon(_iconOf(item.iconKey), color: _iconColorOf(item.colorKey), size: 20),
+        child: Icon(_iconOf(item.iconKey),
+            color: _iconColorOf(context, item.colorKey), size: 20),
       ),
       title: Text(
         item.title,
-        style: TextStyle(
-          fontSize: 16,
-          fontWeight: FontWeight.w600,
-          color: colorScheme.onSurface,
-        ),
+        style: context.texts.titleMedium.copyWith(color: colorScheme.onSurface),
       ),
-      trailing: const Icon(
+      trailing: Icon(
         Icons.chevron_right_rounded,
-        color: AppColors.textDisabled,
+        color: context.tokens.textDisabled,
         size: 24,
       ),
       onTap: onTap ??
@@ -92,28 +92,34 @@ IconData _iconOf(String iconKey) {
   }
 }
 
-Color _iconColorOf(String colorKey) {
+Color _iconColorOf(BuildContext context, String colorKey) {
   switch (colorKey) {
-    case 'board':
+    case menuColorBoard:
       return AppColors.communityBoardAccent;
-    case 'question':
+    case menuColorQuestion:
       return AppColors.communityQuestionAccent;
-    case 'vote':
+    case menuColorVote:
       return AppColors.communityVoteAccent;
     default:
-      return AppColors.textSecondary;
+      return context.tokens.textSecondary;
   }
 }
 
-Color _backgroundColorOf(String colorKey) {
+Color _backgroundColorOf(BuildContext context, String colorKey) {
+  // 연한 파스텔(라이트 값)만 있어서 다크에서 밝은 사각형이 줄줄이 떴다.
+  // 다크에서는 아이콘 색을 옅게 깐다.
+  if (Theme.of(context).brightness == Brightness.dark &&
+      menuAccentColorKeys.contains(colorKey)) {
+    return _iconColorOf(context, colorKey).withValues(alpha: 0.16);
+  }
   switch (colorKey) {
-    case 'board':
+    case menuColorBoard:
       return AppColors.communityBoardAccentSoft;
-    case 'question':
+    case menuColorQuestion:
       return AppColors.communityQuestionAccentSoft;
-    case 'vote':
+    case menuColorVote:
       return AppColors.communityVoteAccentSoft;
     default:
-      return AppColors.surfaceContainerHigh;
+      return context.tokens.surfaceContainerHigh;
   }
 }

@@ -6,8 +6,11 @@ mixin CommunityRepositoryVote {
   Future<void> votePost(String postId, String userId, int optionIndex) async {
     final postRef = _firestore.collection('posts').doc(postId);
     final voterRef = postRef.collection('voters').doc(userId);
-    final userVotedPostRef =
-        _firestore.collection('users').doc(userId).collection('voted_posts').doc(postId);
+    final userVotedPostRef = _firestore
+        .collection('users')
+        .doc(userId)
+        .collection(votedPostsCollection)
+        .doc(postId);
 
     try {
       await _firestore.runTransaction((transaction) async {
@@ -38,13 +41,13 @@ mixin CommunityRepositoryVote {
         transaction.update(postRef, {'voteOptions': updatedOptions});
         transaction.set(voterRef, {
           'userId': userId,
-          'selectedOption': optionIndex,
-          'votedAt': FieldValue.serverTimestamp(),
+          selectedOptionField: optionIndex,
+          votedAtField: FieldValue.serverTimestamp(),
         });
         transaction.set(userVotedPostRef, {
           'postId': postId,
-          'selectedOption': optionIndex,
-          'votedAt': FieldValue.serverTimestamp(),
+          selectedOptionField: optionIndex,
+          votedAtField: FieldValue.serverTimestamp(),
         });
       });
     } catch (e) {
@@ -52,7 +55,8 @@ mixin CommunityRepositoryVote {
     }
   }
 
-  Future<Map<String, int>> getMyVotes(String userId, List<String> postIds) async {
+  Future<Map<String, int>> getMyVotes(
+      String userId, List<String> postIds) async {
     final myVotes = <String, int>{};
     if (postIds.isEmpty) return myVotes;
 
@@ -63,18 +67,22 @@ mixin CommunityRepositoryVote {
         final snapshot = await _firestore
             .collection('users')
             .doc(userId)
-            .collection('voted_posts')
+            .collection(votedPostsCollection)
             .where(FieldPath.documentId, whereIn: chunk)
             .get();
         for (final doc in snapshot.docs) {
-          final selectedOption = (doc.data()['selectedOption'] as num?)?.toInt();
+          final selectedOption =
+              (doc.data()[selectedOptionField] as num?)?.toInt();
           if (selectedOption != null) {
             myVotes[doc.id] = selectedOption;
           }
         }
       }
       return myVotes;
-    } catch (_) {
+    } catch (e) {
+      // 실패하면 "아직 투표 안 함"으로 보인다. 그 상태로 누르면 서버가
+      // "이미 투표한 게시글입니다"로 거절해서 사용자가 영문을 모른다.
+      AppLogger.w('[CommunityRepository] 내 투표 기록 불러오기 실패 userId=$userId: $e');
       return myVotes;
     }
   }
@@ -84,10 +92,11 @@ mixin CommunityRepositoryVote {
       final snapshot = await _firestore
           .collection('users')
           .doc(userId)
-          .collection('voted_posts')
+          .collection(votedPostsCollection)
           .get();
       return snapshot.docs.map((doc) => doc.id).toList();
-    } catch (_) {
+    } catch (e) {
+      AppLogger.w('[CommunityRepository] 투표한 글 목록 불러오기 실패 userId=$userId: $e');
       return const [];
     }
   }

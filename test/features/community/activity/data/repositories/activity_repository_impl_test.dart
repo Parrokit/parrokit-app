@@ -12,6 +12,22 @@ void main() {
       repository = ActivityRepositoryImpl(firestore: firestore);
     });
 
+    // 게시판·질문의 '내가 쓴 글'은 `posts`를 **글쓴이 칸으로** 거른다. 투표·
+    // 댓글 갈래만 시험하고 이 갈래는 결과를 안 봐서, 거르는 칸을 바꿔도
+    // 통과했다(정리 잡 반복 158에서 변이가 살아남아 알았다).
+    test('board/written은 내가 쓴 글만 가져온다', () async {
+      await _seedPost(firestore, postId: 'mine', postType: 'board', authorId: 'u1');
+      await _seedPost(firestore, postId: 'theirs', postType: 'board', authorId: 'u2');
+
+      final page = await repository.getActivities(
+        userId: 'u1',
+        boardType: 'board',
+        activityType: 'written',
+      );
+
+      expect(page.items.map((item) => item.id), ['mine']);
+    });
+
     test('vote/written은 작성글이 아닌 참여한 투표를 조회한다', () async {
       await _seedPost(firestore, postId: 'vote_1', postType: 'vote');
       await _seedPost(firestore, postId: 'vote_2', postType: 'vote');
@@ -61,6 +77,69 @@ void main() {
       expect(page.items.length, 2);
       expect(page.items[0].id, 'vote_new');
       expect(page.items[1].id, 'vote_old');
+    });
+
+    // 첫 쪽은 가장 최근 것(정리 잡 반복 935). 목록을 끝에서 다시 최신순으로 정렬해서
+    // 쿼리 정렬을 오름차순으로 뒤집어도 한 쪽 안에서는 차이가 없었다 - 투표·답변·좋아요한
+    // 댓글 세 갈래가 살아남았다. 뒤집히면 **쪽 크기보다 많을 때 첫 쪽에 가장 오래된 것이
+    // 나오고 최근 것은 뒤로 밀린다.**
+    group('쪽 크기보다 많으면 첫 쪽은 가장 최근 것', () {
+      test('vote/written', () async {
+        for (final (id, month) in [('vote_old', 5), ('vote_new', 6)]) {
+          await _seedPost(firestore, postId: id, postType: 'vote');
+          await firestore
+              .collection('users')
+              .doc('u1')
+              .collection('voted_posts')
+              .doc(id)
+              .set({'selectedOption': 0, 'votedAt': DateTime(2026, month, 1)});
+        }
+        final page = await repository.getActivities(
+            userId: 'u1', boardType: 'vote', activityType: 'written', limit: 1);
+        expect(page.items.map((a) => a.id), ['vote_new']);
+      });
+
+      test('question/commented', () async {
+        await _seedPost(firestore, postId: 'q1', postType: 'question');
+        for (final (id, month) in [('a_old', 5), ('a_new', 6)]) {
+          await _seedComment(firestore,
+              postId: 'q1',
+              commentId: id,
+              authorId: 'u1',
+              postType: 'question',
+              createdAt: DateTime(2026, month, 1));
+        }
+        final page = await repository.getActivities(
+            userId: 'u1',
+            boardType: 'question',
+            activityType: 'commented',
+            limit: 1);
+        expect(page.items.map((a) => a.id), ['a_new']);
+      });
+
+      test('liked_comment', () async {
+        await _seedPost(firestore, postId: 'b1', postType: 'board');
+        for (final (id, month) in [('c_old', 5), ('c_new', 6)]) {
+          await _seedComment(firestore,
+              postId: 'b1', commentId: id, authorId: 'u2', postType: 'board');
+          await firestore
+              .collection('users')
+              .doc('u1')
+              .collection('comment_likes')
+              .doc('b1_$id')
+              .set({
+            'postId': 'b1',
+            'commentId': id,
+            'createdAt': DateTime(2026, month, 1),
+          });
+        }
+        final page = await repository.getActivities(
+            userId: 'u1',
+            boardType: 'board',
+            activityType: 'liked_comment',
+            limit: 1);
+        expect(page.items.map((a) => a.id), ['c_new']);
+      });
     });
 
     test('question/commented는 답변(parentId=null)만 조회한다', () async {
@@ -150,20 +229,20 @@ void main() {
           .collection('comment_likes')
           .doc('b1_c_board')
           .set({
-            'postId': 'b1',
-            'commentId': 'c_board',
-            'createdAt': DateTime(2026, 6, 1),
-          });
+        'postId': 'b1',
+        'commentId': 'c_board',
+        'createdAt': DateTime(2026, 6, 1),
+      });
       await firestore
           .collection('users')
           .doc('u1')
           .collection('comment_likes')
           .doc('q1_c_question')
           .set({
-            'postId': 'q1',
-            'commentId': 'c_question',
-            'createdAt': DateTime(2026, 6, 1),
-          });
+        'postId': 'q1',
+        'commentId': 'c_question',
+        'createdAt': DateTime(2026, 6, 1),
+      });
 
       final page = await repository.getActivities(
         userId: 'u1',
@@ -202,10 +281,10 @@ void main() {
           .collection('comment_likes')
           .doc('b1_c_same')
           .set({
-            'postId': 'b1',
-            'commentId': 'c_same',
-            'createdAt': DateTime(2026, 6, 1),
-          });
+        'postId': 'b1',
+        'commentId': 'c_same',
+        'createdAt': DateTime(2026, 6, 1),
+      });
 
       final page = await repository.getActivities(
         userId: 'u1',
@@ -291,15 +370,21 @@ Future<void> _seedComment(
   required String authorId,
   required String postType,
   String? parentId,
+  DateTime? createdAt,
 }) async {
-  await firestore.collection('posts').doc(postId).collection('comments').doc(commentId).set({
+  await firestore
+      .collection('posts')
+      .doc(postId)
+      .collection('comments')
+      .doc(commentId)
+      .set({
     'authorId': authorId,
     'authorNickname': 'writer',
     'content': 'comment-$commentId',
     'postType': postType,
     'parentId': parentId,
-    'createdAt': DateTime(2026, 6, 1),
-    'updatedAt': DateTime(2026, 6, 1),
+    'createdAt': createdAt ?? DateTime(2026, 6, 1),
+    'updatedAt': createdAt ?? DateTime(2026, 6, 1),
     'likeCount': 0,
   });
 }

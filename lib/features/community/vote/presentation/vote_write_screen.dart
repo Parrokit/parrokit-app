@@ -5,19 +5,26 @@
 // [역할]
 // 테두리가 없는(borderless) 깔끔하고 심플한 피드/트위터 스타일의 투표 작성 화면.
 // 제목, 설명, 그리고 추가/삭제 가능한 투표 대상 옵션 항목 입력창 제공.
-// 커뮤니티 대표 색상인 Colors.blue[600]을 일관되게 활용하여 제작.
+// 커뮤니티 대표 색상인 AppTokens.primary를 일관되게 활용하여 제작.
 //
 // [레이어]
 // Presentation Layer > Screens
 // ============================================================================
 
 import 'package:flutter/material.dart';
+import 'package:parrokit/features/community/shared/presentation/comment_input_text.dart';
+import 'package:parrokit/features/community/shared/presentation/write_blocked_reason.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:provider/provider.dart';
+import 'package:parrokit/core/shared/widgets/draft_pop_scope.dart';
 import 'package:parrokit/features/community/shell/presentation/providers/community_provider.dart';
-import 'package:parrokit/core/state/provider/user_provider.dart';
+import 'package:parrokit/features/community/shared/presentation/write_failed_message.dart';
+import 'package:parrokit/core/shared/utils/show_toast.dart';
 import 'package:parrokit/data/models/vote_option.dart';
-import 'package:parrokit/core/shared/theme/app_colors.dart';
+import 'package:parrokit/core/shared/theme/app_tokens.dart';
+import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
+import 'package:parrokit/core/shared/theme/app_radius.dart';
+import 'package:parrokit/data/models/post.dart';
 
 class VoteWriteScreen extends StatefulWidget {
   const VoteWriteScreen({super.key});
@@ -42,17 +49,22 @@ class _VoteWriteScreenState extends State<VoteWriteScreen> {
   // 만료일 선택 (기본 3일)
   int _selectedExpirationDays = 3;
 
-  bool get _isValid {
-    if (_titleController.text.trim().isEmpty) return false;
-    if (_contentController.text.trim().isEmpty) return false;
+  /// 무엇이든 적었으면 나갈 때 묻는다.
+  bool get _hasDraft =>
+      _titleController.text.trim().isNotEmpty ||
+      _contentController.text.trim().isNotEmpty ||
+      _optionControllers.any((c) => c.text.trim().isNotEmpty);
 
-    // 모든 옵션이 입력되었는지 검사 (최소 2개 이상)
-    if (_optionControllers.length < 2) return false;
-    for (final controller in _optionControllers) {
-      if (controller.text.trim().isEmpty) return false;
-    }
-    return true;
-  }
+  bool get _isValid => _blockedReason == null;
+
+  /// 올릴 수 없는 까닭. 게시판·질문과 같은 말을 쓴다(5차).
+  String? get _blockedReason => writeBlockedReason(
+        hasTitle: _titleController.text.trim().isNotEmpty,
+        hasContent: _contentController.text.trim().isNotEmpty,
+        optionCount: _optionControllers.length,
+        filledOptionCount:
+            _optionControllers.where((c) => c.text.trim().isNotEmpty).length,
+      );
 
   @override
   void initState() {
@@ -69,13 +81,8 @@ class _VoteWriteScreenState extends State<VoteWriteScreen> {
   }
 
   void _addOption() {
-    if (_optionControllers.length >= 5) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('투표 항목은 최대 5개까지만 추가할 수 있습니다.'),
-          duration: Duration(seconds: 2),
-        ),
-      );
+    if (_optionControllers.length >= maxVoteOptions) {
+      showToast(voteTooManyOptionsMessage(maxVoteOptions));
       return;
     }
 
@@ -107,11 +114,14 @@ class _VoteWriteScreenState extends State<VoteWriteScreen> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   CupertinoButton(
-                    child: const Text('취소', style: TextStyle(color: CupertinoColors.destructiveRed)),
+                    child: const Text('취소',
+                        style:
+                            TextStyle(color: CupertinoColors.destructiveRed)),
                     onPressed: () => Navigator.pop(context),
                   ),
                   CupertinoButton(
-                    child: const Text('완료', style: TextStyle(fontWeight: FontWeight.bold)),
+                    child: const Text('완료',
+                        style: TextStyle(fontWeight: FontWeight.bold)),
                     onPressed: () {
                       setState(() {
                         _selectedExpirationDays = tempSelectedDays;
@@ -138,7 +148,7 @@ class _VoteWriteScreenState extends State<VoteWriteScreen> {
                     return Center(
                       child: Text(
                         '${index + 1}일',
-                        style: const TextStyle(fontSize: 20),
+                        style: context.texts.headlineSmall,
                       ),
                     );
                   }),
@@ -165,16 +175,9 @@ class _VoteWriteScreenState extends State<VoteWriteScreen> {
   Future<void> _submitVote() async {
     if (!_isValid) return;
 
-    final userProvider = context.read<UserProvider>();
     final communityProvider = context.read<CommunityProvider>();
-    final user = userProvider.currentUser;
-
-    if (user == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('로그인이 필요합니다.')),
-      );
-      return;
-    }
+    final user = writerOrExplain(context);
+    if (user == null) return;
 
     // 포커스 해제 (키보드 내림)
     FocusScope.of(context).unfocus();
@@ -191,17 +194,16 @@ class _VoteWriteScreenState extends State<VoteWriteScreen> {
     }
 
     // 만료일 계산
-    final voteEndTime = DateTime.now()
-        .toUtc()
-        .add(Duration(days: _selectedExpirationDays));
+    final voteEndTime =
+        DateTime.now().toUtc().add(Duration(days: _selectedExpirationDays));
 
     final success = await communityProvider.addPost(
       _titleController.text.trim(),
       _contentController.text.trim(),
       '투표', // category
-      postType: 'vote',
+      postType: votePostType,
       authorId: user.id,
-      authorNickname: user.displayName ?? '익명',
+      authorNickname: user.displayName ?? commentUnknownNickname,
       authorAvatarUrl: null, // 임시 프사 지원 시 수정 가능
       voteOptions: voteOptions,
       voteEndTime: voteEndTime,
@@ -210,9 +212,8 @@ class _VoteWriteScreenState extends State<VoteWriteScreen> {
     if (success && mounted) {
       Navigator.pop(context);
     } else if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(communityProvider.errorMessage ?? '투표 업로드에 실패했습니다.')),
-      );
+      showWriteFailedMessage(
+          context, communityProvider.errorMessage ?? '투표를 올리지 못했어요.');
     }
   }
 
@@ -239,278 +240,313 @@ class _VoteWriteScreenState extends State<VoteWriteScreen> {
     final colorScheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isLight = !isDark;
-    const blue600 = AppColors.primary;
-    final dividerColor = colorScheme.outlineVariant.withValues(alpha: isDark ? 0.48 : 0.72);
+    final blue600 = context.tokens.primary;
+    final dividerColor =
+        colorScheme.outlineVariant.withValues(alpha: isDark ? 0.48 : 0.72);
     final optionCardColor = colorScheme.onSecondary;
-    final addOptionBg = isDark ? AppColors.surfaceContainerDark : colorScheme.surfaceContainerLow;
-    final periodChipBg = isDark ? AppColors.surfaceContainerDark : colorScheme.surfaceContainerHigh;
-    final addOptionBorder = colorScheme.outlineVariant.withValues(alpha: isDark ? 0.60 : 0.72);
+    final addOptionBg = isDark
+        ? context.tokens.surfaceContainer
+        : colorScheme.surfaceContainerLow;
+    final periodChipBg = isDark
+        ? context.tokens.surfaceContainer
+        : colorScheme.surfaceContainerHigh;
+    final addOptionBorder =
+        colorScheme.outlineVariant.withValues(alpha: isDark ? 0.60 : 0.72);
 
-    return Scaffold(
-      backgroundColor: colorScheme.surface,
-      appBar: AppBar(
+    return DraftPopScope(
+      hasDraft: _hasDraft,
+      child: Scaffold(
         backgroundColor: colorScheme.surface,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        title: Text(
-          '투표 작성',
-          style: TextStyle(
-            color: colorScheme.onSurface,
-            fontWeight: FontWeight.w700,
-            fontSize: 16,
+        appBar: AppBar(
+          backgroundColor: colorScheme.surface,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          title: Text(
+            '투표 만들기',
+            style: context.texts.titleMedium
+                .copyWith(color: colorScheme.onSurface),
           ),
-        ),
-        leading: IconButton(
-          onPressed: () => Navigator.maybePop(context),
-          icon: Icon(Icons.close_rounded, size: 28, color: colorScheme.onSurface),
-        ),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 16.0, top: 10.0, bottom: 10.0),
-            child: ElevatedButton(
-              onPressed: (_isValid && !isLoading) ? _submitVote : null,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: blue600,
-                disabledBackgroundColor: blue600.withValues(alpha: 0.4),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                elevation: 0,
-                padding: const EdgeInsets.symmetric(horizontal: 20),
+          leading: IconButton(
+            tooltip: '닫기',
+            onPressed: () => Navigator.maybePop(context),
+            icon: Icon(Icons.close_rounded,
+                size: 28, color: colorScheme.onSurface),
+          ),
+          actions: [
+            Padding(
+              padding:
+                  const EdgeInsets.only(right: 16.0, top: 10.0, bottom: 10.0),
+              child: ElevatedButton(
+                onPressed: isLoading
+                    ? null
+                    : _isValid
+                        ? _submitVote
+                        : () => showToast(_blockedReason ?? ''),
+                style: ElevatedButton.styleFrom(
+                  // 눌러서 까닭을 들을 수 있게 열어 뒀지만, 아직 올릴 수 없다는
+                  // 것은 색으로 그대로 보여 준다(5차).
+                  backgroundColor:
+                      _isValid ? blue600 : blue600.withValues(alpha: 0.4),
+                  disabledBackgroundColor: blue600.withValues(alpha: 0.4),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.xl)),
+                  elevation: 0,
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                ),
+                child: isLoading
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                            color: Colors.white, strokeWidth: 2),
+                      )
+                    : Text(
+                        '투표 올리기',
+                        style: context.texts.bodyMedium
+                            .copyWith(color: Colors.white),
+                      ),
               ),
-              child: isLoading
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
-                    )
-                  : const Text(
-                      '투표 올리기',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
-                      ),
-                    ),
-            ),
-          )
-        ],
-      ),
-      body: SafeArea(
-        child: Column(
-          children: [
-            // Thin top divider
-            Container(color: dividerColor, height: 1),
+            )
+          ],
+        ),
+        body: SafeArea(
+          child: Column(
+            children: [
+              // Thin top divider
+              Container(color: dividerColor, height: 1),
 
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(20.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Title Input Field (Borderless)
-                    TextField(
-                      controller: _titleController,
-                      decoration: InputDecoration(
-                        hintText: '투표 제목을 입력하세요.',
-                        hintStyle: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                          color: colorScheme.onSurfaceVariant,
+              // 아직 못 올리면 무엇이 빠졌는지 맨 위에 적는다. 꺼진 '투표 올리기'
+              // 만 보고는 알 수 없다. 눌렀을 때 뜨는 토스트는 2.5초면 사라진다(5차).
+              if (_blockedReason case final reason?)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      reason,
+                      key: const ValueKey('vote-blocked-reason'),
+                      style: context.texts.labelMedium.copyWith(
+                          color:
+                              Theme.of(context).colorScheme.onSurfaceVariant),
+                    ),
+                  ),
+                ),
+
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(20.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Title Input Field (Borderless)
+                      TextField(
+                        controller: _titleController,
+                        decoration: InputDecoration(
+                          hintText: voteTitleHint,
+                          hintStyle: context.texts.headlineSmall
+                              .copyWith(color: colorScheme.onSurfaceVariant),
+                          filled: true,
+                          fillColor: Colors.transparent,
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          contentPadding: EdgeInsets.zero,
                         ),
-                        filled: true,
-                        fillColor: Colors.transparent,
-                        border: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                        contentPadding: EdgeInsets.zero,
+                        style: context.texts.headlineSmall
+                            .copyWith(color: colorScheme.onSurface),
                       ),
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: colorScheme.onSurface,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
+                      const SizedBox(height: 16),
 
-                    // Content Input Field (Borderless)
-                    TextField(
-                      controller: _contentController,
-                      maxLines: null,
-                      keyboardType: TextInputType.multiline,
-                      decoration: InputDecoration(
-                        hintText: '투표에 대한 자세한 설명을 적어보세요.',
-                        hintStyle: TextStyle(
-                          fontSize: 16,
-                          color: colorScheme.onSurfaceVariant,
-                          height: 1.5,
+                      // Content Input Field (Borderless)
+                      TextField(
+                        controller: _contentController,
+                        maxLines: null,
+                        keyboardType: TextInputType.multiline,
+                        decoration: InputDecoration(
+                          hintText: '무엇을 묻는 투표인지 적어 주세요',
+                          hintStyle: context.texts.titleMedium.copyWith(
+                              color: colorScheme.onSurfaceVariant, height: 1.5),
+                          filled: true,
+                          fillColor: Colors.transparent,
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          contentPadding: EdgeInsets.zero,
                         ),
-                        filled: true,
-                        fillColor: Colors.transparent,
-                        border: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                        contentPadding: EdgeInsets.zero,
+                        style: context.texts.titleMedium.copyWith(
+                            color: colorScheme.onSurface, height: 1.5),
                       ),
-                      style: TextStyle(
-                        fontSize: 16,
-                        color: colorScheme.onSurface,
-                        height: 1.5,
-                      ),
-                    ),
-                    const SizedBox(height: 24),
+                      const SizedBox(height: 24),
 
-                    Divider(color: dividerColor, height: 1, thickness: 1),
-                    const SizedBox(height: 24),
+                      Divider(color: dividerColor, height: 1, thickness: 1),
+                      const SizedBox(height: 24),
 
-                    // ── 투표 기간 설정 ──
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          '투표 진행 기간',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
-                            color: colorScheme.onSurface,
+                      // ── 투표 마감 설정 ──
+                      //
+                      // 앱은 투표가 끝나는 때를 어디서나 '마감'이라 부른다 -
+                      // 카드의 'N일 뒤 마감', 거르개 '마감', 알림 '투표가
+                      // 마감됐어요'(479). 질문 쓰기도 '마감 기한'이다.
+                      // 만드는 화면만 '투표 진행 기간 · N일 동안'이었다(5차 496).
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            '마감 기한',
+                            style: context.texts.bodyLarge
+                                .copyWith(color: colorScheme.onSurface),
                           ),
-                        ),
-                        GestureDetector(
-                          onTap: () => _showExpirationPicker(context),
+                          GestureDetector(
+                            onTap: () => _showExpirationPicker(context),
+                            child: Container(
+                              height: 36,
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 12),
+                              decoration: BoxDecoration(
+                                color: periodChipBg,
+                                borderRadius:
+                                    BorderRadius.circular(AppRadius.sm),
+                              ),
+                              child: Row(
+                                children: [
+                                  Text(
+                                    '$_selectedExpirationDays일 뒤',
+                                    style: context.texts.bodyMedium
+                                        .copyWith(color: colorScheme.onSurface),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Icon(Icons.keyboard_arrow_down_rounded,
+                                      size: 20,
+                                      color: colorScheme.onSurfaceVariant),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 24),
+
+                      // Vote Options Section
+                      Text(
+                        '투표 대상 항목',
+                        style: context.texts.bodyLarge
+                            .copyWith(color: colorScheme.onSurface),
+                      ),
+                      const SizedBox(height: 16),
+
+                      // Dynamic Options Inputs
+                      ...List.generate(_optionControllers.length, (index) {
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 12.0),
                           child: Container(
-                            height: 36,
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 16, vertical: 4),
                             decoration: BoxDecoration(
-                              color: periodChipBg,
-                              borderRadius: BorderRadius.circular(8),
+                              color: optionCardColor,
+                              borderRadius: BorderRadius.circular(AppRadius.md),
+                              border: Border.all(
+                                color: colorScheme.outlineVariant
+                                    .withValues(alpha: 0.45),
+                                width: 1,
+                              ),
+                              boxShadow: isLight
+                                  ? [
+                                      BoxShadow(
+                                        color: Colors.black
+                                            .withValues(alpha: 0.04),
+                                        blurRadius: 10,
+                                        offset: const Offset(0, 3),
+                                      ),
+                                    ]
+                                  : null,
                             ),
                             child: Row(
                               children: [
                                 Text(
-                                  '$_selectedExpirationDays일 동안',
-                                  style: TextStyle(fontSize: 14, color: colorScheme.onSurface),
+                                  '${index + 1}',
+                                  style: context.texts.bodyMedium
+                                      .copyWith(color: blue600),
                                 ),
-                                const SizedBox(width: 4),
-                                Icon(Icons.keyboard_arrow_down_rounded, size: 20, color: colorScheme.onSurfaceVariant),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 24),
-
-                    // Vote Options Section
-                    Text(
-                      '투표 대상 항목',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                        color: colorScheme.onSurface,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Dynamic Options Inputs
-                    ...List.generate(_optionControllers.length, (index) {
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 12.0),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: optionCardColor,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: colorScheme.outlineVariant.withValues(alpha: 0.45),
-                              width: 1,
-                            ),
-                            boxShadow: isLight
-                                ? [
-                                    BoxShadow(
-                                      color: Colors.black.withValues(alpha: 0.04),
-                                      blurRadius: 10,
-                                      offset: const Offset(0, 3),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: TextField(
+                                    controller: _optionControllers[index],
+                                    decoration: InputDecoration(
+                                      hintText: '항목 ${index + 1}',
+                                      hintStyle: context.texts.bodyLarge
+                                          .copyWith(
+                                              color:
+                                                  colorScheme.onSurfaceVariant),
+                                      filled: true,
+                                      fillColor: Colors.transparent,
+                                      border: InputBorder.none,
+                                      enabledBorder: InputBorder.none,
+                                      focusedBorder: InputBorder.none,
+                                      isDense: true,
                                     ),
-                                  ]
-                                : null,
-                          ),
-                          child: Row(
-                            children: [
-                              Text(
-                                '${index + 1}',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.bold,
-                                  color: blue600,
-                                ),
-                              ),
-                              const SizedBox(width: 14),
-                              Expanded(
-                                child: TextField(
-                                  controller: _optionControllers[index],
-                                  decoration: InputDecoration(
-                                    hintText: '항목 ${index + 1} 입력',
-                                    hintStyle: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 15),
-                                    filled: true,
-                                    fillColor: Colors.transparent,
-                                    border: InputBorder.none,
-                                    enabledBorder: InputBorder.none,
-                                    focusedBorder: InputBorder.none,
-                                    isDense: true,
-                                  ),
-                                  style: TextStyle(fontSize: 15, color: colorScheme.onSurface),
-                                ),
-                              ),
-                              if (_optionControllers.length > 2)
-                                IconButton(
-                                icon: Icon(Icons.remove_circle_outline_rounded, color: Colors.red[400], size: 20),
-                                  onPressed: () => _removeOption(index),
-                                  padding: EdgeInsets.zero,
-                                  constraints: const BoxConstraints(),
-                                ),
-                            ],
-                          ),
-                        ),
-                      );
-                    }),
-
-                    // Add Option Button
-                    if (_optionControllers.length < 5)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8.0),
-                        child: InkWell(
-                          onTap: _addOption,
-                          borderRadius: BorderRadius.circular(12),
-                          child: Container(
-                            height: 48,
-                            width: double.infinity,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: addOptionBg,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: addOptionBorder),
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(Icons.add_circle_outline_rounded, size: 18, color: blue600),
-                                const SizedBox(width: 8),
-                                Text(
-                                  '항목 추가하기',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.bold,
-                                    color: blue600,
+                                    style: context.texts.bodyLarge
+                                        .copyWith(color: colorScheme.onSurface),
                                   ),
                                 ),
+                                // 꼭 있어야 하는 수 아래로는 뺄 수 없다.
+                                if (_optionControllers.length > minVoteOptions)
+                                  IconButton(
+                                    tooltip: '항목 빼기',
+                                    icon: Icon(
+                                        Icons.remove_circle_outline_rounded,
+                                        color: context.tokens.danger,
+                                        size: 20),
+                                    onPressed: () => _removeOption(index),
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints(),
+                                  ),
                               ],
                             ),
                           ),
+                        );
+                      }),
+
+                      // Add Option Button
+                      // 더 넣을 수 있는지도 같은 상수로 본다(6차 반복 86).
+                      // 손으로 5를 적어 두면, 한도를 내릴 때 단추는 그대로
+                      // 보여 눌렀을 때야 '너무 많아요'가 뜬다.
+                      if (_optionControllers.length < maxVoteOptions)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8.0),
+                          child: InkWell(
+                            onTap: _addOption,
+                            borderRadius: BorderRadius.circular(AppRadius.md),
+                            child: Container(
+                              height: 48,
+                              width: double.infinity,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: addOptionBg,
+                                borderRadius:
+                                    BorderRadius.circular(AppRadius.md),
+                                border: Border.all(color: addOptionBorder),
+                              ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(Icons.add_circle_outline_rounded,
+                                      size: 18, color: blue600),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    '항목 추가하기',
+                                    style: context.texts.bodyMedium
+                                        .copyWith(color: blue600),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

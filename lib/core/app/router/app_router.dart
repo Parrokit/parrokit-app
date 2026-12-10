@@ -1,3 +1,4 @@
+import 'package:parrokit/core/app/router/broken_link_screen.dart';
 // ============================================================================
 // lib/core/router/app_router.dart
 // ============================================================================
@@ -10,16 +11,20 @@
 // Core Layer > Router
 // ============================================================================
 
+import 'package:parrokit/features/community/notification/presentation/notification_settings_screen.dart';
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:parrokit/core/state/provider/user_provider.dart';
 
+import 'package:parrokit/features/dev/native_player_test_screen.dart';
 import 'package:parrokit/features/auth/sign-in/sign_in_screen.dart';
 import 'package:parrokit/features/auth/sign-up/sign_up_screen.dart';
 import 'package:parrokit/features/auth/find-pw/find_pw_screen.dart';
 import 'package:parrokit/features/auth/onboarding/onboarding_screen.dart';
-import 'package:parrokit/features/home/dashboard/presentation/dashboard_screen.dart';
+import 'package:parrokit/features/home/dashboard/presentation/character_dashboard_screen.dart';
+import 'package:parrokit/features/home/dashboard/presentation/learning_hub_screen.dart';
 import 'package:parrokit/features/community/shell/presentation/community_shell_screen.dart';
 import 'package:parrokit/features/community/board/presentation/board_view_screen.dart';
 import 'package:parrokit/features/community/board/presentation/board_write_screen.dart';
@@ -32,15 +37,12 @@ import 'package:parrokit/features/community/block/presentation/blocked_users_scr
 import 'package:parrokit/features/community/notification/presentation/community_notification_screen.dart';
 import 'package:parrokit/features/community/activity/presentation/activity_screen.dart';
 import 'package:parrokit/features/collection/clip/shorts/presentation/shorts_screen.dart';
-import 'package:parrokit/features/collection/library/presentation/library_screen.dart';
 import 'package:parrokit/features/collection/shell/presentation/collection_shell_screen.dart';
 import 'package:parrokit/features/settings/more/presentation/more_screen.dart';
 import 'package:parrokit/features/settings/more/presentation/storage_cache_management_screen.dart';
 import 'package:parrokit/features/settings/more/presentation/profile_edit_screen.dart';
-import 'package:parrokit/features/home/recent/presentation/recent_screen.dart';
 import 'package:parrokit/features/content-studio/captioning/presentation/screens/captioning_screen.dart';
 import 'package:parrokit/features/collection/clip/player/presentation/clip_player_screen.dart';
-import 'package:parrokit/features/content-studio/hub/presentation/content_studio_bridge_screen.dart';
 import 'package:parrokit/features/content-studio/hub/presentation/content_studio_hub_screen.dart';
 
 // Router 관련
@@ -55,14 +57,21 @@ final rootNavigatorKey = GlobalKey<NavigatorState>();
 
 /// GoRouter 빌더.
 ///
-/// [seenIntro]: 인트로를 봤는지 여부에 따라 초기 경로 결정.
+/// 주의 — [seenIntro]는 **지금 쓰이지 않는다.** 주석에는 초기 경로를 정한다고
+/// 적혀 있지만 `initialLocation`은 늘 대시보드이고, `_handleRedirect`도
+/// 인트로로 보내지 않는다. `/intro` 경로 상수는 있는데 그 경로의 `GoRoute`가
+/// 없어서 아무도 갈 수 없다. 즉 인트로 화면이 통째로 빠져 있고,
+/// `IntroPrefs.hasSeen()` 결과는 bootstrap에서 읽어 버려지고 있다.
+/// 인자를 지우면 인트로를 다시 붙일 자리가 사라지므로 그대로 두고 적어만 둔다.
 GoRouter buildAppRouter({
   required bool seenIntro,
   required UserProvider userProvider,
 }) {
   return GoRouter(
     navigatorKey: rootNavigatorKey,
-    debugLogDiagnostics: true,
+    // 배포 빌드에서는 끈다. 켜 두면 이동할 때마다 경로를 기기 로그에 찍는데,
+    // 글 id·클립 id 같은 값이 그대로 섞여 나간다.
+    debugLogDiagnostics: !kReleaseMode,
     initialLocation: AppRoutes.dashboardPath,
     redirect: _handleRedirect,
     refreshListenable: userProvider.routerRefreshNotifier,
@@ -71,6 +80,12 @@ GoRouter buildAppRouter({
       // 단독 라우트 (쉘 외부)
       // ─────────────────────────────────────────────────────────────────
       _authRoute,
+      // 네이티브 플레이어 시험 화면. 출시 빌드에는 넣지 않는다(5차 1단계).
+      if (!kReleaseMode)
+        GoRoute(
+          path: AppRoutes.devNativePlayerPath,
+          builder: (context, state) => const NativePlayerTestScreen(),
+        ),
       GoRoute(
         path: AppRoutes.communityBoardWritePath,
         name: AppRoutes.communityBoardWrite,
@@ -90,13 +105,9 @@ GoRouter buildAppRouter({
         path: AppRoutes.communityVoteViewPath,
         name: AppRoutes.communityVoteView,
         builder: (context, state) {
-          final voteId = state.pathParameters['voteId'];
+          final voteId = state.pathParameters[AppRoutes.voteIdParam];
           if (voteId == null || voteId.isEmpty) {
-            return const Scaffold(
-              body: Center(
-                child: Text('voteId가 필요합니다.'),
-              ),
-            );
+            return const BrokenLinkScreen();
           }
           return VoteViewScreen(voteId: voteId);
         },
@@ -105,13 +116,9 @@ GoRouter buildAppRouter({
         path: AppRoutes.communityQuestionViewPath,
         name: AppRoutes.communityQuestionView,
         builder: (context, state) {
-          final questionId = state.pathParameters['questionId'];
+          final questionId = state.pathParameters[AppRoutes.questionIdParam];
           if (questionId == null || questionId.isEmpty) {
-            return const Scaffold(
-              body: Center(
-                child: Text('questionId가 필요합니다.'),
-              ),
-            );
+            return const BrokenLinkScreen();
           }
           return QuestionViewScreen(questionId: questionId);
         },
@@ -127,6 +134,11 @@ GoRouter buildAppRouter({
         builder: (context, state) => const BlockedUsersScreen(),
       ),
       GoRoute(
+        path: AppRoutes.communityNotificationSettingsPath,
+        name: AppRoutes.communityNotificationSettings,
+        builder: (context, state) => const NotificationSettingsScreen(),
+      ),
+      GoRoute(
         path: AppRoutes.communityNotificationPath,
         name: AppRoutes.communityNotification,
         builder: (context, state) => const CommunityNotificationScreen(),
@@ -135,9 +147,11 @@ GoRouter buildAppRouter({
         path: AppRoutes.communityActivityPath,
         name: AppRoutes.communityActivity,
         builder: (context, state) {
-          final boardType = state.uri.queryParameters['boardType'] ?? 'unknown';
+          final boardType =
+              state.uri.queryParameters[AppRoutes.boardTypeQuery] ?? 'unknown';
           final activityType =
-              state.uri.queryParameters['activityType'] ?? 'unknown';
+              state.uri.queryParameters[AppRoutes.activityTypeQuery] ??
+                  'unknown';
           return CommunityActivityScreen(
             boardType: boardType,
             activityType: activityType,
@@ -148,13 +162,9 @@ GoRouter buildAppRouter({
         path: AppRoutes.communityBoardViewPath,
         name: AppRoutes.communityBoardView,
         builder: (context, state) {
-          final postId = state.pathParameters['postId'];
+          final postId = state.pathParameters[AppRoutes.postIdParam];
           if (postId == null || postId.isEmpty) {
-            return const Scaffold(
-              body: Center(
-                child: Text('postId가 필요합니다. (/community/board/:postId)'),
-              ),
-            );
+            return const BrokenLinkScreen();
           }
           return BoardViewScreen(postId: postId);
         },
@@ -191,8 +201,37 @@ GoRouter buildAppRouter({
 // ─────────────────────────────────────────────────────────────────────────────
 
 String? _handleRedirect(BuildContext context, GoRouterState state) {
-  final uri = state.uri;
-  final loc = uri.toString();
+  final user = Provider.of<UserProvider>(context, listen: false);
+  return authRedirectFor(
+    location: state.uri.toString(),
+    loggedIn: user.isLoggedIn,
+    hasNickname: hasNicknameFor(user.currentUser?.displayName),
+  );
+}
+
+/// 로그인한 계정에 닉네임이 있는지. 이름이 없거나(null) 비어 있으면 없다고
+/// 보고 온보딩으로 보낸다 — 애플 로그인은 이름을 안 넘겨 주기도 한다.
+///
+/// 판단만 떼어 낸 것으로 값은 예전 `_handleRedirect` 안의 식과 같다(정리 잡
+/// 반복 791: 그 식의 `?? false`를 뒤집어도 잡는 테스트가 없었다).
+bool hasNicknameFor(String? displayName) => displayName?.isNotEmpty ?? false;
+
+/// 화면 이동 가드. [location]으로 가려 할 때 보낼 곳, 그대로 두면 null.
+///
+/// 판단만 떼어 낸 것으로 동작은 예전 _handleRedirect와 같다(5차 8번: 테스트를
+/// 붙이려고 뺐다).
+/// 1. '/'는 홈(대시보드)으로.
+/// 2. 로그인 전에는 로그인·소개 화면 말고는 로그인 화면으로.
+/// 3. 로그인했는데 닉네임이 없으면 온보딩으로, 닉네임이 있는데 온보딩·로그인
+///    화면에 있으면 홈으로.
+/// 4. '/auth'만 치면 로그인 화면으로.
+@visibleForTesting
+String? authRedirectFor({
+  required String location,
+  required bool loggedIn,
+  required bool hasNickname,
+}) {
+  final loc = location;
 
   // 0) 앱 루트('/') → 대시보드로
   if (loc == '/') {
@@ -200,18 +239,15 @@ String? _handleRedirect(BuildContext context, GoRouterState state) {
   }
 
   // 2) Auth guard
-  final user = Provider.of<UserProvider>(context, listen: false);
   final isOnAuth = loc.startsWith(AppRoutes.authPath);
   final isOnIntro = loc.startsWith(AppRoutes.introPath);
 
-  if (!user.isLoggedIn && !isOnAuth && !isOnIntro) {
-    return '${AppRoutes.authPath}/${AppRoutes.signInPath}';
+  if (!loggedIn && !isOnAuth && !isOnIntro) {
+    return AppRoutes.signInFullPath;
   }
 
   // 3) 닉네임 체크 방어막 (로그인 상태)
-  if (user.isLoggedIn) {
-    final hasNickname = user.currentUser?.displayName != null &&
-        user.currentUser!.displayName!.isNotEmpty;
+  if (loggedIn) {
     final isOnOnboarding = loc == AppRoutes.onboardingPath;
 
     // 닉네임이 없는데 온보딩 화면이 아니면 -> 강제로 온보딩 이동
@@ -227,7 +263,7 @@ String? _handleRedirect(BuildContext context, GoRouterState state) {
 
   // Handle bare /auth redirect to /auth/sign-in
   if (loc == AppRoutes.authPath) {
-    return '${AppRoutes.authPath}/${AppRoutes.signInPath}';
+    return AppRoutes.signInFullPath;
   }
 
   return null;
@@ -242,7 +278,7 @@ GoRoute get _authRoute => GoRoute(
       name: AppRoutes.auth,
       redirect: (context, state) {
         if (state.uri.toString() == AppRoutes.authPath) {
-          return '${AppRoutes.authPath}/${AppRoutes.signInPath}';
+          return AppRoutes.signInFullPath;
         }
         return null;
       },
@@ -287,8 +323,12 @@ ShellRoute get _shellRoute => ShellRoute(
           name: AppRoutes.dashboard,
           pageBuilder: (context, state) => NoTransitionPage(
             name: AppRoutes.dashboard,
-            child: DashboardScreen(),
+            child: CharacterDashboardScreen(),
           ),
+        ),
+        GoRoute(
+          path: AppRoutes.learningHubPath,
+          builder: (context, state) => const LearningHubScreen(),
         ),
 
         // Community
@@ -319,19 +359,6 @@ ShellRoute get _shellRoute => ShellRoute(
             name: AppRoutes.collection,
             child: CollectionShellScreen(),
           ),
-          routes: [
-            GoRoute(
-              path: AppRoutes.collectionClipPath,
-              name: AppRoutes.collectionClip,
-              builder: (context, state) => LibraryScreen(
-                initialCollectionId: int.tryParse(
-                    state.uri.queryParameters['collectionId'] ?? ''),
-                initialTab:
-                    int.tryParse(state.uri.queryParameters['tab'] ?? ''),
-                initialStorageMode: state.uri.queryParameters['storage'],
-              ),
-            ),
-          ],
         ),
 
         // More
@@ -352,25 +379,7 @@ ShellRoute get _shellRoute => ShellRoute(
           ],
         ),
 
-        // Recents
-        GoRoute(
-          path: AppRoutes.recentsPath,
-          name: AppRoutes.recents,
-          pageBuilder: (context, state) => const NoTransitionPage(
-            name: AppRoutes.recents,
-            child: RecentScreen(),
-          ),
-        ),
-
         // Content Studio
-        GoRoute(
-          path: AppRoutes.contentStudioBridgePath,
-          name: AppRoutes.contentStudioBridge,
-          pageBuilder: (context, state) => const NoTransitionPage(
-            name: AppRoutes.contentStudioBridge,
-            child: ContentStudioBridgeScreen(),
-          ),
-        ),
         GoRoute(
           path: AppRoutes.contentStudioHubPath,
           name: AppRoutes.contentStudioHub,
@@ -378,7 +387,14 @@ ShellRoute get _shellRoute => ShellRoute(
             name: AppRoutes.contentStudioHub,
             transitionDuration: const Duration(milliseconds: 280),
             reverseTransitionDuration: const Duration(milliseconds: 240),
-            child: const ContentStudioHubScreen(initialIndex: 0),
+            // 콘텐츠 제작 첫 화면에서 고른 탭(?tab=클립·음성·영상)으로 연다. 없으면 클립.
+            child: ContentStudioHubScreen(
+              initialIndex:
+                  (int.tryParse(state.uri.queryParameters['tab'] ?? '') ??
+                          ContentStudioHubScreen.clipTab)
+                      .clamp(ContentStudioHubScreen.clipTab,
+                          ContentStudioHubScreen.videoTab),
+            ),
             transitionsBuilder:
                 (context, animation, secondaryAnimation, child) {
               final slide = Tween<Offset>(
@@ -405,7 +421,8 @@ ShellRoute get _shellRoute => ShellRoute(
           name: AppRoutes.contentStudioCaptioning,
           pageBuilder: (context, state) => const NoTransitionPage(
             name: AppRoutes.contentStudioCaptioning,
-            child: ContentStudioHubScreen(initialIndex: 0),
+            child: ContentStudioHubScreen(
+                initialIndex: ContentStudioHubScreen.clipTab),
           ),
         ),
         GoRoute(
@@ -413,7 +430,8 @@ ShellRoute get _shellRoute => ShellRoute(
           name: AppRoutes.contentStudioTts,
           pageBuilder: (context, state) => const NoTransitionPage(
             name: AppRoutes.contentStudioTts,
-            child: ContentStudioHubScreen(initialIndex: 1),
+            child: ContentStudioHubScreen(
+                initialIndex: ContentStudioHubScreen.voiceTab),
           ),
         ),
         GoRoute(
@@ -421,7 +439,8 @@ ShellRoute get _shellRoute => ShellRoute(
           name: AppRoutes.contentStudioVideo,
           pageBuilder: (context, state) => const NoTransitionPage(
             name: AppRoutes.contentStudioVideo,
-            child: ContentStudioHubScreen(initialIndex: 2),
+            child: ContentStudioHubScreen(
+                initialIndex: ContentStudioHubScreen.videoTab),
           ),
         ),
 
@@ -436,19 +455,20 @@ ShellRoute get _shellRoute => ShellRoute(
               name: AppRoutes.clipsCreate,
               builder: (context, state) => CaptioningScreen(
                 initialCollectionName:
-                    state.uri.queryParameters['collectionName'],
+                    state.uri.queryParameters[AppRoutes.collectionNameQuery],
               ),
             ),
             GoRoute(
               path: AppRoutes.clipsEditPath,
               name: AppRoutes.clipsEdit,
               builder: (context, state) {
-                final clipIdStr = state.uri.queryParameters['clipId'];
+                final clipIdStr =
+                    state.uri.queryParameters[AppRoutes.clipIdQuery];
                 final clipId = int.tryParse(clipIdStr ?? '');
                 return CaptioningScreen(
                   clipId: clipId,
                   initialCollectionName:
-                      state.uri.queryParameters['collectionName'],
+                      state.uri.queryParameters[AppRoutes.collectionNameQuery],
                 );
               },
             ),
@@ -456,14 +476,11 @@ ShellRoute get _shellRoute => ShellRoute(
               path: AppRoutes.clipsPlayPath,
               name: AppRoutes.clipsPlay,
               builder: (context, state) {
-                final clipIdStr = state.uri.queryParameters['clipId'];
+                final clipIdStr =
+                    state.uri.queryParameters[AppRoutes.clipIdQuery];
                 final clipId = int.tryParse(clipIdStr ?? '');
                 if (clipId == null) {
-                  return const Scaffold(
-                    body: Center(
-                      child: Text('clipId가 필요합니다. (?clipId=123)'),
-                    ),
-                  );
+                  return const BrokenLinkScreen();
                 }
                 return ClipPlayerScreen(clipId: clipId);
               },

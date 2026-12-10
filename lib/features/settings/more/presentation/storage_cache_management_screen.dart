@@ -1,10 +1,28 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'package:parrokit/core/app/router/app_routes.dart';
+import 'package:parrokit/core/shared/utils/action_failed_text.dart';
+import 'package:parrokit/features/collection/shell/presentation/collection_shell_screen.dart';
 import 'package:parrokit/core/domain/collection_clip/data/constants/clip_storage_constants.dart';
 import 'package:parrokit/core/shared/theme/app_spacing.dart';
+import 'package:parrokit/core/shared/utils/app_logger.dart';
+import 'package:parrokit/core/shared/utils/format_bytes.dart';
+import 'package:parrokit/core/shared/utils/show_toast.dart';
 import 'package:parrokit/core/state/provider/clip_provider.dart';
 import 'package:parrokit/data/models/clip_item.dart';
 import 'package:parrokit/features/settings/more/presentation/widgets/card_container.dart';
+import 'package:parrokit/core/shared/theme/app_radius.dart';
+
+/// 받아 둔 영상이 하나도 없을 때. 무엇을 하면 생기는지와 갈 길을 준다.
+/// 이 화면의 이름. 들어오는 칸(더보기 '받아 둔 영상')·앱바·맨 위 카드가
+/// 한 말을 쓴다(5차 497).
+const String cachedScreenTitle = '받아 둔 영상';
+
+const String cachedEmptyTitle = '받아 둔 영상이 아직 없어요';
+const String cachedEmptyBody =
+    '서버에 둔 영상을 한 번 보면 이 기기에 받아 둬요. 그다음부터는 인터넷이 없어도 열려요.';
+const String cachedEmptyActionLabel = '보관함 열기';
 
 class StorageCacheManagementScreen extends StatefulWidget {
   const StorageCacheManagementScreen({super.key});
@@ -51,26 +69,17 @@ class _StorageCacheManagementScreenState
         _isRefreshing = false;
       });
       await provider.refreshStorageUsage();
-    } catch (e) {
+    } catch (e, stack) {
+      // 내부 오류 글을 그대로 보여 주지 않는다(5차). 사람 말로 안내하고
+      // 자세한 것은 로그로 남긴다.
+      AppLogger.e('기기 보관 목록 불러오기 실패', error: e, stackTrace: stack);
       if (!mounted) return;
       setState(() {
-        _error = e.toString();
+        _error = '목록을 불러오지 못했어요. 아래로 당겨 다시 해 주세요.';
         _isLoading = false;
         _isRefreshing = false;
       });
     }
-  }
-
-  String _formatBytes(int bytes) {
-    if (bytes <= 0) return '0 B';
-    const units = ['B', 'KB', 'MB', 'GB'];
-    var value = bytes.toDouble();
-    var unitIndex = 0;
-    while (value >= 1024 && unitIndex < units.length - 1) {
-      value /= 1024;
-      unitIndex++;
-    }
-    return '${value.toStringAsFixed(value >= 10 || unitIndex == 0 ? 0 : 1)} ${units[unitIndex]}';
   }
 
   String _storageLabel(String storageMode) {
@@ -83,7 +92,9 @@ class _StorageCacheManagementScreenState
 
   Color _storageColor(BuildContext context, String storageMode) {
     final cs = Theme.of(context).colorScheme;
-    if (storageMode == ClipStorageConstants.storageModeServer) return cs.secondary;
+    if (storageMode == ClipStorageConstants.storageModeServer) {
+      return cs.secondary;
+    }
     if (storageMode == ClipStorageConstants.storageModeGoogleDrive) {
       return cs.tertiary;
     }
@@ -96,13 +107,14 @@ class _StorageCacheManagementScreenState
       context: context,
       builder: (context) => AlertDialog(
         title: Text(
-          '기기 보관분 삭제',
+          // 줄 버튼 '기기에서 지우기'와 같은 말로(5차). 예전 '기기 보관분 삭제'.
+          '기기에서 지울까요?',
           style: theme.textTheme.titleLarge?.copyWith(
             fontWeight: FontWeight.w800,
           ),
         ),
         content: Text(
-          '이 클립은 원격 저장본은 유지한 채, 기기 안의 보관 파일만 지웁니다.\n\n로컬 저장본은 이 화면에서 삭제되지 않습니다.',
+          '원본은 그대로 있고, 기기에 받아 둔 파일만 지워요. 다음에 볼 때 다시 받아요.',
           style: theme.textTheme.bodyMedium?.copyWith(
             height: 1.5,
             color: theme.colorScheme.onSurfaceVariant,
@@ -114,8 +126,9 @@ class _StorageCacheManagementScreenState
             child: const Text('취소'),
           ),
           FilledButton(
+            key: const ValueKey('clear-clip-cache-confirm'),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('삭제'),
+            child: const Text('지우기'),
           ),
         ],
       ),
@@ -136,22 +149,18 @@ class _StorageCacheManagementScreenState
     if (success) {
       await _load(showSpinner: false);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('기기 보관분을 삭제했어요.')),
-      );
+      showToast('기기에서 지웠어요.');
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('삭제하지 못했어요.')),
-      );
+      showToast(deleteFailedShortMessage);
     }
   }
 
   Widget _buildTopSummary(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final usedBytes = _items.fold<int>(
-      0,
-      (total, item) => total + item.clip.storageBytes,
-    );
+    // 더보기 '받아 둔 영상 N개 · N MB'와 같은 값을 쓴다(5차 363). 전에는 이
+    // 화면만 클립 원본 크기를 더해서 두 곳의 용량이 달라 보였다.
+    final usedBytes =
+        context.watch<ClipProvider>().cachedRemoteStorageUsedBytes;
 
     return CardContainer(
       child: Column(
@@ -163,7 +172,10 @@ class _StorageCacheManagementScreenState
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  '원격 저장 클립의 기기 보관분',
+                  // 화면 제목·더보기 칸과 같은 말로(5차 497). 들어올 때는
+                  // '받아 둔 영상'인데 맨 위 카드만 '파일'이라 불렀다.
+                  // 아래 설명문은 원본과 견주는 자리라 '받아 둔 파일' 그대로.
+                  cachedScreenTitle,
                   style: Theme.of(context).textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w800,
                       ),
@@ -178,42 +190,28 @@ class _StorageCacheManagementScreenState
               ),
             ],
           ),
+          // 지울 것이 없는데 지우기 설명부터 하지 않는다(5차 451).
+          if (_items.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text(
+              '원본은 그대로 두고, 기기에 받아 둔 파일만 지워요. '
+              '이 기기에만 있는 클립은 여기 없어요.',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: cs.onSurfaceVariant,
+                    height: 1.45,
+                  ),
+            ),
+          ],
           const SizedBox(height: 10),
           Text(
-            '여기서는 서버나 Google Drive에 있는 원본은 그대로 두고, 기기 안의 보관 파일만 지울 수 있어요.',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: cs.onSurfaceVariant,
-                  height: 1.45,
-                ),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            '보관 용량: ${_formatBytes(usedBytes)}',
+            // '보관 용량'은 저장 용량 시트의 '보관한 영상'(이 기기에 둔 클립
+            // 원본)과 헷갈렸다. 여기 숫자는 받아 둔 것만 센다(5차 497).
+            '받아 둔 용량: ${formatBytes(usedBytes)}',
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   fontWeight: FontWeight.w700,
                 ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildWarning(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: cs.tertiaryContainer.withValues(alpha: 0.25),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: cs.tertiary.withValues(alpha: 0.2)),
-      ),
-      child: Text(
-        '로컬 저장본은 표시되지 않습니다. 이 화면은 원격 클립의 기기 보관분만 정리합니다.',
-        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: cs.onSurfaceVariant,
-              height: 1.45,
-            ),
       ),
     );
   }
@@ -232,7 +230,7 @@ class _StorageCacheManagementScreenState
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               ClipRRect(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(AppRadius.md),
                 child: Container(
                   width: 72,
                   height: 72,
@@ -267,7 +265,7 @@ class _StorageCacheManagementScreenState
                       children: [
                         _Badge(label: label, color: color),
                         _Badge(
-                          label: _formatBytes(item.clip.storageBytes),
+                          label: formatBytes(item.clip.storageBytes),
                           color: cs.primary,
                         ),
                       ],
@@ -290,7 +288,8 @@ class _StorageCacheManagementScreenState
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : const Icon(Icons.delete_outline_rounded, size: 18),
-                  label: const Text('캐시 삭제'),
+                  // '캐시'는 앱 안쪽 말이라 무엇이 지워지는지 알기 어려웠다(5차).
+                  label: const Text('기기에서 지우기'),
                 ),
               ),
             ],
@@ -308,7 +307,8 @@ class _StorageCacheManagementScreenState
     return Scaffold(
       backgroundColor: cs.surface,
       appBar: AppBar(
-        title: const Text('기기 보관 관리'),
+        // 들어온 줄('받아 둔 영상')과 같은 말(5차).
+        title: const Text(cachedScreenTitle),
       ),
       body: SafeArea(
         child: RefreshIndicator(
@@ -324,8 +324,8 @@ class _StorageCacheManagementScreenState
             children: [
               _buildTopSummary(context),
               const SizedBox(height: AppSpacing.md),
-              _buildWarning(context),
-              const SizedBox(height: AppSpacing.md),
+              // 위 카드와 같은 말을 분홍 상자로 한 번 더 하던 안내는 뺐다(5차).
+              // '로컬 클립은 여기 없다'는 말은 위 카드 설명에 합쳤다.
               if (_isLoading)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 48),
@@ -341,12 +341,40 @@ class _StorageCacheManagementScreenState
                   ),
                 )
               else if (_items.isEmpty)
+                // 전에는 '아직 없어요.' 한 줄뿐이라, 어떻게 하면 생기는지도
+                // 어디로 가야 하는지도 알 수 없었다(5차 451).
                 CardContainer(
-                  child: Text(
-                    '지울 수 있는 기기 보관분이 아직 없어요.',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: cs.onSurfaceVariant,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        cachedEmptyTitle,
+                        style: theme.textTheme.titleSmall
+                            ?.copyWith(fontWeight: FontWeight.w800),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        cachedEmptyBody,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: cs.onSurfaceVariant,
+                          height: 1.45,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: FilledButton(
+                          key: const ValueKey('cached-empty-open-library'),
+                          onPressed: () {
+                            // 영상 이야기를 하고 보내므로 클립 탭으로 연다.
+                            // 그냥 보내면 마지막에 본 탭(단어 등)이 열렸다(5차 451).
+                            CollectionShellScreen.openTab(CollectionShellScreen.clipTab);
+                            context.go(AppRoutes.collectionPath);
+                          },
+                          child: const Text(cachedEmptyActionLabel),
+                        ),
+                      ),
+                    ],
                   ),
                 )
               else
@@ -391,7 +419,7 @@ class _Badge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(AppRadius.full),
       ),
       child: Text(
         label,

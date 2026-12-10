@@ -16,21 +16,32 @@
 
 import 'dart:math' as math;
 
+import 'package:go_router/go_router.dart';
+import 'package:parrokit/core/app/router/app_routes.dart';
 import 'package:flutter/material.dart';
+import 'package:parrokit/core/state/provider/background_playback_provider.dart';
+import 'package:parrokit/core/shared/utils/show_toast.dart';
+import 'package:parrokit/features/collection/clip/export/presentation/subtitle_export_sheet.dart';
+import 'package:parrokit/core/shared/theme/app_radius.dart';
+import 'package:parrokit/core/shared/theme/app_spacing.dart';
 import 'package:provider/provider.dart';
-import 'package:video_player/video_player.dart';
+import 'package:parrokit/core/shared/player/native_player.dart';
+import 'package:parrokit/core/state/provider/clip_playback_holder.dart';
 
 import 'package:parrokit/core/state/provider/clip_activity_provider.dart';
 import 'package:parrokit/core/state/provider/clip_provider.dart';
 import 'package:parrokit/features/collection/clip/player/domain/player_state.dart';
 
 import 'clip_player_view_model.dart';
+import 'pause_each_line_hint.dart';
 import 'widgets/circle_icon_button.dart';
 import 'widgets/segment_timeline.dart';
 import 'widgets/toggle_pill.dart';
 import 'widgets/segment_list.dart';
 import 'widgets/speed_menu.dart';
 import 'widgets/subtitle_overlay.dart';
+import 'package:parrokit/features/collection/clip/missing_video_text.dart';
+import 'package:parrokit/core/domain/collection_clip/data/constants/clip_storage_constants.dart';
 
 /// 클립 플레이어 화면.
 ///
@@ -48,11 +59,25 @@ class ClipPlayerScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 새 플레이어는 이제 늘 쓴다(사용자 결정 2026-11-16). 스위치는 없앴다.
+    final useNative = nativePlayerSupported;
+    final borrowed = useNative
+        ? context.read<ClipPlaybackHolder>().engineFor(
+              clipId: clipId,
+              title: '',
+            )
+        : null;
     return ChangeNotifierProvider(
       create: (ctx) => ClipPlayerViewModel(
         clipId: clipId,
         clipProvider: ctx.read<ClipProvider>(),
+        // 나가면 소리를 여기로 넘기고, 다시 들어오면 돌려받는다(5차).
+        background: ctx.read<BackgroundPlaybackProvider>(),
         initialIndex: initialIndex,
+        // 새 플레이어를 켰으면 앱이 들고 있는 그것으로 돈다. 화면을 나가도
+        // 계속 돌고, 다시 들어오면 그 자리에서 이어 본다(5차 4단계).
+        engine: borrowed?.engine,
+        engineAlreadyLoaded: borrowed?.loaded ?? false,
       ),
       child: _ClipPlayerView(clipId: clipId),
     );
@@ -161,7 +186,15 @@ class _ClipPlayerViewState extends State<_ClipPlayerView>
           foregroundColor: fg,
           title: const Text('재생'),
         ),
-        body: const Center(child: Text('클립을 찾을 수 없습니다.')),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              vm.clip == null ? clipNotFoundMessage : clipHasNoSegmentsMessage,
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ),
       );
     }
 
@@ -175,6 +208,53 @@ class _ClipPlayerViewState extends State<_ClipPlayerView>
               elevation: 0,
               foregroundColor: fg,
               title: Text(vm.appBarTitle),
+              // 플레이어에서 바로 고친다(5차). 예전엔 목록에서 밀어야만 '편집'이
+              // 보여서, 보다가 고칠 데를 찾으면 나갔다가 다시 찾아야 했다.
+              actions: [
+                if (vm.clip != null && vm.segments.isNotEmpty)
+                  IconButton(
+                    key: const ValueKey('player-export-subtitles'),
+                    tooltip: subtitleExportTitle,
+                    icon: const Icon(Icons.movie_filter_outlined),
+                    onPressed: () async {
+                      vm.engine.pause();
+                      final path = await vm.resolvedSourcePath();
+                      if (!context.mounted) return;
+                      if (!await videoExists(path)) {
+                        if (!context.mounted) return;
+                        // 서버에만 있고 아직 안 받은 클립이면 그렇게 알린다.
+                        showToast(
+                            missingVideoHint(
+                                vm.clip?.storageMode ??
+                                    ClipStorageConstants.storageModeLocal));
+                        return;
+                      }
+                      if (!context.mounted) return;
+                      await showSubtitleExportSheet(
+                        context,
+                        videoPath: path,
+                        segments: vm.segments,
+                        clipTitle: vm.clip!.title,
+                        videoLength:
+                            Duration(milliseconds: vm.clip!.durationMs),
+                      );
+                    },
+                  ),
+                if (vm.clip != null)
+                  IconButton(
+                    key: const ValueKey('player-edit'),
+                    tooltip: '편집',
+                    icon: const Icon(Icons.edit_outlined),
+                    onPressed: () async {
+                      vm.engine.pause();
+                      final changed = await context.push<bool>(
+                          AppRoutes.clipsEditPathOf(widget.clipId));
+                      if (changed == true && context.mounted) {
+                        await vm.reloadAfterEdit();
+                      }
+                    },
+                  ),
+              ],
             ),
       body: vm.isFullscreen
           ? _buildFullscreenBody(context, vm, isLight)
@@ -212,16 +292,16 @@ class _ClipPlayerViewState extends State<_ClipPlayerView>
                 child: vm.isBackground
                     ? Container(color: Colors.black)
                     : Builder(builder: (context) {
-                        final controller = vm.controller;
-                        if (controller == null) {
+                        final engine = vm.engine;
+                        if (!engine.isReady) {
                           return Container(color: Colors.black);
                         }
                         return FittedBox(
                           fit: BoxFit.cover,
                           child: SizedBox(
-                            width: controller.value.size.width,
-                            height: controller.value.size.height,
-                            child: VideoPlayer(controller),
+                            width: engine.size.width,
+                            height: engine.size.height,
+                            child: engine.surface(),
                           ),
                         );
                       }),
@@ -245,6 +325,7 @@ class _ClipPlayerViewState extends State<_ClipPlayerView>
                   child: IgnorePointer(
                     ignoring: !vm.overlayVisible,
                     child: IconButton(
+                      tooltip: '전체 화면 끝내기',
                       icon: const Icon(Icons.fullscreen_exit),
                       color: Colors.white,
                       onPressed: vm.toggleFullscreen,
@@ -268,6 +349,7 @@ class _ClipPlayerViewState extends State<_ClipPlayerView>
                       return Transform.rotate(
                         angle: isPortrait ? math.pi / 2 : 0.0,
                         child: IconButton(
+                          tooltip: '전체 화면 닫기',
                           icon: const Icon(Icons.close),
                           color: Colors.white,
                           onPressed: vm.toggleFullscreen,
@@ -296,7 +378,7 @@ class _ClipPlayerViewState extends State<_ClipPlayerView>
     bool isLight,
   ) {
     final cs = Theme.of(context).colorScheme;
-    final controller = vm.controller;
+    final engine = vm.engine;
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -310,9 +392,8 @@ class _ClipPlayerViewState extends State<_ClipPlayerView>
                 flex: 3,
                 child: Center(
                   child: AspectRatio(
-                    aspectRatio: controller?.value.aspectRatio == 0
-                        ? 16 / 9
-                        : controller?.value.aspectRatio ?? 16 / 9,
+                    aspectRatio:
+                        engine.aspectRatio == 0 ? 16 / 9 : engine.aspectRatio,
                     child: _buildVideoStack(context, vm, isLight),
                   ),
                 ),
@@ -320,14 +401,15 @@ class _ClipPlayerViewState extends State<_ClipPlayerView>
               const SizedBox(height: 8),
 
               // Timeline
-              if (controller != null)
+              if (engine.isReady)
                 IgnorePointer(
                   ignoring: vm.isBackground,
                   child: SegmentTimeline(
-                    controller: controller,
+                    engine: engine,
                     start: Duration(milliseconds: vm.currentSegment.startMs),
                     end: Duration(milliseconds: vm.currentSegment.endMs),
                     onSeek: vm.seekTo,
+                    segmentScope: vm.scope == PlayScope.segment,
                   ),
                 ),
               const SizedBox(height: 8),
@@ -376,8 +458,8 @@ class _ClipPlayerViewState extends State<_ClipPlayerView>
     Color fg,
     bool isLight,
   ) {
-    final controller = vm.controller;
-    final ar = controller?.value.aspectRatio ?? 0;
+    final engine = vm.engine;
+    final ar = engine.aspectRatio;
     final displayAr = ar == 0 ? 16.0 / 9.0 : ar;
     final isPortraitVideo = displayAr < 1.0;
 
@@ -406,14 +488,15 @@ class _ClipPlayerViewState extends State<_ClipPlayerView>
           ),
 
         // Timeline
-        if (controller != null)
+        if (engine.isReady)
           IgnorePointer(
             ignoring: vm.isBackground,
             child: SegmentTimeline(
-              controller: controller,
+              engine: engine,
               start: Duration(milliseconds: vm.currentSegment.startMs),
               end: Duration(milliseconds: vm.currentSegment.endMs),
               onSeek: vm.seekTo,
+              segmentScope: vm.scope == PlayScope.segment,
             ),
           ),
         const SizedBox(height: 8),
@@ -449,7 +532,7 @@ class _ClipPlayerViewState extends State<_ClipPlayerView>
     ClipPlayerViewModel vm,
     bool isLight,
   ) {
-    final controller = vm.controller;
+    final engine = vm.engine;
 
     return Stack(
       alignment: Alignment.center,
@@ -463,8 +546,8 @@ class _ClipPlayerViewState extends State<_ClipPlayerView>
             },
             child: vm.isBackground
                 ? Container(color: Colors.black)
-                : controller != null
-                    ? VideoPlayer(controller)
+                : engine.isReady
+                    ? engine.surface()
                     : Container(color: Colors.black),
           ),
         ),
@@ -477,16 +560,18 @@ class _ClipPlayerViewState extends State<_ClipPlayerView>
             ko: vm.currentSegment.trans,
           ),
 
-        // 풀스크린 토글
+        // 풀스크린 토글. 자막이 영상 아래쪽에 깔리므로 위쪽에 둔다. 전에는
+        // 오른쪽 아래라서 긴 자막의 마지막 글자 위에 아이콘이 겹쳤다.
         Positioned(
-          right: 12,
-          bottom: 12,
+          right: 4,
+          top: 4,
           child: AnimatedOpacity(
             opacity: vm.overlayVisible ? 1.0 : 0.0,
             duration: const Duration(milliseconds: 250),
             child: IgnorePointer(
               ignoring: !vm.overlayVisible,
               child: IconButton(
+                tooltip: vm.isFullscreen ? '전체 화면 끝내기' : '전체 화면',
                 icon: Icon(
                   vm.isFullscreen ? Icons.fullscreen_exit : Icons.fullscreen,
                 ),
@@ -555,79 +640,162 @@ class _ClipPlayerViewState extends State<_ClipPlayerView>
             ),
           ]),
 
-          // 토글 버튼들
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // 구간/전체 토글
-                IgnorePointer(
-                  ignoring: vm.isBackground,
-                  child: Opacity(
-                    opacity: vm.isBackground ? 0.4 : 1.0,
-                    child: TogglePill(
-                      icon: Icons.all_inclusive_rounded,
-                      label: vm.scope == PlayScope.segment ? '구간' : '전체재생',
-                      active: vm.scope == PlayScope.full,
-                      onTap: vm.toggleScope,
-                      isLight: isLight,
-                    ),
+          // 토글 버튼들. 예전엔 가로 한 줄 스크롤이라 '백그라운드'가 잘리고
+          // 속도 버튼은 화면 밖이라 있는 줄도 몰랐다(5차). 넘치면 다음 줄로.
+          Wrap(
+            key: const ValueKey('player-toggles'),
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              // 구간/전체: 예전에는 알약 하나가 글자('구간'/'전체재생')와 켜짐
+              // 색(전체일 때만)을 따로 바꿔 지금 무엇인지 헷갈렸다. 두 칸으로
+              // 나눠 지금 고른 쪽만 칠한다.
+              IgnorePointer(
+                ignoring: vm.isBackground,
+                child: Opacity(
+                  opacity: vm.isBackground ? 0.4 : 1.0,
+                  child: _ScopeSwitch(
+                    full: vm.scope == PlayScope.full,
+                    onChanged: (full) {
+                      if (full != (vm.scope == PlayScope.full)) {
+                        vm.toggleScope();
+                      }
+                    },
+                    isLight: isLight,
                   ),
                 ),
-                const SizedBox(width: 8),
-                IgnorePointer(
-                  ignoring: vm.isBackground,
-                  child: Opacity(
-                    opacity: vm.isBackground ? 0.4 : 1.0,
-                    child: TogglePill(
-                      icon: Icons.repeat_rounded,
-                      label: '반복',
-                      active: vm.loopSegment,
-                      onTap: vm.toggleLoop,
+              ),
+              // 한 줄씩 멈춤은 전체 재생에서만 뜻이 있다(구간 재생은 줄 끝에서
+              // 반복하거나 멈춘다). 구간일 때는 흐리게 두되, 눌러도 아무 일이
+              // 없으면 왜 안 되는지 알 길이 없어 까닭을 말해 준다(5차).
+              IgnorePointer(
+                ignoring: vm.isBackground,
+                child: Opacity(
+                  opacity:
+                      vm.isBackground || vm.scope != PlayScope.full ? 0.4 : 1.0,
+                  child: Builder(builder: (context) {
+                    final blockedReason = pauseEachLineDisabledReason(vm.scope);
+                    return TogglePill(
+                      key: const ValueKey('pause-each-line'),
+                      icon: Icons.pause_circle_outline_rounded,
+                      label: '한 줄씩 멈춤',
+                      active: blockedReason == null && vm.pauseEachLine,
+                      onTap: blockedReason == null
+                          ? vm.togglePauseEachLine
+                          : () => showToast(blockedReason),
                       isLight: isLight,
-                    ),
+                    );
+                  }),
+                ),
+              ),
+              IgnorePointer(
+                ignoring: vm.isBackground,
+                child: Opacity(
+                  opacity: vm.isBackground ? 0.4 : 1.0,
+                  child: TogglePill(
+                    icon: Icons.repeat_rounded,
+                    label: '반복',
+                    active: vm.loopSegment,
+                    onTap: vm.toggleLoop,
+                    isLight: isLight,
                   ),
                 ),
-                const SizedBox(width: 8),
-                IgnorePointer(
-                  ignoring: vm.isBackground,
-                  child: Opacity(
-                    opacity: vm.isBackground ? 0.4 : 1.0,
-                    child: TogglePill(
-                      icon: Icons.subtitles_rounded,
-                      label: '자막',
-                      active: vm.showSubtitles,
-                      onTap: vm.toggleSubtitles,
-                      isLight: isLight,
-                    ),
+              ),
+              IgnorePointer(
+                ignoring: vm.isBackground,
+                child: Opacity(
+                  opacity: vm.isBackground ? 0.4 : 1.0,
+                  child: TogglePill(
+                    icon: Icons.subtitles_rounded,
+                    label: '자막',
+                    active: vm.showSubtitles,
+                    onTap: vm.toggleSubtitles,
+                    isLight: isLight,
                   ),
                 ),
-                const SizedBox(width: 8),
-                TogglePill(
-                  icon: Icons.headphones_rounded,
-                  label: '백그라운드',
-                  active: vm.isBackground,
-                  onTap: vm.toggleAudioOnlyMode,
-                  isLight: isLight,
-                ),
-                const SizedBox(width: 8),
-                IgnorePointer(
-                  ignoring: vm.isBackground,
-                  child: Opacity(
-                    opacity: vm.isBackground ? 0.4 : 1.0,
-                    child: SpeedMenu(
-                      value: vm.playbackRate,
-                      onSelected: vm.setPlaybackRate,
-                      isLight: isLight,
-                    ),
+              ),
+              IgnorePointer(
+                ignoring: vm.isBackground,
+                child: Opacity(
+                  opacity: vm.isBackground ? 0.4 : 1.0,
+                  child: SpeedMenu(
+                    value: vm.playbackRate,
+                    onSelected: vm.setPlaybackRate,
+                    isLight: isLight,
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ],
       ),
+    );
+  }
+}
+
+/// 구간 | 전체 두 칸. 고른 쪽만 칠한다. 모양은 옆 알약 버튼(TogglePill)에 맞춘다.
+class _ScopeSwitch extends StatelessWidget {
+  const _ScopeSwitch({
+    required this.full,
+    required this.onChanged,
+    required this.isLight,
+  });
+
+  final bool full;
+  final ValueChanged<bool> onChanged;
+  final bool isLight;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final trackColor =
+        isLight ? cs.surface.withValues(alpha: 0.9) : Colors.white12;
+
+    Widget cell(String label, bool value) {
+      final selected = full == value;
+      final fg = selected
+          ? (isLight ? cs.primary : Colors.white)
+          : (isLight ? cs.onSurface : Colors.white70);
+      return Semantics(
+        button: true,
+        selected: selected,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppRadius.full),
+          onTap: () => onChanged(value),
+          child: Container(
+            padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+            decoration: BoxDecoration(
+              color: selected
+                  ? (isLight
+                      ? cs.primary.withValues(alpha: 0.14)
+                      : Colors.white24)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(AppRadius.full),
+            ),
+            child: Text(label,
+                style: Theme.of(context)
+                    .textTheme
+                    .labelSmall
+                    ?.copyWith(color: fg, fontWeight: FontWeight.w700)),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      key: const ValueKey('play-scope-switch'),
+      // 흰 바탕에서 고르지 않은 '구간' 칸이 떠 보이지 않게 옅은 테두리로 묶는다.
+      decoration: BoxDecoration(
+        color: trackColor,
+        borderRadius: BorderRadius.circular(AppRadius.full),
+        border: Border.all(
+            color: isLight ? cs.outlineVariant : Colors.white24, width: 0.8),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        cell('구간', false),
+        cell('전체', true),
+      ]),
     );
   }
 }

@@ -8,15 +8,39 @@
     "shell": "npm run build && firebase functions:shell",
     "start": "npm run shell",
     "deploy": "firebase deploy --only functions",
-    "logs": "firebase functions:log"
+    "logs": "firebase functions:log",
+    "test:notify": "npm run build && node --test test/notificationPrefs.test.mjs",
+    "test:pricing": "npm run build && node --test test/pricing.test.mjs",
+    "test:wallet": "npm run build && npx -y firebase-tools@latest --project=demo-parrokit emulators:exec --only firestore \"node --test test/wallet.test.mjs\"",
+    "test:questions": "npm run build && node --test test/questionExpiry.test.mjs",
+    "test:community": "npm run build && node --test test/communityNotificationText.test.mjs",
+    "test:adreward": "npm run build && node --test test/adReward.test.mjs",
+    "test:credits": "npm run build && node --test test/exampleCredits.test.mjs",
+    "test:subscription": "npm run build && node --test test/subscriptionEvent.test.mjs",
+    "test:tier": "npm run build && node --test test/subscriptionTier.test.mjs",
+    "test:storage": "npm run build && FIREBASE_CONFIG='{\"storageBucket\":\"demo-parrokit.appspot.com\",\"projectId\":\"demo-parrokit\"}' GCLOUD_PROJECT=demo-parrokit node --test test/storageUsage.test.mjs",
+    "test:storageflow": "npm run build && npx -y firebase-tools@latest --project=demo-parrokit emulators:exec --only firestore \"node --test test/storageUsageFlow.test.mjs\"",
+    "test:subgrant": "npm run build && node --test test/subscriptionGrant.test.mjs",
+    "test:subwallet": "npm run build && npx -y firebase-tools@latest --project=demo-parrokit emulators:exec --only firestore \"node --test test/subscriptionWallet.test.mjs\"",
+    "test:questioninput": "npm run build && node --test test/questionInput.test.mjs",
+    "test:captions": "npm run build && node --test test/captionCleanup.test.mjs test/recountScript.test.mjs",
+    "test:all": "npm run build && FIREBASE_CONFIG='{\"storageBucket\":\"demo-parrokit.appspot.com\",\"projectId\":\"demo-parrokit\"}' GCLOUD_PROJECT=demo-parrokit npx -y firebase-tools@latest --project=demo-parrokit emulators:exec --only firestore \"node --test --test-concurrency=1 test/*.mjs\"",
+    "test:coins": "npm run build && node --test test/coinGrant.test.mjs",
+    "test:reward": "npm run build && node --test test/practiceReward.test.mjs",
+    "test:level": "npm run build && node --test test/levelReward.test.mjs",
+    "test:accountdelete": "npm run build && node --test test/accountDeleteR2.test.mjs",
+    "test:orphans": "npm run build && node --test test/r2Orphans.test.mjs",
+    "test:nicknames": "npm run build && node --test test/nicknameOrphans.test.mjs"
   },
   "engines": {
-    "node": "20"
+    "node": "22"
   },
   "main": "lib/index.js",
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1171.0",
+    "@aws-sdk/lib-storage": "^3.1171.0",
+    "@aws-sdk/s3-request-presigner": "^3.1171.0",
     "@elevenlabs/elevenlabs-js": "^2.51.0",
-    "@genkit-ai/dotprompt": "^0.9.12",
     "@genkit-ai/firebase": "^1.36.0",
     "@genkit-ai/google-genai": "^1.36.0",
     "@google-cloud/text-to-speech": "^6.4.1",
@@ -33,8 +57,6 @@
     "eslint": "^8.9.0",
     "eslint-config-google": "^0.14.0",
     "eslint-plugin-import": "^2.25.4",
-    "firebase-functions-test": "^3.4.1",
-    "tsx": "^4.22.4",
     "typescript": "^6.0.0"
   },
   "private": true

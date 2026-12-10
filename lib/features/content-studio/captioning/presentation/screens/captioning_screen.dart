@@ -11,6 +11,7 @@
 // ============================================================================
 
 import 'package:flutter/material.dart';
+import 'package:parrokit/features/content-studio/hub/presentation/studio_layout.dart';
 import 'package:provider/provider.dart';
 
 import 'package:parrokit/core/state/provider/clip_provider.dart';
@@ -22,6 +23,7 @@ import '../widgets/exit_confirm_sheet.dart';
 import '../../../hub/presentation/content_studio_app_bar.dart';
 import '../../../hub/presentation/studio_hub_provider.dart';
 import '../sections/sections.dart';
+import 'package:parrokit/features/content-studio/captioning/domain/validators/clip_validator.dart';
 
 /// 클립 에디터 화면.
 class CaptioningScreen extends StatelessWidget {
@@ -79,6 +81,7 @@ class _CaptioningBodyState extends State<_CaptioningBody> {
     final showAppBar = widget.showAppBar;
 
     final hubProvider = context.watch<StudioHubProvider?>();
+    hubProvider?.setWorkCheck('caption', () => mounted && !vm.isUntouchedNew);
 
     // 저장 후 닫기 - 한 번만 처리
     if (vm.shouldClose && !_hasHandledClose) {
@@ -110,7 +113,7 @@ class _CaptioningBodyState extends State<_CaptioningBody> {
         backgroundColor: Theme.of(context).colorScheme.surface,
         appBar: showAppBar
             ? ContentStudioAppBar(
-                title: '편집',
+                title: vm.clipId != null ? '클립 편집' : '새 클립',
                 coins: userProvider.coins,
                 onBack: () => _showExitConfirmation(context, vm),
                 backgroundColor: Theme.of(context).colorScheme.surface,
@@ -121,7 +124,8 @@ class _CaptioningBodyState extends State<_CaptioningBody> {
           child: Stack(
             children: [
               ListView(
-                padding: const EdgeInsets.only(bottom: 16),
+                padding:
+                    const EdgeInsets.only(bottom: 16 + kStudioSwitchBarSpace),
                 children: [
                   FileSection(vm: vm),
                   const SizedBox(height: 16),
@@ -137,21 +141,54 @@ class _CaptioningBodyState extends State<_CaptioningBody> {
                       16,
                       16 + MediaQuery.of(context).padding.bottom,
                     ),
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton(
-                        onPressed: (vm.isSaving || vm.isSttProcessing)
-                            ? null
-                            : vm.save,
-                        child: vm.isSaving
-                            ? const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child:
-                                    CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : const Text('저장'),
-                      ),
+                    // 제목·폴더·구간 입력칸은 Provider를 깨우지 않으므로
+                    // 버튼만 따로 듣는다. 글자를 칠 때마다 화면 전체를 다시
+                    // 그리지 않는다.
+                    child: ListenableBuilder(
+                      listenable: vm.saveWatchables,
+                      builder: (context, _) {
+                        // 자막을 만드는 중에도 단추가 꺼진다. 그때는 그
+                        // 까닭을 적는다(5차 318).
+                        final blocked = vm.isSttProcessing
+                            ? ClipValidator.sttRunningMessage
+                            : vm.saveBlockedReason;
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            ElevatedButton(
+                              onPressed: (vm.isSaving ||
+                                      vm.isSttProcessing ||
+                                      blocked != null)
+                                  ? null
+                                  : vm.save,
+                              child: vm.isSaving
+                                  ? const SizedBox(
+                                      width: 20,
+                                      height: 20,
+                                      child: CircularProgressIndicator(
+                                          strokeWidth: 2),
+                                    )
+                                  : const Text('저장'),
+                            ),
+                            if (blocked != null && !vm.isSaving) ...[
+                              const SizedBox(height: 8),
+                              Text(
+                                blocked,
+                                key: const ValueKey('save-blocked-reason'),
+                                textAlign: TextAlign.center,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.copyWith(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurfaceVariant,
+                                    ),
+                              ),
+                            ],
+                          ],
+                        );
+                      },
                     ),
                   ),
                 ],
@@ -161,6 +198,32 @@ class _CaptioningBodyState extends State<_CaptioningBody> {
                   child: Container(
                     color: Colors.black.withValues(alpha: 0.25),
                     child: const Center(child: CircularProgressIndicator()),
+                  ),
+                ),
+              if (vm.isLoadingForEdit)
+                Positioned.fill(
+                  child: Container(
+                    color: Theme.of(context).colorScheme.surface,
+                    child: Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const CircularProgressIndicator(),
+                          const SizedBox(height: 16),
+                          Text(
+                            '클립 정보를 불러오고 있어요',
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodyMedium
+                                ?.copyWith(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
+                                ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
             ],
@@ -173,6 +236,12 @@ class _CaptioningBodyState extends State<_CaptioningBody> {
   Future<void> _showExitConfirmation(
       BuildContext context, CaptioningProvider vm) async {
     if (vm.isSttProcessing) return;
+    // 아무것도 안 했으면 잃을 것이 없으니 묻지 않고 닫는다.
+    // 편집으로 열어 구경만 한 때도 마찬가지다(5차 523).
+    if (vm.isUntouchedNew || vm.isUnchangedEdit) {
+      await _close(context, null);
+      return;
+    }
     final result = await showExitConfirmSheet(context);
     if (result == true && context.mounted) {
       await _close(context, null);

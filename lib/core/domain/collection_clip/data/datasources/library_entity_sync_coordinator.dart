@@ -32,8 +32,14 @@ class LibraryEntitySyncCoordinator {
   LibraryEntitySyncCoordinator(
     this.db,
     this.remoteSyncDatasource,
-    this.remoteDocIdResolver,
-  );
+    this.remoteDocIdResolver, {
+    String? Function()? currentUid,
+  }) : _currentUid =
+            currentUid ?? (() => fb.FirebaseAuth.instance.currentUser?.uid);
+
+  /// 지금 로그인한 계정 uid. 테스트에서 FirebaseAuth 없이 서버 경로를 돌리려고
+  /// 바꿔 끼울 수 있다(5차 9번). 앱에서는 기본값(FirebaseAuth)을 쓴다.
+  final String? Function() _currentUid;
 
   static const _kindGroups = 'groups';
   static const _kindCollections = 'collections';
@@ -47,7 +53,8 @@ class LibraryEntitySyncCoordinator {
   /// reconcile 로직이 "아직 원격에 안 보이는 방금 만든 그룹"을 "원격에서
   /// 지워짐"으로 오인해서 지워버리는 레이스가 생깁니다.
   Future<Group> createGroup(String name, String storageMode) async {
-    final remoteId = _needsRemoteId(storageMode) ? remoteDocIdResolver.newClipDocId() : null;
+    final remoteId =
+        _needsRemoteId(storageMode) ? remoteDocIdResolver.newClipDocId() : null;
     if (remoteId != null) {
       await _upsertRemoteEntity(
         storageMode: storageMode,
@@ -56,8 +63,10 @@ class LibraryEntitySyncCoordinator {
         fields: {'name': name},
       );
     }
-    final id = await db.groupsDao.insertGroup(name, storageMode, remoteId: remoteId);
-    return Group(id: id, name: name, storageMode: storageMode, remoteId: remoteId);
+    final id =
+        await db.groupsDao.insertGroup(name, storageMode, remoteId: remoteId);
+    return Group(
+        id: id, name: name, storageMode: storageMode, remoteId: remoteId);
   }
 
   /// createGroup과 같은 이유로 원격 업로드를 먼저 끝내고 로컬에 insert합니다.
@@ -66,7 +75,8 @@ class LibraryEntitySyncCoordinator {
     String storageMode, {
     List<int> groupIds = const [],
   }) async {
-    final remoteId = _needsRemoteId(storageMode) ? remoteDocIdResolver.newClipDocId() : null;
+    final remoteId =
+        _needsRemoteId(storageMode) ? remoteDocIdResolver.newClipDocId() : null;
     if (remoteId != null) {
       final groupRemoteIds = await _remoteIdsForGroups(groupIds);
       await _upsertRemoteEntity(
@@ -86,7 +96,8 @@ class LibraryEntitySyncCoordinator {
             remoteId: Value(remoteId),
           ),
         );
-    return Collection(id: id, name: name, storageMode: storageMode, remoteId: remoteId);
+    return Collection(
+        id: id, name: name, storageMode: storageMode, remoteId: remoteId);
   }
 
   // ─────────────────────────────────────────────────────────────────
@@ -108,13 +119,98 @@ class LibraryEntitySyncCoordinator {
     }
   }
 
+  /// 폴더 안의 폴더(이름 경로 '여행/일본', 5차)를 위해, 이름을 바꾸면 같은 저장
+  /// 위치에서 그 경로 아래에 있는 폴더 이름 앞부분도 함께 바꾼다. 예전에는 '여행'을
+  /// '여행2'로 바꾸면 '여행/일본'이 남아 폴더가 둘로 갈라졌다. 저장 형식은 그대로고
+  /// 바뀌는 것은 이름 값뿐이며, 원격 동기화는 폴더마다 원래 경로를 탄다.
   Future<void> renameCollection(int id, String newName) async {
     final collection = await db.collectionsDao.findById(id);
     if (collection == null) return;
+    final children = <(int, String)>[];
+    for (final other in await db.collectionsDao.fetchAll()) {
+      if (other.id == id || other.storageMode != collection.storageMode) {
+        continue;
+      }
+      final renamed = renamedFolderPath(other.name, collection.name, newName);
+      if (renamed != null) children.add((other.id, renamed));
+    }
+    await _renameOne(collection, newName);
+    for (final (childId, childName) in children) {
+      final child = await db.collectionsDao.findById(childId);
+      if (child != null) await _renameOne(child, childName);
+    }
+  }
+
+  /// 폴더 경로 [oldPath]와 그 아래 폴더를 저장 위치와 상관없이 [newPath]로
+  /// 바꾼다(새 보관함의 '이름 바꾸기', 5차). 같은 경로의 폴더가 위치마다 따로
+  /// 있거나, '여행'이 '여행/일본'으로만 있는(자기 컬렉션이 없는) 경우도 함께
+  /// 바뀐다. 원격 동기화는 폴더마다 원래 경로를 탄다. 바꾼 개수를 돌려준다.
+  Future<int> renameFolderPath(String oldPath, String newPath) async {
+    var count = 0;
+    for (final collection in await db.collectionsDao.fetchAll()) {
+      final renamed = _normPath(collection.name) == _normPath(oldPath)
+          ? _normPath(newPath)
+          : renamedFolderPath(collection.name, oldPath, newPath);
+      if (renamed == null || renamed == collection.name) continue;
+      await _renameOne(collection, renamed);
+      count++;
+    }
+    return count;
+  }
+
+  /// [path] 폴더와 그 아래 폴더가 모두 비어 있으면(클립 0개) 지운다. 하나라도
+  /// 클립이 있으면 아무것도 지우지 않고 false. 원격 문서도 함께 지운다(5차).
+  Future<bool> deleteEmptyFolderPath(String path) async {
+    final target = _normPath(path);
+    final matches = [
+      for (final c in await db.collectionsDao.fetchAll())
+        if (_normPath(c.name) == target ||
+            _normPath(c.name).startsWith('$target/'))
+          c,
+    ];
+    for (final c in matches) {
+      final hasClip = await (db.select(db.clips)
+            ..where((clip) => clip.collectionId.equals(c.id))
+            ..limit(1))
+          .getSingleOrNull();
+      if (hasClip != null) return false;
+    }
+    for (final c in matches) {
+      await deleteCollection(c.id);
+      await (db.delete(db.groupCollections)
+            ..where((gc) => gc.collectionId.equals(c.id)))
+          .go();
+      await (db.delete(db.collections)..where((row) => row.id.equals(c.id)))
+          .go();
+    }
+    return true;
+  }
+
+  static String _normPath(String v) =>
+      v.split('/').map((s) => s.trim()).where((s) => s.isNotEmpty).join('/');
+
+  /// [name]이 [oldPath] 아래 폴더면 [newPath] 아래로 옮긴 이름, 아니면 null.
+  /// 경로 비교는 칸마다 앞뒤 공백을 뗀 모양으로 한다. 예:
+  /// renamedFolderPath('여행/일본', '여행', '여행2') == '여행2/일본'
+  static String? renamedFolderPath(
+      String name, String oldPath, String newPath) {
+    // 경로 다듬기는 [_normPath] 하나다(정리 잡 반복 870). 전에는 여기에 같은 식을
+    // 한 벌 더 적어 두어, 이름 바꾸기·지우기가 쓰는 쪽은 테스트가 닿지 않았다.
+    final from = _normPath(oldPath);
+    final to = _normPath(newPath);
+    final current = _normPath(name);
+    if (from.isEmpty || to.isEmpty || from == to) return null;
+    if (!current.startsWith('$from/')) return null;
+    return '$to${current.substring(from.length)}';
+  }
+
+  Future<void> _renameOne(Collection collection, String newName) async {
+    final id = collection.id;
     await db.collectionsDao.updateName(id, newName);
     final remoteId = collection.remoteId;
     if (remoteId != null) {
-      final groupRemoteIds = await _remoteIdsForGroups(await _groupIdsForCollection(id));
+      final groupRemoteIds =
+          await _remoteIdsForGroups(await _groupIdsForCollection(id));
       await _upsertRemoteEntity(
         storageMode: collection.storageMode,
         kind: _kindCollections,
@@ -161,9 +257,10 @@ class LibraryEntitySyncCoordinator {
   /// 있던 걸 remoteId만 붙여 "입양"한 경우는 세지 않음 — 목록에 새로
   /// 보일 게 없으므로 UI 새로고침을 유발할 필요가 없음).
   Future<int> pullServer(String uid) async {
-    final groupDocs = await remoteSyncDatasource.listServerEntities(uid: uid, kind: _kindGroups);
-    final collectionDocs =
-        await remoteSyncDatasource.listServerEntities(uid: uid, kind: _kindCollections);
+    final groupDocs = await remoteSyncDatasource.listServerEntities(
+        uid: uid, kind: _kindGroups);
+    final collectionDocs = await remoteSyncDatasource.listServerEntities(
+        uid: uid, kind: _kindCollections);
     return _pullGroupsAndCollections(
       storageMode: ClipStorageConstants.storageModeServer,
       groupEntities: {for (final e in groupDocs) e.key: e.value},
@@ -172,8 +269,10 @@ class LibraryEntitySyncCoordinator {
   }
 
   Future<int> pullCloud() async {
-    final groupEntities = await remoteSyncDatasource.listCloudEntities(_kindGroups);
-    final collectionEntities = await remoteSyncDatasource.listCloudEntities(_kindCollections);
+    final groupEntities =
+        await remoteSyncDatasource.listCloudEntities(_kindGroups);
+    final collectionEntities =
+        await remoteSyncDatasource.listCloudEntities(_kindCollections);
     return _pullGroupsAndCollections(
       storageMode: ClipStorageConstants.storageModeGoogleDrive,
       groupEntities: groupEntities,
@@ -191,9 +290,10 @@ class LibraryEntitySyncCoordinator {
 
   /// 반환값은 이번에 정리된(삭제된) 그룹/콜렉션 개수입니다.
   Future<int> reconcileServerAfterClips(String uid) async {
-    final groupDocs = await remoteSyncDatasource.listServerEntities(uid: uid, kind: _kindGroups);
-    final collectionDocs =
-        await remoteSyncDatasource.listServerEntities(uid: uid, kind: _kindCollections);
+    final groupDocs = await remoteSyncDatasource.listServerEntities(
+        uid: uid, kind: _kindGroups);
+    final collectionDocs = await remoteSyncDatasource.listServerEntities(
+        uid: uid, kind: _kindCollections);
     return _reconcileGoneEntities(
       storageMode: ClipStorageConstants.storageModeServer,
       remoteGroupIds: groupDocs.map((e) => e.key).toSet(),
@@ -202,8 +302,10 @@ class LibraryEntitySyncCoordinator {
   }
 
   Future<int> reconcileCloudAfterClips() async {
-    final groupEntities = await remoteSyncDatasource.listCloudEntities(_kindGroups);
-    final collectionEntities = await remoteSyncDatasource.listCloudEntities(_kindCollections);
+    final groupEntities =
+        await remoteSyncDatasource.listCloudEntities(_kindGroups);
+    final collectionEntities =
+        await remoteSyncDatasource.listCloudEntities(_kindCollections);
     return _reconcileGoneEntities(
       storageMode: ClipStorageConstants.storageModeGoogleDrive,
       remoteGroupIds: groupEntities.keys.toSet(),
@@ -234,13 +336,15 @@ class LibraryEntitySyncCoordinator {
       await (db.delete(db.groupCollections)
             ..where((gc) => gc.collectionId.equals(collection.id)))
           .go();
-      await (db.delete(db.collections)..where((c) => c.id.equals(collection.id)))
+      await (db.delete(db.collections)
+            ..where((c) => c.id.equals(collection.id)))
           .go();
       removedCount++;
     }
 
     final localGroups = await (db.select(db.groups)
-          ..where((g) => g.storageMode.equals(storageMode) & g.remoteId.isNotNull()))
+          ..where((g) =>
+              g.storageMode.equals(storageMode) & g.remoteId.isNotNull()))
         .get();
     for (final group in localGroups) {
       final remoteId = group.remoteId;
@@ -286,7 +390,8 @@ class LibraryEntitySyncCoordinator {
       );
       if (created) createdCount++;
       final groupRemoteIds =
-          (entry.value['groupRemoteIds'] as List?)?.whereType<String>() ?? const [];
+          (entry.value['groupRemoteIds'] as List?)?.whereType<String>() ??
+              const [];
       for (final groupRemoteId in groupRemoteIds) {
         final localGroupId = remoteIdToLocalGroupId[groupRemoteId];
         if (localGroupId == null) continue;
@@ -308,15 +413,24 @@ class LibraryEntitySyncCoordinator {
     required String storageMode,
   }) async {
     final byRemoteId = await db.groupsDao.findByRemoteId(remoteId);
-    if (byRemoteId != null) return (byRemoteId.id, false);
+    if (byRemoteId != null) {
+      // 다른 기기에서 이름을 바꿨으면 서버 이름을 따른다(5차 9번). 예전엔
+      // 이미 받은 그룹은 이름을 그대로 둬서 바꾼 이름이 퍼지지 않았다.
+      if (byRemoteId.name != name) {
+        await db.groupsDao.updateName(byRemoteId.id, name);
+      }
+      return (byRemoteId.id, false);
+    }
 
-    final unsynced = await db.groupsDao.findByNameAndStorageMode(name, storageMode);
+    final unsynced =
+        await db.groupsDao.findByNameAndStorageMode(name, storageMode);
     if (unsynced != null && unsynced.remoteId == null) {
       await db.groupsDao.updateRemoteId(unsynced.id, remoteId);
       return (unsynced.id, false);
     }
 
-    final id = await db.groupsDao.insertGroup(name, storageMode, remoteId: remoteId);
+    final id =
+        await db.groupsDao.insertGroup(name, storageMode, remoteId: remoteId);
     return (id, true);
   }
 
@@ -326,9 +440,17 @@ class LibraryEntitySyncCoordinator {
     required String storageMode,
   }) async {
     final byRemoteId = await db.collectionsDao.findByRemoteId(remoteId);
-    if (byRemoteId != null) return (byRemoteId.id, false);
+    if (byRemoteId != null) {
+      // 폴더(컬렉션)도 같다. '여행' → '해외여행'이면 하위 '여행/일본'도 서버에서
+      // 각자 바뀐 이름으로 오므로 여기서 하나씩 맞춰진다.
+      if (byRemoteId.name != name) {
+        await db.collectionsDao.updateName(byRemoteId.id, name);
+      }
+      return (byRemoteId.id, false);
+    }
 
-    final unsynced = await db.collectionsDao.findByNameAndStorageMode(name, storageMode);
+    final unsynced =
+        await db.collectionsDao.findByNameAndStorageMode(name, storageMode);
     if (unsynced != null && unsynced.remoteId == null) {
       await db.collectionsDao.updateRemoteId(unsynced.id, remoteId);
       return (unsynced.id, false);
@@ -359,7 +481,7 @@ class LibraryEntitySyncCoordinator {
     required Map<String, dynamic> fields,
   }) async {
     if (storageMode == ClipStorageConstants.storageModeServer) {
-      final uid = fb.FirebaseAuth.instance.currentUser?.uid;
+      final uid = _currentUid();
       if (uid == null) return;
       await remoteSyncDatasource.upsertServerEntity(
         uid: uid,
@@ -382,11 +504,13 @@ class LibraryEntitySyncCoordinator {
     required String remoteId,
   }) async {
     if (storageMode == ClipStorageConstants.storageModeServer) {
-      final uid = fb.FirebaseAuth.instance.currentUser?.uid;
+      final uid = _currentUid();
       if (uid == null) return;
-      await remoteSyncDatasource.deleteServerEntity(uid: uid, kind: kind, remoteId: remoteId);
+      await remoteSyncDatasource.deleteServerEntity(
+          uid: uid, kind: kind, remoteId: remoteId);
     } else if (storageMode == ClipStorageConstants.storageModeGoogleDrive) {
-      await remoteSyncDatasource.deleteCloudEntity(kind: kind, remoteId: remoteId);
+      await remoteSyncDatasource.deleteCloudEntity(
+          kind: kind, remoteId: remoteId);
     }
   }
 

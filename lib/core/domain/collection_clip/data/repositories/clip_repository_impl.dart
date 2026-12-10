@@ -10,11 +10,14 @@
 // Core > Collection Media > Data > Repositories
 // ============================================================================
 
+import 'package:parrokit/core/domain/collection_clip/data/utils/clip_row_deletion.dart';
+import 'package:parrokit/core/domain/collection_clip/data/utils/clip_tagging.dart';
+import 'package:parrokit/core/domain/collection_clip/data/utils/collection_pruning.dart';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:drift/drift.dart';
 
+import 'package:parrokit/core/shared/utils/app_logger.dart';
 import 'package:parrokit/data/local/app_database.dart';
 import 'package:parrokit/data/models/clip_item.dart';
 import 'package:parrokit/data/models/clip_view.dart';
@@ -25,6 +28,7 @@ import 'package:parrokit/core/domain/collection_clip/data/datasources/clip_thumb
 import 'package:parrokit/core/domain/collection_clip/data/datasources/clip_file_sync_datasource.dart';
 import 'package:parrokit/core/domain/collection_clip/data/datasources/clip_item_query_datasource.dart';
 import 'package:parrokit/core/domain/collection_clip/data/datasources/clip_firestore_metadata_datasource.dart';
+import 'package:parrokit/core/domain/collection_clip/data/datasources/library_entity_sync_coordinator.dart';
 import 'package:parrokit/core/domain/collection_clip/domain/repositories/clip_repository.dart';
 
 class ClipRepositoryImpl implements ClipRepository {
@@ -34,6 +38,7 @@ class ClipRepositoryImpl implements ClipRepository {
   final ClipFileSyncDatasource fileSyncDatasource;
   final ClipItemQueryDatasource itemQueryDatasource;
   final ClipFirestoreMetadataDatasource firestoreMetadataDatasource;
+  final LibraryEntitySyncCoordinator libraryEntitySyncCoordinator;
 
   ClipRepositoryImpl({
     required this.db,
@@ -42,6 +47,7 @@ class ClipRepositoryImpl implements ClipRepository {
     required this.fileSyncDatasource,
     required this.itemQueryDatasource,
     required this.firestoreMetadataDatasource,
+    required this.libraryEntitySyncCoordinator,
   });
 
   @override
@@ -53,6 +59,31 @@ class ClipRepositoryImpl implements ClipRepository {
     }).toList();
     filtered.sort((a, b) => a.id.compareTo(b.id));
     return filtered;
+  }
+
+  @override
+  Future<List<Clip>> getAllVisibleClips() => sourceRefDatasource.visibleClips();
+
+  @override
+  Future<List<Clip>> getVisibleClipsForCollections(
+    List<int> collectionIds,
+  ) async {
+    final idSet = collectionIds.toSet();
+    final rows = await sourceRefDatasource.visibleClips();
+    final filtered = rows
+        .where((clip) =>
+            clip.collectionId != null && idSet.contains(clip.collectionId))
+        .toList();
+    filtered.sort((a, b) => a.id.compareTo(b.id));
+    return filtered;
+  }
+
+  @override
+  Future<List<Clip>> getVisibleClipsForStorageMode(String storageMode) async {
+    final rows =
+        await sourceRefDatasource.visibleClipsByStorageMode(storageMode);
+    final sorted = [...rows]..sort((a, b) => a.id.compareTo(b.id));
+    return sorted;
   }
 
   @override
@@ -96,7 +127,8 @@ class ClipRepositoryImpl implements ClipRepository {
 
       final oldCollectionId = target.collectionId;
 
-      final sourceRef = await sourceRefDatasource.getCurrentClipSourceRef(target);
+      final sourceRef =
+          await sourceRefDatasource.getCurrentClipSourceRef(target);
       if (sourceRef != null) {
         await sourceRefDatasource.deleteRemoteLinkSource(sourceRef);
         if (sourceRef.provider == ClipStorageConstants.providerServer &&
@@ -111,46 +143,76 @@ class ClipRepositoryImpl implements ClipRepository {
           .get();
 
       // 1. DB 삭제 트랜잭션
-      await db.transaction(() async {
-        await (db.delete(db.clipCacheEntries)
-              ..where((c) => c.clipId.equals(clipId)))
-            .go();
-        await (db.delete(db.clipSourceRefs)
-              ..where((c) => c.clipId.equals(clipId)))
-            .go();
-        await (db.delete(db.segments)..where((s) => s.clipId.equals(clipId)))
-            .go();
-        await (db.delete(db.clipTags)..where((ct) => ct.clipId.equals(clipId)))
-            .go();
-        await (db.delete(db.clips)..where((c) => c.id.equals(clipId))).go();
-      });
+      await deleteClipRows(db, clipId);
 
-      // 2. 고아 컬렉션 정리
+      // 2. 고아 컬렉션 정리 (원격 동기화된 콜렉션이면 원격 문서도 함께 정리)
       if (oldCollectionId != null) {
-        await db.collectionsDao.pruneIfEmpty(oldCollectionId);
+        await _pruneCollectionIfEmpty(oldCollectionId);
       }
 
       // 3. 파일 삭제 (절대 경로 보정 후)
       final sourcePath = target.sourceFilePath ?? target.filePath;
       if (sourcePath.isNotEmpty) {
-        try {
-          final abs = await ClipPathUtils.absolutePathFor(sourcePath);
-          final f = File(abs);
-          if (await f.exists()) await f.delete();
-        } catch (_) {}
+        await _deleteClipFile(sourcePath, label: '원본 파일', clipId: clipId);
       }
 
       for (final cacheEntry in cacheEntries) {
-        try {
-          final abs = await ClipPathUtils.absolutePathFor(cacheEntry.filePath);
-          final f = File(abs);
-          if (await f.exists()) await f.delete();
-        } catch (_) {}
+        await _deleteClipFile(cacheEntry.filePath,
+            label: '캐시 파일', clipId: clipId);
+      }
+
+      // 썸네일도 이 클립만 쓰는 파일이다(media/thumbnails/clip_<id>.jpg 또는
+      // 원격 문서 id). 전에는 지우지 않아, 클립을 지워도 그림만 남아 저장
+      // 용량에 계속 잡혔다(5차 389).
+      final thumbnailPath = target.thumbnailFilePath;
+      if (thumbnailPath != null && thumbnailPath.isNotEmpty) {
+        await _deleteClipFile(thumbnailPath, label: '썸네일', clipId: clipId);
       }
 
       return true;
-    } catch (_) {
+    } catch (e, st) {
+      AppLogger.e('[ClipRepository] 클립 삭제 실패 clipId=$clipId',
+          error: e, stackTrace: st);
       return false;
+    }
+  }
+
+  /// [segments]를 [clipId] 클립의 구간으로 넣는다. 받은 구간의 id·clipId는
+  /// 쓰지 않고, 이 클립 것으로 새로 넣는다.
+  ///
+  /// 만들기·고치기 두 자리가 이 열한 줄을 똑같이 적고 있었다(정리 잡 반복
+  /// 314). 한쪽에만 칸이 늘면(예: 메모) 그 길로 저장한 클립만 그 칸이 빈다.
+  Future<void> _insertSegments(int clipId, List<Segment> segments) async {
+    for (final s in segments) {
+      await db.into(db.segments).insert(
+            SegmentsCompanion.insert(
+              clipId: clipId,
+              startMs: s.startMs,
+              endMs: s.endMs,
+              original: s.original,
+              pron: s.pron,
+              trans: s.trans,
+            ),
+          );
+    }
+  }
+
+  /// 지운 클립이 쓰던 파일 하나를 지운다(저장해 둔 상대 경로를 풀어서).
+  ///
+  /// 못 지워도 던지지 않는다. DB 행은 이미 지웠으니 삭제 자체를 되돌리지는
+  /// 않는다. 다만 남은 파일이 저장 용량에 계속 잡히므로 조용히 넘기지는
+  /// 않는다. 원본·캐시·썸네일 세 곳이 이 일곱 줄을 따로 적고 있었다(정리
+  /// 잡 반복 304).
+  Future<void> _deleteClipFile(
+    String storedPath, {
+    required String label,
+    required int clipId,
+  }) async {
+    try {
+      final f = File(await ClipPathUtils.absolutePathFor(storedPath));
+      if (await f.exists()) await f.delete();
+    } catch (e) {
+      AppLogger.w('[ClipRepository] $label 삭제 실패 clipId=$clipId: $e');
     }
   }
 
@@ -166,14 +228,8 @@ class ClipRepositoryImpl implements ClipRepository {
     final storageBytes = await ClipPathUtils.fileSizeFor(filePath);
     await db.transaction(() async {
       // 컬렉션 선택적 생성 (신규 클립은 항상 local로 시작하므로 local 스코프)
-      int? collectionId;
-      if (collectionName != null && collectionName.trim().isNotEmpty) {
-        final col = await db.collectionsDao.findOrCreate(
-          collectionName.trim(),
-          ClipStorageConstants.storageModeLocal,
-        );
-        collectionId = col.id;
-      }
+      final collectionId = await _collectionIdFor(
+          collectionName, ClipStorageConstants.storageModeLocal);
 
       final clipId = await db.into(db.clips).insert(
             ClipsCompanion.insert(
@@ -196,29 +252,25 @@ class ClipRepositoryImpl implements ClipRepository {
         );
       }
 
-      for (final s in segments) {
-        await db.into(db.segments).insert(
-              SegmentsCompanion.insert(
-                clipId: clipId,
-                startMs: s.startMs,
-                endMs: s.endMs,
-                original: s.original,
-                pron: s.pron,
-                trans: s.trans,
-              ),
-            );
-      }
+      await _insertSegments(clipId, segments);
 
       if (tags != null) {
         for (final name in tags) {
-          final tagId = await _ensureTag(name);
-          await db.into(db.clipTags).insert(
-                ClipTagsCompanion.insert(clipId: clipId, tagId: tagId),
-                mode: InsertMode.insertOrIgnore,
-              );
+          await attachTagToClip(db, clipId, name);
         }
       }
     });
+  }
+
+  /// 폴더 이름으로 폴더 id를 찾거나 만든다. 이름이 없거나 빈칸뿐이면 null(폴더 없음).
+  ///
+  /// 만들기(`create`)와 고치기(`updateMedia`)가 같은 식을 저마다 적고 있었다
+  /// (정리 잡 반복 874). 테스트는 만들기 쪽만 지켜서 고치기 쪽 앞뒤 빈칸 떼기는
+  /// 빼도 아무것도 안 깨졌다.
+  Future<int?> _collectionIdFor(String? name, String storageMode) async {
+    final trimmed = name?.trim() ?? '';
+    if (trimmed.isEmpty) return null;
+    return (await db.collectionsDao.findOrCreate(trimmed, storageMode)).id;
   }
 
   @override
@@ -240,27 +292,31 @@ class ClipRepositoryImpl implements ClipRepository {
 
     await db.transaction(() async {
       // 새 컬렉션 결정 (클립의 현재 storageMode에 맞는 콜렉션으로 스코프)
-      int? newCollectionId;
-      if (collectionName != null && collectionName.trim().isNotEmpty) {
-        final col = await db.collectionsDao
-            .findOrCreate(collectionName.trim(), prevClip.storageMode);
-        newCollectionId = col.id;
-      }
+      final newCollectionId =
+          await _collectionIdFor(collectionName, prevClip.storageMode);
+      // 영상을 바꾸지 않은 편집이면 파일 경로·원본 경로·크기를 건드리지 않는다.
+      // (서버·Drive 클립은 경로가 빈 값이라, 덮으면 크기가 0이 된다.)
+      final keepsFile = filePath == prevClip.filePath;
       final thumbnailPath = await thumbnailDatasource.ensureThumbnailFile(
         clipId: clipId,
-        videoPath: filePath,
+        videoPath: keepsFile
+            ? (prevClip.sourceFilePath ?? prevClip.filePath)
+            : filePath,
         existingThumbnailPath: prevClip.thumbnailFilePath,
       );
+      final storageBytes =
+          keepsFile ? null : await ClipPathUtils.fileSizeFor(filePath);
 
       // 클립 갱신
       await (db.update(db.clips)..where((c) => c.id.equals(clipId))).write(
         ClipsCompanion(
           collectionId: Value(newCollectionId),
           title: Value(clipTitle),
-          filePath: Value(filePath),
-          sourceFilePath: Value(filePath),
+          filePath: keepsFile ? const Value.absent() : Value(filePath),
+          sourceFilePath: keepsFile ? const Value.absent() : Value(filePath),
           thumbnailFilePath: Value(thumbnailPath),
-          storageBytes: Value(await ClipPathUtils.fileSizeFor(filePath)),
+          storageBytes:
+              storageBytes == null ? const Value.absent() : Value(storageBytes),
           durationMs: Value(durationMs),
           storageMode:
               storageMode == null ? const Value.absent() : Value(storageMode),
@@ -270,38 +326,34 @@ class ClipRepositoryImpl implements ClipRepository {
       // 세그먼트 재작성 (Full replace)
       await (db.delete(db.segments)..where((s) => s.clipId.equals(clipId)))
           .go();
-      for (final s in segments) {
-        await db.into(db.segments).insert(
-              SegmentsCompanion.insert(
-                clipId: clipId,
-                startMs: s.startMs,
-                endMs: s.endMs,
-                original: s.original,
-                pron: s.pron,
-                trans: s.trans,
-              ),
-            );
-      }
+      await _insertSegments(clipId, segments);
 
       // 태그 갱신
       if (tags != null) {
         await (db.delete(db.clipTags)..where((ct) => ct.clipId.equals(clipId)))
             .go();
         for (final name in tags.toSet()) {
-          final tagId = await _ensureTag(name);
-          await db.into(db.clipTags).insert(
-                ClipTagsCompanion.insert(clipId: clipId, tagId: tagId),
-                mode: InsertMode.insertOrIgnore,
-              );
+          await attachTagToClip(db, clipId, name);
         }
       }
     });
 
-    // 이전 컬렉션 고아 정리 (트랜잭션 밖에서)
+    // 이전 컬렉션 고아 정리 (트랜잭션 밖에서, 원격 문서도 함께 정리)
     if (oldCollectionId != null) {
-      await db.collectionsDao.pruneIfEmpty(oldCollectionId);
+      await _pruneCollectionIfEmpty(oldCollectionId);
     }
   }
+
+  /// 클립이 빠져나간 콜렉션에 더 이상 클립이 없으면 콜렉션을 지운다.
+  /// 원격에 동기화된 콜렉션(server/gdrive)이면 원격 문서도 함께 지워야
+  /// 다음 pull 동기화 때 빈 콜렉션이 다시 살아나지 않는다.
+  // 치우는 일 자체는 collection_pruning.dart 한 곳에 있다(반복 102).
+  Future<void> _pruneCollectionIfEmpty(int collectionId) =>
+      pruneCollectionIfEmpty(
+        db: db,
+        libraryEntitySyncCoordinator: libraryEntitySyncCoordinator,
+        collectionId: collectionId,
+      );
 
   @override
   Future<List<ClipItem>> fetchClipItemsByStorageMode(String storageMode) {
@@ -316,16 +368,5 @@ class ClipRepositoryImpl implements ClipRepository {
   @override
   Future<Uint8List?> loadThumbnailBytes(Clip clip) {
     return thumbnailDatasource.loadThumbnailBytes(clip);
-  }
-
-  Future<int> _ensureTag(String name) async {
-    final found = await (db.select(db.tags)..where((t) => t.name.equals(name)))
-        .getSingleOrNull();
-    if (found != null) return found.id;
-    return db.into(db.tags).insert(
-          TagsCompanion.insert(
-            name: name,
-          ),
-        );
   }
 }

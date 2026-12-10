@@ -1,21 +1,32 @@
+import 'package:parrokit/features/content-studio/hub/presentation/content_studio_hub_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:parrokit/features/content-studio/shared/studio_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:markdown/markdown.dart' as md;
-import 'package:parrokit/core/shared/theme/app_colors.dart';
+import 'package:parrokit/core/shared/theme/app_tokens.dart';
 import '../../domain/entities/ai_chat_message.dart';
+import '../chat_bot_text.dart';
 import 'gradient_helper.dart';
+import 'package:parrokit/core/shared/theme/app_radius.dart';
+
+/// 갈 길이 없을 때 알리는 말(5차 371).
+const String chatbotNoRouteNotice = '여기서는 바로 갈 수 없어요. 스튜디오에서 열어 주세요.';
 
 class ChatBubble extends StatelessWidget {
   const ChatBubble({
     super.key,
     required this.message,
     this.onTriggerAction,
+    this.onNotice,
   });
 
   final AiChatMessage message;
   final void Function(int tabIndex, Map<String, dynamic>? actionData)?
       onTriggerAction;
+
+  /// 알릴 말을 시트가 받아서 시트 안에 적는다. 토스트는 시트에 가린다.
+  final void Function(String message)? onNotice;
 
   @override
   Widget build(BuildContext context) {
@@ -29,20 +40,20 @@ class ChatBubble extends StatelessWidget {
           margin: const EdgeInsets.only(top: 6, bottom: 6, left: 40),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [AppColors.primary, Color(0xFF0052D4)],
+            gradient: LinearGradient(
+              colors: [context.tokens.primary, context.tokens.primaryPressed],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
             borderRadius: const BorderRadius.only(
-              topLeft: Radius.circular(20),
-              topRight: Radius.circular(20),
-              bottomLeft: Radius.circular(20),
-              bottomRight: Radius.circular(4),
+              topLeft: Radius.circular(AppRadius.xl),
+              topRight: Radius.circular(AppRadius.xl),
+              bottomLeft: Radius.circular(AppRadius.xl),
+              bottomRight: Radius.circular(AppRadius.xs),
             ),
             boxShadow: [
               BoxShadow(
-                color: AppColors.primary.withValues(alpha: 0.15),
+                color: context.tokens.primary.withValues(alpha: 0.15),
                 blurRadius: 8,
                 offset: const Offset(0, 3),
               ),
@@ -58,7 +69,7 @@ class ChatBubble extends StatelessWidget {
         ),
       );
     } else {
-      final mode = message.chatbotMode ?? 'general';
+      final mode = message.chatbotMode ?? chatBotGeneralMode;
       final currentGradient = getGradientForMode(mode);
 
       return Padding(
@@ -98,18 +109,16 @@ class ChatBubble extends StatelessWidget {
                         horizontal: 16, vertical: 12),
                     decoration: BoxDecoration(
                       color: isDark
-                          ? AppColors.surfaceContainerHighDark
-                          : AppColors.surfaceContainer,
+                          ? context.tokens.surfaceContainerHigh
+                          : context.tokens.surfaceContainer,
                       borderRadius: const BorderRadius.only(
-                        topLeft: Radius.circular(4),
-                        topRight: Radius.circular(20),
-                        bottomLeft: Radius.circular(20),
-                        bottomRight: Radius.circular(20),
+                        topLeft: Radius.circular(AppRadius.xs),
+                        topRight: Radius.circular(AppRadius.xl),
+                        bottomLeft: Radius.circular(AppRadius.xl),
+                        bottomRight: Radius.circular(AppRadius.xl),
                       ),
                       border: Border.all(
-                        color: isDark
-                            ? AppColors.dividerSubtleDark
-                            : AppColors.dividerSubtle,
+                        color: context.tokens.dividerSubtle,
                       ),
                     ),
                     child: Column(
@@ -120,14 +129,13 @@ class ChatBubble extends StatelessWidget {
                           shrinkWrap: true,
                           selectable: true,
                           builders: {
-                            'code': CodeElementBuilder(context),
+                            'code':
+                                CodeElementBuilder(context, onNotice: onNotice),
                           },
                           styleSheet:
                               MarkdownStyleSheet.fromTheme(theme).copyWith(
                             p: theme.textTheme.bodyMedium?.copyWith(
-                              color: isDark
-                                  ? AppColors.textPrimaryDark
-                                  : AppColors.textPrimary,
+                              color: context.tokens.textPrimary,
                               height: 1.4,
                             ),
                             code: const TextStyle(
@@ -136,21 +144,23 @@ class ChatBubble extends StatelessWidget {
                                 const BoxDecoration(color: Colors.transparent),
                           ),
                         ),
-                        if (message.actionType == 'tts_trigger' ||
-                            message.actionType == 'video_trigger' ||
+                        if (message.actionType == chatActionTtsTrigger ||
+                            message.actionType == chatActionVideoTrigger ||
                             message.actionType ==
-                                'video_prompt_recommendation') ...[
+                                chatActionVideoPromptRecommendation) ...[
                           const SizedBox(height: 12),
                           InkWell(
                             onTap: () {
                               if (onTriggerAction != null) {
-                                final isVideo =
-                                    message.actionType == 'video_trigger' ||
-                                        message.actionType ==
-                                            'video_prompt_recommendation';
-                                final targetTab = isVideo ? 2 : 1;
+                                final isVideo = message.actionType ==
+                                        chatActionVideoTrigger ||
+                                    message.actionType ==
+                                        chatActionVideoPromptRecommendation;
+                                final targetTab = isVideo
+                                    ? ContentStudioHubScreen.videoTab
+                                    : ContentStudioHubScreen.voiceTab;
                                 if (message.actionType ==
-                                        'video_prompt_recommendation' &&
+                                        chatActionVideoPromptRecommendation &&
                                     message.actionData != null) {
                                   final recommendations =
                                       message.actionData!['recommendations'];
@@ -192,51 +202,43 @@ class ChatBubble extends StatelessWidget {
                                 }
                                 Navigator.of(context).pop();
                               } else {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      message.actionType == 'video_trigger'
-                                          ? '비디오 생성 화면으로 이동합니다'
-                                          : message.actionType ==
-                                                  'video_prompt_recommendation'
-                                              ? '비디오 프롬프트 추천을 적용합니다'
-                                              : 'TTS 생성 화면으로 이동합니다',
-                                    ),
-                                    behavior: SnackBarBehavior.floating,
-                                  ),
-                                );
+                                // 여기로 오면 갈 길이 없다. 전에는 '이동합니다'
+                                // 라고만 하고 아무 일도 없었고, 그 말마저
+                                // 시트에 가려 보이지 않았다(5차 371).
+                                onNotice?.call(chatbotNoRouteNotice);
                               }
                             },
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(AppRadius.md),
                             child: Ink(
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 16, vertical: 10),
                               decoration: BoxDecoration(
                                 gradient: LinearGradient(
                                   colors: (message.actionType ==
-                                              'video_trigger' ||
+                                              chatActionVideoTrigger ||
                                           message.actionType ==
-                                              'video_prompt_recommendation')
+                                              chatActionVideoPromptRecommendation)
                                       ? [
-                                          AppColors.primary,
-                                          const Color(0xFF00C6FF)
+                                          context.tokens.primary,
+                                          StudioColors.actionCyan
                                         ]
                                       : [
-                                          AppColors.secondary,
-                                          const Color(0xFFC084FC)
+                                          context.tokens.secondary,
+                                          StudioColors.purpleLight
                                         ],
                                   begin: Alignment.topLeft,
                                   end: Alignment.bottomRight,
                                 ),
-                                borderRadius: BorderRadius.circular(12),
+                                borderRadius:
+                                    BorderRadius.circular(AppRadius.md),
                                 boxShadow: [
                                   BoxShadow(
                                     color: ((message.actionType ==
-                                                    'video_trigger' ||
+                                                    chatActionVideoTrigger ||
                                                 message.actionType ==
-                                                    'video_prompt_recommendation')
-                                            ? AppColors.primary
-                                            : AppColors.secondary)
+                                                    chatActionVideoPromptRecommendation)
+                                            ? context.tokens.primary
+                                            : context.tokens.secondary)
                                         .withValues(alpha: 0.25),
                                     blurRadius: 8,
                                     offset: const Offset(0, 3),
@@ -247,9 +249,10 @@ class ChatBubble extends StatelessWidget {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Icon(
-                                    message.actionType == 'video_trigger' ||
+                                    message.actionType ==
+                                                chatActionVideoTrigger ||
                                             message.actionType ==
-                                                'video_prompt_recommendation'
+                                                chatActionVideoPromptRecommendation
                                         ? Icons.videocam_rounded
                                         : Icons.audiotrack_rounded,
                                     size: 16,
@@ -257,12 +260,12 @@ class ChatBubble extends StatelessWidget {
                                   ),
                                   const SizedBox(width: 8),
                                   Text(
-                                    message.actionType == 'video_trigger'
-                                        ? '비디오 생성하기'
+                                    message.actionType == chatActionVideoTrigger
+                                        ? '영상 만들기'
                                         : message.actionType ==
-                                                'video_prompt_recommendation'
+                                                chatActionVideoPromptRecommendation
                                             ? '한 쌍 추가하기'
-                                            : 'TTS 생성하기',
+                                            : '음성 만들기',
                                     style:
                                         theme.textTheme.labelMedium?.copyWith(
                                       color: Colors.white,
@@ -290,7 +293,11 @@ class ChatBubble extends StatelessWidget {
 
 class CodeElementBuilder extends MarkdownElementBuilder {
   final BuildContext context;
-  CodeElementBuilder(this.context);
+
+  /// 복사했다고 알릴 곳. 시트가 받아 시트 안에 적는다(5차 371).
+  final void Function(String message)? onNotice;
+
+  CodeElementBuilder(this.context, {this.onNotice});
 
   @override
   Widget? visitElementAfter(md.Element element, TextStyle? preferredStyle) {
@@ -302,15 +309,16 @@ class CodeElementBuilder extends MarkdownElementBuilder {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
         decoration: BoxDecoration(
-          color: isDark ? Colors.white12 : Colors.black12,
-          borderRadius: BorderRadius.circular(4),
+          color: context.tokens.divider,
+          borderRadius: BorderRadius.circular(AppRadius.xs),
         ),
         child: Text(
           codeText,
           style: preferredStyle?.copyWith(
             fontFamily: 'monospace',
             fontSize: 13,
-            color: isDark ? const Color(0xFFC084FC) : const Color(0xFF8B5CF6),
+            color:
+                isDark ? StudioColors.purpleLight : StudioColors.generalPurple,
           ),
         ),
       );
@@ -323,9 +331,9 @@ class CodeElementBuilder extends MarkdownElementBuilder {
         color: isDark
             ? Colors.black.withValues(alpha: 0.3)
             : Colors.black.withValues(alpha: 0.05),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(
-          color: isDark ? AppColors.dividerSubtleDark : AppColors.dividerSubtle,
+          color: context.tokens.dividerSubtle,
         ),
       ),
       child: Stack(
@@ -339,9 +347,7 @@ class CodeElementBuilder extends MarkdownElementBuilder {
                 style: theme.textTheme.bodyMedium?.copyWith(
                   fontFamily: 'monospace',
                   fontSize: 13,
-                  color: isDark
-                      ? AppColors.textPrimaryDark
-                      : AppColors.textPrimary,
+                  color: context.tokens.textPrimary,
                   height: 1.4,
                 ),
               ),
@@ -353,25 +359,17 @@ class CodeElementBuilder extends MarkdownElementBuilder {
             child: Material(
               color: Colors.transparent,
               child: InkWell(
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(AppRadius.xl),
                 onTap: () {
                   Clipboard.setData(ClipboardData(text: codeText));
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('추천 프롬프트가 복사되었습니다'),
-                      behavior: SnackBarBehavior.floating,
-                      duration: Duration(seconds: 1),
-                    ),
-                  );
+                  onNotice?.call('추천 글을 복사했어요.');
                 },
                 child: Padding(
                   padding: const EdgeInsets.all(8.0),
                   child: Icon(
                     Icons.copy_rounded,
                     size: 16,
-                    color: isDark
-                        ? AppColors.textSecondaryDark
-                        : AppColors.textSecondary,
+                    color: context.tokens.textSecondary,
                   ),
                 ),
               ),

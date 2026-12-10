@@ -7,7 +7,7 @@ class GenerateTtsUseCase {
   const GenerateTtsUseCase(this.repository);
 
   Future<String> call({
-    required String text, 
+    required String text,
     required String language,
     TtsProviderType provider = TtsProviderType.google,
     String? voiceId,
@@ -15,11 +15,12 @@ class GenerateTtsUseCase {
     double? speakingRate,
     double? pitch,
     ElevenLabsVoiceSettings? elevenLabsSettings,
+    bool serverCharge = false,
+    void Function(int chargedParrots)? onCharged,
   }) async {
     TtsValidator.validateText(text);
-    // TODO: 패롯(재화) 잔액 검증 로직 추가 (NFR-TTS-03)
     return repository.generateTts(
-      text: text, 
+      text: text,
       language: language,
       provider: provider,
       voiceId: voiceId,
@@ -27,6 +28,8 @@ class GenerateTtsUseCase {
       speakingRate: speakingRate,
       pitch: pitch,
       elevenLabsSettings: elevenLabsSettings,
+      serverCharge: serverCharge,
+      onCharged: onCharged,
     );
   }
 }

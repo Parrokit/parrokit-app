@@ -8,36 +8,35 @@
 // ============================================================================
 
 import 'package:flutter/material.dart';
+import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:parrokit/core/shared/theme/app_spacing.dart';
+import 'package:parrokit/core/shared/theme/app_radius.dart';
 
-const _prefKey = 'editor_tip_dismissed_date';
+/// 자동으로 한 번 보여줬는지. 전에는 "오늘 하루 보지 않기"를 누르기 전까지
+/// 홈 탭에 들어올 때마다 떠서, 탭을 오갈 때마다 화면을 막았다.
+const _seenKey = 'tip_dialog_auto_shown_v1';
 
-/// 오늘 이미 다이얼로그를 닫았는지 확인합니다.
+/// 아직 자동으로 보여준 적이 없으면 true.
 Future<bool> shouldShowTip() async {
   final prefs = await SharedPreferences.getInstance();
-  final dismissed = prefs.getString(_prefKey);
-  final today = _todayString();
-  return dismissed != today;
+  return prefs.getBool(_seenKey) != true;
 }
 
-/// 오늘 하루 보지 않기 상태를 저장합니다.
-Future<void> dismissTipForToday() async {
+Future<void> _markTipShown() async {
   final prefs = await SharedPreferences.getInstance();
-  await prefs.setString(_prefKey, _todayString());
+  await prefs.setBool(_seenKey, true);
 }
 
-String _todayString() {
-  final now = DateTime.now();
-  return '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
-}
-
-/// 에디터 진입 안내 다이얼로그를 표시합니다.
+/// 이용 안내 다이얼로그를 표시합니다.
 ///
-/// [force]: true이면 오늘 하루 보지 않기 여부와 관계없이 무조건 표시합니다.
-/// 도움말 버튼 등에서 명시적으로 호출할 때 사용하세요.
+/// 자동 호출은 설치 뒤 처음 한 번만 보여준다. [force]가 true면(더보기 >
+/// 도움말) 언제든 보여준다.
 Future<void> showTipDialog(BuildContext context, {bool force = false}) async {
-  if (!force && !await shouldShowTip()) return;
+  if (!force) {
+    if (!await shouldShowTip()) return;
+    await _markTipShown();
+  }
   if (!context.mounted) return;
 
   await showDialog<void>(
@@ -56,7 +55,8 @@ class _TipDialog extends StatelessWidget {
     final tt = Theme.of(context).textTheme;
 
     return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.xl)),
       insetPadding: const EdgeInsets.symmetric(horizontal: 40, vertical: 30),
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.xl),
@@ -75,53 +75,50 @@ class _TipDialog extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.lg),
 
-            // 안내 항목 1
+            // 안내 항목 1. 예전 문구는 '노래 번역 품질'이었는데 앱에 노래·가사
+            // 기능이 없다. 실제로 있는 것은 영상 자동 자막이고, 자막 화면의
+            // 안내(edit_strings.segmentsNotice)와 같은 말로 맞춘다(5차).
             _TipItem(
-              icon: Icons.music_note_rounded,
+              icon: Icons.closed_caption_outlined,
               color: cs.tertiary,
-              title: '노래 번역 품질',
+              title: '자동 자막 정확도',
               body:
-                  '배경음이 강한 노래는 자막 생성이 잘 안될 수 있어요. 보컬이 명확한 곡일수록 더 좋은 결과를 얻을 수 있어요.',
+                  '소음이나 음악이 많은 영상에선 자동 자막 정확도가 낮을 수 있어요. 말소리가 또렷한 영상일수록 더 좋은 결과를 얻을 수 있어요.',
             ),
             const SizedBox(height: AppSpacing.md),
 
-            // 안내 항목 2
+            // 안내 항목 2. 예전 문구는 '이 기기에만 저장돼요'였는데 지금은 서버에도
+            // 둘 수 있어 틀린 말이 됐다(5차). 사라질 수 있는 건 이 기기에만 있는
+            // 클립뿐이고, 옮기는 방법을 함께 알려 준다. Google Drive는 5차에
+            // 걷어냈으므로 옮길 곳으로 더 말하지 않는다.
             _TipItem(
               icon: Icons.save_alt_rounded,
               color: cs.error,
-              title: '동영상 백업 필수',
-              body:
-                  '편집한 동영상은 이 기기에만 저장돼요. 앱 삭제 또는 기기 초기화 시 영구적으로 삭제될 수 있으니 반드시 백업해 두세요.',
-            ),
-            const SizedBox(height: AppSpacing.md),
-
-            // 안내 항목 3
-            _TipItem(
-              icon: Icons.science_outlined,
-              color: cs.onPrimaryFixed,
-              title: '베타 테스트 중',
-              body:
-                  '현재 베타 테스트 기간으로, 결제 기능이 임시로 빠진 상태예요. 정식 출시 시 결제 기능이 추가될 예정이에요.',
+              title: '기기에만 있는 클립은 백업해 두세요',
+              body: "이 기기에만 있는 클립은 앱을 지우거나 기기를 초기화하면 사라져요. "
+                  "오래 둘 클립은 보관함에서 클립을 왼쪽으로 밀어 '옮기기'로 서버에 "
+                  "옮기거나, 더보기의 백업으로 내보내 두세요.",
             ),
             const SizedBox(height: AppSpacing.xl),
 
-            // 버튼 영역
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('닫기'),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                FilledButton(
-                  onPressed: () async {
-                    await dismissTipForToday();
-                    if (context.mounted) Navigator.of(context).pop();
-                  },
-                  child: const Text('오늘 하루 보지 않기'),
-                ),
-              ],
+            // 안내 항목 3('베타 테스트 중')은 걷어냈다(5차 488).
+            //
+            // '결제 기능이 빠져 있어요'라고 했는데 지금은 패롯 충전과 광고
+            // 제거를 실제로 살 수 있고, 더보기 '상품' 칸과 지갑 카드의
+            // '충전'이 그리로 간다. 처음 켤 때 한 번 저절로 뜨는 창이라,
+            // 새 사용자마다 없는 사실을 듣고 시작했다.
+            //
+            // 지금 못 사는 것(구독 두 상품)은 심사가 끝나면 풀리는 그때그때
+            // 사정이라, 여기 적으면 또 묵은 말이 된다. 살 수 없을 때는 사려고
+            // 누른 자리에서 알려 준다('아직 구독 상품이 없어요').
+
+            // 버튼 영역. 처음 한 번만 자동으로 뜨므로 "오늘 하루 보지 않기"는 뺐다.
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('확인'),
+              ),
             ),
           ],
         ),
@@ -155,7 +152,7 @@ class _TipItem extends StatelessWidget {
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
             color: color.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(AppRadius.md),
           ),
           child: Icon(icon, color: color, size: 20),
         ),
@@ -167,9 +164,11 @@ class _TipItem extends StatelessWidget {
               Text(title,
                   style: tt.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
               const SizedBox(height: 4),
+              // 여러 줄을 이어 읽는 글이라 작고 굵은 bodySmall(12, w600)로는
+              // 읽기 힘들었다. 커뮤니티 글과 같은 읽기용 굵기로(5차).
               Text(body,
-                  style: tt.bodySmall
-                      ?.copyWith(color: cs.onSurfaceVariant, height: 1.5)),
+                  style: context.texts.bodyReading
+                      .copyWith(color: cs.onSurfaceVariant, height: 1.5)),
             ],
           ),
         ),

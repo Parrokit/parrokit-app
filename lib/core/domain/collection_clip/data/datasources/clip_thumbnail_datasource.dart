@@ -19,18 +19,18 @@
 // ============================================================================
 
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:drift/drift.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:video_thumbnail/video_thumbnail.dart';
 
 import 'package:parrokit/data/local/app_database.dart';
 import 'package:parrokit/core/shared/utils/app_logger.dart';
 import 'package:parrokit/core/infrastructure/services/cloud/google_drive_storage_service.dart';
+import 'package:parrokit/core/infrastructure/services/cloud/user_file_storage.dart';
 import 'package:parrokit/core/domain/collection_clip/data/constants/clip_storage_constants.dart';
 import 'package:parrokit/core/domain/collection_clip/data/utils/clip_path_utils.dart';
 import 'clip_source_ref_datasource.dart';
+import 'package:parrokit/core/shared/utils/file_has_content.dart';
 
 class ClipThumbnailDatasource {
   final AppDatabase db;
@@ -49,12 +49,10 @@ class ClipThumbnailDatasource {
     String? existingThumbnailPath,
     String? remoteDocId,
   }) async {
-    if (existingThumbnailPath != null && existingThumbnailPath.isNotEmpty) {
-      final existing =
-          File(await ClipPathUtils.absolutePathFor(existingThumbnailPath));
-      if (await existing.exists() && await existing.length() > 0) {
-        return existingThumbnailPath;
-      }
+    if (existingThumbnailPath != null &&
+        existingThumbnailPath.isNotEmpty &&
+        await ClipPathUtils.hasContentAt(existingThumbnailPath)) {
+      return existingThumbnailPath;
     }
 
     final videoFile = File(await ClipPathUtils.absolutePathFor(videoPath));
@@ -63,7 +61,8 @@ class ClipThumbnailDatasource {
     final thumbnailPath = remoteDocId == null || remoteDocId.isEmpty
         ? 'media/thumbnails/clip_$clipId.jpg'
         : 'media/thumbnails/$remoteDocId.jpg';
-    final thumbnailFile = File(await ClipPathUtils.absolutePathFor(thumbnailPath));
+    final thumbnailFile =
+        File(await ClipPathUtils.absolutePathFor(thumbnailPath));
     await thumbnailFile.parent.create(recursive: true);
 
     try {
@@ -95,7 +94,7 @@ class ClipThumbnailDatasource {
       if (thumbnailPath == null || thumbnailPath.isEmpty) return null;
 
       final file = File(await ClipPathUtils.absolutePathFor(thumbnailPath));
-      if (await file.exists() && await file.length() > 0) {
+      if (await fileHasContent(file)) {
         return file.readAsBytes();
       }
     } catch (e, st) {
@@ -110,11 +109,10 @@ class ClipThumbnailDatasource {
 
   Future<String?> _ensureStoredThumbnailPath(Clip clip) async {
     final thumbnailPath = clip.thumbnailFilePath;
-    if (thumbnailPath != null && thumbnailPath.isNotEmpty) {
-      final file = File(await ClipPathUtils.absolutePathFor(thumbnailPath));
-      if (await file.exists() && await file.length() > 0) {
-        return thumbnailPath;
-      }
+    if (thumbnailPath != null &&
+        thumbnailPath.isNotEmpty &&
+        await ClipPathUtils.hasContentAt(thumbnailPath)) {
+      return thumbnailPath;
     }
 
     if (clip.storageMode == ClipStorageConstants.storageModeLocal) {
@@ -136,7 +134,8 @@ class ClipThumbnailDatasource {
     final sourceRef = await sourceRefDatasource.getCurrentClipSourceRef(clip);
     if (sourceRef == null) return null;
 
-    final restoredPath = await _restoreRemoteThumbnailFile(sourceRef: sourceRef);
+    final restoredPath =
+        await _restoreRemoteThumbnailFile(sourceRef: sourceRef);
     if (restoredPath == null) return null;
 
     await db.update(db.clips).replace(
@@ -149,7 +148,8 @@ class ClipThumbnailDatasource {
     required ClipSourceRef sourceRef,
   }) async {
     final thumbnailPath = 'media/thumbnails/${sourceRef.remoteDocId}.jpg';
-    final destination = File(await ClipPathUtils.absolutePathFor(thumbnailPath));
+    final destination =
+        File(await ClipPathUtils.absolutePathFor(thumbnailPath));
 
     try {
       AppLogger.d(
@@ -157,7 +157,8 @@ class ClipThumbnailDatasource {
       );
       if (sourceRef.provider == ClipStorageConstants.providerServer) {
         await _restoreServerThumbnailFile(sourceRef, destination);
-      } else if (sourceRef.provider == ClipStorageConstants.providerGoogleDrive) {
+      } else if (sourceRef.provider ==
+          ClipStorageConstants.providerGoogleDrive) {
         await _restoreCloudThumbnailFile(sourceRef, destination);
       } else {
         AppLogger.w(
@@ -166,7 +167,7 @@ class ClipThumbnailDatasource {
         return null;
       }
 
-      if (await destination.exists() && await destination.length() > 0) {
+      if (await fileHasContent(destination)) {
         final bytes = await destination.length();
         AppLogger.i(
           '[Clip][Thumbnail] remote-download-success clipId=${sourceRef.clipId} provider=${sourceRef.provider} bytes=$bytes path=$thumbnailPath',
@@ -190,19 +191,19 @@ class ClipThumbnailDatasource {
     ClipSourceRef sourceRef,
     File destination,
   ) async {
-    final ref = sourceRef.thumbnailStoragePath != null &&
-            sourceRef.thumbnailStoragePath!.isNotEmpty
-        ? FirebaseStorage.instance.ref(sourceRef.thumbnailStoragePath!)
-        : (sourceRef.thumbnailDownloadUrl != null &&
-                sourceRef.thumbnailDownloadUrl!.isNotEmpty
-            ? FirebaseStorage.instance.refFromURL(sourceRef.thumbnailDownloadUrl!)
-            : null);
-    if (ref == null) {
+    final hasPath = sourceRef.thumbnailStoragePath != null &&
+        sourceRef.thumbnailStoragePath!.isNotEmpty;
+    final hasUrl = sourceRef.thumbnailDownloadUrl != null &&
+        sourceRef.thumbnailDownloadUrl!.isNotEmpty;
+    if (!hasPath && !hasUrl) {
       throw StateError('서버 썸네일 경로를 찾을 수 없습니다.');
     }
 
-    await destination.parent.create(recursive: true);
-    await ref.writeToFile(destination);
+    await UserFileStorage.instance.downloadToFile(
+      path: hasPath ? sourceRef.thumbnailStoragePath : null,
+      url: hasUrl ? sourceRef.thumbnailDownloadUrl : null,
+      destination: destination,
+    );
   }
 
   Future<void> _restoreCloudThumbnailFile(

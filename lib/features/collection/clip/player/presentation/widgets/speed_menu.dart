@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:parrokit/core/shared/utils/speed_label.dart';
 import 'package:parrokit/core/shared/theme/app_spacing.dart';
 import 'package:parrokit/core/shared/theme/app_radius.dart';
 
@@ -25,7 +26,7 @@ class SpeedMenu extends StatelessWidget {
         for (final s in speeds)
           PopupMenuItem<double>(
             value: s,
-            child: Text('${s.toStringAsFixed(2)}x'),
+            child: Text(speedLabel(s)),
           ),
       ],
       child: Container(
@@ -34,13 +35,19 @@ class SpeedMenu extends StatelessWidget {
         decoration: BoxDecoration(
           color: isLight ? cs.surface.withValues(alpha: 0.9) : Colors.white12,
           borderRadius: BorderRadius.circular(AppRadius.full),
+          // 옆 알약(TogglePill)의 꺼진 모습과 같은 테두리. 없으면 흰 화면에서
+          // 버튼으로 보이지 않았다(5차).
+          border: Border.all(
+            color: isLight ? cs.outlineVariant : Colors.white24,
+            width: 0.8,
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             const Icon(Icons.speed_rounded, size: 18),
             const SizedBox(width: 6),
-            Text('${value.toStringAsFixed(2)}x',
+            Text(speedLabel(value),
                 style: Theme.of(context).textTheme.labelSmall?.copyWith(
                     fontWeight: FontWeight.w700,
                     color: isLight ? cs.onSurface : Colors.white)),

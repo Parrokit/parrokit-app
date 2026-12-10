@@ -1,8 +1,12 @@
 /* eslint-disable require-jsdoc */
 
 import {onCall, HttpsError} from "firebase-functions/v2/https";
+import {ENFORCE_APP_CHECK} from "./appCheck";
+import {captionCost} from "./pricing";
+import {applyLedger, requestIdOf} from "./wallet";
 import {defineSecret} from "firebase-functions/params";
 import {getStorage} from "firebase-admin/storage";
+import {r2Delete, r2DownloadToFile, r2Head, r2Secrets} from "./r2Client";
 import {promises as fs} from "fs";
 import {tmpdir} from "os";
 import {basename, extname, join} from "path";
@@ -24,12 +28,11 @@ const CAPTION_PROMPT_PATH = join(
 
 let captionDraftSystemPromptCache: string | undefined;
 
-type CaptionEngine = "diarize" | "whisper";
+type CaptionEngine = "whisper";
 
 interface CaptionRequest {
   storagePath: string;
   engine: CaptionEngine;
-  language?: string;
   durationMs: number;
 }
 
@@ -58,58 +61,104 @@ interface OpenAiErrorBody {
 
 export const generateCaptions = onCall(
   {
-    secrets: [openaiApiKey],
+    enforceAppCheck: ENFORCE_APP_CHECK,
+    secrets: [openaiApiKey, ...r2Secrets],
     timeoutSeconds: 540,
     memory: "1GiB",
   },
   async (request) => {
     const uid = request.auth?.uid;
     if (!uid) {
-      throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
+      throw new HttpsError("unauthenticated", "로그인이 필요해요.");
     }
 
     const input = parseCaptionRequest(request.data);
     validateCaptionRequest(uid, input);
 
-    const bucket = getStorage().bucket();
-    const file = bucket.file(input.storagePath);
+    // 새 앱(serverCharge: true)은 만들기 전에 값 전체를 깎는다. 패롯이
+    // 모자라면 여기서 멈춘다. 전에는 다 만든 뒤 가진 만큼만 깎아서, 패롯이
+    // 0이면 자막을 공짜로 받을 수 있었다. 만들지 못하면 돌려준다.
+    const serverCharge = request.data?.serverCharge === true;
+    const requestId = requestIdOf(request.data?.requestId);
+    const cost = serverCharge ? captionCost(input.durationMs) : 0;
+    if (cost > 0) {
+      await applyLedger(uid, {parrots: -cost}, {
+        key: `caption_${requestId}`,
+        reason: "caption",
+        meta: {durationMs: input.durationMs},
+      });
+    }
+    let produced = false;
+
+    // 원본은 R2(caption-inputs/{uid}/...)에 있다. 옛 앱은 Firebase Storage에
+    // 올리고 부르므로, R2에 없으면 그쪽을 본다.
+    const legacyFile = getStorage().bucket().file(input.storagePath);
+    const r2Info = await r2Head(input.storagePath);
+    const useR2 = r2Info !== null;
     const tempPath = join(
       tmpdir(),
       `caption_${uid}_${Date.now()}${extname(input.storagePath) || ".bin"}`
     );
 
     try {
-      const [metadata] = await file.getMetadata();
-      const fileSize = Number(metadata.size ?? 0);
+      let fileSize = 0;
+      let sourceContentType: string | undefined;
+      if (useR2) {
+        fileSize = r2Info.size;
+        sourceContentType = r2Info.contentType;
+      } else {
+        const [metadata] = await legacyFile.getMetadata();
+        fileSize = Number(metadata.size ?? 0);
+        sourceContentType = metadata.contentType;
+      }
       if (!Number.isFinite(fileSize) || fileSize <= 0) {
-        throw new HttpsError("invalid-argument", "파일 크기를 확인할 수 없습니다.");
+        throw new HttpsError(
+          "invalid-argument",
+          "영상 크기를 읽지 못했어요. 다른 영상으로 해 보세요."
+        );
       }
       if (fileSize > MAX_CAPTION_FILE_BYTES) {
         throw new HttpsError(
           "invalid-argument",
-          "자동 자막 파일은 30MB 이하만 처리할 수 있습니다."
+          "30MB 이하 영상만 자동 자막을 만들 수 있어요."
         );
       }
 
-      await file.download({destination: tempPath});
+      if (useR2) {
+        await r2DownloadToFile(input.storagePath, tempPath);
+      } else {
+        await legacyFile.download({destination: tempPath});
+      }
 
       const apiKey = openaiApiKey.value();
       const asrSegments = await transcribeWithOpenAi({
         apiKey,
         filePath: tempPath,
         filename: basename(input.storagePath),
-        contentType: metadata.contentType || contentTypeFor(input.storagePath),
-        engine: input.engine,
-        language: input.language || "ja",
+        contentType: sourceContentType || contentTypeFor(input.storagePath),
       });
 
+      console.log(
+        "[Captioning][DEBUG] raw ASR segments",
+        JSON.stringify(asrSegments)
+      );
+
       if (asrSegments.length === 0) {
-        return {segments: []};
+        await refundCaption(uid, requestId, cost);
+        return {segments: [], chargedParrots: 0};
       }
 
       const segments = await buildCaptionSegments(apiKey, asrSegments);
-      return {segments};
+      console.log(
+        "[Captioning][DEBUG] final segments",
+        JSON.stringify(segments)
+      );
+      produced = true;
+      return {segments, chargedParrots: cost};
     } catch (error) {
+      if (!produced) {
+        await refundCaption(uid, requestId, cost);
+      }
       if (error instanceof HttpsError) {
         throw error;
       }
@@ -117,34 +166,37 @@ export const generateCaptions = onCall(
       console.error("[Captioning] generateCaptions failed", error);
       throw new HttpsError(
         "internal",
-        "자동 자막 생성 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요."
+        "자동 자막을 만들지 못했어요. 잠시 뒤 다시 해 주세요."
       );
     } finally {
       await fs.unlink(tempPath).catch(() => undefined);
-      await file.delete({ignoreNotFound: true}).catch(() => undefined);
+      if (useR2) {
+        await r2Delete(input.storagePath).catch(() => undefined);
+      } else {
+        await legacyFile.delete({ignoreNotFound: true}).catch(() => undefined);
+      }
     }
   }
 );
 
 function parseCaptionRequest(data: unknown): CaptionRequest {
   if (!data || typeof data !== "object") {
-    throw new HttpsError("invalid-argument", "요청 데이터가 올바르지 않습니다.");
+    throw new HttpsError(
+      "invalid-argument",
+      "이 영상으로는 자동 자막을 만들 수 없어요. 다른 영상으로 해 보세요."
+    );
   }
 
   const source = data as Record<string, unknown>;
   const storagePath = readRequiredString(source.storagePath, "storagePath");
   const engine = readRequiredString(source.engine, "engine") as CaptionEngine;
-  const language =
-    typeof source.language === "string" && source.language.trim().length > 0 ?
-      source.language.trim() :
-      "ja";
   const durationMs = Number(source.durationMs);
 
-  return {storagePath, engine, language, durationMs};
+  return {storagePath, engine, durationMs};
 }
 
 function validateCaptionRequest(uid: string, input: CaptionRequest): void {
-  if (input.engine !== "diarize" && input.engine !== "whisper") {
+  if (input.engine !== "whisper") {
     throw new HttpsError("invalid-argument", "지원하지 않는 자막 엔진입니다.");
   }
 
@@ -155,7 +207,7 @@ function validateCaptionRequest(uid: string, input: CaptionRequest): void {
   ) {
     throw new HttpsError(
       "invalid-argument",
-      "자동 자막은 5분 이하 파일만 처리할 수 있습니다."
+      "5분 이하 영상만 넣을 수 있어요."
     );
   }
 
@@ -181,38 +233,19 @@ async function transcribeWithOpenAi({
   filePath,
   filename,
   contentType,
-  engine,
-  language,
 }: {
   apiKey: string;
   filePath: string;
   filename: string;
   contentType: string;
-  engine: CaptionEngine;
-  language: string;
 }): Promise<AsrSegment[]> {
-  const model = engine === "diarize" ?
-    "gpt-4o-transcribe-diarize" :
-    "whisper-1";
-  const responseFormat = engine === "diarize" ?
-    "diarized_json" :
-    "verbose_json";
   const form = new FormData();
   const fileBytes = await fs.readFile(filePath);
 
-  form.append("model", model);
+  form.append("model", "whisper-1");
   form.append("temperature", "0");
-  form.append("response_format", responseFormat);
-  form.append("language", language);
-  if (engine === "diarize") {
-    form.append(
-      "chunking_strategy",
-      "{\"type\":\"server_vad\",\"prefix_padding_ms\":300," +
-        "\"silence_duration_ms\":500,\"threshold\":0.5}"
-    );
-  } else {
-    form.append("timestamp_granularities[]", "segment");
-  }
+  form.append("response_format", "verbose_json");
+  form.append("timestamp_granularities[]", "segment");
   form.append(
     "file",
     new Blob([new Uint8Array(fileBytes)], {type: contentType}),
@@ -337,6 +370,11 @@ async function completeCaptionBatch(
   const message = first?.message as Record<string, unknown> | undefined;
   const content = typeof message?.content === "string" ? message.content : "";
 
+  console.log(
+    "[Captioning][DEBUG] gpt-4o-mini raw content",
+    content
+  );
+
   try {
     const parsed = JSON.parse(content) as Record<string, unknown>;
     return Array.isArray(parsed.segments) ?
@@ -373,21 +411,21 @@ async function throwOpenAiHttpsError(
   if (code === "insufficient_quota" || type === "insufficient_quota") {
     throw new HttpsError(
       "resource-exhausted",
-      "OpenAI API 할당량이 부족합니다. 결제 상태를 확인해 주세요."
+      "지금은 자동 자막을 만들 수 없어요. 잠시 뒤 다시 해 주세요. 계속 안 되면 문의해 주세요."
     );
   }
 
   if (response.status === 429 || code === "rate_limit_exceeded") {
     throw new HttpsError(
       "resource-exhausted",
-      "OpenAI 요청 한도를 초과했습니다. 잠시 후 다시 시도해 주세요."
+      "지금은 자동 자막을 만들 수 없어요. 잠시 뒤 다시 해 주세요. 계속 안 되면 문의해 주세요."
     );
   }
 
   if (response.status === 401 || code === "invalid_api_key") {
     throw new HttpsError(
       "failed-precondition",
-      "OpenAI API 키 설정을 확인해 주세요."
+      "지금은 자동 자막을 만들 수 없어요. 잠시 뒤 다시 해 주세요. 계속 안 되면 문의해 주세요."
     );
   }
 
@@ -474,4 +512,26 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function stringValue(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
+}
+
+/**
+ * 깎아 둔 자막 값을 돌려준다. 실패해도 응답은 계속 보낸다.
+ * @param {string} uid 사용자
+ * @param {string} requestId 요청 id
+ * @param {number} cost 깎은 패롯
+ */
+async function refundCaption(
+  uid: string,
+  requestId: string,
+  cost: number
+): Promise<void> {
+  if (cost <= 0) return;
+  try {
+    await applyLedger(uid, {parrots: cost}, {
+      key: `caption_${requestId}_refund`,
+      reason: "caption_refund",
+    });
+  } catch (refundError) {
+    console.error("[Captioning] 환불 실패", refundError);
+  }
 }

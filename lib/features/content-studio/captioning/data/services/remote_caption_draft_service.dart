@@ -1,9 +1,12 @@
+import 'package:parrokit/features/content-studio/shared/server_charge.dart';
+import 'package:parrokit/features/content-studio/captioning/domain/validators/clip_validator.dart';
+import 'package:parrokit/features/content-studio/captioning/data/constants/edit_strings.dart';
 // ============================================================================
 // lib/features/content-studio/captioning/data/services/remote_caption_draft_service.dart
 // ============================================================================
 //
 // [역할]
-// 자동 자막 생성을 Firebase Storage + Cloud Functions 경유로 요청합니다.
+// 자동 자막 생성을 R2 업로드 + Cloud Functions 경유로 요청합니다.
 //
 // [레이어]
 // Data Layer > Services
@@ -13,17 +16,17 @@ import 'dart:io';
 
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit.dart';
 import 'package:mime/mime.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:parrokit/core/infrastructure/services/cloud/user_file_storage.dart';
 import 'package:parrokit/core/shared/utils/app_logger.dart';
-import 'package:uuid/uuid.dart';
+import 'package:parrokit/core/shared/utils/request_id.dart';
 
 import '../../domain/models/clip_form_data.dart';
 import '../adapters/asr_engine.dart';
-import 'draft_generation_service.dart';
+import '../ports/caption_draft_port.dart';
 
 /// 서버 기반 자동 자막 생성 실패.
 class RemoteCaptionDraftException implements Exception {
@@ -40,34 +43,42 @@ class RemoteCaptionDraftService implements CaptionDraftGenerator {
   RemoteCaptionDraftService({
     required this.engine,
     FirebaseAuth? auth,
-    FirebaseStorage? storage,
+    UserFileStorage? storage,
     FirebaseFunctions? functions,
   })  : _auth = auth ?? FirebaseAuth.instance,
-        _storage = storage ?? FirebaseStorage.instance,
+        _storage = storage ?? UserFileStorage.instance,
         _functions = functions ?? FirebaseFunctions.instance;
 
-  static const int maxCaptionDurationMs = 5 * 60 * 1000;
+  /// 길이 한도는 ClipValidator 한 곳에서 정한다(5차 434).
+  static const int maxCaptionDurationMs = ClipValidator.maxDurationMs;
 
   final AsrEngine engine;
   final FirebaseAuth _auth;
-  final FirebaseStorage _storage;
+  final UserFileStorage _storage;
   final FirebaseFunctions _functions;
-  final Uuid _uuid = const Uuid();
+
+  /// 아직 끝나지 않은 자막 청에 붙은 요청 id. 서버가 장부 키(`caption_{id}`)로 쓴다.
+  ///
+  /// TTS와 같은 까닭으로 들고 있다(6차 반복 56). 서버는 **만들기 전에** 값 전체를
+  /// 깎고 같은 키가 또 오면 다시 깎지 않는데, 전에는 부를 때마다 새 uuid를 만들어
+  /// 그 장치를 꺼 버렸다. 같은 파일을 다시 누르면 패롯이 또 깎인다.
+  ///
+  /// 시간 초과가 9분이라 TTS보다 드물지만, 같은 꼴이라 같이 고친다.
+  final Map<String, String> _pendingRequestIds = {};
 
   @override
   Future<DraftResult> generate({
     required String filePath,
     required int durationMs,
-    String language = 'ja',
     void Function(int current, int total, String message)? onProgress,
   }) async {
     if (durationMs <= 0 || durationMs > maxCaptionDurationMs) {
-      throw ArgumentError('자동 자막은 5분 이하 파일만 처리할 수 있습니다.');
+      throw ArgumentError(ClipValidator.tooLongMessage());
     }
 
     final user = _auth.currentUser;
     if (user == null) {
-      throw ArgumentError('로그인이 필요합니다.');
+      throw ArgumentError('로그인이 필요해요.');
     }
 
     final normalizedPath =
@@ -80,33 +91,45 @@ class RemoteCaptionDraftService implements CaptionDraftGenerator {
       throw ArgumentError('자동 자막 파일을 찾을 수 없습니다.');
     }
 
-    final requestId = _uuid.v4();
+    // 같은 파일을 다시 누르면 같은 id를 보낸다. 끝나면 지운다.
+    final pendingKey = '$normalizedPath|$durationMs';
+    final requestId =
+        _pendingRequestIds[pendingKey] ??= newLedgerRequestId('cap');
     final extension = p.extension(uploadPath).toLowerCase();
     final storagePath =
         'caption-inputs/${user.uid}/$requestId/source${extension.isEmpty ? '.bin' : extension}';
-    final ref = _storage.ref(storagePath);
     final contentType = lookupMimeType(uploadPath) ?? 'audio/wav';
 
     try {
       onProgress?.call(0, 1, '파일 업로드 중');
-      await ref.putFile(file, SettableMetadata(contentType: contentType));
-      onProgress?.call(1, 1, '자동 자막 생성 중');
+      await _storage.uploadFile(
+        file,
+        path: storagePath,
+        contentType: contentType,
+      );
+      onProgress?.call(1, 1, EditStrings.sttRunningLabel);
       final callable = _functions.httpsCallable(
         'generateCaptions',
         options: HttpsCallableOptions(timeout: const Duration(minutes: 9)),
       );
       final result = await callable.call<Map<String, dynamic>>({
         'storagePath': storagePath,
-        'engine': engine == AsrEngine.diarize ? 'diarize' : 'whisper',
-        'language': language,
+        'engine': 'whisper',
         'durationMs': durationMs,
+        // 패롯은 서버가 자막을 만든 뒤 깎는다. 모자라면 가진 만큼만 깎는다.
+        serverChargeField: true,
+        requestIdField: requestId,
       });
 
       final segments = _parseSegments(result.data['segments']);
-      final coinCost = _calculateCoinCost(durationMs);
+      final coinCost = (result.data[chargedParrotsField] as num?)?.toInt() ?? 0;
+      // 서버가 받아들였고 자막도 받았다. 같은 id를 다시 쓸 일은 없다.
+      _pendingRequestIds.remove(pendingKey);
       return DraftResult(segments: segments, coinCost: coinCost);
     } on FirebaseFunctionsException catch (e) {
       throw RemoteCaptionDraftException(_messageForFunctionsError(e));
+    } on UserFileStorageException catch (e) {
+      throw RemoteCaptionDraftException(e.message);
     } finally {
       if (shouldDeleteUploadFile) {
         await file.delete().catchError((_) => file);
@@ -151,12 +174,14 @@ class RemoteCaptionDraftService implements CaptionDraftGenerator {
     }
 
     return switch (error.code) {
-      'resource-exhausted' => 'OpenAI API 할당량이 부족합니다. 결제 상태를 확인해 주세요.',
-      'unauthenticated' => '로그인이 필요합니다.',
-      'permission-denied' => '자동 자막 파일 권한을 확인해 주세요.',
-      'invalid-argument' => '자동 자막 요청 정보를 다시 확인해 주세요.',
-      'failed-precondition' => '자동 자막 서버 설정을 확인해 주세요.',
-      _ => '자동 자막 생성 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.',
+      // 아래 네 가지는 모두 서버 쪽 사정이다. 사용자가 고칠 수 없으니
+      // 무엇을 확인하라고 시키지 않는다(5차 428).
+      'resource-exhausted' => EditStrings.sttServerProblemMessage,
+      'unauthenticated' => '로그인이 필요해요.',
+      'permission-denied' => EditStrings.sttServerProblemMessage,
+      'invalid-argument' => EditStrings.sttBadInputMessage,
+      'failed-precondition' => EditStrings.sttServerProblemMessage,
+      _ => EditStrings.sttFailedMessage,
     };
   }
 
@@ -172,11 +197,5 @@ class RemoteCaptionDraftService implements CaptionDraftGenerator {
         ko: (item['ko'] ?? '').toString(),
       );
     }).toList(growable: false);
-  }
-
-  int _calculateCoinCost(int durationMs) {
-    final seconds = (durationMs / 1000).ceil();
-    if (seconds <= 0) return 0;
-    return ((seconds + 29) ~/ 30);
   }
 }

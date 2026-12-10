@@ -1,3 +1,5 @@
+import 'package:parrokit/core/shared/utils/user_error_message.dart';
+import 'package:parrokit/core/shared/utils/app_logger.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:parrokit/core/state/provider/user_provider.dart';
@@ -6,6 +8,7 @@ import 'package:parrokit/core/app/router/app_routes.dart';
 import 'package:parrokit/features/community/shell/presentation/providers/community_provider.dart';
 import 'package:parrokit/core/shared/utils/show_toast.dart';
 import 'package:provider/provider.dart';
+import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
 
 /// 로그아웃 섹션.
 class LogoutSection extends StatelessWidget {
@@ -16,7 +19,7 @@ class LogoutSection extends StatelessWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('로그아웃'),
-        content: const Text('로그아웃 하시겠습니까?'),
+        content: const Text('로그아웃할까요?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -57,27 +60,26 @@ class LogoutSection extends StatelessWidget {
       clipProvider.resetTransientUiState();
 
       if (context.mounted) {
-        showToast('로그아웃되었습니다.');
-        context.go('${AppRoutes.authPath}/${AppRoutes.signInPath}');
+        showToast('로그아웃했어요.');
+        context.go(AppRoutes.signInFullPath);
       }
-    } catch (e) {
-      if (context.mounted) showToast('로그아웃 중 오류가 발생했습니다: $e');
+    } catch (e, st) {
+      AppLogger.e('로그아웃 실패', error: e, stackTrace: st);
+      if (context.mounted) {
+        showToast(userErrorMessage(e, fallback: '로그아웃하지 못했어요. 다시 시도해 주세요.'));
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: TextButton(
-        onPressed: () => _confirmLogout(context),
-        child: Text(
-          '로그아웃',
-          style: TextStyle(
-            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
+    return TextButton(
+      onPressed: () => _confirmLogout(context),
+      child: Text(
+        '로그아웃',
+        style: context.texts.labelMedium.copyWith(
+            color:
+                Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6)),
       ),
     );
   }

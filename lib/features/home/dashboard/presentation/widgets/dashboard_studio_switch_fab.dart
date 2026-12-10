@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:parrokit/core/shared/theme/app_colors.dart';
+import 'package:parrokit/features/content-studio/hub/presentation/studio_tab_names.dart';
+import 'package:parrokit/features/content-studio/video/domain/models/video_generation_models.dart';
+import 'package:parrokit/core/shared/theme/app_tokens.dart';
 import 'package:parrokit/core/shared/theme/app_radius.dart';
+import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
+import 'package:parrokit/core/shared/theme/app_theme.dart';
 
 class DashboardStudioSwitchFab extends StatefulWidget {
   const DashboardStudioSwitchFab({
@@ -20,6 +24,9 @@ class DashboardStudioSwitchFab extends StatefulWidget {
 class _DashboardStudioSwitchFabState extends State<DashboardStudioSwitchFab> {
   static const _animationDuration = Duration(milliseconds: 240);
 
+  /// 지금 보이는 칸 수. 영상 탭은 꺼져 있을 수 있다.
+  int get _tabCount => kVideoStudioEnabled ? 3 : 2;
+
   void _handleTap(int index) {
     widget.onSelectedIndexChanged(index);
   }
@@ -29,14 +36,13 @@ class _DashboardStudioSwitchFabState extends State<DashboardStudioSwitchFab> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final surface =
-        isDark ? AppColors.surfaceContainerDark : AppColors.surface;
-    final border =
-        isDark ? AppColors.dividerSubtleDark : AppColors.dividerSubtle;
-    final selectedBg =
-        isDark ? AppColors.primaryDark : AppColors.primary;
-    final selectedText = Colors.white;
-    final unselectedText =
-        isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
+        isDark ? context.tokens.surfaceContainer : context.tokens.surface;
+    final border = context.tokens.dividerSubtle;
+    // 앱 메인 탭바와 같은 선택 표시를 쓴다. 자리와 역할이 같아서다.
+    final selectedBg = context.tokens.primary
+        .withValues(alpha: AppTheme.bottomNavSelectionOpacity);
+    final selectedText = context.tokens.primary;
+    final unselectedText = context.tokens.textSecondary;
 
     return AnimatedContainer(
       duration: _animationDuration,
@@ -60,11 +66,17 @@ class _DashboardStudioSwitchFabState extends State<DashboardStudioSwitchFab> {
         child: Stack(
           children: [
             AnimatedAlign(
-              alignment: Alignment(-1 + (widget.selectedIndex * 1.0), 0),
+              // 칸 수를 세서 자리를 잡는다. 전에는 늘 세 칸으로 보고 1/3
+              // 너비에 세 칸 위치를 썼다. 영상 탭을 숨기면 칸은 둘인데
+              // 선택 표시만 가운데 빈 곳에 떠 있었다(5차).
+              alignment: Alignment(
+                  studioSwitchIndicatorX(
+                      count: _tabCount, index: widget.selectedIndex),
+                  0),
               duration: _animationDuration,
               curve: Curves.easeInOutCubic,
               child: FractionallySizedBox(
-                widthFactor: 1 / 3,
+                widthFactor: 1 / _tabCount,
                 heightFactor: 1,
                 child: Padding(
                   padding: const EdgeInsets.all(4),
@@ -80,29 +92,32 @@ class _DashboardStudioSwitchFabState extends State<DashboardStudioSwitchFab> {
             Row(
               children: [
                 _StudioSwitchItem(
-                  title: '자막',
+                  // 열리는 화면 제목과 같은 말로(5차).
+                  title: studioClipTabName,
                   icon: Icons.subtitles_rounded,
-                  isSelected: widget.selectedIndex == 0,
+                  isSelected: widget.selectedIndex == studioClipTab,
                   selectedText: selectedText,
                   unselectedText: unselectedText,
-                  onTap: () => _handleTap(0),
+                  onTap: () => _handleTap(studioClipTab),
                 ),
                 _StudioSwitchItem(
-                  title: 'TTS',
+                  title: studioVoiceTabName,
                   icon: Icons.graphic_eq_rounded,
-                  isSelected: widget.selectedIndex == 1,
+                  isSelected: widget.selectedIndex == studioVoiceTab,
                   selectedText: selectedText,
                   unselectedText: unselectedText,
-                  onTap: () => _handleTap(1),
+                  onTap: () => _handleTap(studioVoiceTab),
                 ),
-                _StudioSwitchItem(
-                  title: 'Video',
-                  icon: Icons.movie_creation_rounded,
-                  isSelected: widget.selectedIndex == 2,
-                  selectedText: selectedText,
-                  unselectedText: unselectedText,
-                  onTap: () => _handleTap(2),
-                ),
+                if (kVideoStudioEnabled)
+                  _StudioSwitchItem(
+                    // 옆 칸처럼 한글로(5차). 예전 'Video'.
+                    title: studioVideoTabName,
+                    icon: Icons.movie_creation_rounded,
+                    isSelected: widget.selectedIndex == studioVideoTab,
+                    selectedText: selectedText,
+                    unselectedText: unselectedText,
+                    onTap: () => _handleTap(studioVideoTab),
+                  ),
               ],
             ),
           ],
@@ -154,12 +169,9 @@ class _StudioSwitchItem extends StatelessWidget {
                   const SizedBox(width: 6),
                   Text(
                     title,
-                    style: TextStyle(
-                      color: isSelected ? selectedText : unselectedText,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.1,
-                    ),
+                    style: context.texts.labelMedium.copyWith(
+                        color: isSelected ? selectedText : unselectedText,
+                        letterSpacing: 0.1),
                   ),
                 ],
               ),
@@ -169,4 +181,13 @@ class _StudioSwitchItem extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 선택 표시를 둘 가로 위치(-1 왼쪽 끝 ~ 1 오른쪽 끝).
+///
+/// 칸이 하나뿐이면 가운데, 그 밖에는 칸 수에 맞춰 고르게 나눈다.
+double studioSwitchIndicatorX({required int count, required int index}) {
+  if (count <= 1) return 0;
+  final clamped = index.clamp(0, count - 1);
+  return -1 + clamped * (2 / (count - 1));
 }

@@ -1,9 +1,15 @@
+import 'package:parrokit/features/auth/auth_result_text.dart';
+import 'package:parrokit/features/auth/auth_input_text.dart';
+import 'package:parrokit/core/shared/utils/user_error_message.dart';
+import 'package:parrokit/core/shared/utils/app_logger.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:parrokit/core/shared/theme/app_tokens.dart';
 import 'package:go_router/go_router.dart';
 import 'package:parrokit/core/shared/utils/show_toast.dart';
 import 'package:provider/provider.dart';
 import 'package:parrokit/core/state/provider/user_provider.dart';
+import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
 
 class FindPwScreen extends StatefulWidget {
   const FindPwScreen({super.key});
@@ -33,42 +39,45 @@ class _FindPwScreenState extends State<FindPwScreen> {
     try {
       await userProvider.sendPasswordResetEmail(email);
       if (!mounted) return;
-      showToast('비밀번호 재설정 메일을 전송했습니다.');
+      showToast(resetMailSentMessage);
       context.pop(); // Go back to sign in
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
       switch (e.code) {
         case 'user-not-found':
-          showToast('등록되지 않은 이메일이에요.');
+          showToast(emailNotFoundMessage);
         case 'invalid-email':
-          showToast('이메일 형식이 올바르지 않아요.');
-        case 'too-many-requests':
-          showToast('요청이 너무 많아요. 잠시 후 다시 시도해 주세요.');
+          showToast(emailInvalidMessage);
         default:
-          showToast('오류가 발생했습니다: ${e.message}');
+          showToast(userErrorMessage(e, fallback: resetMailFailedMessage));
       }
+    } catch (e) {
+      // FirebaseAuthException만 잡고 있었다. 그 밖의 예외는 아무 데도 안
+      // 잡혀서 토스트조차 안 뜬다. 버튼이 먹통인 것으로 보인다.
+      AppLogger.e('[Auth] 비밀번호 재설정 메일 전송 실패', error: e);
+      if (!mounted) return;
+      showToast(resetMailFailedMessage);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: context.tokens.surface,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: context.tokens.surface,
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, color: Colors.black),
+          tooltip: '뒤로',
+          icon: Icon(Icons.arrow_back_ios_new_rounded,
+              color: context.tokens.textPrimary),
           onPressed: () => context.pop(),
         ),
-        title: const Text(
+        title: Text(
           '비밀번호 재설정',
-          style: TextStyle(
-            color: Colors.black,
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-          ),
+          style: context.texts.titleLarge
+              .copyWith(color: context.tokens.textPrimary),
         ),
         centerTitle: true,
       ),
@@ -82,19 +91,16 @@ class _FindPwScreenState extends State<FindPwScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text(
+                  Text(
                     '비밀번호 재설정',
-                    style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: -0.5),
+                    style: context.texts.headlineSmall
+                        .copyWith(letterSpacing: -0.5),
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    '가입하신 이메일 주소를 입력하시면 비밀번호 재설정 링크를 보내드립니다.',
-                    style: TextStyle(
-                        fontSize: 14,
-                        color: Colors.grey.shade600,
+                    findPasswordGuide,
+                    style: context.texts.bodyMedium.copyWith(
+                        color: context.tokens.textSecondary,
                         letterSpacing: -0.5),
                   ),
                   const SizedBox(height: 32),
@@ -114,12 +120,11 @@ class _FindPwScreenState extends State<FindPwScreen> {
   }
 
   Widget _buildFormFields() {
-    final MaterialStateColor iconColor =
-        MaterialStateColor.resolveWith((states) {
-      if (states.contains(MaterialState.focused)) {
-        return const Color(0xFF0066FF);
+    final WidgetStateColor iconColor = WidgetStateColor.resolveWith((states) {
+      if (states.contains(WidgetState.focused)) {
+        return context.tokens.primary;
       }
-      return Colors.grey.shade500;
+      return context.tokens.textTertiary;
     });
 
     return Column(
@@ -131,23 +136,20 @@ class _FindPwScreenState extends State<FindPwScreen> {
           decoration: InputDecoration(
             labelText: '이메일',
             labelStyle: TextStyle(
-                color: Colors.grey.shade500, fontWeight: FontWeight.w500),
-            floatingLabelStyle: const TextStyle(
-                color: Color(0xFF0066FF), fontWeight: FontWeight.bold),
+                color: context.tokens.textTertiary,
+                fontWeight: FontWeight.w500),
+            floatingLabelStyle: TextStyle(
+                color: context.tokens.primary, fontWeight: FontWeight.bold),
             prefixIconColor: iconColor,
             prefixIcon: const Icon(Icons.person),
             enabledBorder: UnderlineInputBorder(
-              borderSide: BorderSide(color: Colors.grey.shade400),
+              borderSide: BorderSide(color: context.tokens.borderStrong),
             ),
-            focusedBorder: const UnderlineInputBorder(
-              borderSide: BorderSide(color: Color(0xFF0066FF), width: 2),
+            focusedBorder: UnderlineInputBorder(
+              borderSide: BorderSide(color: context.tokens.primary, width: 2),
             ),
           ),
-          validator: (value) {
-            if (value == null || value.trim().isEmpty) return '이메일을 입력해주세요.';
-            if (!value.contains('@')) return '올바른 이메일 형식이 아닙니다.';
-            return null;
-          },
+          validator: emailFieldError,
         ),
       ],
     );
@@ -160,7 +162,7 @@ class _FindPwScreenState extends State<FindPwScreen> {
       child: ElevatedButton(
         onPressed: _isLoading ? null : _onSubmit,
         style: ElevatedButton.styleFrom(
-          backgroundColor: const Color(0xFF0066FF), // 파란색
+          backgroundColor: context.tokens.primary, // 파란색
           foregroundColor: Colors.white,
           elevation: 0,
           shape: RoundedRectangleBorder(
@@ -174,9 +176,9 @@ class _FindPwScreenState extends State<FindPwScreen> {
                 child: CircularProgressIndicator(
                     color: Colors.white, strokeWidth: 2),
               )
-            : const Text(
+            : Text(
                 '메일 전송',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                style: context.texts.titleMedium,
               ),
       ),
     );

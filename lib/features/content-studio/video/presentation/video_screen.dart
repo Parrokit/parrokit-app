@@ -1,5 +1,7 @@
+import 'package:parrokit/features/content-studio/captioning/data/constants/edit_strings.dart';
 import 'dart:convert';
 import 'dart:io';
+import 'package:parrokit/features/content-studio/hub/presentation/studio_layout.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,17 +9,20 @@ import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:video_player/video_player.dart';
 
-import 'package:parrokit/core/shared/theme/app_colors.dart';
+import 'package:parrokit/core/shared/theme/app_tokens.dart';
 import 'package:parrokit/core/shared/theme/app_radius.dart';
 import 'package:parrokit/core/shared/theme/app_spacing.dart';
 import 'package:parrokit/core/shared/utils/app_logger.dart';
 import 'package:parrokit/core/state/provider/user_provider.dart';
 import 'package:parrokit/features/content-studio/hub/presentation/studio_hub_provider.dart';
+import 'package:parrokit/features/content-studio/hub/presentation/content_studio_hub_screen.dart';
 import 'package:parrokit/features/content-studio/chat-bot/presentation/chat_bot_provider.dart';
+import 'package:parrokit/features/content-studio/chat-bot/presentation/chat_bot_text.dart';
 import 'package:parrokit/features/content-studio/chat-bot/presentation/widgets/chat_bot_sheet.dart';
 import 'package:parrokit/features/content-studio/video/domain/models/video_generation_models.dart';
 import 'package:parrokit/features/content-studio/video/presentation/video_provider.dart';
 import 'package:parrokit/features/content-studio/video/presentation/widgets/video_model_selection_sheet.dart';
+import 'package:parrokit/core/shared/widgets/app_bottom_sheet.dart';
 
 class VideoScreen extends StatefulWidget {
   const VideoScreen({super.key});
@@ -67,10 +72,8 @@ class _VideoScreenState extends State<VideoScreen> {
   }
 
   Future<void> _openVideoRecommendationFlow() async {
-    final selection = await showModalBottomSheet<_VideoRecommendationSelection>(
+    final selection = await showAppSheet<_VideoRecommendationSelection>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (context) => const _VideoRecommendationFilterSheet(
         languages: _recommendationLanguages,
         situations: _recommendationSituations,
@@ -83,12 +86,12 @@ class _VideoScreenState extends State<VideoScreen> {
 
     final initialMessage = _buildRecommendationPrompt(selection);
 
-    context.read<ChatBotProvider>().updateChatbotMode('video');
+    context.read<ChatBotProvider>().updateChatbotMode(chatBotVideoMode);
     await showChatBotSheet(
       context,
       initialMessage: initialMessage,
       onTriggerAction: (tabIndex, actionData) {
-        if (tabIndex != 2 || actionData == null) {
+        if (tabIndex != ContentStudioHubScreen.videoTab || actionData == null) {
           return;
         }
         final provider = context.read<VideoProvider>();
@@ -116,9 +119,15 @@ class _VideoScreenState extends State<VideoScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final mutedText =
-        isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
+    final mutedText = context.tokens.textSecondary;
     final provider = context.watch<VideoProvider>();
+    context.read<StudioHubProvider?>()?.setWorkCheck(
+        'video',
+        () =>
+            mounted &&
+            (_dialogueController.text.trim().isNotEmpty ||
+                _promptController.text.trim().isNotEmpty ||
+                provider.generatedFilePath != null));
 
     if (_dialogueController.text != provider.dialogue) {
       _dialogueController.value = _dialogueController.value.copyWith(
@@ -143,7 +152,7 @@ class _VideoScreenState extends State<VideoScreen> {
             AppSpacing.lg,
             AppSpacing.lg,
             AppSpacing.lg,
-            24,
+            24 + kStudioSwitchBarSpace,
           ),
           children: [
             const _VideoWarningBanner(),
@@ -157,7 +166,7 @@ class _VideoScreenState extends State<VideoScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '자동 자막 생성으로 넘기면 이 영상을 캡션 편집기 플레이어에 바로 불러옵니다.',
+                      '자동 자막 만들기로 넘기면 이 영상을 자막 편집 화면에서 바로 열어요.',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: mutedText,
                       ),
@@ -192,7 +201,7 @@ class _VideoScreenState extends State<VideoScreen> {
                         label: Text(
                           provider.isExportingForCaptioning
                               ? '준비 중...'
-                              : '자동 자막 생성',
+                              : EditStrings.sttButtonLabel,
                         ),
                       ),
                     ),
@@ -280,10 +289,8 @@ class _VideoScreenState extends State<VideoScreen> {
                     title: '영상 모델',
                     value: veo31ModelById(provider.model).name,
                     onTap: () {
-                      showModalBottomSheet(
+                      showAppSheet(
                         context: context,
-                        backgroundColor: Colors.transparent,
-                        isScrollControlled: true,
                         builder: (context) =>
                             VideoModelSelectionSheet(provider: provider),
                       );
@@ -300,25 +307,25 @@ class _VideoScreenState extends State<VideoScreen> {
                   ),
                   const SizedBox(height: AppSpacing.lg),
                   _OptionGroup(
-                    label: '길이',
+                    label: '해상도',
+                    options: const ['720p', '1080p'],
+                    selectedIndex:
+                        provider.resolution == veo31Resolution1080p ? 1 : 0,
+                    onChanged: (index) => provider.updateResolution(
+                      index == 1 ? veo31Resolution1080p : veo31Resolution720p,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  _OptionGroup(
+                    label:
+                        provider.isDurationLocked ? '길이 (1080p는 8초 고정)' : '길이',
                     options: const ['4초', '5초', '6초', '7초', '8초'],
+                    enabled: !provider.isDurationLocked,
                     selectedIndex: ![4, 5, 6, 7, 8].contains(provider.duration)
                         ? 1
                         : [4, 5, 6, 7, 8].indexOf(provider.duration),
                     onChanged: (index) =>
                         provider.updateDuration([4, 5, 6, 7, 8][index]),
-                  ),
-                  const SizedBox(height: AppSpacing.lg),
-                  _StyleRow(
-                    icon: Icons.palette_rounded,
-                    title: '스타일',
-                    value: '교육용 모션',
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  _StyleRow(
-                    icon: Icons.closed_caption_rounded,
-                    title: '자막',
-                    value: '자동 포함',
                   ),
                 ],
               ),
@@ -333,7 +340,7 @@ class _VideoScreenState extends State<VideoScreen> {
                     children: [
                       _InfoPill(
                         icon: Icons.bolt_rounded,
-                        text: '예상 8 코인',
+                        text: '예상 ${provider.estimatedCost} 패롯',
                       ),
                       const SizedBox(width: AppSpacing.sm),
                       _InfoPill(
@@ -346,9 +353,7 @@ class _VideoScreenState extends State<VideoScreen> {
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton.icon(
-                      onPressed: provider.isGenerating ||
-                              (provider.scenePrompt.trim().isEmpty &&
-                                  provider.dialogue.trim().isEmpty)
+                      onPressed: provider.isGenerating || !provider.hasPrompt
                           ? null
                           : provider.generateVideo,
                       icon: provider.isGenerating
@@ -467,9 +472,7 @@ class _VideoRecommendationFilterSheetState
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final mutedText =
-        isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
+    final mutedText = context.tokens.textSecondary;
 
     return SafeArea(
       child: Padding(
@@ -491,14 +494,14 @@ class _VideoRecommendationFilterSheetState
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '추천 조건 선택',
+                  '추천 조건 고르기',
                   style: theme.textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 Text(
-                  '외국어와 상황을 모두 직접 입력해 주세요. 두 항목이 모두 있어야 추천을 시작할 수 있습니다.',
+                  '외국어와 상황을 모두 적어 주세요. 둘 다 있어야 추천할 수 있어요.',
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: mutedText,
                     height: 1.45,
@@ -524,7 +527,7 @@ class _VideoRecommendationFilterSheetState
                 TextField(
                   controller: _languageController,
                   decoration: const InputDecoration(
-                    labelText: '외국어 직접 입력',
+                    labelText: '외국어 직접 적기',
                     hintText: '예: 프랑스어, 태국어',
                   ),
                 ),
@@ -548,14 +551,14 @@ class _VideoRecommendationFilterSheetState
                 TextField(
                   controller: _situationController,
                   decoration: const InputDecoration(
-                    labelText: '상황 직접 입력',
+                    labelText: '상황 직접 적기',
                     hintText: '예: 공항 체크인, 생일 파티',
                   ),
                 ),
                 const SizedBox(height: AppSpacing.xl),
                 if (!_hasRecommendationInput) ...[
                   Text(
-                    '외국어와 상황을 모두 입력해 주세요.',
+                    '외국어와 상황을 모두 적어 주세요.',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.error,
                       height: 1.35,
@@ -610,7 +613,6 @@ class _FilterSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -619,8 +621,7 @@ class _FilterSection extends StatelessWidget {
           label,
           style: theme.textTheme.titleSmall?.copyWith(
             fontWeight: FontWeight.w700,
-            color:
-                isDark ? AppColors.textSecondaryDark : AppColors.textSecondary,
+            color: context.tokens.textSecondary,
           ),
         ),
         const SizedBox(height: AppSpacing.sm),
@@ -705,8 +706,7 @@ class _VideoPreviewState extends State<_VideoPreview> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final mutedText =
-        widget.isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
+    final mutedText = context.tokens.textSecondary;
     final provider = context.watch<VideoProvider>();
     final videoUrl = provider.generatedFilePath;
 
@@ -727,14 +727,10 @@ class _VideoPreviewState extends State<_VideoPreview> {
             ? EdgeInsets.zero
             : const EdgeInsets.all(AppSpacing.lg),
         decoration: BoxDecoration(
-          color: widget.isDark
-              ? AppColors.surfaceContainerDark
-              : AppColors.surfaceContainer,
+          color: context.tokens.surfaceContainer,
           borderRadius: BorderRadius.circular(AppRadius.md),
           border: Border.all(
-            color: widget.isDark
-                ? AppColors.dividerSubtleDark
-                : AppColors.dividerSubtle,
+            color: context.tokens.dividerSubtle,
           ),
         ),
         child: ClipRRect(
@@ -745,9 +741,7 @@ class _VideoPreviewState extends State<_VideoPreview> {
                 Positioned.fill(
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: widget.isDark
-                          ? AppColors.surfaceContainerHighDark
-                          : AppColors.surfaceContainerHigh,
+                      color: context.tokens.surfaceContainerHigh,
                       borderRadius: BorderRadius.circular(AppRadius.sm),
                     ),
                   ),
@@ -778,7 +772,7 @@ class _VideoPreviewState extends State<_VideoPreview> {
                       ),
                       const SizedBox(height: AppSpacing.xs),
                       Text(
-                        '생성 결과가 이 영역에 표시됩니다.',
+                        '만든 결과가 여기에 보여요.',
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: mutedText,
                         ),
@@ -825,13 +819,13 @@ class _VideoPreviewState extends State<_VideoPreview> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.error_outline_rounded,
-                            color: Colors.red, size: 32),
+                        Icon(Icons.error_outline_rounded,
+                            color: context.tokens.danger, size: 32),
                         const SizedBox(height: AppSpacing.md),
                         Text(
                           _playerError!,
                           style: theme.textTheme.bodyMedium
-                              ?.copyWith(color: Colors.red),
+                              ?.copyWith(color: context.tokens.danger),
                           textAlign: TextAlign.center,
                         ),
                       ],
@@ -870,10 +864,11 @@ class _Panel extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.surfaceContainerDark : AppColors.surface,
+        color:
+            isDark ? context.tokens.surfaceContainer : context.tokens.surface,
         borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(
-          color: isDark ? AppColors.dividerSubtleDark : AppColors.dividerSubtle,
+          color: context.tokens.dividerSubtle,
         ),
       ),
       child: Column(
@@ -915,11 +910,11 @@ class _SquareChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
         color: isDark
-            ? AppColors.surfaceContainerHighDark
-            : AppColors.surfaceContainer,
+            ? context.tokens.surfaceContainerHigh
+            : context.tokens.surfaceContainer,
         borderRadius: BorderRadius.circular(6),
         border: Border.all(
-          color: isDark ? AppColors.dividerSubtleDark : AppColors.dividerSubtle,
+          color: context.tokens.dividerSubtle,
         ),
       ),
       child: Text(
@@ -938,16 +933,15 @@ class _VideoWarningBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.warningSoftDark : AppColors.warningSoft,
+        color: context.tokens.warningSoft,
         borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(
-          color: isDark ? AppColors.warningDark : AppColors.warning,
+          color: context.tokens.warning,
         ),
       ),
       child: Row(
@@ -955,7 +949,7 @@ class _VideoWarningBanner extends StatelessWidget {
         children: [
           Icon(
             Icons.warning_amber_rounded,
-            color: isDark ? AppColors.warningDark : AppColors.warning,
+            color: context.tokens.warning,
             size: 20,
           ),
           const SizedBox(width: AppSpacing.sm),
@@ -964,37 +958,28 @@ class _VideoWarningBanner extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '동영상 생성 전 확인',
+                  '영상 만들기 전 확인',
                   style: theme.textTheme.labelLarge?.copyWith(
                     color: theme.colorScheme.onSurface,
                     fontWeight: FontWeight.w900,
                   ),
                 ),
                 const SizedBox(height: 6),
+                // 같은 말을 하던 세 줄(문장 + 두 점)을 한 줄로 줄였다(4차).
+                // 책임 안내는 그대로 둔다.
                 Text(
-                  '스크립트가 영상에 전부 들어가지 않을 수 있습니다.',
+                  '스크립트가 길면 영상에 다 들어가지 않을 수 있어요. 짧게 써 주세요.',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurface,
                     fontWeight: FontWeight.w700,
+                    height: 1.4,
                   ),
                 ),
                 const SizedBox(height: 8),
-                _VideoWarningPoint(
-                  text: '영상 길이와 스크립트 길이는 너무 길지 않도록 적절하게 설정해 주세요.',
-                  isDark: isDark,
-                ),
-                const SizedBox(height: 4),
-                _VideoWarningPoint(
-                  text: '스크립트가 자연스럽게 반영될 수 있도록 간결하게 작성해 주세요.',
-                  isDark: isDark,
-                ),
-                const SizedBox(height: 8),
                 Text(
-                  '의도와 다르게 생성된 동영상에 대한 책임은 사용자에게 있습니다.',
+                  '생각과 다르게 만들어진 영상의 책임은 만든 사람에게 있어요.',
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: isDark
-                        ? AppColors.textSecondaryDark
-                        : AppColors.textSecondary,
+                    color: context.tokens.textSecondary,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -1007,43 +992,6 @@ class _VideoWarningBanner extends StatelessWidget {
   }
 }
 
-class _VideoWarningPoint extends StatelessWidget {
-  const _VideoWarningPoint({
-    required this.text,
-    required this.isDark,
-  });
-
-  final String text;
-  final bool isDark;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          '•',
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color:
-                    isDark ? AppColors.textPrimaryDark : AppColors.textPrimary,
-                fontWeight: FontWeight.w900,
-              ),
-        ),
-        const SizedBox(width: 6),
-        Expanded(
-          child: Text(
-            text,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurface,
-                  fontWeight: FontWeight.w700,
-                ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 class _RecentVideoPanel extends StatelessWidget {
   const _RecentVideoPanel({required this.isDark});
 
@@ -1052,8 +1000,7 @@ class _RecentVideoPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final mutedText =
-        isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
+    final mutedText = context.tokens.textSecondary;
     final provider = context.watch<VideoProvider>();
     final recentVideos = provider.recentVideos;
     final isOperatorAccount =
@@ -1079,13 +1026,13 @@ class _RecentVideoPanel extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            '일반 계정의 생성 영상은 24시간 동안 보관됩니다. 운영자 계정은 계속 보관되며, 같은 계정으로 다시 들어오면 이어서 볼 수 있습니다.',
+            '만든 영상은 24시간 동안 보관해요. 같은 계정으로 다시 들어오면 이어서 볼 수 있어요.',
             style: theme.textTheme.bodySmall?.copyWith(color: mutedText),
           ),
           const SizedBox(height: AppSpacing.md),
           if (recentVideos.isEmpty)
             Text(
-              '아직 저장된 영상이 없습니다.',
+              '아직 저장한 영상이 없어요.',
               style: theme.textTheme.bodyMedium?.copyWith(color: mutedText),
             )
           else
@@ -1106,14 +1053,10 @@ class _RecentVideoPanel extends StatelessWidget {
                       width: double.infinity,
                       padding: const EdgeInsets.all(AppSpacing.md),
                       decoration: BoxDecoration(
-                        color: isDark
-                            ? AppColors.surfaceContainerHighDark
-                            : AppColors.surfaceContainerHigh,
+                        color: context.tokens.surfaceContainerHigh,
                         borderRadius: BorderRadius.circular(AppRadius.sm),
                         border: Border.all(
-                          color: isDark
-                              ? AppColors.dividerSubtleDark
-                              : AppColors.dividerSubtle,
+                          color: context.tokens.dividerSubtle,
                         ),
                       ),
                       child: Row(
@@ -1127,9 +1070,9 @@ class _RecentVideoPanel extends StatelessWidget {
                               ),
                               borderRadius: BorderRadius.circular(AppRadius.sm),
                             ),
-                            child: const Icon(
+                            child: Icon(
                               Icons.video_library_rounded,
-                              color: AppColors.primary,
+                              color: context.tokens.primary,
                             ),
                           ),
                           const SizedBox(width: AppSpacing.md),
@@ -1190,44 +1133,52 @@ class _OptionGroup extends StatelessWidget {
     required this.options,
     required this.selectedIndex,
     this.onChanged,
+    this.enabled = true,
   });
 
   final String label;
   final List<String> options;
   final int selectedIndex;
   final ValueChanged<int>? onChanged;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            fontWeight: FontWeight.w700,
+    return Opacity(
+      opacity: enabled ? 1.0 : 0.4,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
           ),
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        Row(
-          children: [
-            for (var i = 0; i < options.length; i++) ...[
-              Expanded(
-                child: GestureDetector(
-                  onTap: onChanged != null ? () => onChanged!(i) : null,
-                  child: _ChoiceTile(
-                    label: options[i],
-                    selected: i == selectedIndex,
+          const SizedBox(height: AppSpacing.sm),
+          Row(
+            children: [
+              for (var i = 0; i < options.length; i++) ...[
+                Expanded(
+                  child: GestureDetector(
+                    onTap: enabled && onChanged != null
+                        ? () => onChanged!(i)
+                        : null,
+                    child: _ChoiceTile(
+                      label: options[i],
+                      selected: i == selectedIndex,
+                    ),
                   ),
                 ),
-              ),
-              if (i != options.length - 1) const SizedBox(width: AppSpacing.sm),
+                if (i != options.length - 1)
+                  const SizedBox(width: AppSpacing.sm),
+              ],
             ],
-          ],
-        ),
-      ],
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1253,8 +1204,8 @@ class _ChoiceTile extends StatelessWidget {
         color: selected
             ? theme.colorScheme.primary
             : isDark
-                ? AppColors.surfaceContainerHighDark
-                : AppColors.surfaceContainer,
+                ? context.tokens.surfaceContainerHigh
+                : context.tokens.surfaceContainer,
         borderRadius: BorderRadius.circular(AppRadius.sm),
       ),
       child: Text(
@@ -1294,8 +1245,8 @@ class _StyleRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
           decoration: BoxDecoration(
             color: isDark
-                ? AppColors.surfaceContainerHighDark
-                : AppColors.surfaceContainer,
+                ? context.tokens.surfaceContainerHigh
+                : context.tokens.surfaceContainer,
             borderRadius: BorderRadius.circular(AppRadius.sm),
           ),
           child: Row(
@@ -1331,14 +1282,13 @@ class _InfoPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return Expanded(
       child: Container(
         height: 40,
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
         decoration: BoxDecoration(
-          color: isDark ? AppColors.primarySubtleDark : AppColors.primarySubtle,
+          color: context.tokens.primarySubtle,
           borderRadius: BorderRadius.circular(AppRadius.full),
         ),
         child: Row(

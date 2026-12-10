@@ -1,3 +1,4 @@
+import 'package:parrokit/features/content-studio/captioning/data/constants/edit_strings.dart';
 // ============================================================================
 // lib/features/_content/clip_editor/presentation/widgets/stt_progress_card.dart
 // ============================================================================
@@ -12,6 +13,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/edit_state.dart';
+import 'package:parrokit/core/shared/theme/app_radius.dart';
 
 /// STT 진행 상황 표시 카드.
 class SttProgressCard extends StatelessWidget {
@@ -46,7 +48,7 @@ class SttProgressCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: cs.primaryContainer.withValues(alpha: 0.3),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(color: cs.primary.withValues(alpha: 0.3)),
       ),
       child: Column(
@@ -57,7 +59,7 @@ class SttProgressCard extends StatelessWidget {
               Icon(Icons.auto_awesome, color: cs.primary, size: 20),
               const SizedBox(width: 8),
               Text(
-                'AI 자막 생성 중...',
+                EditStrings.sttRunningLabel,
                 style: Theme.of(context).textTheme.labelLarge?.copyWith(
                       fontWeight: FontWeight.bold,
                       color: cs.primary,

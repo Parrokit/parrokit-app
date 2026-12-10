@@ -16,6 +16,8 @@ import 'dart:io';
 import 'package:drift/drift.dart';
 import 'package:firebase_auth/firebase_auth.dart' as fb;
 import 'package:parrokit/core/domain/collection_clip/data/constants/clip_storage_constants.dart';
+import 'package:parrokit/core/domain/collection_clip/data/utils/clip_cache_lookup.dart';
+import 'package:parrokit/core/domain/collection_clip/data/utils/clip_tagging.dart';
 import 'package:parrokit/data/local/app_database.dart'; // Import AppDatabase and Tag
 import 'package:parrokit/data/models/clip_item.dart';
 import 'package:path_provider/path_provider.dart';
@@ -29,7 +31,13 @@ import 'package:video_thumbnail/video_thumbnail.dart';
 class ShortsRepository {
   final AppDatabase pdb;
 
-  ShortsRepository(this.pdb);
+  /// 지금 로그인한 앱 계정 id. 테스트가 끼울 수 있게 받는다(정리 잡 반복 213).
+  /// 안 주면 전처럼 Firebase 인증에서 읽는다.
+  final String? Function() _currentUid;
+
+  ShortsRepository(this.pdb, {String? Function()? currentUid})
+      : _currentUid =
+            currentUid ?? (() => fb.FirebaseAuth.instance.currentUser?.uid);
 
   /// 무작위 클립 목록을 로드하여 무한 스크롤 피드를 구성합니다.
   ///
@@ -40,7 +48,7 @@ class ShortsRepository {
   /// 3. **세그먼트 로드**: 각 클립의 자막 구간([Segment]) 데이터를 로드합니다.
   /// 4. **썸네일 생성**: 비디오 파일 경로를 확인하고, 미리보기용 썸네일 이미지를 생성합니다.
   Future<List<ClipItem>> getRandomClips({required int limit}) async {
-    final currentAccountId = fb.FirebaseAuth.instance.currentUser?.uid;
+    final currentAccountId = _currentUid();
 
     // 1. 랜덤 클립 조회
     final clips = await (pdb.select(pdb.clips)
@@ -60,20 +68,7 @@ class ShortsRepository {
     if (clips.isEmpty) return [];
 
     // 2. 태그 정보 로드 (효율적인 Batch 조회)
-    final clipIds = clips.map((c) => c.id).toList();
-    final jt = pdb.clipTags;
-    final tagRows = await (pdb.select(pdb.tags).join([
-      innerJoin(jt, jt.tagId.equalsExp(pdb.tags.id)),
-    ])
-          ..where(jt.clipId.isIn(clipIds)))
-        .get();
-
-    final tagsByClip = <int, List<Tag>>{};
-    for (final row in tagRows) {
-      final tag = row.readTable(pdb.tags);
-      final ct = row.readTable(jt);
-      tagsByClip.putIfAbsent(ct.clipId, () => []).add(tag);
-    }
+    final tagsByClip = await tagsByClipId(pdb, clips.map((c) => c.id));
 
     final result = <ClipItem>[];
 
@@ -87,18 +82,8 @@ class ShortsRepository {
       if (c.storageMode == ClipStorageConstants.storageModeLocal) {
         previewPath = c.sourceFilePath ?? c.filePath;
       } else if (currentAccountId != null) {
-        final cacheOwnerScope =
-            c.storageMode == ClipStorageConstants.storageModeGoogleDrive
-                ? ClipStorageConstants.ownerScopeCloudAccount
-                : ClipStorageConstants.ownerScopeAppAccount;
-        final cacheEntry = await (pdb.select(pdb.clipCacheEntries)
-              ..where((entry) =>
-                  entry.clipId.equals(c.id) &
-                  entry.provider.equals(c.storageMode) &
-                  entry.ownerScope.equals(cacheOwnerScope) &
-                  entry.ownerKey.equals(currentAccountId))
-              ..limit(1))
-            .getSingleOrNull();
+        final cacheEntry =
+            await clipCacheEntryForAccount(pdb, c, currentAccountId);
         if (cacheEntry != null) {
           previewPath = cacheEntry.filePath;
         } else {

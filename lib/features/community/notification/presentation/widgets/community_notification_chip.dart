@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:parrokit/data/models/post.dart';
 
 class CommunityNotificationChip extends StatelessWidget {
   final String boardType;
@@ -21,8 +22,10 @@ class CommunityNotificationChip extends StatelessWidget {
           color: theme.colorScheme.primary,
         ),
       ),
-      side: BorderSide(color: theme.colorScheme.primary.withValues(alpha: 0.16)),
-      backgroundColor: theme.colorScheme.primaryContainer.withValues(alpha: 0.4),
+      side:
+          BorderSide(color: theme.colorScheme.primary.withValues(alpha: 0.16)),
+      backgroundColor:
+          theme.colorScheme.primaryContainer.withValues(alpha: 0.4),
       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
       visualDensity: VisualDensity.compact,
       padding: EdgeInsets.zero,
@@ -31,12 +34,14 @@ class CommunityNotificationChip extends StatelessWidget {
 
   String _labelForBoardType(String boardType) {
     switch (boardType) {
-      case 'question':
+      case questionPostType:
         return '질문';
-      case 'vote':
+      case votePostType:
         return '투표';
       default:
-        return '일반';
+        // 커뮤니티 탭 이름이 '게시판'이다. 전에는 '일반'이라 게시판 카테고리
+        // (자유·추천해요·꿀팁…)에 없는 이름이 칩에 붙었다.
+        return '게시판';
     }
   }
 }

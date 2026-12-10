@@ -1,11 +1,18 @@
+import 'package:parrokit/core/shared/utils/action_failed_text.dart';
+import 'package:parrokit/core/shared/utils/korean_josa.dart';
 import 'package:flutter/material.dart';
+import 'package:parrokit/features/community/menu/data/factories/community_menu_section_factory.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:parrokit/core/app/router/app_routes.dart';
-import 'package:parrokit/core/shared/theme/app_colors.dart';
+import 'package:parrokit/features/community/activity/presentation/activity_empty_text.dart';
+import 'package:parrokit/core/shared/widgets/app_empty_state.dart';
 import 'package:parrokit/core/state/provider/user_provider.dart';
 import 'providers/activity_provider.dart';
 import 'widgets/activity_card.dart';
+import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
+import 'package:parrokit/features/community/activity/domain/entities/activity_item.dart';
+import 'package:parrokit/data/models/post.dart';
 
 class CommunityActivityScreen extends StatefulWidget {
   const CommunityActivityScreen({
@@ -38,17 +45,62 @@ class _CommunityActivityScreenState extends State<CommunityActivityScreen> {
     super.dispose();
   }
 
+  /// 빈 화면에 적을 말. 메뉴에서 누른 줄 이름을 그대로 쓴다.
+  String _emptyText() {
+    final title = communityActivityTitle(widget.boardType, widget.activityType);
+    if (title == null || title.isEmpty) return '아직 활동이 없어요.';
+    return '아직 ${iGa(title)} 없어요.';
+  }
+
+  /// 왜 비었는지, 무엇을 하면 채워지는지 한 줄.
+  String _emptyDescription() =>
+      activityEmptyDescription(widget.boardType, widget.activityType);
+
+  /// 쓰기 활동이면 글쓰기 화면 경로. 그 밖에는 null(버튼을 두지 않는다).
+  String? _writePath() {
+    if (widget.activityType != writtenActivity &&
+        widget.activityType != writtenPostedActivity) {
+      return null;
+    }
+    switch (widget.boardType) {
+      case boardPostType:
+        return AppRoutes.communityBoardWritePath;
+      case questionPostType:
+        return AppRoutes.communityQuestionWritePath;
+      case votePostType:
+        // '참여한 투표'는 내가 쓴 투표가 아니라 참여한 것이라 버튼을 뺀다.
+        return widget.activityType == writtenPostedActivity
+            ? AppRoutes.communityVoteWritePath
+            : null;
+      default:
+        return null;
+    }
+  }
+
+  String _writeLabel() {
+    switch (widget.boardType) {
+      case questionPostType:
+        return '질문하기';
+      case votePostType:
+        return '투표 만들기';
+      default:
+        return '글쓰기';
+    }
+  }
+
   String _getAppBarTitle() {
     String boardName = '';
     switch (widget.boardType) {
-      case 'board':
-        boardName = '일반 게시판';
+      case boardPostType:
+        // 탭 이름이 '게시판'이라 '일반'을 뺐다(5차, 알림·내 활동 칩과 같게).
+        boardName = '게시판';
         break;
-      case 'question':
-        boardName = '질문 게시판';
+      case questionPostType:
+        // 메뉴 묶음 이름·탭과 같게(5차).
+        boardName = '질문';
         break;
-      case 'vote':
-        boardName = '투표 게시판';
+      case votePostType:
+        boardName = '투표';
         break;
       default:
         boardName = '알 수 없음';
@@ -56,72 +108,49 @@ class _CommunityActivityScreenState extends State<CommunityActivityScreen> {
 
     String activityName = '';
     switch (widget.activityType) {
-      case 'written':
+      case writtenActivity:
         activityName = '작성한 글';
         break;
-      case 'written_posted':
+      case writtenPostedActivity:
         activityName = '게시한 투표';
         break;
-      case 'commented':
+      case commentedActivity:
         activityName = '작성한 댓글';
         break;
-      case 'liked':
+      case likedActivity:
         activityName = '공감한 글';
         break;
-      case 'liked_comment':
-        activityName = '공감한 댓글';
+      case likedCommentActivity:
+        // 글·질문은 엄지 '공감', 댓글·답변은 하트 '좋아요'다(89d57b67).
+        // 메뉴와 화면이 '공감한 댓글'이라고 불러 버튼 이름과 어긋났다(5차).
+        activityName = '좋아요한 댓글';
         break;
-      case 'scraped':
+      case scrapedActivity:
         activityName = '스크랩';
         break;
       default:
         activityName = '활동';
     }
 
-    if (widget.boardType == 'vote' && widget.activityType == 'written') {
+    if (widget.boardType == votePostType && widget.activityType == writtenActivity) {
       activityName = '참여한 투표';
     }
-    if (widget.boardType == 'question' && widget.activityType == 'written') {
-      activityName = '작성한 질문/답변';
-    }
+    // 메뉴에서 누른 줄과 같은 이름을 쓴다(5차).
+    activityName =
+        communityActivityTitle(widget.boardType, widget.activityType) ??
+            activityName;
 
     return '$boardName - $activityName';
-  }
-
-  String _getTotalCountLabel(int count) {
-    String typeLabel = '';
-    switch (widget.activityType) {
-      case 'written':
-      case 'written_posted':
-        typeLabel = '글';
-        if (widget.boardType == 'vote') typeLabel = '투표';
-        if (widget.boardType == 'question') typeLabel = '질문/답변';
-        break;
-      case 'commented':
-      case 'commented_reply':
-        typeLabel = '댓글';
-        break;
-      case 'liked':
-      case 'liked_comment':
-        typeLabel = '공감';
-        break;
-      case 'scraped':
-        typeLabel = '스크랩';
-        break;
-      default:
-        typeLabel = '활동';
-    }
-    return '총 $typeLabel $count개';
   }
 
   String? _resolveDetailPath(String boardType, String postId) {
     if (postId.isEmpty) return null;
     switch (boardType) {
-      case 'question':
+      case questionPostType:
         return AppRoutes.communityQuestionViewPathOf(postId);
-      case 'vote':
+      case votePostType:
         return AppRoutes.communityVoteViewPathOf(postId);
-      case 'board':
+      case boardPostType:
       default:
         return AppRoutes.communityBoardViewPathOf(postId);
     }
@@ -145,10 +174,7 @@ class _CommunityActivityScreenState extends State<CommunityActivityScreen> {
         appBar: AppBar(
           title: Text(
             _getAppBarTitle(),
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-            ),
+            style: context.texts.titleLarge,
           ),
           centerTitle: true,
         ),
@@ -159,27 +185,42 @@ class _CommunityActivityScreenState extends State<CommunityActivityScreen> {
             }
 
             if (provider.error != null) {
-              return Center(
-                child: Text('오류가 발생했습니다: ${provider.error}',
-                    style: TextStyle(color: colorScheme.error)),
+              // 내부 오류 글을 그대로 보여 주지 않는다(5차, 다른 화면과 같게).
+              // 전에는 '잠시 뒤 다시 열어 주세요.'라고만 했다. 화면을 닫았다
+              // 다시 여는 수밖에 없었다. 그 자리에서 다시 읽는다(5차 407).
+              return ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.all(24),
+                children: [
+                  const SizedBox(height: 48),
+                  Text(loadFailedMessage,
+                      textAlign: TextAlign.center,
+                      style: context.texts.bodyMedium
+                          .copyWith(color: colorScheme.error)),
+                  const SizedBox(height: 12),
+                  Center(
+                    child: OutlinedButton(
+                      key: const ValueKey('activity-retry'),
+                      onPressed: provider.refresh,
+                      child: const Text('다시 시도'),
+                    ),
+                  ),
+                ],
               );
             }
 
             if (provider.activities.isEmpty) {
-              return Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(Icons.inbox_rounded,
-                        size: 64, color: AppColors.textDisabled),
-                    const SizedBox(height: 16),
-                    Text(
-                      '아직 활동 내역이 없습니다.',
-                      style: TextStyle(
-                          fontSize: 16, color: colorScheme.onSurfaceVariant),
-                    ),
-                  ],
-                ),
+              // 앱의 다른 빈 화면과 같은 모양으로(AppEmptyState). 무엇이
+              // 없는지 말하고, 쓰기 활동이면 바로 쓰러 갈 길을 둔다(5차).
+              // 전에는 글자 한 줄뿐이라 여기서 할 수 있는 일이 없었다.
+              final writePath = _writePath();
+              return AppEmptyState(
+                icon: Icons.inbox_rounded,
+                title: _emptyText(),
+                description: _emptyDescription(),
+                actionLabel: writePath == null ? null : _writeLabel(),
+                onAction:
+                    writePath == null ? null : () => context.push(writePath),
               );
             }
 
@@ -197,12 +238,10 @@ class _CommunityActivityScreenState extends State<CommunityActivityScreen> {
                     ),
                   ),
                   child: Text(
-                    _getTotalCountLabel(provider.activities.length),
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: colorScheme.onSurfaceVariant,
-                    ),
+                    activityCountLabel(widget.boardType, widget.activityType,
+                        provider.activities.length),
+                    style: context.texts.bodyMedium
+                        .copyWith(color: colorScheme.onSurfaceVariant),
                   ),
                 ),
                 Expanded(
@@ -220,7 +259,9 @@ class _CommunityActivityScreenState extends State<CommunityActivityScreen> {
                         physics: const AlwaysScrollableScrollPhysics(),
                         padding: EdgeInsets.zero,
                         itemCount: provider.activities.length +
-                            (provider.hasMore || provider.isLoadingMore ? 1 : 0),
+                            (provider.hasMore || provider.isLoadingMore
+                                ? 1
+                                : 0),
                         itemBuilder: (context, index) {
                           if (index >= provider.activities.length) {
                             return const Padding(
@@ -229,7 +270,8 @@ class _CommunityActivityScreenState extends State<CommunityActivityScreen> {
                                 child: SizedBox(
                                   width: 24,
                                   height: 24,
-                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                  child:
+                                      CircularProgressIndicator(strokeWidth: 2),
                                 ),
                               ),
                             );

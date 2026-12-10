@@ -1,21 +1,38 @@
+import 'dart:async';
+import 'package:parrokit/core/shared/utils/remote_call_timeout.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import '../domain/entities/ai_chat_message.dart';
 import '../domain/usecases/send_chat_message_usecase.dart';
 import '../data/data_sources/ai_chat_remote_data_source.dart';
 import '../data/repositories/ai_chat_repository_impl.dart';
+import 'package:parrokit/core/shared/utils/app_logger.dart';
+import 'chat_bot_text.dart';
+
+/// 답을 가져오지 못했을 때 말풍선에 적는 말(5차 437).
+/// 전에는 '잘 되지 않았어요'라 무엇이 안 됐는지 알 수 없었다.
+const String chatBotAnswerFailedMessage = '답을 가져오지 못했어요. 다시 해 주세요.';
+
+/// 챗봇이 처음 고르고 있는 모델의 내부 값.
+///
+/// 서버는 Flash-Lite만 쓰고(5차), 이 값은 고른 칸 표시와 서버에 넘기는
+/// 이름으로 남는다. 기본값·고르기 시트·모델 칩 세 곳이 글자를 따로 적고
+/// 있었다(정리 잡 반복 292). 한 곳만 바꾸면 기본 모델에 체크가 안 붙고
+/// 칩은 'Gemini Pro'로 읽힌다.
+const String chatBotFlashModel = 'gemini-2.5-flash';
 
 class ChatBotProvider extends ChangeNotifier {
   late final SendChatMessageUseCase _sendMessageUseCase;
 
   final List<AiChatMessage> _messages = [
-    const AiChatMessage(
-      text: '안녕하세요! TTS 생성 및 비디오 생성을 도와드릴 챗봇입니다.\n어떤 영상이나 음성을 만들고 싶으신가요?',
+    AiChatMessage(
+      text: chatBotGreeting(chatBotGeneralMode),
       isUser: false,
-      chatbotMode: 'general',
+      chatbotMode: chatBotGeneralMode,
     ),
   ];
 
-  String _selectedModel = 'gemini-2.5-flash';
+  String _selectedModel = chatBotFlashModel;
   String get selectedModel => _selectedModel;
 
   ChatBotProvider({SendChatMessageUseCase? useCase}) {
@@ -31,6 +48,89 @@ class ChatBotProvider extends ChangeNotifier {
   bool _isTyping = false;
   bool get isTyping => _isTyping;
 
+  /// 오늘 남은/전체 채팅 횟수. 첫 응답을 받기 전에는 서버 기본 한도(30)로 표시한다.
+  ///
+  /// 그 한도는 저장소의 [chatbotDailyLimitFallback]이 서버와 맞춰 들고 있다.
+  /// 여기 둘은 `30`을 따로 적고 있었다(정리 잡 반복 293).
+  int _remainingChatsToday = chatbotDailyLimitFallback;
+  int get remainingChatsToday => _remainingChatsToday;
+
+  int _dailyChatLimit = chatbotDailyLimitFallback;
+  int get dailyChatLimit => _dailyChatLimit;
+
+  /// 서버에서 실제 값을 받아 본 적이 있는지(5차 456).
+  ///
+  /// 못 받으면 위 둘은 기본값 30 그대로다. 전에는 화면이 그 기본값을
+  /// 실제 숫자처럼 '오늘 사용량 30/30'이라고 적어서, 조회가 실패한 줄
+  /// 모르고 **지어낸 숫자를 읽게 했다**.
+  bool _usageKnown = false;
+  bool get usageKnown => _usageKnown;
+
+  /// 오늘 몇 번 썼는지. 아직 모르면 null.
+  int? get usedChatsToday =>
+      _usageKnown ? _dailyChatLimit - _remainingChatsToday : null;
+
+  /// 서버에서 실제 사용량을 아직 못 받아온 상태인지 여부.
+  bool _isUsageLoading = true;
+  bool get isUsageLoading => _isUsageLoading;
+
+  /// 서버가 대답하지 않을 때 기다릴 시간. 이 시간이 지나면 조회를 접는다.
+  ///
+  /// 전에는 기다림에 끝이 없었다. 서버가 대답하지 않으면 시트 맨 위
+  /// 사용량 줄이 **영영 도는 동그라미**로 남았다(5차 429). 목소리 목록에서
+  /// 고친 것과 같은 결함이다(395).
+  /// 기다릴 시간은 앱이 쓰는 한 곳에서 가져온다(5차 454). 여기만 8초라
+  /// 서버가 깨어나는 첫 호출에서 거의 늘 접혔다.
+  static const usageTimeout = shortCallTimeout;
+
+  /// 시트를 열 때 채팅을 보내지 않고 오늘 사용량만 조회해 배지에 반영한다.
+  ///
+  /// 한 번 접히면 조용히 한 번 더 묻는다(5차 455). 서버가 쉬다 깨는 첫
+  /// 호출은 기다릴 시간을 넘기고, 두 번째는 1초 안에 돌아온다. 뜻 채우기
+  /// 쪽에서 먼저 같은 처리를 했다(454).
+  Future<void> fetchDailyUsage() async {
+    try {
+      for (var attempt = 0; attempt < 2; attempt++) {
+        try {
+          final usage = await _sendMessageUseCase.repository
+              .fetchUsage()
+              .timeout(usageTimeout);
+          _remainingChatsToday = usage.remainingToday;
+          _dailyChatLimit = usage.dailyLimit;
+          _usageKnown = true;
+          return;
+        } on TimeoutException catch (e) {
+          AppLogger.w('[Chatbot][Provider] 남은 횟수 조회 실패: $e');
+          // 첫 번째면 서버가 깨어났을 테니 한 번 더 묻는다.
+        }
+      }
+    } catch (e) {
+      // 남은 횟수를 못 읽어도 대화는 할 수 있다.
+      AppLogger.w('[Chatbot][Provider] 남은 횟수 조회 실패: $e');
+    } finally {
+      _isUsageLoading = false;
+      notifyListeners();
+    }
+  }
+
+  /// 이 Provider는 콘텐츠 제작 화면에서 만들어지고 화면을 떠나면 dispose된다.
+  /// 생성·조회가 도는 중에 떠나면 dispose 뒤에 notifyListeners가 불린다.
+  /// debug 빌드에서는 ChangeNotifier의 assert에 걸려 빨간 화면이 뜨고,
+  /// release에서는 조용히 넘어간다. 개발 중에만 터지는 종류라 더 늦게 보인다.
+  bool _disposed = false;
+
+  @override
+  void notifyListeners() {
+    if (_disposed) return;
+    super.notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+
   void updateSelectedModel(String model) {
     if (_selectedModel != model) {
       _selectedModel = model;
@@ -38,7 +138,7 @@ class ChatBotProvider extends ChangeNotifier {
     }
   }
 
-  String _chatbotMode = 'general';
+  String _chatbotMode = chatBotGeneralMode;
   String get chatbotMode => _chatbotMode;
 
   void updateChatbotMode(String mode) {
@@ -80,18 +180,24 @@ class ChatBotProvider extends ChangeNotifier {
     }
   }
 
+  /// 대화를 새로 시작할 때마다 1씩 늘린다. 답을 기다리는 사이 새로 시작하면
+  /// 예전 대화의 답이 새 대화에 끼어들고 모드·추천까지 바꿨다(5차).
+  int _conversation = 0;
+
   void resetChatbot() {
-    _chatbotMode = 'general';
+    _conversation++;
+    _isTyping = false;
+    _chatbotMode = chatBotGeneralMode;
     _hasPendingRouting = false;
     _pendingScriptRecommendations = null;
     _pendingVideoRecommendations = null;
     _messages.clear();
     _messages.insert(
       0,
-      const AiChatMessage(
-        text: '안녕하세요! TTS 생성 및 비디오 생성을 도와드릴 챗봇입니다.\n어떤 영상이나 음성을 만들고 싶으신가요?',
+      AiChatMessage(
+        text: chatBotGreeting(chatBotGeneralMode),
         isUser: false,
-        chatbotMode: 'general',
+        chatbotMode: chatBotGeneralMode,
       ),
     );
     notifyListeners();
@@ -102,6 +208,7 @@ class ChatBotProvider extends ChangeNotifier {
 
     // 현재까지의 대화 목록 복사 (새 사용자 메시지 추가 전)
     final history = List<AiChatMessage>.from(_messages);
+    final conversation = _conversation;
 
     // 사용자 메시지 추가
     _messages.insert(
@@ -110,31 +217,40 @@ class ChatBotProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      debugPrint(
+      AppLogger.d(
           '[Chatbot][Provider] Calling sendMessageUseCase text=$text chatbotMode=$_chatbotMode');
       // AI 응답 호출 (대화 히스토리, 모델 정보, 챗봇 모드 포함)
       final aiResponse = await _sendMessageUseCase.call(
           text, history, _selectedModel, _chatbotMode);
+      // 남은 횟수는 서버가 이미 셌으니 대화를 바꿨어도 반영한다.
+      // 답에 횟수가 실려 오면 그것도 실제 값이다.
+      if (aiResponse.remainingToday != null) _usageKnown = true;
+      _remainingChatsToday = aiResponse.remainingToday ?? _remainingChatsToday;
+      _dailyChatLimit = aiResponse.dailyLimit ?? _dailyChatLimit;
+      if (conversation != _conversation) {
+        notifyListeners();
+        return; // 그 사이 새 대화를 시작했다. 답은 버린다.
+      }
 
       // AI 응답의 actionType이 change_mode인 경우, 클라이언트의 챗봇 모드 전환 처리
-      if (aiResponse.actionType == 'change_mode' &&
+      if (aiResponse.actionType == chatActionChangeMode &&
           aiResponse.actionData != null) {
         final targetMode = aiResponse.actionData!['targetMode'] as String?;
         if (targetMode != null) {
           _chatbotMode = targetMode;
-          debugPrint(
+          AppLogger.d(
               '[Chatbot][Provider] Mode changed dynamically targetMode=$_chatbotMode');
         }
       }
 
-      debugPrint(
+      AppLogger.d(
           '[Chatbot][Provider] AI Response actionType=${aiResponse.actionType} actionData=${aiResponse.actionData}');
 
-      if (aiResponse.actionType == 'ask_routing') {
+      if (aiResponse.actionType == chatActionAskRouting) {
         _hasPendingRouting = true;
-        debugPrint(
+        AppLogger.d(
             '[Chatbot][Provider] Routing action pending flag set to true');
-      } else if (aiResponse.actionType == 'script_recommendation' &&
+      } else if (aiResponse.actionType == chatActionScriptRecommendation &&
           aiResponse.actionData != null) {
         if (aiResponse.actionData!['scripts'] != null) {
           final rawScripts = aiResponse.actionData!['scripts'] as List<dynamic>;
@@ -146,32 +262,40 @@ class ChatBotProvider extends ChangeNotifier {
             aiResponse.actionData!['text'].toString()
           ];
         }
-        debugPrint(
+        AppLogger.d(
             '[Chatbot][Provider] Script recommendation pending: $_pendingScriptRecommendations');
-      } else if (aiResponse.actionType == 'video_prompt_recommendation' &&
+      } else if (aiResponse.actionType == chatActionVideoPromptRecommendation &&
           aiResponse.actionData != null) {
         _pendingVideoRecommendations =
             _extractVideoRecommendations(aiResponse.actionData!);
-        debugPrint(
+        AppLogger.d(
             '[Chatbot][Provider] Video recommendations pending: $_pendingVideoRecommendations');
       }
 
-      debugPrint(
+      AppLogger.d(
           '[Chatbot][Provider] Send message success replyLength=${aiResponse.text.length} actionType=${aiResponse.actionType}');
       _messages.insert(0, aiResponse.copyWith(chatbotMode: _chatbotMode));
     } catch (e) {
-      debugPrint('[Chatbot][Provider] Send message failed error=$e');
+      if (conversation != _conversation) return;
+      AppLogger.e('[Chatbot][Provider] 메시지 전송 실패', error: e);
+      final message = e is FirebaseFunctionsException &&
+              e.message != null &&
+              e.message!.trim().isNotEmpty
+          ? e.message!
+          : chatBotAnswerFailedMessage;
       _messages.insert(
         0,
         AiChatMessage(
-          text: '오류가 발생했습니다. 다시 시도해 주세요.',
+          text: message,
           isUser: false,
           chatbotMode: _chatbotMode,
         ),
       );
     } finally {
-      _isTyping = false;
-      notifyListeners();
+      if (conversation == _conversation) {
+        _isTyping = false;
+        notifyListeners();
+      }
     }
   }
 

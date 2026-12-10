@@ -24,6 +24,10 @@ class IapProvider extends ChangeNotifier {
   bool loading = true;
   bool available = true;
 
+  /// 지금 켜져 있는 entitlement 이름들. 구독 단계를 서버가 아직 안 적었을 때
+  /// 이 값으로 단계를 본다(5차).
+  Set<String> activeEntitlements = const {};
+
   Future<void> init() async {
     loading = true;
     notifyListeners();
@@ -32,7 +36,7 @@ class IapProvider extends ChangeNotifier {
       final info = await Purchases.getCustomerInfo();
       _applyCustomerInfo(info);
     } catch (e) {
-      AppLogger.e('[IAP] init error: $e');
+      AppLogger.e('[IAP] 초기 구매 정보 조회 실패', error: e);
     }
 
     Purchases.addCustomerInfoUpdateListener(_applyCustomerInfo);
@@ -42,20 +46,29 @@ class IapProvider extends ChangeNotifier {
   }
 
   void _applyCustomerInfo(CustomerInfo info) {
-    final active = info.entitlements.active.containsKey(entitlementId);
-    if (isPremium == active) return;
+    final entitlements = info.entitlements.active.keys.toSet();
+    final active = entitlements.contains(entitlementId);
+    final sameEntitlements = entitlements.length == activeEntitlements.length &&
+        entitlements.containsAll(activeEntitlements);
+    if (isPremium == active && sameEntitlements) return;
     isPremium = active;
+    activeEntitlements = entitlements;
     AppLogger.i('[IAP] isPremium updated: $isPremium');
     notifyListeners();
   }
 
-  /// 구매 내역 복원.
-  Future<void> restorePurchases() async {
+  /// 구매 내역 복원. 스토어까지 다녀왔으면 true, 실패했으면 false(5차 356).
+  ///
+  /// 전에는 실패해도 조용히 넘겨서, 화면이 '복원할 구독을 찾지 못했어요'라고
+  /// 말했다. 인터넷이 끊겼을 때와 살 것이 없을 때를 가려 말해야 한다.
+  Future<bool> restorePurchases() async {
     try {
       final info = await Purchases.restorePurchases();
       _applyCustomerInfo(info);
+      return true;
     } catch (e) {
-      AppLogger.e('[IAP] restorePurchases error: $e');
+      AppLogger.e('[IAP] 구매 복원 실패', error: e);
+      return false;
     }
   }
 

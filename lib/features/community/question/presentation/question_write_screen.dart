@@ -11,10 +11,20 @@
 // ============================================================================
 
 import 'package:flutter/material.dart';
+import 'package:parrokit/features/community/shared/presentation/comment_input_text.dart';
+import 'package:parrokit/features/community/question/presentation/question_limits.dart';
+import 'package:parrokit/features/community/shared/presentation/write_blocked_reason.dart';
+import 'package:parrokit/core/shared/widgets/draft_pop_scope.dart';
+import 'package:parrokit/core/shared/widgets/currency_icon.dart';
 import 'package:provider/provider.dart';
+import 'package:parrokit/features/community/shared/presentation/write_failed_message.dart';
+import 'package:parrokit/core/shared/utils/show_toast.dart';
 import 'package:parrokit/core/state/provider/user_provider.dart';
 import 'package:parrokit/features/community/shell/presentation/providers/community_provider.dart';
-import 'package:parrokit/core/shared/theme/app_colors.dart';
+import 'package:parrokit/core/shared/theme/app_tokens.dart';
+import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
+import 'package:parrokit/core/shared/theme/app_radius.dart';
+import 'package:parrokit/features/community/question/domain/question_post_id.dart';
 
 class QuestionWriteScreen extends StatefulWidget {
   const QuestionWriteScreen({super.key});
@@ -30,13 +40,24 @@ class _QuestionWriteScreenState extends State<QuestionWriteScreen> {
   final TextEditingController _titleController = TextEditingController();
   final TextEditingController _contentController = TextEditingController();
 
-  int _rewardCrackers = 100;
+  /// 다시 눌러도 크래커가 두 번 깎이지 않게 같은 글 id를 다시 쓴다
+  /// (6차 반복 55). 규칙은 [QuestionPostId]에 있고 시험도 거기 붙어 있다.
+  final _postId = QuestionPostId();
+
+  int _rewardCrackers = questionMinReward;
   int _deadlineDays = 3;
   bool _isSubmitting = false;
 
-  bool get _isValid =>
-      _titleController.text.trim().isNotEmpty &&
+  bool get _hasDraft =>
+      _titleController.text.trim().isNotEmpty ||
       _contentController.text.trim().isNotEmpty;
+
+  bool get _isValid => _blockedReason == null;
+
+  String? get _blockedReason => writeBlockedReason(
+        hasTitle: _titleController.text.trim().isNotEmpty,
+        hasContent: _contentController.text.trim().isNotEmpty,
+      );
 
   @override
   void initState() {
@@ -52,27 +73,30 @@ class _QuestionWriteScreenState extends State<QuestionWriteScreen> {
   Future<void> _submitQuestion() async {
     if (!_isValid || _isSubmitting) return;
 
-    final userProvider = context.read<UserProvider>();
-    final user = userProvider.currentUser;
-    if (user == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('로그인이 필요합니다.')));
-      return;
-    }
+    final user = writerOrExplain(context);
+    if (user == null) return;
 
     if (user.crackers < _rewardCrackers) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('크래커가 부족합니다. (보유: ${user.crackers} 🍪)')));
+      showToast('크래커가 모자라요. (가진 크래커 ${user.crackers}개)');
       return;
     }
 
     setState(() => _isSubmitting = true);
 
     final commProvider = context.read<CommunityProvider>();
+    final title = _titleController.text.trim();
+    final content = _contentController.text.trim();
     final success = await commProvider.addQuestion(
-      title: _titleController.text.trim(),
-      content: _contentController.text.trim(),
+      title: title,
+      content: content,
+      postId: _postId.of(
+        title: title,
+        content: content,
+        rewardCrackers: _rewardCrackers,
+      ),
       category: 'Q&A', // 기본 카테고리
       authorId: user.id,
-      authorNickname: user.displayName ?? '익명',
+      authorNickname: user.displayName ?? commentUnknownNickname,
       authorAvatarUrl: user.photoUrl,
       rewardCrackers: _rewardCrackers,
       expireAt: DateTime.now().add(Duration(days: _deadlineDays)),
@@ -82,13 +106,16 @@ class _QuestionWriteScreenState extends State<QuestionWriteScreen> {
     setState(() => _isSubmitting = false);
 
     if (success) {
-      // 내 로컬 유저 객체의 크래커도 깎아주기 (UI 갱신)
-      userProvider.updateUser(user.addCrackers(-_rewardCrackers));
+      // 올라갔으니 다음 질문은 새 id로 간다.
+      _postId.clear();
+      // 잔액은 **서버가 이미 깎았다**(functions/src/questions.ts). 여기서
+      // 또 쓰면 서버 호출 전에 읽은 옛 값으로 사용자 문서를 통째로
+      // 덮어써, 그 사이 들어온 연습 보상·광고 보상이 날아간다(5차 568).
+      // 화면은 사용자 문서 구독(watchUserById)으로 곧 따라온다.
       Navigator.pop(context);
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(commProvider.errorMessage ?? '질문 등록에 실패했습니다.')),
-      );
+      showWriteFailedMessage(
+          context, commProvider.errorMessage ?? '질문을 올리지 못했어요.');
     }
   }
 
@@ -107,224 +134,261 @@ class _QuestionWriteScreenState extends State<QuestionWriteScreen> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    const accentBlue = AppColors.primary;
-    const valueTextStyle = TextStyle(
-      fontWeight: FontWeight.bold,
-      fontSize: 16,
-      color: Colors.black87,
-    );
+    final tokens = AppTokens.of(context);
+    final accentBlue = tokens.primary;
+    final valueTextStyle =
+        context.texts.titleMedium.copyWith(color: context.tokens.textPrimary);
 
-    return Scaffold(
-      backgroundColor: colorScheme.surface,
-      appBar: AppBar(
+    return DraftPopScope(
+      hasDraft: _hasDraft,
+      child: Scaffold(
         backgroundColor: colorScheme.surface,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        title: Text(
-          '질문 작성',
-          style: TextStyle(
-            color: colorScheme.onSurface,
-            fontWeight: FontWeight.w700,
-            fontSize: 16,
+        appBar: AppBar(
+          backgroundColor: colorScheme.surface,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          title: Text(
+            '질문하기',
+            style: context.texts.titleMedium
+                .copyWith(color: colorScheme.onSurface),
           ),
-        ),
-        leading: IconButton(
-          onPressed: () => Navigator.maybePop(context),
-          icon: Icon(
-            Icons.close_rounded,
-            size: 28,
-            color: isDark ? Colors.white : colorScheme.onSurface,
-          ),
-        ),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 16.0, top: 10.0, bottom: 10.0),
-            child: ElevatedButton(
-              onPressed: (_isValid && !_isSubmitting) ? _submitQuestion : null,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: accentBlue,
-                disabledBackgroundColor: accentBlue.withValues(alpha: 0.4),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                elevation: 0,
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-              ),
-              child: _isSubmitting
-                  ? SizedBox(
-                      width: 16, height: 16,
-                      child: CircularProgressIndicator(color: colorScheme.onPrimary, strokeWidth: 2),
-                    )
-                  : Text(
-                      '질문하기',
-                      style: TextStyle(
-                        color: colorScheme.onPrimary,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
-                      ),
-                    ),
+          leading: IconButton(
+            tooltip: '닫기',
+            onPressed: () => Navigator.maybePop(context),
+            icon: Icon(
+              Icons.close_rounded,
+              size: 28,
+              color: context.tokens.textPrimary,
             ),
-          )
-        ],
-      ),
-      body: SafeArea(
-        child: Column(
-          children: [
-            // Thin top divider
-            Container(color: AppColors.surfaceContainerHigh, height: 1),
+          ),
+          actions: [
+            Padding(
+              padding:
+                  const EdgeInsets.only(right: 16.0, top: 10.0, bottom: 10.0),
+              child: ElevatedButton(
+                // 꺼진 단추를 눌러도 아무 일이 없으면 무엇이 빠졌는지
+                // 알 수 없다(5차). 눌리면 까닭을 말해 준다.
+                onPressed: _isSubmitting
+                    ? null
+                    : _isValid
+                        ? _submitQuestion
+                        : () => showToast(_blockedReason ?? ''),
+                style: ElevatedButton.styleFrom(
+                  // 눌러서 까닭을 들을 수 있게 열어 뒀지만, 아직 올릴 수 없다는
+                  // 것은 색으로 그대로 보여 준다(5차).
+                  backgroundColor:
+                      _isValid ? accentBlue : accentBlue.withValues(alpha: 0.4),
+                  disabledBackgroundColor: accentBlue.withValues(alpha: 0.4),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.xl)),
+                  elevation: 0,
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                ),
+                child: _isSubmitting
+                    ? SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                            color: colorScheme.onPrimary, strokeWidth: 2),
+                      )
+                    : Text(
+                        '질문하기',
+                        style: context.texts.bodyMedium
+                            .copyWith(color: colorScheme.onPrimary),
+                      ),
+              ),
+            )
+          ],
+        ),
+        body: SafeArea(
+          child: Column(
+            children: [
+              // Thin top divider
+              Container(color: tokens.divider, height: 1),
 
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(20.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(20.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Title Input Field (Borderless)
+                      TextField(
+                        controller: _titleController,
+                        decoration: InputDecoration(
+                          hintText: writeTitleHint,
+                          filled: true,
+                          fillColor: Colors.transparent,
+                          hintStyle: context.texts.headlineSmall
+                              .copyWith(color: tokens.textDisabled),
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          contentPadding: EdgeInsets.zero,
+                        ),
+                        style: context.texts.headlineSmall
+                            .copyWith(color: colorScheme.onSurface),
+                      ),
+                      const SizedBox(height: 16),
+
+                      // Content Input Field (Borderless)
+                      TextField(
+                        controller: _contentController,
+                        maxLines: null,
+                        keyboardType: TextInputType.multiline,
+                        decoration: InputDecoration(
+                          hintText:
+                              '무엇이 궁금한가요? 단어 뜻, 문맥에 맞는 의미, 억양 차이처럼 무엇이든 물어보세요.',
+                          filled: true,
+                          fillColor: Colors.transparent,
+                          hintStyle: context.texts.titleMedium.copyWith(
+                              color: tokens.textDisabled, height: 1.5),
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          contentPadding: EdgeInsets.zero,
+                        ),
+                        style: context.texts.titleMedium.copyWith(
+                            color: colorScheme.onSurface, height: 1.5),
+                      ),
+                      const SizedBox(height: 24),
+
+                      // --- Q&A Settings Box ---
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: tokens.surfaceContainerHigh,
+                          borderRadius: BorderRadius.circular(AppRadius.md),
+                          border: Border.all(color: tokens.divider),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Row(children: [
+                                  Text('보상 크래커',
+                                      style: context.texts.titleMedium.copyWith(
+                                          color: colorScheme.onSurface)),
+                                  const SizedBox(width: 6),
+                                  const CurrencyIcon(Currency.cracker,
+                                      size: 20),
+                                ]),
+                                Text('$_rewardCrackers', style: valueTextStyle),
+                              ],
+                            ),
+                            Slider(
+                              value: _rewardCrackers.toDouble(),
+                              min: questionMinReward.toDouble(),
+                              max: questionMaxReward.toDouble(),
+                              divisions: questionRewardDivisions,
+                              activeColor: accentBlue,
+                              inactiveColor: accentBlue.withValues(alpha: 0.2),
+                              onChanged: (val) =>
+                                  setState(() => _rewardCrackers = val.toInt()),
+                            ),
+                            // 보상이 언제 빠지고 어디로 가는지, 지금 얼마 있는지 몰랐다(5차).
+                            // 모자라면 올리기 전에 미리 알린다(예전엔 누른 뒤 토스트).
+                            Builder(builder: (context) {
+                              final owned = context
+                                      .watch<UserProvider>()
+                                      .currentUser
+                                      ?.crackers ??
+                                  0;
+                              final short = owned < _rewardCrackers;
+                              return Text(
+                                rewardNote(owned, _rewardCrackers),
+                                key: const ValueKey('reward-note'),
+                                style: context.texts.bodySmall.copyWith(
+                                    color: short
+                                        ? colorScheme.error
+                                        : colorScheme.onSurfaceVariant),
+                              );
+                            }),
+                            Divider(height: 32, color: tokens.divider),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text('마감 기한 ⏳',
+                                    style: context.texts.titleMedium.copyWith(
+                                        color: colorScheme.onSurface)),
+                                // 앱은 'N일 뒤'로 적는다(복습·투표 카드·
+                                // 프로필). 여기만 '후'였다(5차 496).
+                                Text('$_deadlineDays일 뒤',
+                                    style: valueTextStyle),
+                              ],
+                            ),
+                            Slider(
+                              value: _deadlineDays.toDouble(),
+                              min: questionMinDeadlineDays.toDouble(),
+                              max: questionMaxDeadlineDays.toDouble(),
+                              divisions: questionDeadlineDivisions,
+                              activeColor: accentBlue,
+                              inactiveColor: accentBlue.withValues(alpha: 0.2),
+                              onChanged: (val) =>
+                                  setState(() => _deadlineDays = val.toInt()),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+                  ),
+                ),
+              ),
+
+              // Bottom Attachment Toolbar
+              Container(
+                decoration: BoxDecoration(
+                  border: Border(top: BorderSide(color: tokens.divider)),
+                  color: tokens.surface,
+                ),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+                child: Row(
                   children: [
-                    // Title Input Field (Borderless)
-                    TextField(
-                      controller: _titleController,
-                      decoration: const InputDecoration(
-                        hintText: '제목을 입력하세요.',
-                        filled: true,
-                        fillColor: Colors.transparent,
-                        hintStyle: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.textDisabled,
+                    // 이미지·음성·링크·태그 버튼은 뺐다(5차). 넷 다 동작이 없어
+                    // 흐린 아이콘만 있었다(원칙 5). 글자 수만 남긴다.
+                    // 아직 못 올리면 무엇이 빠졌는지 여기 적는다. 꺼진 단추만
+                    // 보고는 알 수 없었다(5차).
+                    if (_blockedReason case final reason?)
+                      Expanded(
+                        child: Text(
+                          reason,
+                          key: const ValueKey('question-blocked-reason'),
+                          style: context.texts.labelMedium
+                              .copyWith(color: colorScheme.onSurfaceVariant),
                         ),
-                        border: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                        contentPadding: EdgeInsets.zero,
-                      ),
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: colorScheme.onSurface,
-                      ),
+                      )
+                    else
+                      const Spacer(),
+                    // 아이콘이 빠져 빈 줄이 되지 않게 글자 수는 0자부터 늘 보인다.
+                    Text(
+                      '${_contentController.text.length}자',
+                      style: context.texts.labelMedium.copyWith(
+                          color: colorScheme.onSurface.withValues(alpha: 0.75)),
                     ),
-                    const SizedBox(height: 16),
-
-                    // Content Input Field (Borderless)
-                    TextField(
-                      controller: _contentController,
-                      maxLines: null,
-                      keyboardType: TextInputType.multiline,
-                      decoration: const InputDecoration(
-                        hintText: '무엇이 궁금하신가요? 단어 번역, 문맥 상 의미, 억양 차이 등 자유롭게 질문해보세요.',
-                        filled: true,
-                        fillColor: Colors.transparent,
-                        hintStyle: TextStyle(
-                          fontSize: 16,
-                          color: AppColors.textDisabled,
-                          height: 1.5,
-                        ),
-                        border: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                        contentPadding: EdgeInsets.zero,
-                      ),
-                      style: TextStyle(
-                        fontSize: 16,
-                        color: colorScheme.onSurface,
-                        height: 1.5,
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    
-                    // --- Q&A Settings Box ---
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF3A3F46) : const Color(0xFFE3E6EB),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: isDark ? const Color(0xFF5B616B) : const Color(0xFFCAD0D8)),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text('보상 크래커 🍪', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: colorScheme.onSurface)),
-                              Text('$_rewardCrackers', style: valueTextStyle),
-                            ],
-                          ),
-                          Slider(
-                            value: _rewardCrackers.toDouble(),
-                            min: 100,
-                            max: 5000,
-                            divisions: 49,
-                            activeColor: accentBlue,
-                            inactiveColor: accentBlue.withValues(alpha: 0.2),
-                            onChanged: (val) => setState(() => _rewardCrackers = val.toInt()),
-                          ),
-                          const Divider(height: 32, color: AppColors.surfaceContainerHigh),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text('마감 기한 ⏳', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: colorScheme.onSurface)),
-                              Text('$_deadlineDays일 후', style: valueTextStyle),
-                            ],
-                          ),
-                          Slider(
-                            value: _deadlineDays.toDouble(),
-                            min: 1,
-                            max: 14,
-                            divisions: 13,
-                            activeColor: accentBlue,
-                            inactiveColor: accentBlue.withValues(alpha: 0.2),
-                            onChanged: (val) => setState(() => _deadlineDays = val.toInt()),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
                   ],
                 ),
               ),
-            ),
-
-            // Bottom Attachment Toolbar
-            Container(
-              decoration: BoxDecoration(
-                border: const Border(top: BorderSide(color: AppColors.surfaceContainerHigh)),
-                color: isDark ? const Color(0xFF151922) : colorScheme.surface,
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-              child: Row(
-                children: [
-                  IconButton(
-                    icon: Icon(Icons.image_outlined, color: isDark ? AppColors.primarySoft : AppColors.primary),
-                    onPressed: () {},
-                  ),
-                  IconButton(
-                    icon: Icon(Icons.mic_none_rounded, color: isDark ? AppColors.primarySoft : AppColors.primary),
-                    onPressed: () {},
-                  ),
-                  IconButton(
-                    icon: Icon(Icons.link_rounded, color: isDark ? AppColors.primarySoft : AppColors.primary),
-                    onPressed: () {},
-                  ),
-                  IconButton(
-                    icon: Icon(Icons.tag_rounded, color: isDark ? AppColors.primarySoft : AppColors.primary),
-                    onPressed: () {},
-                  ),
-                  const Spacer(),
-                  // Character Counter Text
-                  if (_contentController.text.isNotEmpty)
-                    Text(
-                      '${_contentController.text.length}자',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: colorScheme.onSurface.withValues(alpha: 0.75),
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 }
+
+/// 질문 보상 크래커 안내. 올리면 바로 빠지고 채택한 답변에 간다(functions/questions.ts).
+@visibleForTesting
+String rewardNote(int owned, int reward) {
+  final ownedText = _comma(owned);
+  if (owned < reward) {
+    return '보유 $ownedText · 크래커가 ${_comma(reward - owned)}개 모자라요.';
+  }
+  return '보유 $ownedText · 질문을 올리면 바로 빠지고, 채택한 답변에 그대로 가요.';
+}
+
+String _comma(int n) =>
+    n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');

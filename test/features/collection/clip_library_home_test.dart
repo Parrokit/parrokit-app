@@ -1,0 +1,814 @@
+// 보관함의 클립 탭(새 화면): 폴더 드나들기, 거르기, 새 폴더, 폴더 이름
+// 바꾸기·지우기, Drive에 남은 클립 가져오기(정리 잡 반복 377).
+//
+// 반복 375·376이 묶은 `LibraryFolderSection`은 재 보니 앱에서 가는 길이
+// 끊긴 예전 화면이었다. 사람이 실제로 보는 것은 이 화면
+// (`clip_library_home` 747줄)인데 화면 테스트가 하나도 없었다. 틀리면:
+// - 취소했는데 폴더가 지워진다 / 클립이 든 폴더가 지워진다
+// - 이름을 바꿨는데 안의 폴더가 딸려 가지 않는다
+// - 다른 폴더의 클립이 섞여 보인다 / 다른 클립이 재생된다
+// - Drive에 없는 클립까지 옮기려 든다
+//
+// 가짜 없이 진짜 `ClipProvider`와 메모리 DB로 돌려 DB에 남은 것을 본다.
+//
+// 실행: flutter test test/features/collection/clip_library_home_test.dart
+import 'dart:typed_data';
+
+import 'package:drift/drift.dart' show Value;
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:parrokit/core/app/router/app_routes.dart';
+import 'package:parrokit/core/content/recent_clips_label.dart';
+import 'package:parrokit/core/domain/collection_clip/data/constants/clip_storage_constants.dart';
+import 'package:parrokit/core/domain/collection_clip/domain/repositories/clip_migration_repository.dart';
+import 'package:parrokit/core/infrastructure/services/cloud/google_drive_storage_service.dart';
+import 'package:parrokit/core/shared/theme/app_theme.dart';
+import 'package:parrokit/core/shared/utils/show_toast.dart';
+import 'package:parrokit/core/state/provider/clip_activity_provider.dart';
+import 'package:parrokit/core/state/provider/clip_provider.dart';
+import 'package:parrokit/data/local/app_database.dart';
+import 'package:parrokit/features/collection/library/presentation/clip_library_home.dart';
+import 'package:parrokit/features/collection/library/presentation/providers/tag_filter_provider.dart';
+import 'package:parrokit/features/collection/library/presentation/widgets/drive_migration_notice.dart';
+import 'package:parrokit/features/collection/library/presentation/widgets/swipe_action_tile.dart';
+
+const _driveKey = 'g-key';
+
+/// Drive 계정이 이어져 있다고만 답한다(그래야 Drive 클립이 보인다).
+///
+/// 클립을 읽을 때마다 자리 하나에 한 번씩 묻는다. 그 횟수로 화면이 몇 번
+/// 다시 읽었는지 센다.
+class _Drive extends GoogleDriveStorageService {
+  int keyReads = 0;
+
+  @override
+  Future<String?> currentAccountKey() async {
+    keyReads++;
+    return _driveKey;
+  }
+}
+
+/// 기기로 옮기기만 받는다. 옮긴 것은 DB에서 기기 클립으로 바꿔 둔다.
+class _Migration implements ClipMigrationRepository {
+  late AppDatabase db;
+  final moved = <int>[];
+  final failing = <int>{};
+
+  @override
+  Future<void> moveClipToLocal(int clipId,
+      {ClipMigrationProgressCallback? onProgress}) async {
+    moved.add(clipId);
+    if (failing.contains(clipId)) throw StateError('INTERNAL 못 옮김');
+    await (db.update(db.clips)..where((c) => c.id.equals(clipId))).write(
+        const ClipsCompanion(
+            storageMode: Value(ClipStorageConstants.storageModeLocal),
+            ownerScope: Value(ClipStorageConstants.ownerScopeDevice),
+            ownerKey: Value(null)));
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation i) =>
+      throw UnsupportedError('${i.memberName}');
+}
+
+/// 켜 두면 폴더 읽기가 넘어지는 ClipProvider.
+class _FlakyClips extends ClipProvider {
+  _FlakyClips(super.db,
+      {required super.googleDriveStorageService,
+      required super.clipMigrationRepository})
+      : super(currentUid: () => null);
+
+  bool fail = true;
+
+  @override
+  Future<List<Collection>> fetchVisibleCollectionsFor(String storageMode) {
+    if (fail) throw StateError('INTERNAL 못 읽음');
+    return super.fetchVisibleCollectionsFor(storageMode);
+  }
+}
+
+class _Activity extends ChangeNotifier implements ClipActivityProvider {
+  @override
+  List<(int, Uint8List?, String?, String?)> recent6 = const [];
+
+  @override
+  dynamic noSuchMethod(Invocation i) =>
+      throw UnsupportedError('${i.memberName}');
+}
+
+void main() {
+  late AppDatabase db;
+  late ClipProvider provider;
+  late TagFilterProvider tagFilter;
+  late _Migration migration;
+  late _Drive drive;
+  late _Activity activity;
+  late GoRouter router;
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    // 서버 자리가 잠겼는지는 구독자가 아니면 Firebase 로그인에서 읽는다.
+    // 테스트에는 Firebase가 없어 구독자로 두고 돌린다(서버 자리도 함께 읽는다).
+    ClipStorageConstants.isSubscriber = true;
+    db = AppDatabase.withExecutor(NativeDatabase.memory());
+    migration = _Migration()..db = db;
+    drive = _Drive();
+    provider = ClipProvider(db,
+        currentUid: () => null,
+        googleDriveStorageService: drive,
+        clipMigrationRepository: migration);
+    tagFilter = TagFilterProvider(db);
+    activity = _Activity();
+  });
+
+  tearDown(() async {
+    ClipStorageConstants.isSubscriber = false;
+    await pumpEventQueue();
+    tagFilter.dispose();
+    provider.dispose();
+    await db.close();
+  });
+
+  Future<T> io<T>(WidgetTester tester, Future<T> Function() body) async =>
+      (await tester.runAsync(body)) as T;
+
+  /// 화면이 시킨 DB 일이 끝나도록 넘긴다.
+  Future<void> settle(WidgetTester tester, {int rounds = 10}) async {
+    for (var i = 0; i < rounds; i++) {
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)));
+      await tester.pump(const Duration(milliseconds: 60));
+    }
+    await tester.pump(const Duration(seconds: 1));
+  }
+
+  final tagIds = <String, int>{};
+  Future<int> addClip(String title,
+      {int? folder, List<String> tags = const [], bool onDrive = false}) async {
+    final id = await db.into(db.clips).insert(ClipsCompanion.insert(
+        title: title,
+        filePath: '/none/$title.mp4',
+        durationMs: 6000,
+        collectionId: Value(folder),
+        storageMode: Value(onDrive
+            ? ClipStorageConstants.storageModeGoogleDrive
+            : ClipStorageConstants.storageModeLocal),
+        ownerScope: Value(onDrive
+            ? ClipStorageConstants.ownerScopeCloudAccount
+            : ClipStorageConstants.ownerScopeDevice),
+        ownerKey: Value(onDrive ? _driveKey : null)));
+    for (final name in tags) {
+      final tagId = tagIds[name] ??=
+          await db.into(db.tags).insert(TagsCompanion.insert(name: name));
+      await db
+          .into(db.clipTags)
+          .insert(ClipTagsCompanion.insert(clipId: id, tagId: tagId));
+    }
+    return id;
+  }
+
+  Future<List<String>> folderNames() async =>
+      [for (final c in await db.select(db.collections).get()) c.name]..sort();
+
+  Future<List<String>> clipTitles() async =>
+      [for (final c in await db.select(db.clips).get()) c.title]..sort();
+
+  /// '여행'(클립 둘) > '일본'(클립 하나), '빈 폴더', 폴더 없는 클립 하나.
+  late int travelId;
+  late int japanId;
+  late int tokyoClipId;
+  Future<void> open(WidgetTester tester,
+      {Future<void> Function()? more}) async {
+    tester.view.physicalSize = const Size(440, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    tagIds.clear();
+    await io(tester, () async {
+      Future<int> folder(String name) => db
+          .into(db.collections)
+          .insert(CollectionsCompanion.insert(name: name));
+      travelId = await folder('여행');
+      japanId = await folder('여행/일본');
+      await folder('빈 폴더');
+      tokyoClipId = await addClip('도쿄 타워', folder: travelId, tags: ['풍경']);
+      await addClip('교토 골목', folder: travelId);
+      await addClip('오사카 성', folder: japanId, tags: ['성']);
+      await addClip('혼자 본 것', tags: ['풍경']);
+      await more?.call();
+    });
+
+    GoRoute stub(String path, String Function(GoRouterState) label) => GoRoute(
+        path: path,
+        builder: (context, state) => Scaffold(body: Text(label(state))));
+    String q(GoRouterState s, String key) => s.uri.queryParameters[key] ?? '-';
+
+    router = GoRouter(routes: [
+      GoRoute(
+          path: '/',
+          builder: (context, state) => const Scaffold(body: ClipLibraryHome())),
+      stub('${AppRoutes.clipsPath}/${AppRoutes.clipsPlayPath}',
+          (s) => '재생 ${q(s, AppRoutes.clipIdQuery)}'),
+      stub('${AppRoutes.clipsPath}/${AppRoutes.clipsCreatePath}',
+          (s) => '만들기 ${q(s, AppRoutes.collectionNameQuery)}'),
+    ]);
+    addTearDown(router.dispose);
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider<ClipProvider>.value(value: provider),
+        ChangeNotifierProvider<TagFilterProvider>.value(value: tagFilter),
+        ChangeNotifierProvider<ClipActivityProvider>.value(value: activity),
+      ],
+      child: MaterialApp.router(
+        theme: AppTheme.light,
+        scaffoldMessengerKey: scaffoldMessengerKey,
+        routerConfig: router,
+      ),
+    ));
+    // 클립마다 썸네일 파일을 찾아보느라 첫 읽기가 길다. 다 읽을 때까지 넘긴다.
+    for (var i = 0;
+        i < 80 && find.byType(CircularProgressIndicator).evaluate().isNotEmpty;
+        i++) {
+      await settle(tester, rounds: 1);
+    }
+  }
+
+  Future<void> tapText(WidgetTester tester, String text) async {
+    await tester.tap(find.text(text).first);
+    await settle(tester, rounds: 3);
+  }
+
+  Future<void> tapKey(WidgetTester tester, String key, {int rounds = 3}) async {
+    await tester.tap(find.byKey(ValueKey(key)));
+    await settle(tester, rounds: rounds);
+  }
+
+  Finder chip(String label) => find.widgetWithText(ChoiceChip, label);
+
+  Future<void> tapChip(WidgetTester tester, String label) async {
+    await tester.tap(chip(label));
+    await settle(tester, rounds: 2);
+  }
+
+  /// 목록에 뜬 클립 제목(위에서부터).
+  List<String> shownClips(WidgetTester tester) {
+    const all = ['도쿄 타워', '교토 골목', '오사카 성', '혼자 본 것', 'Drive 하나', 'Drive 둘'];
+    final found = [
+      for (final title in all)
+        if (find
+            .descendant(
+                of: find.byType(SwipeActionTile), matching: find.text(title))
+            .evaluate()
+            .isNotEmpty)
+          title
+    ];
+    double y(String title) => tester
+        .getTopLeft(find.descendant(
+            of: find.byType(SwipeActionTile), matching: find.text(title)))
+        .dy;
+    return found..sort((a, b) => y(a).compareTo(y(b)));
+  }
+
+  /// 화면이 DB를 다시 읽을 때까지(클립마다 썸네일 파일을 찾아본다).
+  const reloadRounds = 40;
+
+  /// 새 폴더·이름 바꾸기 창에 이름을 적고 누른다.
+  Future<void> typeFolderName(WidgetTester tester, String name) async {
+    await tester.enterText(find.byKey(const ValueKey('new-folder-name')), name);
+    await tester.pump();
+    await tapKey(tester, 'confirm-new-folder', rounds: reloadRounds);
+  }
+
+  group('보기', () {
+    testWidgets('맨 위에는 맨 위 폴더와 모든 클립이 새것부터 보인다', (tester) async {
+      await open(tester);
+
+      // 폴더 칸: 안의 폴더('일본')는 맨 위에 따로 나오지 않는다.
+      expect(find.text('여행'), findsOneWidget);
+      expect(find.text('3개 · 폴더 1'), findsOneWidget);
+      expect(find.text('빈 폴더'), findsOneWidget);
+      expect(find.text('0개'), findsOneWidget);
+      expect(find.text('일본'), findsNothing);
+
+      expect(find.text('모든 클립'), findsOneWidget);
+      expect(find.text('4개'), findsOneWidget);
+      expect(shownClips(tester), ['혼자 본 것', '오사카 성', '교토 골목', '도쿄 타워']);
+
+      // 기기 클립뿐이면 위치 칩도, Drive 알림도, 최근 줄도 없다.
+      expect(chip('이 기기에만'), findsNothing);
+      expect(
+          find.byKey(const ValueKey('drive-migration-notice')), findsNothing);
+      expect(find.text(recentClipsTitle), findsNothing);
+    });
+
+    testWidgets('폴더를 누르면 그 폴더에 바로 든 클립과 안의 폴더만 보인다', (tester) async {
+      await open(tester);
+      await tapText(tester, '여행');
+
+      expect(find.text('이 폴더의 클립'), findsOneWidget);
+      expect(find.text('2개'), findsOneWidget);
+      expect(shownClips(tester), ['교토 골목', '도쿄 타워']);
+      // 안의 폴더는 칸으로.
+      expect(find.text('일본'), findsOneWidget);
+      expect(find.text('1개'), findsOneWidget);
+      expect(find.text('빈 폴더'), findsNothing);
+      // 맨 위 폴더라 지나온 길은 적지 않는다.
+      expect(find.text('클립'), findsNothing);
+    });
+
+    testWidgets('안의 폴더는 지나온 길을 적고, 길을 눌러 그 단계로 간다', (tester) async {
+      await open(tester);
+      await tapText(tester, '여행');
+      await tapText(tester, '일본');
+
+      expect(shownClips(tester), ['오사카 성']);
+      // 제목과 길 끝에 한 번씩.
+      expect(find.text('일본'), findsNWidgets(2));
+      expect(find.text('클립'), findsOneWidget);
+
+      await tapText(tester, '여행');
+      expect(shownClips(tester), ['교토 골목', '도쿄 타워']);
+
+      await tapText(tester, '일본');
+      await tapText(tester, '클립');
+      expect(find.text('모든 클립'), findsOneWidget);
+      expect(shownClips(tester), hasLength(4));
+    });
+
+    testWidgets('뒤로 단추는 한 단계씩 올라가고 어디로 가는지 적는다', (tester) async {
+      await open(tester);
+      await tapText(tester, '여행');
+      await tapText(tester, '일본');
+
+      IconButton up() =>
+          tester.widget<IconButton>(find.byKey(const ValueKey('folder-up')));
+      expect(up().tooltip, '여행으로');
+      await tapKey(tester, 'folder-up');
+      expect(find.text('이 폴더의 클립'), findsOneWidget);
+      expect(shownClips(tester), ['교토 골목', '도쿄 타워']);
+
+      expect(up().tooltip, '모든 클립으로');
+      await tapKey(tester, 'folder-up');
+      expect(find.text('모든 클립'), findsOneWidget);
+      expect(find.byKey(const ValueKey('folder-up')), findsNothing);
+    });
+  });
+
+  group('거르기', () {
+    testWidgets('태그 칩을 누르면 그 태그의 클립만 보이고 몇 개 중 몇 개인지 적는다', (tester) async {
+      await open(tester);
+      expect(chip('#성'), findsOneWidget);
+
+      await tapChip(tester, '#풍경');
+      expect(shownClips(tester), ['혼자 본 것', '도쿄 타워']);
+      expect(find.text('2 / 4개'), findsOneWidget);
+
+      // 다시 누르면 풀린다.
+      await tapChip(tester, '#풍경');
+      expect(shownClips(tester), hasLength(4));
+      expect(find.text('4개'), findsOneWidget);
+    });
+
+    testWidgets("'전체'를 누르면 태그가 풀린다", (tester) async {
+      await open(tester);
+      await tapChip(tester, '#성');
+      expect(shownClips(tester), ['오사카 성']);
+      expect(find.text('1 / 4개'), findsOneWidget);
+
+      await tapChip(tester, '전체');
+      expect(shownClips(tester), hasLength(4));
+    });
+
+    // '전체' 칩은 위치·태그 어느 것도 안 골랐을 때만 켜진다(정리 잡 반복 803).
+    // 켜짐을 아무도 안 봐서 `&&`를 `||`로 바꿔도 통과했다 - 그러면 태그를
+    // 골라도 '전체'가 함께 켜져 무엇으로 거르는지 헷갈린다.
+    testWidgets("태그를 고르면 '전체' 칩이 꺼지고, 풀면 다시 켜진다", (tester) async {
+      bool selected(String label) => tester
+          .widget<ChoiceChip>(find.ancestor(
+              of: find.text(label), matching: find.byType(ChoiceChip)))
+          .selected;
+      await open(tester);
+      expect(selected('전체'), isTrue);
+
+      await tapChip(tester, '#성');
+      expect(selected('전체'), isFalse);
+      expect(selected('#성'), isTrue);
+
+      await tapChip(tester, '전체');
+      expect(selected('전체'), isTrue);
+      expect(selected('#성'), isFalse);
+    });
+
+    testWidgets('폴더 안에서는 그 폴더 클립의 태그만 칩으로 나오고, 폴더를 옮기면 풀린다', (tester) async {
+      await open(tester);
+      await tapText(tester, '여행');
+      // '성'은 안의 폴더('일본') 클립의 태그다.
+      expect(chip('#풍경'), findsOneWidget);
+      expect(chip('#성'), findsNothing);
+
+      await tapChip(tester, '#풍경');
+      expect(shownClips(tester), ['도쿄 타워']);
+      expect(find.text('1 / 2개'), findsOneWidget);
+
+      await tapKey(tester, 'folder-up');
+      expect(shownClips(tester), hasLength(4));
+      expect(find.text('4개'), findsOneWidget);
+    });
+
+    testWidgets('다른 자리의 클립이 있으면 위치 칩이 생기고 누르면 그 자리 것만 보인다', (tester) async {
+      await open(tester, more: () => addClip('Drive 하나', onDrive: true));
+
+      expect(chip('이 기기에만'), findsOneWidget);
+      expect(chip('Drive에 있음'), findsOneWidget);
+      // 클립이 없는 자리(서버)는 칩으로 나오지 않는다.
+      expect(chip('백업됨'), findsNothing);
+
+      await tapChip(tester, 'Drive에 있음');
+      expect(shownClips(tester), ['Drive 하나']);
+      // 위치로 걸러도 '몇 개 중 몇 개'로 적는다(전에는 전체 수만, 반복 377에서 찾음).
+      expect(find.text('1 / 5개'), findsOneWidget);
+
+      await tapChip(tester, 'Drive에 있음');
+      expect(shownClips(tester), hasLength(5));
+      expect(find.text('5개'), findsOneWidget);
+
+      await tapChip(tester, '이 기기에만');
+      expect(shownClips(tester), hasLength(4));
+      expect(shownClips(tester), isNot(contains('Drive 하나')));
+    });
+  });
+
+  group('열기', () {
+    testWidgets('클립을 누르면 그 클립의 재생 화면으로 간다', (tester) async {
+      await open(tester);
+      await tester.tap(find.text('도쿄 타워'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('재생 $tokyoClipId'), findsOneWidget);
+    });
+
+    testWidgets('최근 본 클립은 맨 위에만 줄로 나오고 누르면 그 클립이 열린다', (tester) async {
+      activity.recent6 = [(tokyoClipId + 100, null, '어제 본 것', null)];
+      await open(tester);
+
+      expect(find.text(recentClipsTitle), findsOneWidget);
+      expect(find.text('어제 본 것'), findsOneWidget);
+
+      // 폴더 안에는 없다.
+      await tapText(tester, '여행');
+      expect(find.text(recentClipsTitle), findsNothing);
+      await tapKey(tester, 'folder-up');
+
+      await tester.tap(find.text('어제 본 것'));
+      await tester.pumpAndSettle();
+      expect(find.text('재생 ${tokyoClipId + 100}'), findsOneWidget);
+    });
+
+    testWidgets('폴더의 클립 추가는 그 폴더 길을 실어 만들기 화면으로 간다', (tester) async {
+      await open(tester);
+      await tapText(tester, '여행');
+      await tapText(tester, '일본');
+      await tester.tap(find.byKey(const ValueKey('folder-add-clip')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('만들기 여행/일본'), findsOneWidget);
+    });
+  });
+
+  group('새 폴더', () {
+    testWidgets('맨 위에서 만들면 그 이름의 기기 폴더가 바로 생긴다', (tester) async {
+      await open(tester);
+      await tapKey(tester, 'new-clip-folder');
+      expect(find.text('새 폴더'), findsNWidgets(2)); // 단추와 창 제목
+      await typeFolderName(tester, '드라마');
+
+      final made = await io(
+          tester,
+          () async => (await db.select(db.collections).get())
+              .singleWhere((c) => c.name == '드라마'));
+      expect(made.storageMode, ClipStorageConstants.storageModeLocal);
+      expect(find.text("'드라마' 폴더를 만들었어요."), findsOneWidget);
+      expect(find.text('드라마'), findsOneWidget);
+      expect(await io(tester, clipTitles), hasLength(4));
+    });
+
+    testWidgets('폴더 안에서 만들면 그 폴더 아래에 생긴다', (tester) async {
+      await open(tester);
+      await tapText(tester, '여행');
+      await tapKey(tester, 'new-clip-folder');
+      expect(find.text("'여행' 안에 새 폴더"), findsOneWidget);
+      await typeFolderName(tester, '유럽');
+
+      expect(await io(tester, folderNames), ['빈 폴더', '여행', '여행/유럽', '여행/일본']);
+      // 열어 둔 폴더에 그대로 있고 새 폴더가 칸에 뜬다.
+      expect(find.text('이 폴더의 클립'), findsOneWidget);
+      expect(find.text('유럽'), findsOneWidget);
+    });
+
+    testWidgets('이미 있는 이름이면 만들지 않고 알린다', (tester) async {
+      await open(tester);
+      await tapKey(tester, 'new-clip-folder');
+      await typeFolderName(tester, '여행');
+
+      expect(find.text("'여행' 폴더가 이미 있어요."), findsOneWidget);
+      expect(await io(tester, folderNames), ['빈 폴더', '여행', '여행/일본']);
+    });
+
+    testWidgets('이름이 비면 까닭을 적고 창을 닫지 않으며, 취소하면 만들지 않는다', (tester) async {
+      await open(tester);
+      await tapKey(tester, 'new-clip-folder');
+      await typeFolderName(tester, '   ');
+
+      expect(find.byKey(const ValueKey('folder-name-hint')), findsOneWidget);
+      expect(find.text('폴더 이름을 적어 주세요.'), findsOneWidget);
+      expect(find.byType(AlertDialog), findsOneWidget);
+
+      await tester.enterText(
+          find.byKey(const ValueKey('new-folder-name')), '적다 만 것');
+      await tapText(tester, '취소');
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(await io(tester, folderNames), ['빈 폴더', '여행', '여행/일본']);
+    });
+  });
+
+  group('폴더 관리', () {
+    Future<void> manage(WidgetTester tester) async {
+      await tapKey(tester, 'folder-manage');
+    }
+
+    testWidgets('클립이 든 폴더는 지우기가 꺼져 있고 까닭을 적는다', (tester) async {
+      await open(tester);
+      await tapText(tester, '여행');
+      await manage(tester);
+
+      expect(find.text('안의 폴더도 함께 옮겨져요'), findsOneWidget);
+      // 안의 폴더의 클립까지 센다.
+      expect(find.text('클립 3개를 먼저 옮기거나 지워야 해요'), findsOneWidget);
+      final delete =
+          tester.widget<ListTile>(find.byKey(const ValueKey('folder-delete')));
+      expect(delete.enabled, isFalse);
+
+      await tester.tap(find.byKey(const ValueKey('folder-delete')));
+      await settle(tester, rounds: 4);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(await io(tester, folderNames), ['빈 폴더', '여행', '여행/일본']);
+    });
+
+    testWidgets('빈 폴더는 물어보고, 취소하면 지우지 않는다', (tester) async {
+      await open(tester);
+      await tapText(tester, '빈 폴더');
+      await manage(tester);
+      expect(find.text('빈 폴더예요'), findsOneWidget);
+      // 안의 폴더가 없으면 함께 옮겨진다는 말은 없다.
+      expect(find.text('안의 폴더도 함께 옮겨져요'), findsNothing);
+
+      await tapKey(tester, 'folder-delete');
+      expect(find.text("'빈 폴더' 폴더를 지울까요?"), findsOneWidget);
+      // 물을 때는 아직 그대로다.
+      expect(await io(tester, folderNames), ['빈 폴더', '여행', '여행/일본']);
+
+      await tapText(tester, '취소');
+      await settle(tester, rounds: 4);
+      expect(await io(tester, folderNames), ['빈 폴더', '여행', '여행/일본']);
+      expect(find.byKey(const ValueKey('folder-manage')), findsOneWidget);
+    });
+
+    testWidgets('지우기를 누르면 그 폴더만 지우고 위로 올라간다', (tester) async {
+      await open(tester);
+      await tapText(tester, '빈 폴더');
+      await manage(tester);
+      await tapKey(tester, 'folder-delete');
+      await tapKey(tester, 'folder-delete-confirm', rounds: reloadRounds);
+
+      expect(await io(tester, folderNames), ['여행', '여행/일본']);
+      expect(await io(tester, clipTitles), hasLength(4));
+      expect(find.text("'빈 폴더' 폴더를 지웠어요."), findsOneWidget);
+      expect(find.text('모든 클립'), findsOneWidget);
+      expect(find.text('빈 폴더'), findsNothing);
+    });
+
+    testWidgets('이름을 바꾸면 안의 폴더도 함께 옮겨지고 그 폴더에 머문다', (tester) async {
+      await open(tester);
+      await tapText(tester, '여행');
+      await manage(tester);
+      await tapKey(tester, 'folder-rename');
+
+      expect(find.text('폴더 이름 바꾸기'), findsOneWidget);
+      // 지금 이름을 채워 연다.
+      expect(
+          tester
+              .widget<TextField>(find.byKey(const ValueKey('new-folder-name')))
+              .controller!
+              .text,
+          '여행');
+      await typeFolderName(tester, '출장');
+
+      expect(await io(tester, folderNames), ['빈 폴더', '출장', '출장/일본']);
+      expect(find.text("'출장'으로 바꿨어요."), findsOneWidget);
+      // 바뀐 이름의 폴더가 열려 있고 클립은 그대로다.
+      expect(find.text('출장'), findsOneWidget);
+      expect(find.text('이 폴더의 클립'), findsOneWidget);
+      expect(shownClips(tester), ['교토 골목', '도쿄 타워']);
+      expect(find.text('일본'), findsOneWidget);
+    });
+
+    testWidgets('안의 폴더 이름을 바꾸면 부모 아래에 그대로 있다', (tester) async {
+      await open(tester);
+      await tapText(tester, '여행');
+      await tapText(tester, '일본');
+      await manage(tester);
+      await tapKey(tester, 'folder-rename');
+      await typeFolderName(tester, '간사이');
+
+      expect(await io(tester, folderNames), ['빈 폴더', '여행', '여행/간사이']);
+      expect(shownClips(tester), ['오사카 성']);
+      // 제목과 길 끝.
+      expect(find.text('간사이'), findsNWidgets(2));
+    });
+
+    testWidgets('이미 있는 이름으로는 바꾸지 않고 알린다', (tester) async {
+      await open(tester);
+      await tapText(tester, '여행');
+      await manage(tester);
+      await tapKey(tester, 'folder-rename');
+      await typeFolderName(tester, '빈 폴더');
+
+      expect(find.text("'빈 폴더' 폴더가 이미 있어요."), findsOneWidget);
+      expect(await io(tester, folderNames), ['빈 폴더', '여행', '여행/일본']);
+    });
+
+    testWidgets('이름이 그대로면 까닭을 적고 닫지 않는다', (tester) async {
+      await open(tester);
+      await tapText(tester, '여행');
+      await manage(tester);
+      await tapKey(tester, 'folder-rename');
+      await tapKey(tester, 'confirm-new-folder');
+
+      expect(find.text('이름이 그대로예요. 바꿀 이름을 적어 주세요.'), findsOneWidget);
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(await io(tester, folderNames), ['빈 폴더', '여행', '여행/일본']);
+    });
+  });
+
+  group('다시 읽기', () {
+    testWidgets('클립이 바뀌었다는 알림이 몰려 와도 잠깐 모았다가 한 번만 다시 읽는다', (tester) async {
+      await open(tester);
+      await io(tester, () => addClip('교토 골목 2'));
+      final before = drive.keyReads;
+
+      // 0.2초 간격으로 세 번. 마지막 알림에서 0.3초가 지났을 뿐이다.
+      for (final wait in [200, 200, 300]) {
+        // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+        provider.notifyListeners();
+        await tester.pump(Duration(milliseconds: wait));
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 30)));
+      }
+      await tester.pump();
+      expect(drive.keyReads, before, reason: '아직 읽기 시작하지 않는다');
+      expect(find.text('교토 골목 2'), findsNothing);
+
+      await settle(tester, rounds: reloadRounds);
+      expect(find.text('교토 골목 2'), findsOneWidget);
+      expect(find.text('5개'), findsOneWidget);
+      // 한 번 읽을 때 자리 셋(기기·서버·Drive)을 본다.
+      expect(drive.keyReads, before + 3, reason: '세 번 알려도 한 번만 읽는다');
+    });
+
+    testWidgets('열어 둔 폴더가 사라지면 남아 있는 가장 가까운 위로 간다', (tester) async {
+      await open(tester);
+      await tapText(tester, '여행');
+      await tapText(tester, '일본');
+
+      await io(tester, () async {
+        await (db.delete(db.clips)
+              ..where((c) => c.collectionId.equals(japanId)))
+            .go();
+        await (db.delete(db.collections)..where((c) => c.id.equals(japanId)))
+            .go();
+      });
+      // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+      provider.notifyListeners();
+      await settle(tester, rounds: reloadRounds);
+
+      // '여행'이 열려 있다.
+      expect(find.text('이 폴더의 클립'), findsOneWidget);
+      expect(find.text('일본'), findsNothing);
+      expect(shownClips(tester), ['교토 골목', '도쿄 타워']);
+      expect(
+          tester
+              .widget<IconButton>(find.byKey(const ValueKey('folder-up')))
+              .tooltip,
+          '모든 클립으로');
+    });
+  });
+
+  // 전에는 읽다 넘어지면 말없이 빈 보관함을 보였다(반복 377에서 찾음,
+  // 2026-12-03 고침).
+  testWidgets('읽다 넘어지면 까닭과 다시 불러오기를 보이고, 누르면 다시 읽는다', (tester) async {
+    final flaky = _FlakyClips(db,
+        googleDriveStorageService: drive, clipMigrationRepository: migration);
+    final original = provider;
+    provider = flaky;
+    addTearDown(original.dispose);
+    await open(tester);
+
+    expect(
+        find.byKey(const ValueKey('library-home-load-failed')), findsOneWidget);
+    expect(find.text('모든 클립'), findsNothing);
+    expect(find.text('다시 불러오기'), findsOneWidget);
+
+    flaky.fail = false;
+    await tester.tap(find.text('다시 불러오기'));
+    await settle(tester, rounds: reloadRounds);
+
+    expect(
+        find.byKey(const ValueKey('library-home-load-failed')), findsNothing);
+    expect(find.text('모든 클립'), findsOneWidget);
+    expect(shownClips(tester), hasLength(4));
+  });
+
+  // 실패 화면은 '실패했고 읽은 것도 없을 때'만이다(정리 잡 반복 803, `&&`·`||`
+  // 바꾸기). 성공한 빈 보관함이나 폴더 없이 클립만 있는 보관함을 열어 보는
+  // 테스트가 없어서 `_loadFailed && 클립 없음 && 폴더 없음`의 `&&`를 `||`로
+  // 바꿔도 통과했다 - 그러면 처음 쓰는 사람의 빈 보관함에 '불러오지 못했어요'가 뜬다.
+  testWidgets('읽기에 성공했으면 폴더가 없어도 실패 화면이 아니다', (tester) async {
+    await open(tester, more: () async {
+      await db
+          .update(db.clips)
+          .write(const ClipsCompanion(collectionId: Value(null)));
+      await db.delete(db.collections).go();
+    });
+    expect(
+        find.byKey(const ValueKey('library-home-load-failed')), findsNothing);
+    expect(shownClips(tester), hasLength(4));
+  });
+
+  testWidgets('읽기에 성공한 빈 보관함도 실패 화면이 아니다', (tester) async {
+    await open(tester, more: () async {
+      await db.delete(db.clipTags).go();
+      await db.delete(db.clips).go();
+      await db.delete(db.collections).go();
+    });
+    expect(
+        find.byKey(const ValueKey('library-home-load-failed')), findsNothing);
+    expect(shownClips(tester), isEmpty);
+  });
+
+  group('Drive에 남은 클립', () {
+    late int driveA;
+    late int driveB;
+    Future<void> openWithDrive(WidgetTester tester) =>
+        open(tester, more: () async {
+          driveA = await addClip('Drive 하나', onDrive: true);
+          driveB = await addClip('Drive 둘', onDrive: true);
+        });
+
+    testWidgets('몇 개가 남았는지 알리고, 가져오기는 먼저 묻는다', (tester) async {
+      await openWithDrive(tester);
+
+      expect(find.text(driveNoticeTitle), findsOneWidget);
+      expect(find.text(driveNoticeBody(2)), findsOneWidget);
+
+      await tapKey(tester, 'drive-migration-import');
+      expect(find.text(driveNoticeConfirmBody(2)), findsOneWidget);
+      expect(migration.moved, isEmpty);
+
+      await tapText(tester, '취소');
+      await settle(tester, rounds: 4);
+      expect(migration.moved, isEmpty);
+      expect(find.text(driveNoticeBody(2)), findsOneWidget);
+    });
+
+    testWidgets('확인하면 Drive에 있는 클립만 옮기고 알린다', (tester) async {
+      await openWithDrive(tester);
+      await tapKey(tester, 'drive-migration-import');
+      await tapKey(tester, 'confirm-drive-import', rounds: reloadRounds);
+
+      expect(migration.moved.toSet(), {driveA, driveB});
+      expect(migration.moved, hasLength(2));
+      expect(find.text(driveNoticeDoneToast), findsOneWidget);
+      // 다 옮겼으니 알림도, 위치 칩도 사라진다.
+      expect(
+          find.byKey(const ValueKey('drive-migration-notice')), findsNothing);
+      expect(chip('Drive에 있음'), findsNothing);
+      expect(shownClips(tester), hasLength(6));
+    });
+
+    testWidgets('하나라도 못 옮기면 못 옮겼다고 알리고 나머지는 옮긴다', (tester) async {
+      await openWithDrive(tester);
+      migration.failing.add(driveB);
+      await tapKey(tester, 'drive-migration-import');
+      await tapKey(tester, 'confirm-drive-import', rounds: reloadRounds);
+
+      expect(migration.moved.toSet(), {driveA, driveB});
+      expect(find.text(driveNoticeFailToast), findsOneWidget);
+      // 못 옮긴 하나가 남았다고 다시 알린다.
+      expect(find.text(driveNoticeBody(1)), findsOneWidget);
+    });
+  });
+}

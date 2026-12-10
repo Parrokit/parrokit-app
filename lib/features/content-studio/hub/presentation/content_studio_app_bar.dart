@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:parrokit/core/shared/widgets/currency_icon.dart';
 
 class ContentStudioAppBar extends StatelessWidget
     implements PreferredSizeWidget {
@@ -36,7 +37,8 @@ class ContentStudioAppBar extends StatelessWidget
       elevation: 0,
       scrolledUnderElevation: 0,
       leading: IconButton(
-        icon: const Icon(Icons.arrow_back),
+        tooltip: '뒤로',
+        icon: const Icon(Icons.arrow_back_ios_new_rounded),
         onPressed: onBack,
       ),
       actions: [
@@ -46,10 +48,8 @@ class ContentStudioAppBar extends StatelessWidget
             mainAxisSize: MainAxisSize.min,
             children: [
               const SizedBox(width: 10),
-              const Text(
-                '🦜',
-                style: TextStyle(fontSize: 18),
-              ),
+              // 남은 패롯. 예전엔 🦜 이모지라 앱의 패롯 그림과 달랐다.
+              const CurrencyIcon(Currency.parrot, size: 22),
               const SizedBox(width: 5),
               Text(
                 '$coins',
@@ -59,7 +59,9 @@ class ContentStudioAppBar extends StatelessWidget
                 const SizedBox(width: 4),
                 IconButton(
                   icon: Icon(
-                    isExpanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
+                    isExpanded
+                        ? Icons.keyboard_arrow_up
+                        : Icons.keyboard_arrow_down,
                     color: theme.colorScheme.onSurface,
                   ),
                   tooltip: isExpanded ? '옵션 닫기' : '옵션 열기',

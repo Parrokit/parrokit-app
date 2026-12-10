@@ -1,7 +1,7 @@
+import 'package:parrokit/core/shared/utils/app_logger.dart';
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
 class AppleSsoService {
@@ -9,8 +9,13 @@ class AppleSsoService {
 
   /// 임의의 nonce 문자열(재생 공격 방지용)을 생성합니다.
   String _generateNonce([int length = 32]) {
-    const charset = '0123456789ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvwxyz-._';
-    final random = List.generate(length, (_) => charset[DateTime.now().microsecondsSinceEpoch % charset.length]).join();
+    const charset =
+        '0123456789ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvwxyz-._';
+    final random = List.generate(
+            length,
+            (_) =>
+                charset[DateTime.now().microsecondsSinceEpoch % charset.length])
+        .join();
     return random;
   }
 
@@ -28,7 +33,8 @@ class AppleSsoService {
       final hashedNonce = _sha256ofString(rawNonce);
 
       // 1. Apple 로그인 시도 (네이티브 화면 호출)
-      final AuthorizationCredentialAppleID appleCredential = await SignInWithApple.getAppleIDCredential(
+      final AuthorizationCredentialAppleID appleCredential =
+          await SignInWithApple.getAppleIDCredential(
         scopes: [
           AppleIDAuthorizationScopes.email,
           AppleIDAuthorizationScopes.fullName,
@@ -46,15 +52,20 @@ class AppleSsoService {
       final AuthCredential credential = OAuthProvider('apple.com').credential(
         idToken: idToken,
         rawNonce: rawNonce,
-        accessToken: appleCredential.authorizationCode, // Firebase에서 일부 기능에 사용할 수 있음
+        accessToken:
+            appleCredential.authorizationCode, // Firebase에서 일부 기능에 사용할 수 있음
       );
 
       // 4. Firebase 로그인 수행
-      final UserCredential userCredential = await _auth.signInWithCredential(credential);
+      final UserCredential userCredential =
+          await _auth.signInWithCredential(credential);
 
       // (선택) 처음 가입 시 이름 업데이트
-      if (appleCredential.givenName != null || appleCredential.familyName != null) {
-        final name = "${appleCredential.familyName ?? ''} ${appleCredential.givenName ?? ''}".trim();
+      if (appleCredential.givenName != null ||
+          appleCredential.familyName != null) {
+        final name =
+            "${appleCredential.familyName ?? ''} ${appleCredential.givenName ?? ''}"
+                .trim();
         if (name.isNotEmpty && userCredential.user?.displayName == null) {
           await userCredential.user?.updateDisplayName(name);
         }
@@ -62,7 +73,15 @@ class AppleSsoService {
 
       return userCredential;
     } catch (e) {
-      debugPrint("Apple SSO Error: $e");
+      // 사용자가 직접 취소한 건 오류가 아니다. 나머지는 로그인이 막힌
+      // 것이므로 Crashlytics까지 올린다 — 전에는 debugPrint라 배포 뒤에
+      // 로그인 실패가 아예 보이지 않았다.
+      if (e is SignInWithAppleAuthorizationException &&
+          e.code == AuthorizationErrorCode.canceled) {
+        AppLogger.d('[SSO][Apple] 사용자가 로그인을 취소했다');
+        return null;
+      }
+      AppLogger.e('[SSO][Apple] 로그인 실패', error: e);
       return null;
     }
   }

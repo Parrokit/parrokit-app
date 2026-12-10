@@ -19,10 +19,10 @@ import 'package:video_player/video_player.dart';
 import 'package:parrokit/data/local/app_database.dart'; // Segment 타입 사용
 import 'package:parrokit/core/state/provider/clip_provider.dart';
 import 'package:parrokit/features/collection/clip/shorts/presentation/widgets/video_layer_placeholder.dart';
+import 'package:parrokit/features/collection/clip/shorts/presentation/widgets/action_rail.dart';
 import 'package:parrokit/features/collection/clip/shorts/presentation/sections/shorts_page_subtitle_section.dart';
 import 'package:parrokit/features/collection/clip/shorts/presentation/sections/shorts_page_control_section.dart';
-
-enum FitMode { cover, contain }
+import 'package:parrokit/core/shared/utils/file_has_content.dart';
 
 /// [역할]
 /// 쇼츠 리스트의 개별 아이템(비디오)을 표시하는 위젯.
@@ -47,7 +47,6 @@ class ShortsPage extends StatefulWidget {
     required this.isActive, // 현재 화면 노출 여부
     required this.pauseSignal, // 외부 일시정지 신호
     required this.showSubtilte, // 자막 표시 여부
-    this.fitMode = FitMode.contain, // 영상 맞춤 모드
   });
 
   /// 자동 넘김 활성화 여부. true일 경우 영상 종료 시 [onEnded] 호출.
@@ -71,9 +70,6 @@ class ShortsPage extends StatefulWidget {
 
   /// 영상 종료 시 호출되는 콜백. (주로 다음 페이지로 이동)
   final VoidCallback onEnded;
-
-  /// 영상 비율 맞춤 설정 (contain/cover).
-  final FitMode fitMode;
 
   /// 광고 등 외부 요인에 의한 일시정지 신호.
   final ValueListenable<bool> pauseSignal;
@@ -233,13 +229,13 @@ class _ShortsPageState extends State<ShortsPage>
     final current = _resolvedPath;
     if (current != null) {
       final currentFile = File(current);
-      if (await currentFile.exists() && await currentFile.length() > 0) {
+      if (await fileHasContent(currentFile)) {
         return current;
       }
     }
 
     final directFile = File(widget.filePath);
-    if (await directFile.exists() && await directFile.length() > 0) {
+    if (await fileHasContent(directFile)) {
       _resolvedPath = widget.filePath;
       return widget.filePath;
     }
@@ -299,41 +295,57 @@ class _ShortsPageState extends State<ShortsPage>
     // 비디오 에러/플레이스홀더/플레이어
     Widget videoLayer() {
       if (_error != null) {
+        // 전에는 까닭만 적어 두고 끝이라, 넘기지 않는 한 되돌릴 길이
+        // 없었다. 그 자리에서 다시 불러 본다(5차 394).
         return Center(
-          child: Text(_error!,
-              style: Theme.of(context)
-                  .textTheme
-                  .bodyMedium
-                  ?.copyWith(color: Colors.white)),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(_error!,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context)
+                      .textTheme
+                      .bodyMedium
+                      ?.copyWith(color: Colors.white)),
+              const SizedBox(height: 12),
+              OutlinedButton(
+                key: const ValueKey('shorts-retry'),
+                onPressed: () {
+                  setState(() {
+                    _error = null;
+                    _init = false;
+                  });
+                  _initVideo();
+                },
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  side: const BorderSide(color: Colors.white54),
+                ),
+                child: const Text('다시 시도'),
+              ),
+            ],
+          ),
         );
       }
       if (!_init || c == null) return const VideoLayerPlaceholder();
 
       final aspect = c.value.aspectRatio == 0 ? 16 / 9 : c.value.aspectRatio;
 
-      if (widget.fitMode == FitMode.cover) {
-        return FittedBox(
-          fit: BoxFit.cover,
-          child: SizedBox(
-            width: c.value.size.width,
-            height: c.value.size.height,
-            child: VideoPlayer(c),
-          ),
-        );
-      } else {
-        return Container(
-          color: Colors.black,
-          alignment: Alignment.center,
-          child: AspectRatio(
-            aspectRatio: aspect,
-            child: VideoPlayer(c),
-          ),
-        );
-      }
+      return Container(
+        color: Colors.black,
+        alignment: Alignment.center,
+        child: AspectRatio(
+          aspectRatio: aspect,
+          child: VideoPlayer(c),
+        ),
+      );
     }
 
     final currentSeg =
         c != null ? segmentForPosition(widget.segments, pos) : null;
+    // 아래 떠 있는 탭 바가 덮는 높이. 예전엔 탐색 줄을 bottom: 0에 두어 탭 바
+    // 뒤에 깔려 거의 안 보이고 잡을 수도 없었다(5차).
+    final navInset = MediaQuery.paddingOf(context).bottom;
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -348,8 +360,10 @@ class _ShortsPageState extends State<ShortsPage>
           if (currentSeg != null)
             Positioned(
               left: 16,
-              right: 16,
-              bottom: 90,
+              // 오른쪽은 액션 레일 자리를 비운다. 전에는 가로를 다 써서
+              // 긴 자막의 첫 줄이 '연습' 단추 글자를 가로질렀다(5차 492).
+              right: shortsSubtitleRightInset,
+              bottom: navInset + 56,
               child: IgnorePointer(
                 child: ShortsPageSubtitleSection(
                   segment: currentSeg,
@@ -384,7 +398,7 @@ class _ShortsPageState extends State<ShortsPage>
           Positioned(
             left: 0,
             right: 0,
-            bottom: 0,
+            bottom: navInset,
             child: ShortsPageControlSection(
               controller: c,
               durationMs: widget.durationMs,

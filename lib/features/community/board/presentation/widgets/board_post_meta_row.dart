@@ -1,18 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:parrokit/data/models/post.dart';
-import 'package:parrokit/core/shared/theme/app_colors.dart';
+import 'package:parrokit/core/shared/theme/app_tokens.dart';
+import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
+import 'package:parrokit/core/shared/theme/app_radius.dart';
 
 class BoardPostMetaRow extends StatelessWidget {
-  const BoardPostMetaRow({
-    super.key,
-    required this.post,
-    required this.likeMetaColor,
-    required this.likeIconColor,
-  });
+  const BoardPostMetaRow({super.key, required this.post});
 
   final Post post;
-  final Color likeMetaColor;
-  final Color likeIconColor;
 
   @override
   Widget build(BuildContext context) {
@@ -25,37 +20,33 @@ class BoardPostMetaRow extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             decoration: BoxDecoration(
               color: colorScheme.surfaceContainerHigh,
-              borderRadius: BorderRadius.circular(24),
+              borderRadius: BorderRadius.circular(AppRadius.xxl),
             ),
             child: Row(
               children: [
                 Text(
                   post.category,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textTertiary,
-                  ),
+                  style: context.texts.bodyLarge
+                      .copyWith(color: context.tokens.textTertiary),
                 ),
                 const SizedBox(width: 4),
-                const Icon(Icons.chevron_right, size: 20, color: AppColors.textTertiary),
+                Icon(Icons.chevron_right,
+                    size: 20, color: context.tokens.textTertiary),
               ],
             ),
           ),
           const Spacer(),
-          const Icon(Icons.remove_red_eye_outlined, color: AppColors.textDisabled, size: 24),
+          Icon(Icons.remove_red_eye_outlined,
+              color: context.tokens.textDisabled, size: 24),
           const SizedBox(width: 6),
           Text(
             '${post.viewCount}',
-            style: const TextStyle(color: AppColors.textDisabled, fontSize: 15, fontWeight: FontWeight.w700),
+            style: context.texts.bodyLarge
+                .copyWith(color: context.tokens.textDisabled),
           ),
-          const SizedBox(width: 18),
-          Icon(Icons.thumb_up_outlined, color: likeIconColor, size: 24),
-          const SizedBox(width: 6),
-          Text(
-            '${post.likeCount}',
-            style: TextStyle(color: likeMetaColor, fontSize: 15, fontWeight: FontWeight.w700),
-          ),
+          // 공감 수는 아래 '공감' 버튼이 보여 준다. 여기에도 두면 같은 수가
+          // 멀리 떨어진 두 곳에 있어서, 버튼을 눌렀을 때 바뀌는 곳이 화면
+          // 밖일 수 있었다(5차).
         ],
       ),
     );

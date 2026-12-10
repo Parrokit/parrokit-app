@@ -4,19 +4,25 @@
 
 list(APPEND FLUTTER_PLUGIN_LIST
   cloud_firestore
+  ffmpeg_kit_flutter_new
   file_saver
   file_selector_windows
+  firebase_app_check
   firebase_auth
   firebase_core
-  firebase_storage
   flutter_inappwebview_windows
+  flutter_tts
+  printing
   restart_app
+  rive_common
   share_plus
+  speech_to_text_windows
   sqlite3_flutter_libs
   url_launcher_windows
 )
 
 list(APPEND FLUTTER_FFI_PLUGIN_LIST
+  flutter_local_notifications_windows
 )
 
 set(PLUGIN_BUNDLED_LIBRARIES)

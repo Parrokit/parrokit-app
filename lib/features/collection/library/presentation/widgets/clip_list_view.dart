@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:parrokit/core/domain/collection_clip/data/constants/clip_storage_constants.dart';
+import 'package:parrokit/features/collection/library/presentation/widgets/clip_backup_action.dart';
+import 'storage_state_label.dart';
 import 'package:parrokit/core/shared/theme/app_spacing.dart';
 import 'package:go_router/go_router.dart';
+import 'package:parrokit/data/local/app_database.dart' show Tag;
 import 'package:parrokit/data/models/clip_item.dart';
 import 'package:parrokit/core/app/router/app_router.dart';
 import 'package:parrokit/core/state/provider/clip_provider.dart';
-import 'package:parrokit/core/shared/theme/app_colors.dart';
+import 'package:parrokit/core/shared/theme/app_tokens.dart';
 import 'package:parrokit/core/shared/theme/app_radius.dart';
 import 'package:parrokit/features/collection/library/presentation/providers/tag_filter_provider.dart';
 import 'package:parrokit/core/shared/utils/show_toast.dart';
@@ -13,7 +16,9 @@ import 'package:provider/provider.dart';
 import 'episode_thumbnail.dart';
 import 'swipe_action_tile.dart';
 import 'mini_chip.dart';
-import 'storage_transfer_sheet.dart';
+import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
+import 'package:parrokit/core/shared/widgets/app_empty_state.dart';
+import 'package:parrokit/features/collection/clip/player/presentation/clip_time_format.dart';
 
 class ClipListView extends StatelessWidget {
   const ClipListView({
@@ -24,7 +29,11 @@ class ClipListView extends StatelessWidget {
     this.selectedClipIds = const <int>{},
     this.onToggleSelection,
     this.resolveThumb,
+    this.showHeader = true,
   });
+
+  /// 위에 '클립' 제목을 붙일지. 새 클립 화면은 자기 제목이 있어 끈다.
+  final bool showHeader;
 
   final List<ClipItem> items;
   final ValueChanged<ClipItem> onOpen;
@@ -33,22 +42,8 @@ class ClipListView extends StatelessWidget {
   final ValueChanged<ClipItem>? onToggleSelection;
   final ImageProvider<Object>? Function(ClipItem item)? resolveThumb;
 
-  String _fmtMs(int ms) {
-    final total = ms ~/ 1000;
-    final m = total ~/ 60;
-    final s = total % 60;
-    return '${m.toString().padLeft(2, '0')}분 ${s.toString().padLeft(2, '0')}초';
-  }
-
-  String? _storageLabel(String storageMode) {
-    if (storageMode == ClipStorageConstants.storageModeLocal) return '로컬';
-    if (storageMode == ClipStorageConstants.storageModeServer) return '서버';
-    if (storageMode == ClipStorageConstants.storageModeGoogleDrive) {
-      return '클라우드 · Google Drive';
-    }
-
-    return null;
-  }
+  /// 저장 상태. 위치 이름 대신 '이 기기에만 / 백업됨'으로 적는다(5차).
+  String? _storageLabel(String storageMode) => storageStateLabel(storageMode);
 
   Widget? _buildStorageChip(BuildContext context, String storageMode) {
     final theme = Theme.of(context);
@@ -78,18 +73,34 @@ class ClipListView extends StatelessWidget {
       _ => cs.onSecondaryContainer.withValues(alpha: 0.9),
     };
 
+    // 글자만 든 네모였는데, 줄마다 떠 있어 눈에 거슬렸다. 아이콘을 붙이고
+    // 면을 낮춰 상태 표시로 읽히게 한다(5차 565, 사용자 요청).
+    final icon = switch (storageMode) {
+      ClipStorageConstants.storageModeLocal => Icons.phone_iphone_rounded,
+      ClipStorageConstants.storageModeServer => Icons.cloud_done_rounded,
+      _ when isCloud => Icons.cloud_rounded,
+      _ => Icons.phone_iphone_rounded,
+    };
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+      padding: const EdgeInsets.fromLTRB(6, 3, 8, 3),
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(AppRadius.xs),
+        borderRadius: BorderRadius.circular(AppRadius.full),
       ),
-      child: Text(
-        label,
-        style: theme.textTheme.labelSmall?.copyWith(
-          fontWeight: FontWeight.w700,
-          color: foreground,
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12, color: foreground),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: theme.textTheme.labelSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: foreground,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -98,17 +109,6 @@ class ClipListView extends StatelessWidget {
     ClipProvider provider,
   ) async {
     await provider.selectCollection(provider.selectedCollectionId);
-  }
-
-  Future<bool> _moveToLocal(
-    ClipProvider provider,
-    ClipItem item,
-  ) async {
-    final success = await provider.moveClipToLocal(item.clip.id);
-    if (!success) return false;
-
-    await _refreshClipListAfterStorageChange(provider);
-    return true;
   }
 
   Future<bool> _moveToServer(
@@ -122,58 +122,23 @@ class ClipListView extends StatelessWidget {
     return true;
   }
 
-  Future<bool> _moveToGoogleDrive(
-    ClipProvider provider,
-    ClipItem item,
-  ) async {
-    final success = await provider.moveClipToGoogleDrive(item.clip.id);
-    if (!success) return false;
-
-    await _refreshClipListAfterStorageChange(provider);
-    return true;
-  }
-
-  void _showStorageModeSheet(
+  /// 저장 위치는 구독이 정한다(5차 5단계). 구독자는 누르면 서버에 백업하고,
+  /// 아니면 까닭과 구독 화면으로 가는 길을 알린다.
+  Future<void> _backUpClip(
     BuildContext context,
     ClipItem item, {
     required VoidCallback onApplied,
-  }) {
+  }) async {
+    onApplied();
+    if (isBackedUp(item.clip.storageMode)) {
+      showAlreadyBackedUp();
+      return;
+    }
+    if (!ensureBackupAllowed(context)) return;
     final provider = context.read<ClipProvider>();
-    showStorageTransferSheet(
-      context,
-      title: '저장 위치 바꾸기',
-      subtitle: '원하는 위치를 고르면, 기기 안에 남겨둘지도 함께 정할 수 있어요.',
-      hasGoogleDriveLinked: provider.hasGoogleDriveLinked,
-      initialMode: item.clip.storageMode,
-    ).then((target) async {
-      if (!context.mounted || target == null) return;
-      final success = switch (target) {
-        ClipStorageConstants.storageModeLocal =>
-          await _moveToLocal(provider, item),
-        ClipStorageConstants.storageModeServer =>
-          await _moveToServer(provider, item),
-        ClipStorageConstants.storageModeGoogleDrive =>
-          await _moveToGoogleDrive(provider, item),
-        _ => false,
-      };
-
-      if (success) {
-        onApplied();
-        if (target == ClipStorageConstants.storageModeServer) {
-          showToast('서버에 저장했어요.');
-        } else if (target == ClipStorageConstants.storageModeLocal) {
-          showToast('로컬로 옮겼어요.');
-        } else if (target == ClipStorageConstants.storageModeGoogleDrive) {
-          showToast('Google Drive에 저장했어요.');
-        }
-      } else if (target == ClipStorageConstants.storageModeServer) {
-        showToast('서버 저장에 실패했어요.');
-      } else if (target == ClipStorageConstants.storageModeLocal) {
-        showToast('로컬 전환에 실패했어요.');
-      } else if (target == ClipStorageConstants.storageModeGoogleDrive) {
-        showToast('Google Drive 저장에 실패했어요.');
-      }
-    });
+    final success = await _moveToServer(provider, item);
+    if (!success) return;
+    showToast(backupDoneMessage(1));
   }
 
   Widget _buildSwipeAction({
@@ -197,11 +162,7 @@ class ClipListView extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   label,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 9,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: AppTextScale.labelSmall.copyWith(color: Colors.white),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -217,9 +178,10 @@ class ClipListView extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.lg)),
         title: Text(
-          '삭제할까요?',
+          '지울까요?',
           style: Theme.of(dialogContext)
               .textTheme
               .titleMedium
@@ -228,7 +190,7 @@ class ClipListView extends StatelessWidget {
         content: Text(
           item.clip.title,
           style: Theme.of(dialogContext).textTheme.bodyMedium?.copyWith(
-                color: Colors.black87,
+                color: context.tokens.textPrimary,
               ),
         ),
         actionsPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -236,7 +198,7 @@ class ClipListView extends StatelessWidget {
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
             style: TextButton.styleFrom(
-              foregroundColor: Colors.grey[700],
+              foregroundColor: context.tokens.textSecondary,
               textStyle: const TextStyle(fontWeight: FontWeight.w600),
             ),
             child: const Text('취소'),
@@ -244,14 +206,14 @@ class ClipListView extends StatelessWidget {
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
             style: FilledButton.styleFrom(
-              backgroundColor: Colors.redAccent,
+              backgroundColor: context.tokens.danger,
               padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.lg, vertical: AppSpacing.md),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(AppRadius.md),
               ),
             ),
-            child: const Text('삭제'),
+            child: const Text('지우기'),
           ),
         ],
       ),
@@ -264,20 +226,26 @@ class ClipListView extends StatelessWidget {
 
       if (!context.mounted) return;
       // ✅ showToast 사용
-      showToast(ok2 ? '삭제되었습니다' : '삭제에 실패했습니다');
+      showToast(ok2 ? '지웠어요.' : '지우지 못했어요. 다시 해 주세요.');
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    return CustomScrollView(slivers: buildSlivers(context));
+  }
+
+  /// 다른 스크롤 영역(예: 상위 화면의 [CustomScrollView])에 이어붙일 수
+  /// 있도록 슬리버 목록만 뽑아낸 것. [build]도 이 목록을 그대로 사용한다.
+  List<Widget> buildSlivers(BuildContext context) {
     // Remove unused cs
     final tick =
         context.select<TagFilterProvider, int>((p) => p.resultsVersion);
     final loading = context.select<TagFilterProvider, bool>((p) => p.isLoading);
 
-    return CustomScrollView(
-      slivers: [
-        // ✅ 헤더는 고정 (애니메이션 X)
+    return [
+      // ✅ 헤더는 고정 (애니메이션 X)
+      if (showHeader)
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
@@ -290,166 +258,166 @@ class ClipListView extends StatelessWidget {
           ),
         ),
 
-        // ✅ 로딩 시엔 스켈레톤만
-        if (loading)
-          const _SkeletonSliver()
-        else if (items.isEmpty)
-          const SliverFillRemaining(
-            child: Center(child: Text('아직 등록된 클립이 없어요.')),
-          )
-        else
-          // ✅ 데이터일 때만 리스트 렌더
-          SliverList.separated(
-            itemCount: items.length,
-            itemBuilder: (ctx, i) {
-              final item = items[i];
-              final clip = item.clip;
-              final dur = _fmtMs(clip.durationMs);
-              final swipeKey = GlobalKey<SwipeActionTileState>();
+      // ✅ 로딩 시엔 스켈레톤만
+      if (loading)
+        const _SkeletonSliver()
+      else if (items.isEmpty)
+        const SliverFillRemaining(
+          child: AppEmptyState(
+            icon: Icons.video_library_outlined,
+            title: '아직 클립이 없어요',
+            description: '오른쪽 위 + 단추로 영상에 자막을 달아 보관해요.',
+            compact: true,
+          ),
+        )
+      else
+        // ✅ 데이터일 때만 리스트 렌더
+        SliverList.separated(
+          itemCount: items.length,
+          itemBuilder: (ctx, i) {
+            final item = items[i];
+            final clip = item.clip;
+            // 플레이어·구간 목록과 같은 모양으로 보인다. 예전에는
+            // '00분 06초'라 6초짜리 클립에 '00분'이 붙었다(5차).
+            final dur = clipClock(clip.durationMs);
+            final swipeKey = GlobalKey<SwipeActionTileState>();
 
-              ImageProvider? thumbProvider;
-              if (item.thumbnail != null) {
-                thumbProvider = MemoryImage(item.thumbnail!);
-              } else if (resolveThumb != null) {
-                thumbProvider = resolveThumb!(item);
-              }
-              final storageChip = _buildStorageChip(ctx, clip.storageMode);
+            ImageProvider? thumbProvider;
+            if (item.thumbnail != null) {
+              thumbProvider = MemoryImage(item.thumbnail!);
+            } else if (resolveThumb != null) {
+              thumbProvider = resolveThumb!(item);
+            }
+            final storageChip = _buildStorageChip(ctx, clip.storageMode);
 
-              // ⬇️ 여기서 아이템만 애니메이션 적용
-              return _FadeSlideIn(
-                index: i,
-                version: tick, // 태그 결과 바뀔 때만 애니 시작
-                child: selectionMode
-                    ? _SelectableClipTile(
-                        imageProvider: thumbProvider,
-                        duration: dur,
-                        title: clip.title,
-                        storageChip: storageChip,
-                        tags: item.tags,
-                        selected: selectedClipIds.contains(clip.id),
-                        onTap: onToggleSelection == null
-                            ? null
-                            : () => onToggleSelection!(item),
-                      )
-                    : SwipeActionTile(
-                        key: swipeKey,
-                        actionWidth: 300,
-                        actions: [
-                          _buildSwipeAction(
-                            color: AppColors.info,
-                            icon: Icons.edit_rounded,
-                            label: '편집',
-                            onTap: () async {
-                              final clipProvider = context.read<ClipProvider>();
-                              final currentCollection =
-                                  clipProvider.selectedCollectionId == null
-                                      ? null
-                                      : clipProvider.collections
-                                          .cast<dynamic>()
-                                          .firstWhere(
-                                            (c) =>
-                                                (c.id as int) ==
-                                                clipProvider
-                                                    .selectedCollectionId,
-                                            orElse: () => null,
-                                          );
-                              final collectionName =
-                                  currentCollection?.name as String?;
-                              final ok = await context.push<bool>(
-                                '${AppRoutes.clipsPath}/${AppRoutes.clipsEditPath}?clipId=${clip.id}'
-                                '${collectionName != null ? '&collectionName=${Uri.encodeComponent(collectionName)}' : ''}',
-                              );
-                              if (ok == true && context.mounted) {
-                                clipProvider.backToCollections();
-                                clipProvider.loadCollections();
-                              }
-                            },
+            // ⬇️ 여기서 아이템만 애니메이션 적용
+            return _FadeSlideIn(
+              index: i,
+              version: tick, // 태그 결과 바뀔 때만 애니 시작
+              child: selectionMode
+                  ? _SelectableClipTile(
+                      imageProvider: thumbProvider,
+                      duration: dur,
+                      title: clip.title,
+                      storageChip: storageChip,
+                      tags: item.tags,
+                      selected: selectedClipIds.contains(clip.id),
+                      onTap: onToggleSelection == null
+                          ? null
+                          : () => onToggleSelection!(item),
+                    )
+                  : SwipeActionTile(
+                      key: swipeKey,
+                      // 칸 수 × 공통 너비(문장·단어 목록과 같은 치수). 300이면
+                      // 줄을 거의 다 덮어 어떤 클립을 다루는지 안 보였고,
+                      // 그 안에 삭제가 있었다(5차).
+                      actionWidth: swipeActionSlotWidth * 3,
+                      actions: [
+                        _buildSwipeAction(
+                          color: context.tokens.info,
+                          icon: Icons.edit_rounded,
+                          label: '편집',
+                          onTap: () async {
+                            final clipProvider = context.read<ClipProvider>();
+                            // 보던 콜렉션 이름. 고른 것이 없거나 목록에 없으면 null.
+                            final collectionName = clipProvider.collections
+                                .where((c) =>
+                                    c.id == clipProvider.selectedCollectionId)
+                                .firstOrNull
+                                ?.name;
+                            final ok = await context.push<bool>(
+                              AppRoutes.clipsEditPathOf(clip.id,
+                                  collectionName: collectionName),
+                            );
+                            if (ok == true && context.mounted) {
+                              clipProvider.backToCollections();
+                              clipProvider.loadCollections();
+                            }
+                          },
+                        ),
+                        _buildSwipeAction(
+                          color: context.tokens.warning,
+                          icon: Icons.backup_rounded,
+                          // 위치를 고르는 것이 아니라 하는 일을 적는다(5차).
+                          label: '백업',
+                          onTap: () => _backUpClip(
+                            context,
+                            item,
+                            onApplied: () => swipeKey.currentState?.close(),
                           ),
-                          _buildSwipeAction(
-                            color: AppColors.warning,
-                            icon: Icons.swap_horiz_rounded,
-                            label: '전환',
-                            onTap: () => _showStorageModeSheet(
-                              context,
-                              item,
-                              onApplied: () => swipeKey.currentState?.close(),
-                            ),
-                          ),
-                          _buildSwipeAction(
-                            color: AppColors.danger,
-                            icon: Icons.delete_rounded,
-                            label: '삭제',
-                            onTap: () => _confirmDeleteClip(context, item),
-                          ),
-                        ],
-                        child: InkWell(
-                          onTap: () => onOpen(item),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 8),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                EpisodeThumbnail(
-                                    imageProvider: thumbProvider,
-                                    duration: dur),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        clip.title,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: Theme.of(ctx)
-                                            .textTheme
-                                            .titleMedium
-                                            ?.copyWith(
-                                                fontWeight: FontWeight.w800),
-                                      ),
-                                      const SizedBox(height: 6),
-                                      Wrap(
-                                        spacing: 6,
-                                        runSpacing: 4,
-                                        children: [
-                                          if (storageChip != null) storageChip,
-                                          for (final t in item.tags.take(4))
-                                            MiniChip(label: t.name),
-                                        ],
-                                      ),
-                                    ],
-                                  ),
+                        ),
+                        _buildSwipeAction(
+                          color: context.tokens.danger,
+                          icon: Icons.delete_rounded,
+                          label: '지우기',
+                          onTap: () => _confirmDeleteClip(context, item),
+                        ),
+                      ],
+                      child: InkWell(
+                        onTap: () => onOpen(item),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 8),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              EpisodeThumbnail(
+                                  imageProvider: thumbProvider, duration: dur),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      clip.title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: Theme.of(ctx)
+                                          .textTheme
+                                          .titleMedium
+                                          ?.copyWith(
+                                              fontWeight: FontWeight.w800),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Wrap(
+                                      spacing: 6,
+                                      runSpacing: 4,
+                                      children: [
+                                        if (storageChip != null) storageChip,
+                                        for (final t in item.tags.take(4))
+                                          MiniChip(label: t.name),
+                                      ],
+                                    ),
+                                  ],
                                 ),
-                                Icon(
-                                  Icons.chevron_right_rounded,
-                                  color: Theme.of(ctx)
-                                      .colorScheme
-                                      .onSurface
-                                      .withValues(alpha: 0.4),
-                                ),
-                              ],
-                            ),
+                              ),
+                              Icon(
+                                Icons.chevron_right_rounded,
+                                color: Theme.of(ctx)
+                                    .colorScheme
+                                    .onSurface
+                                    .withValues(alpha: 0.4),
+                              ),
+                            ],
                           ),
                         ),
                       ),
-              );
-            },
-            separatorBuilder: selectionMode
-                ? (_, __) => const SizedBox.shrink()
-                : (ctx, __) => Divider(
-                      height: 1,
-                      color: Theme.of(ctx)
-                          .colorScheme
-                          .outlineVariant
-                          .withValues(alpha: 0.6),
                     ),
-          ),
+            );
+          },
+          separatorBuilder: selectionMode
+              ? (_, __) => const SizedBox.shrink()
+              : (ctx, __) => Divider(
+                    height: 1,
+                    color: Theme.of(ctx)
+                        .colorScheme
+                        .outlineVariant
+                        .withValues(alpha: 0.6),
+                  ),
+        ),
 
-        const SliverToBoxAdapter(child: SizedBox(height: 24)),
-      ],
-    );
+      const SliverToBoxAdapter(child: SizedBox(height: 24)),
+    ];
   }
 }
 
@@ -468,7 +436,7 @@ class _SelectableClipTile extends StatelessWidget {
   final String duration;
   final String title;
   final Widget? storageChip;
-  final List<dynamic> tags;
+  final List<Tag> tags;
   final bool selected;
   final VoidCallback? onTap;
 

@@ -3,6 +3,8 @@ import 'package:parrokit/core/shared/utils/app_logger.dart';
 import 'package:parrokit/features/community/notification/data/models/community_notification_model.dart';
 import 'package:parrokit/features/community/notification/domain/entities/community_notification_item.dart';
 import 'package:parrokit/features/community/notification/domain/repositories/community_notification_repository.dart';
+import 'package:parrokit/features/community/shell/data/community_collections.dart';
+import 'package:parrokit/data/models/user.dart';
 
 class CommunityNotificationRepositoryImpl
     implements CommunityNotificationRepository {
@@ -12,7 +14,10 @@ class CommunityNotificationRepositoryImpl
       : _firestore = firestore ?? FirebaseFirestore.instance;
 
   CollectionReference<Map<String, dynamic>> _collection(String userId) {
-    return _firestore.collection('users').doc(userId).collection('notifications');
+    return _firestore
+        .collection('users')
+        .doc(userId)
+        .collection(notificationsCollection);
   }
 
   DocumentReference<Map<String, dynamic>> _userDoc(String userId) {
@@ -41,7 +46,8 @@ class CommunityNotificationRepositoryImpl
   }
 
   @override
-  Future<List<CommunityNotificationItem>> fetchNotifications(String userId) async {
+  Future<List<CommunityNotificationItem>> fetchNotifications(
+      String userId) async {
     if (userId.isEmpty) return const [];
 
     try {
@@ -81,17 +87,23 @@ class CommunityNotificationRepositoryImpl
         if (!notificationSnap.exists) return;
 
         final notificationData = notificationSnap.data() ?? const {};
-        final isRead = notificationData['isRead'] as bool? ?? false;
+        final isRead = notificationData[isReadField] as bool? ?? false;
         if (isRead) return;
 
-        transaction.set(notificationRef, {
-          'isRead': true,
-          'readAt': FieldValue.serverTimestamp(),
-        }, SetOptions(merge: true));
-        transaction.set(userRef, {
-          'unreadNotificationCount': FieldValue.increment(-1),
-          'updatedAt': FieldValue.serverTimestamp(),
-        }, SetOptions(merge: true));
+        transaction.set(
+            notificationRef,
+            {
+              isReadField: true,
+              'readAt': FieldValue.serverTimestamp(),
+            },
+            SetOptions(merge: true));
+        transaction.set(
+            userRef,
+            {
+              unreadNotificationCountField: FieldValue.increment(-1),
+              'updatedAt': FieldValue.serverTimestamp(),
+            },
+            SetOptions(merge: true));
       });
     } catch (e) {
       AppLogger.e(
@@ -102,29 +114,45 @@ class CommunityNotificationRepositoryImpl
     }
   }
 
+  /// Firestore WriteBatch 한 번에 담을 수 있는 쓰기 개수 상한.
+  ///
+  /// 넘기면 commit이 통째로 거절된다. 알림이 쌓인 사용자가 "전체 읽음"이나
+  /// "전체 삭제"를 영영 못 하게 되므로 나눠서 보낸다.
+  static const int _maxBatchWrites = 500;
+
   @override
   Future<void> markAllAsRead(String userId) async {
     if (userId.isEmpty) return;
 
     try {
-      final unreadSnapshot = await _collection(userId)
-          .where('isRead', isEqualTo: false)
-          .get();
+      final unreadSnapshot =
+          await _collection(userId).where(isReadField, isEqualTo: false).get();
 
-      if (unreadSnapshot.docs.isEmpty) return;
+      final docs = unreadSnapshot.docs;
+      if (docs.isEmpty) return;
 
-      final batch = _firestore.batch();
-      for (final doc in unreadSnapshot.docs) {
-        batch.set(doc.reference, {
-          'isRead': true,
-          'readAt': FieldValue.serverTimestamp(),
-        }, SetOptions(merge: true));
+      for (var i = 0; i < docs.length; i += _maxBatchWrites) {
+        final end = (i + _maxBatchWrites).clamp(0, docs.length);
+        final batch = _firestore.batch();
+        for (final doc in docs.sublist(i, end)) {
+          batch.set(
+              doc.reference,
+              {
+                isReadField: true,
+                'readAt': FieldValue.serverTimestamp(),
+              },
+              SetOptions(merge: true));
+        }
+        await batch.commit();
       }
-      batch.set(_userDoc(userId), {
-        'unreadNotificationCount': 0,
+
+      // 카운터는 전부 성공한 뒤에 0으로 맞춘다. 중간에 실패하면 카운터가
+      // 실제보다 많은 쪽으로 남는데, 적은 쪽으로 남는 것보다 낫다 —
+      // 음수가 되면 배지가 아예 안 보인다.
+      await _userDoc(userId).set({
+        unreadNotificationCountField: 0,
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
-      await batch.commit();
     } catch (e) {
       AppLogger.e(
         '[CommunityNotification][Repository] markAllAsRead failed userId=$userId',
@@ -149,14 +177,17 @@ class CommunityNotificationRepositoryImpl
         if (!notificationSnap.exists) return;
 
         final notificationData = notificationSnap.data() ?? const {};
-        final isRead = notificationData['isRead'] as bool? ?? false;
+        final isRead = notificationData[isReadField] as bool? ?? false;
 
         transaction.delete(notificationRef);
         if (!isRead) {
-          transaction.set(userRef, {
-            'unreadNotificationCount': FieldValue.increment(-1),
-            'updatedAt': FieldValue.serverTimestamp(),
-          }, SetOptions(merge: true));
+          transaction.set(
+              userRef,
+              {
+                unreadNotificationCountField: FieldValue.increment(-1),
+                'updatedAt': FieldValue.serverTimestamp(),
+              },
+              SetOptions(merge: true));
         }
       });
     } catch (e) {
@@ -174,17 +205,22 @@ class CommunityNotificationRepositoryImpl
 
     try {
       final snapshot = await _collection(userId).get();
-      if (snapshot.docs.isEmpty) return;
+      final docs = snapshot.docs;
+      if (docs.isEmpty) return;
 
-      final batch = _firestore.batch();
-      for (final doc in snapshot.docs) {
-        batch.delete(doc.reference);
+      for (var i = 0; i < docs.length; i += _maxBatchWrites) {
+        final end = (i + _maxBatchWrites).clamp(0, docs.length);
+        final batch = _firestore.batch();
+        for (final doc in docs.sublist(i, end)) {
+          batch.delete(doc.reference);
+        }
+        await batch.commit();
       }
-      batch.set(_userDoc(userId), {
-        'unreadNotificationCount': 0,
+
+      await _userDoc(userId).set({
+        unreadNotificationCountField: 0,
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
-      await batch.commit();
     } catch (e) {
       AppLogger.e(
         '[CommunityNotification][Repository] deleteAllNotifications failed userId=$userId',

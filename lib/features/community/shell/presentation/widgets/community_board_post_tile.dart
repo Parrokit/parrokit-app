@@ -6,13 +6,19 @@ import 'package:parrokit/data/models/post.dart';
 import 'package:parrokit/features/community/shell/presentation/providers/community_provider.dart';
 import 'package:parrokit/features/community/shell/presentation/utils/community_post_ui_utils.dart';
 import 'package:provider/provider.dart';
+import 'package:parrokit/core/shared/theme/app_radius.dart';
 
 class CommunityBoardPostTile extends StatelessWidget {
   final Post post;
 
+  /// 글마다 붙는 분류 칩. 분류를 골라 거른 목록에서는 모든 글이 같은 분류라
+  /// 같은 칩이 줄마다 반복된다. 그때는 숨긴다.
+  final bool showCategory;
+
   const CommunityBoardPostTile({
     super.key,
     required this.post,
+    this.showCategory = true,
   });
 
   @override
@@ -35,21 +41,23 @@ class CommunityBoardPostTile extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Text(
-                post.category,
-                style: textTheme.labelSmall?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w600,
+            if (showCategory) ...[
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(AppRadius.xs),
+                ),
+                child: Text(
+                  post.category,
+                  style: textTheme.labelSmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 8),
+              const SizedBox(height: 8),
+            ],
             Text(
               post.title,
               style: textTheme.titleMedium?.copyWith(
@@ -77,11 +85,20 @@ class CommunityBoardPostTile extends StatelessWidget {
                 ),
                 Row(
                   children: [
-                    _Metric(icon: Icons.remove_red_eye, value: post.viewCount),
+                    _Metric(
+                        name: '조회',
+                        icon: Icons.remove_red_eye,
+                        value: post.viewCount),
                     const SizedBox(width: 12),
-                    _Metric(icon: Icons.thumb_up, value: post.likeCount),
+                    _Metric(
+                        name: '공감',
+                        icon: Icons.thumb_up,
+                        value: post.likeCount),
                     const SizedBox(width: 12),
-                    _Metric(icon: Icons.chat_bubble, value: post.commentCount),
+                    _Metric(
+                        name: '댓글',
+                        icon: Icons.chat_bubble,
+                        value: post.commentCount),
                   ],
                 ),
               ],
@@ -97,9 +114,13 @@ class _Metric extends StatelessWidget {
   final IconData icon;
   final int value;
 
+  /// 화면 읽기에 쓸 이름. 아이콘만 있으면 '14 2 6'으로만 읽혔다(5차).
+  final String name;
+
   const _Metric({
     required this.icon,
     required this.value,
+    required this.name,
   });
 
   @override
@@ -107,18 +128,22 @@ class _Metric extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
 
-    return Row(
-      children: [
-        Icon(icon, size: 14, color: colorScheme.outline),
-        const SizedBox(width: 4),
-        Text(
-          '$value',
-          style: textTheme.bodySmall?.copyWith(
-            color: colorScheme.onSurfaceVariant,
-            fontWeight: FontWeight.w600,
+    return Semantics(
+      label: '$name $value',
+      excludeSemantics: true,
+      child: Row(
+        children: [
+          Icon(icon, size: 14, color: colorScheme.outline),
+          const SizedBox(width: 4),
+          Text(
+            '$value',
+            style: textTheme.bodySmall?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+              fontWeight: FontWeight.w600,
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

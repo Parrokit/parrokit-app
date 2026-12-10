@@ -12,6 +12,8 @@
 
 import 'package:flutter/material.dart';
 import 'package:parrokit/data/local/app_database.dart';
+import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
+import 'package:parrokit/core/shared/theme/video_subtitle_style.dart';
 
 /// [역할]
 /// 영상의 현재 재생 구간(Segment)에 맞춰 자막을 표시하는 위젯.
@@ -72,35 +74,17 @@ class ShortsPageSubtitleSection extends StatelessWidget {
   // Styles
   // ─────────────────────────────────────────────────────────────────
 
-  static const _shadows = [
-    Shadow(
-      blurRadius: 3,
-      color: Colors.black54,
-      offset: Offset(0, 1),
-    ),
-  ];
+  // 그림자와 발음 색은 플레이어 자막과 같은 곳에서 가져온다(5차).
+  // 따로 적어 두니 한쪽만 고쳐져 플레이어 발음 줄이 안 보이는 채로 남았다.
+  static const _shadows = videoSubtitleShadows;
 
-  static const _originalStyle = TextStyle(
-    color: Colors.white,
-    fontSize: 18,
-    fontWeight: FontWeight.w800,
-    height: 1.25,
-    shadows: _shadows,
-  );
+  // 정적 상수라 BuildContext가 없다. 크기는 같은 스케일에서 가져온다.
+  static final _originalStyle = AppTextScale.titleLarge
+      .copyWith(color: Colors.white, height: 1.25, shadows: _shadows);
 
-  static const _pronStyle = TextStyle(
-    color: Colors.white70,
-    fontSize: 14,
-    fontWeight: FontWeight.w600,
-    height: 1.25,
-    shadows: _shadows,
-  );
+  static final _pronStyle = AppTextScale.bodyMedium
+      .copyWith(color: videoSubtitlePronColor, height: 1.25, shadows: _shadows);
 
-  static const _transStyle = TextStyle(
-    color: Colors.white,
-    fontSize: 15,
-    fontWeight: FontWeight.w600,
-    height: 1.25,
-    shadows: _shadows,
-  );
+  static final _transStyle = AppTextScale.bodyLarge
+      .copyWith(color: Colors.white, height: 1.25, shadows: _shadows);
 }

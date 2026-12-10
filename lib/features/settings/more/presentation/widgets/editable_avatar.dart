@@ -16,6 +16,8 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:shimmer/shimmer.dart';
+import 'package:parrokit/core/shared/theme/app_tokens.dart';
+import 'package:parrokit/core/shared/widgets/app_bottom_sheet.dart';
 
 /// 편집 가능한 사용자 아바타.
 class EditableAvatar extends StatelessWidget {
@@ -42,24 +44,25 @@ class EditableAvatar extends StatelessWidget {
     return GestureDetector(
       onTap: () async {
         if (onSelected == null) return;
-        
+
         final hasPhoto = photoUrl != null && photoUrl!.isNotEmpty;
-        
-        final choice = await showModalBottomSheet<int>(
+
+        final choice = await showAppSheet<int>(
           context: context,
-          showDragHandle: true,
           builder: (context) => SafeArea(
             child: Wrap(
               children: [
                 ListTile(
                   leading: const Icon(Icons.photo_library),
-                  title: const Text('사진에서 선택'),
+                  title: const Text('사진에서 고르기'),
                   onTap: () => Navigator.pop(context, 1),
                 ),
                 if (hasPhoto)
                   ListTile(
-                    leading: const Icon(Icons.delete_outline, color: Colors.red),
-                    title: const Text('현재 사진 삭제', style: TextStyle(color: Colors.red)),
+                    leading: Icon(Icons.delete_outline,
+                        color: context.tokens.danger),
+                    title: Text('지금 사진 지우기',
+                        style: TextStyle(color: context.tokens.danger)),
                     onTap: () => Navigator.pop(context, 2),
                   ),
               ],
@@ -69,7 +72,8 @@ class EditableAvatar extends StatelessWidget {
 
         if (choice == 1) {
           final picker = ImagePicker();
-          final pickedFile = await picker.pickImage(source: ImageSource.gallery, imageQuality: 80);
+          final pickedFile = await picker.pickImage(
+              source: ImageSource.gallery, imageQuality: 80);
           if (pickedFile != null) {
             onSelected!(pickedFile.path); // 로컬 파일 경로 리턴
           }
@@ -149,7 +153,7 @@ class EditableAvatar extends StatelessWidget {
         fit: BoxFit.cover,
       );
     }
-    
+
     // 그 외 일반 이미지 (Firebase Storage에서 가져온 JPG/PNG 등)
     // 과거에 저장된 SVG(Dicebear) URL일 경우 에러가 나면서 자동으로 errorBuilder가 실행되어 기본 아이콘을 보여줌
     return CachedNetworkImage(
@@ -158,8 +162,8 @@ class EditableAvatar extends StatelessWidget {
       width: size,
       height: size,
       placeholder: (context, url) => Shimmer.fromColors(
-        baseColor: Colors.grey[300]!,
-        highlightColor: Colors.grey[100]!,
+        baseColor: context.tokens.skeleton,
+        highlightColor: context.tokens.skeletonHighlight,
         child: Container(color: Colors.white),
       ),
       errorWidget: (context, url, error) => Center(

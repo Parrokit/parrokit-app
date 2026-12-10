@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import '../../data/constants/edit_strings.dart';
 import '../providers/captioning_provider.dart';
-import 'package:parrokit/core/shared/theme/app_colors.dart';
+import 'package:parrokit/features/collection/library/presentation/folder_picker_sheet.dart';
+import 'package:parrokit/features/collection/library/presentation/folder_tree.dart';
+import 'package:parrokit/core/shared/theme/app_tokens.dart';
+import 'package:parrokit/core/shared/theme/app_radius.dart';
+import 'package:parrokit/core/shared/utils/show_toast.dart';
 
 class MetadataInputsSection extends StatelessWidget {
   const MetadataInputsSection({super.key, required this.vm});
@@ -11,78 +15,17 @@ class MetadataInputsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // 1. 컬렉션 (자동완성)
-          Autocomplete<String>(
-            optionsBuilder: (textEditingValue) {
-              final query = textEditingValue.text.trim();
-              if (query.isEmpty) return vm.allCollectionNames;
-              return vm.allCollectionNames.where(
-                (name) => name.toLowerCase().contains(query.toLowerCase()),
-              );
-            },
-            onSelected: (selection) {
-              vm.collectionNameCtl.text = selection;
-            },
-            fieldViewBuilder:
-                (context, controller, focusNode, onFieldSubmitted) {
-              if (controller.text != vm.collectionNameCtl.text) {
-                controller.text = vm.collectionNameCtl.text;
-              }
-              controller.addListener(() {
-                vm.collectionNameCtl.text = controller.text;
-              });
-              return _LinearInputField(
-                label: EditStrings.collectionLabel,
-                hint: EditStrings.collectionHint,
-                controller: controller,
-                focusNode: focusNode,
-              );
-            },
-            optionsViewBuilder: (context, onSelected, options) {
-              return Align(
-                alignment: Alignment.topLeft,
-                child: Material(
-                  elevation: 4,
-                  borderRadius: BorderRadius.circular(10),
-                  child: ConstrainedBox(
-                    constraints:
-                        const BoxConstraints(maxHeight: 280, minWidth: 240),
-                    child: ListView.separated(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      shrinkWrap: true,
-                      itemCount: options.length,
-                      separatorBuilder: (_, __) =>
-                          const Divider(height: 1, thickness: 0.5),
-                      itemBuilder: (context, index) {
-                        final option = options.elementAt(index);
-                        return InkWell(
-                          onTap: () => onSelected(option),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 10),
-                            child: Text(option),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
+          // 1. 폴더. 예전엔 이름을 직접 치는 칸이라 폴더 안의 폴더에 넣으려면
+          // '/'를 쳐야 했다. 이제 눌러서 트리에서 고르고, 새 폴더도 거기서 만든다.
+          _FolderField(vm: vm),
 
-          Divider(
-              height: 1,
-              color: isDark
-                  ? AppColors.dividerSubtleDark
-                  : AppColors.dividerSubtle),
+          Divider(height: 1, color: context.tokens.dividerSubtle),
 
           // 2. 클립 제목
           _LinearInputField(
@@ -91,34 +34,25 @@ class MetadataInputsSection extends StatelessWidget {
             controller: vm.titleCtl,
           ),
 
-          Divider(
-              height: 1,
-              color: isDark
-                  ? AppColors.dividerSubtleDark
-                  : AppColors.dividerSubtle),
+          Divider(height: 1, color: context.tokens.dividerSubtle),
 
           // 3. 태그
           _LinearInputField(
             label: EditStrings.tagsLabel,
             hint: EditStrings.tagsHint,
             controller: vm.tagsCtl,
-            trailing: TextButton(
-              onPressed: () {
-                final tag = vm.tagsCtl.text.trim();
-                if (tag.isNotEmpty) {
-                  vm.addTag(tag);
-                  vm.tagsCtl.clear();
-                }
-              },
-              child: const Text('추가'),
+            // 칸이 비었으면 '추가'를 꺼 둔다. 전에는 켜져 있는데 눌러도
+            // 아무 일이 없었다(5차 361).
+            trailing: ValueListenableBuilder<TextEditingValue>(
+              valueListenable: vm.tagsCtl,
+              builder: (context, value, _) => TextButton(
+                key: const ValueKey('caption-add-tag'),
+                onPressed:
+                    value.text.trim().isEmpty ? null : () => _submitTag(vm),
+                child: const Text('추가'),
+              ),
             ),
-            onSubmitted: (val) {
-              final tag = val.trim();
-              if (tag.isNotEmpty) {
-                vm.addTag(tag);
-                vm.tagsCtl.clear();
-              }
-            },
+            onSubmitted: (_) => _submitTag(vm),
           ),
 
           if (vm.tags.isNotEmpty) ...[
@@ -132,12 +66,10 @@ class MetadataInputsSection extends StatelessWidget {
                         deleteIcon: const Icon(Icons.close_rounded, size: 16),
                         padding: const EdgeInsets.all(0),
                         onDeleted: () => vm.removeTag(tag),
-                        backgroundColor: isDark
-                            ? AppColors.surfaceContainerHighDark
-                            : AppColors.surfaceContainerHigh,
+                        backgroundColor: context.tokens.surfaceContainerHigh,
                         side: BorderSide.none,
                         shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16)),
+                            borderRadius: BorderRadius.circular(AppRadius.lg)),
                       ))
                   .toList(),
             ),
@@ -149,12 +81,20 @@ class MetadataInputsSection extends StatelessWidget {
   }
 }
 
+/// 칸에 적은 태그를 더한다. 이미 있는 태그면 까닭을 말한다(5차 361).
+void _submitTag(CaptioningProvider vm) {
+  final tag = vm.tagsCtl.text.trim();
+  if (tag.isEmpty) return;
+  final added = vm.addTag(tag);
+  vm.tagsCtl.clear();
+  if (!added) showToast(EditStrings.duplicateTagMessage);
+}
+
 class _LinearInputField extends StatefulWidget {
   const _LinearInputField({
     required this.label,
     required this.hint,
     required this.controller,
-    this.focusNode,
     this.onSubmitted,
     this.trailing,
   });
@@ -162,7 +102,6 @@ class _LinearInputField extends StatefulWidget {
   final String label;
   final String hint;
   final TextEditingController controller;
-  final FocusNode? focusNode;
   final ValueChanged<String>? onSubmitted;
   final Widget? trailing;
 
@@ -171,32 +110,18 @@ class _LinearInputField extends StatefulWidget {
 }
 
 class _LinearInputFieldState extends State<_LinearInputField> {
-  late FocusNode _focusNode;
+  late final FocusNode _focusNode;
 
   @override
   void initState() {
     super.initState();
-    _focusNode = widget.focusNode ?? FocusNode();
+    _focusNode = FocusNode();
     _focusNode.addListener(_onFocusChanged);
   }
 
   @override
-  void didUpdateWidget(covariant _LinearInputField oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.focusNode != oldWidget.focusNode) {
-      _focusNode.removeListener(_onFocusChanged);
-      _focusNode = widget.focusNode ?? FocusNode();
-      _focusNode.addListener(_onFocusChanged);
-    }
-  }
-
-  @override
   void dispose() {
-    if (widget.focusNode == null) {
-      _focusNode.dispose();
-    } else {
-      _focusNode.removeListener(_onFocusChanged);
-    }
+    _focusNode.dispose();
     super.dispose();
   }
 
@@ -257,6 +182,65 @@ class _LinearInputFieldState extends State<_LinearInputField> {
           ],
         ],
       ),
+    );
+  }
+}
+
+/// 폴더 칸. 고른 경로를 "여행 › 일본"처럼 보여주고, 누르면 폴더 고르기를 연다.
+class _FolderField extends StatelessWidget {
+  const _FolderField({required this.vm});
+
+  final CaptioningProvider vm;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: vm.collectionNameCtl,
+      builder: (context, value, _) {
+        final path = normalizeFolderPath(value.text);
+        return InkWell(
+          key: const ValueKey('caption-folder-field'),
+          onTap: () async {
+            FocusScope.of(context).unfocus();
+            final picked = await showFolderPicker(
+              context,
+              existingNames: vm.allCollectionNames,
+              selected: path.isEmpty ? null : path,
+            );
+            if (picked != null) vm.collectionNameCtl.text = picked;
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            child: Row(children: [
+              SizedBox(
+                width: 70,
+                child: Text(EditStrings.collectionLabel,
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodyMedium
+                        ?.copyWith(color: cs.onSurfaceVariant)),
+              ),
+              Icon(Icons.folder_rounded,
+                  size: 18,
+                  color: path.isEmpty ? cs.outline : context.tokens.primary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  path.isEmpty
+                      ? EditStrings.collectionHint
+                      : path.split('/').join(' › '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                      color: path.isEmpty ? cs.outline : cs.onSurface),
+                ),
+              ),
+              Icon(Icons.chevron_right_rounded, color: cs.onSurfaceVariant),
+            ]),
+          ),
+        );
+      },
     );
   }
 }

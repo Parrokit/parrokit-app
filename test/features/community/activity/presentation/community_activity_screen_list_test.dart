@@ -1,0 +1,323 @@
+// 내 활동 화면: 목록이 있을 때, 실패했을 때, 눌렀을 때(정리 잡 반복 372).
+//
+// 빈 화면의 글은 묶여 있었지만(`community_activity_screen_view_test`) 목록·실패·
+// 누르기는 한 줄도 돌지 않았다. 틀리면
+// - 내가 쓴 질문을 눌렀는데 게시판 글 보기로 가 '없는 글'이 뜬다
+// - 실패했는데 다시 해 볼 길이 없다(전에는 화면을 닫았다 여는 수밖에 없었다)
+// - 다른 사람의 활동을 읽는다
+//
+// 실행: flutter test test/features/community/activity/presentation/community_activity_screen_list_test.dart
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+
+import 'package:parrokit/core/app/router/app_routes.dart';
+import 'package:parrokit/core/shared/theme/app_theme.dart';
+import 'package:parrokit/core/shared/utils/action_failed_text.dart';
+import 'package:parrokit/core/state/provider/user_provider.dart';
+import 'package:parrokit/data/models/user.dart';
+import 'package:parrokit/features/community/activity/domain/entities/activity_cursor.dart';
+import 'package:parrokit/features/community/activity/domain/entities/activity_item.dart';
+import 'package:parrokit/features/community/activity/domain/entities/activity_page.dart';
+import 'package:parrokit/features/community/activity/domain/repositories/activity_repository.dart';
+import 'package:parrokit/features/community/activity/domain/usecases/get_activities_usecase.dart';
+import 'package:parrokit/features/community/activity/presentation/activity_empty_text.dart';
+import 'package:parrokit/features/community/activity/presentation/activity_screen.dart';
+import 'package:parrokit/features/community/activity/presentation/providers/activity_provider.dart';
+import 'package:parrokit/features/community/activity/presentation/widgets/activity_card.dart';
+
+class _User extends ChangeNotifier implements UserProvider {
+  AppUser? user = const AppUser(id: 'me');
+
+  @override
+  AppUser? get currentUser => user;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// 페이지를 차례로 내주고, 무엇을 물었는지 적는다.
+class _Repo implements ActivityRepository {
+  List<List<ActivityItem>> pages = [[]];
+  final asked = <String>[];
+
+  /// 다음 읽기가 던질 것. 한 번 던지고 비운다.
+  Object? failOnce;
+
+  /// 채워 두면 이어 읽기(둘째 페이지부터)가 이것이 끝날 때까지 돈다.
+  Completer<void>? laterGate;
+
+  int _reads = 0;
+
+  @override
+  Future<ActivityPage> getActivities({
+    required String userId,
+    required String boardType,
+    required String activityType,
+    int limit = 100,
+    ActivityCursor? startAfter,
+  }) async {
+    asked.add('$userId $boardType $activityType ${startAfter?.documentId}');
+    final error = failOnce;
+    if (error != null) {
+      failOnce = null;
+      throw error;
+    }
+    final index = startAfter == null ? 0 : ++_reads;
+    if (startAfter == null) _reads = 0;
+    if (startAfter != null) await laterGate?.future;
+    final page = index < pages.length ? pages[index] : const <ActivityItem>[];
+    return ActivityPage(
+      items: page,
+      hasMore: index < pages.length - 1,
+      nextCursor: page.isEmpty
+          ? null
+          : ActivityCursor(
+              sortValue: page.last.createdAt, documentId: page.last.id),
+    );
+  }
+}
+
+ActivityItem _item(String id,
+        {String boardType = 'board',
+        String postId = '',
+        String type = 'written'}) =>
+    ActivityItem(
+      id: id,
+      sourcePostId: postId.isEmpty ? 'post-$id' : postId,
+      title: '활동 $id',
+      content: '내용 $id',
+      createdAt: DateTime(2026, 12, 1),
+      boardType: boardType,
+      activityType: type,
+    );
+
+void main() {
+  late _User user;
+  late _Repo repo;
+  late GoRouter router;
+
+  setUp(() {
+    user = _User();
+    repo = _Repo();
+  });
+
+  GoRoute stub(String path, String Function(GoRouterState) label) => GoRoute(
+      path: path,
+      builder: (context, state) => Scaffold(body: Text(label(state))));
+
+  Future<void> open(WidgetTester tester,
+      {String boardType = 'board', String activityType = 'written'}) async {
+    tester.view.physicalSize = const Size(440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    router = GoRouter(routes: [
+      GoRoute(
+        path: '/',
+        builder: (context, state) => CommunityActivityScreen(
+          boardType: boardType,
+          activityType: activityType,
+          activityProviderFactory: () => ActivityProvider(
+              getActivitiesUseCase: GetActivitiesUseCase(repo)),
+        ),
+      ),
+      // 쓰기 경로가 보기 경로(`/board/:id`)보다 먼저 와야 한다.
+      stub(AppRoutes.communityBoardWritePath, (_) => '게시판 글쓰기 화면'),
+      stub(AppRoutes.communityQuestionWritePath, (_) => '질문 쓰기 화면'),
+      stub(AppRoutes.communityVoteWritePath, (_) => '투표 만들기 화면'),
+      stub(AppRoutes.communityBoardViewPath,
+          (s) => '글 보기 ${s.pathParameters.values.single}'),
+      stub(AppRoutes.communityQuestionViewPath,
+          (s) => '질문 보기 ${s.pathParameters.values.single}'),
+      stub(AppRoutes.communityVoteViewPath,
+          (s) => '투표 보기 ${s.pathParameters.values.single}'),
+    ]);
+    addTearDown(router.dispose);
+    await tester.pumpWidget(ChangeNotifierProvider<UserProvider>.value(
+      value: user,
+      child: MaterialApp.router(theme: AppTheme.light, routerConfig: router),
+    ));
+    await tester.pumpAndSettle();
+  }
+
+  group('읽기', () {
+    testWidgets('로그인한 사람의, 넘겨받은 게시판·활동 종류를 읽는다', (tester) async {
+      await open(tester, boardType: 'question', activityType: 'liked');
+      expect(repo.asked, ['me question liked null']);
+    });
+
+    // 로그인하지 않은 채 열었을 때(정리 잡 반복 865). 위 테스트는 늘 'me'로 열어서,
+    // 사용자 id의 `?? ''`을 `?? 'x'`로 바꿔도 통과했다 - 그러면 남(id 'x')의
+    // 활동을 읽으러 간다. 지금 동작: 빈 id로 한 번 묻는다.
+    testWidgets('지금 동작: 로그인하지 않았으면 빈 사용자 id로 묻는다', (tester) async {
+      user.user = null;
+      await open(tester);
+      expect(repo.asked, [' board written null']);
+    });
+
+    testWidgets('목록이 있으면 개수와 함께 카드로 보여 준다', (tester) async {
+      repo.pages = [
+        [_item('a'), _item('b')]
+      ];
+      await open(tester);
+
+      expect(
+          find.text(activityCountLabel('board', 'written', 2)), findsOneWidget);
+      expect(find.byType(ActivityCard), findsNWidgets(2));
+      expect(find.text('활동 a'), findsOneWidget);
+      expect(find.text('활동 b'), findsOneWidget);
+      expect(find.text('아직 작성한 글이 없어요.'), findsNothing);
+    });
+  });
+
+  group('누르면', () {
+    // 화면이 연 게시판이 아니라 **그 활동의** 게시판을 본다.
+    testWidgets('그 활동이 달린 글의 종류에 맞는 보기로 간다', (tester) async {
+      repo.pages = [
+        [
+          _item('b', boardType: 'board', postId: 'p1'),
+          _item('q', boardType: 'question', postId: 'p2'),
+          _item('v', boardType: 'vote', postId: 'p3'),
+        ]
+      ];
+      await open(tester);
+
+      for (final (title, shown) in [
+        ('활동 b', '글 보기 p1'),
+        ('활동 q', '질문 보기 p2'),
+        ('활동 v', '투표 보기 p3'),
+      ]) {
+        await tester.tap(find.text(title));
+        await tester.pumpAndSettle();
+        expect(find.text(shown), findsOneWidget, reason: title);
+        router.pop();
+        await tester.pumpAndSettle();
+      }
+    });
+  });
+
+  group('실패했을 때', () {
+    testWidgets('원문 없이 못 불러왔다고 하고, 그 자리에서 다시 읽을 수 있다', (tester) async {
+      repo
+        ..failOnce = Exception('PERMISSION_DENIED users/me/activities')
+        ..pages = [
+          [_item('a')]
+        ];
+      await open(tester);
+
+      expect(find.text(loadFailedMessage), findsOneWidget);
+      expect(find.textContaining('PERMISSION'), findsNothing);
+      expect(find.byType(ActivityCard), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('activity-retry')));
+      await tester.pumpAndSettle();
+
+      expect(find.text(loadFailedMessage), findsNothing);
+      expect(find.text('활동 a'), findsOneWidget);
+      expect(repo.asked, hasLength(2));
+    });
+  });
+
+  group('이어 읽기', () {
+    List<ActivityItem> many(String prefix, int count) =>
+        [for (var i = 1; i <= count; i++) _item('$prefix$i')];
+
+    testWidgets('더 있으면 끝에 도는 표시가 있고, 끝에 가까워지면 저절로 읽는다', (tester) async {
+      repo.pages = [many('a', 30), many('b', 3)];
+      await open(tester);
+      expect(repo.asked, hasLength(1));
+
+      await tester.drag(find.byType(ListView), const Offset(0, -20000));
+      await tester.pumpAndSettle();
+
+      expect(repo.asked, hasLength(2));
+      // 앞 페이지의 마지막 것 뒤부터 읽는다.
+      expect(repo.asked.last, 'me board written a30');
+      expect(find.text(activityCountLabel('board', 'written', 33)),
+          findsOneWidget);
+      // 새로 붙은 것은 아래에 있다 - 다시 끝까지 밀면 보인다.
+      await tester.drag(find.byType(ListView), const Offset(0, -20000));
+      await tester.pumpAndSettle();
+      expect(find.text('활동 b3'), findsOneWidget);
+      // 더 없으니 끝의 도는 표시도 없다.
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(repo.asked, hasLength(2));
+    });
+
+    testWidgets('이어 읽는 동안 목록 끝에 도는 표시가 있다', (tester) async {
+      repo
+        ..pages = [many('a', 30), many('b', 3)]
+        ..laterGate = Completer<void>();
+      await open(tester);
+      await tester.drag(find.byType(ListView), const Offset(0, -20000));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(repo.asked, hasLength(2));
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      // 앞에 읽은 것은 그대로 보인다(화면 전체가 도는 표시로 바뀌지 않는다).
+      expect(find.text('활동 a30'), findsOneWidget);
+
+      // 읽는 동안 또 밀어도 한 번만 읽는다.
+      await tester.drag(find.byType(ListView), const Offset(0, -500));
+      await tester.pump();
+      expect(repo.asked, hasLength(2));
+
+      repo.laterGate!.complete();
+      await tester.pumpAndSettle();
+      expect(find.text(activityCountLabel('board', 'written', 33)),
+          findsOneWidget);
+    });
+
+    testWidgets('더 없으면 끝까지 밀어도 읽지 않는다', (tester) async {
+      repo.pages = [many('a', 30)];
+      await open(tester);
+      await tester.drag(find.byType(ListView), const Offset(0, -20000));
+      await tester.pumpAndSettle();
+
+      expect(repo.asked, hasLength(1));
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+    });
+  });
+
+  group('비었을 때의 쓰기 단추', () {
+    testWidgets('작성한 글이 없으면 게시판 글쓰기로 간다', (tester) async {
+      await open(tester);
+      expect(find.text('글쓰기'), findsOneWidget);
+      await tester.tap(find.text('글쓰기'));
+      await tester.pumpAndSettle();
+      expect(find.text('게시판 글쓰기 화면'), findsOneWidget);
+    });
+
+    testWidgets('작성한 질문이 없으면 질문 쓰기로 간다', (tester) async {
+      await open(tester, boardType: 'question');
+      await tester.tap(find.text('질문하기'));
+      await tester.pumpAndSettle();
+      expect(find.text('질문 쓰기 화면'), findsOneWidget);
+    });
+
+    testWidgets('올린 투표가 없으면 투표 만들기로 간다', (tester) async {
+      await open(tester, boardType: 'vote', activityType: 'written_posted');
+      await tester.tap(find.text('투표 만들기'));
+      await tester.pumpAndSettle();
+      expect(find.text('투표 만들기 화면'), findsOneWidget);
+    });
+
+    // '참여한 투표'는 내가 만든 것이 아니라 참여한 것이다.
+    testWidgets('참여한 투표가 없을 때는 만들기 단추를 두지 않는다', (tester) async {
+      await open(tester, boardType: 'vote', activityType: 'written');
+      expect(find.text('투표 - 참여한 투표'), findsOneWidget);
+      expect(find.text('투표 만들기'), findsNothing);
+    });
+
+    testWidgets('공감·스크랩처럼 쓰는 활동이 아니면 단추가 없다', (tester) async {
+      for (final type in ['liked', 'scraped', 'commented']) {
+        await open(tester, activityType: type);
+        expect(find.text('글쓰기'), findsNothing, reason: type);
+      }
+    });
+  });
+}

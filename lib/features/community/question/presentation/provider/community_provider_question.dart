@@ -13,6 +13,10 @@ extension CommunityProviderQuestion on CommunityProvider {
     List<String> tags = const [],
     List<File> imageFiles = const [],
     void Function(int current, int total, double progress)? onImageProgress,
+
+    /// 글 id. 다시 눌러도 크래커가 두 번 깎이지 않게 **화면이 만들어 넘긴다**
+    /// (6차 반복 55, `QuestionPostId`).
+    String? postId,
   }) async {
     _isLoading = true;
     _errorMessage = null;
@@ -31,13 +35,14 @@ extension CommunityProviderQuestion on CommunityProvider {
         tags: tags,
         imageFiles: imageFiles,
         onImageProgress: onImageProgress,
+        postId: postId,
       );
 
       _isLoading = false;
       await fetchPosts(refresh: true);
       return true;
     } catch (e) {
-      _errorMessage = e.toString();
+      _errorMessage = communityErrorText(CommunityJob.write, e);
       _isLoading = false;
       _notifyListenersSafe();
       return false;
@@ -50,6 +55,8 @@ extension CommunityProviderQuestion on CommunityProvider {
     required String answererId,
     required int rewardCrackers,
   }) async {
+    if (isFakePost(postId)) return false; // 가짜 글은 서버에 쓰지 않는다
+
     _isLoading = true;
     _errorMessage = null;
     _notifyListenersSafe();
@@ -67,14 +74,16 @@ extension CommunityProviderQuestion on CommunityProvider {
       final postIndex = _posts.indexWhere((p) => p.id == postId);
       if (postIndex != -1) {
         _posts[postIndex] = _posts[postIndex].copyWith(
-          questionStatus: 'resolved',
+          questionStatus: questionResolved,
           acceptedCommentId: commentId,
         );
       }
 
-      final commentIndex = _currentPostComments.indexWhere((c) => c.id == commentId);
+      final commentIndex =
+          _currentPostComments.indexWhere((c) => c.id == commentId);
       if (commentIndex != -1) {
-        _currentPostComments[commentIndex] = _currentPostComments[commentIndex].copyWith(
+        _currentPostComments[commentIndex] =
+            _currentPostComments[commentIndex].copyWith(
           isAccepted: true,
         );
       }
@@ -82,7 +91,7 @@ extension CommunityProviderQuestion on CommunityProvider {
       _notifyListenersSafe();
       return true;
     } catch (e) {
-      _errorMessage = e.toString();
+      _errorMessage = communityErrorText(CommunityJob.accept, e);
       _isLoading = false;
       _notifyListenersSafe();
       return false;

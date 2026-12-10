@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:parrokit/core/shared/theme/app_spacing.dart';
+import 'package:parrokit/core/shared/widgets/app_empty_state.dart';
 import 'package:parrokit/core/shared/utils/show_toast.dart';
 import 'package:parrokit/core/state/provider/user_provider.dart';
 import 'package:parrokit/features/community/block/presentation/providers/block_provider.dart';
+import 'package:parrokit/features/community/shared/presentation/comment_input_text.dart';
+import 'package:parrokit/features/community/shared/presentation/community_block_text.dart';
 import 'package:parrokit/features/community/shell/presentation/providers/community_provider.dart';
 import 'package:provider/provider.dart';
 
@@ -37,8 +40,10 @@ class _BlockedUsersScreenState extends State<BlockedUsersScreen> {
 
     final currentUser = context.read<UserProvider>().currentUser;
     final currentDisplayName = currentUser?.displayName?.trim();
-    if (currentDisplayName != null && currentDisplayName.isNotEmpty && currentDisplayName == identifier) {
-      showToast('본인 닉네임이에요.');
+    if (currentDisplayName != null &&
+        currentDisplayName.isNotEmpty &&
+        currentDisplayName == identifier) {
+      showToast(blockSelfMessage);
       return;
     }
 
@@ -47,7 +52,7 @@ class _BlockedUsersScreenState extends State<BlockedUsersScreen> {
     if (!mounted) return;
 
     if (!success) {
-      showToast(blockProvider.errorMessage ?? '차단에 실패했어요.');
+      showToast(blockProvider.errorMessage ?? blockFailedMessage);
       return;
     }
 
@@ -55,7 +60,7 @@ class _BlockedUsersScreenState extends State<BlockedUsersScreen> {
     if (!mounted) return;
 
     _identifierController.clear();
-    showToast('차단했어요.');
+    showToast(blockedMessage);
   }
 
   Future<void> _handleUnblock(String blockedUserId) async {
@@ -64,14 +69,14 @@ class _BlockedUsersScreenState extends State<BlockedUsersScreen> {
     if (!mounted) return;
 
     if (!success) {
-      showToast(blockProvider.errorMessage ?? '차단 해제에 실패했어요.');
+      showToast(blockProvider.errorMessage ?? unblockFailedMessage);
       return;
     }
 
     await context.read<CommunityProvider>().fetchPosts(refresh: true);
     if (!mounted) return;
 
-    showToast('차단을 해제했어요.');
+    showToast(unblockedMessage);
   }
 
   @override
@@ -82,7 +87,7 @@ class _BlockedUsersScreenState extends State<BlockedUsersScreen> {
     return Scaffold(
       backgroundColor: colorScheme.surface,
       appBar: AppBar(
-        title: const Text('차단 사용자 관리'),
+        title: const Text(blockedUsersTitle),
       ),
       body: Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
@@ -90,7 +95,7 @@ class _BlockedUsersScreenState extends State<BlockedUsersScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '닉네임을 입력해 차단할 수 있어요.',
+              '닉네임을 적어 차단할 수 있어요.',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: colorScheme.onSurfaceVariant,
                   ),
@@ -109,15 +114,23 @@ class _BlockedUsersScreenState extends State<BlockedUsersScreen> {
                   ),
                 ),
                 const SizedBox(width: AppSpacing.sm),
-                FilledButton(
-                  onPressed: blockProvider.isLoading ? null : _handleBlock,
-                  child: blockProvider.isLoading
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Text('차단'),
+                // 빈 칸에서 눌러도 아무 반응이 없었다(5차). 닉네임을 넣어야 켜진다.
+                ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: _identifierController,
+                  builder: (context, value, _) => FilledButton(
+                    key: const ValueKey('block-submit'),
+                    onPressed:
+                        blockProvider.isLoading || value.text.trim().isEmpty
+                            ? null
+                            : _handleBlock,
+                    child: blockProvider.isLoading
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Text('차단'),
+                  ),
                 ),
               ],
             ),
@@ -130,19 +143,19 @@ class _BlockedUsersScreenState extends State<BlockedUsersScreen> {
             ),
             const SizedBox(height: AppSpacing.sm),
             Expanded(
-              child: blockProvider.isLoading && blockProvider.blockedUsers.isEmpty
+              child: blockProvider.isLoading &&
+                      blockProvider.blockedUsers.isEmpty
                   ? const Center(child: CircularProgressIndicator())
                   : blockProvider.blockedUsers.isEmpty
-                      ? Center(
-                          child: Text(
-                            '아직 차단한 사용자가 없어요.',
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                  color: colorScheme.onSurfaceVariant,
-                                ),
-                          ),
+                      // 다른 목록 화면과 같은 빈 화면 모양을 쓴다.
+                      ? const AppEmptyState(
+                          icon: Icons.block_rounded,
+                          title: '아직 차단한 사용자가 없어요.',
+                          description: '차단하면 그 사람의 글과 댓글이 보이지 않아요.',
                         )
                       : RefreshIndicator(
-                          onRefresh: () => context.read<BlockProvider>().loadBlockedUsers(),
+                          onRefresh: () =>
+                              context.read<BlockProvider>().loadBlockedUsers(),
                           child: ListView.separated(
                             physics: const AlwaysScrollableScrollPhysics(),
                             itemCount: blockProvider.blockedUsers.length,
@@ -153,21 +166,24 @@ class _BlockedUsersScreenState extends State<BlockedUsersScreen> {
                               return ListTile(
                                 contentPadding: EdgeInsets.zero,
                                 leading: CircleAvatar(
-                                  backgroundColor: colorScheme.surfaceContainerHighest,
+                                  backgroundColor:
+                                      colorScheme.surfaceContainerHighest,
                                   backgroundImage: user.photoUrl != null &&
                                           user.photoUrl!.isNotEmpty
                                       ? NetworkImage(user.photoUrl!)
                                       : null,
-                                  child: user.photoUrl == null || user.photoUrl!.isEmpty
+                                  child: user.photoUrl == null ||
+                                          user.photoUrl!.isEmpty
                                       ? const Icon(Icons.person)
                                       : null,
                                 ),
-                                title: Text(user.displayName ?? '이름 없음'),
+                                title: Text(
+                                    user.displayName ?? commentUnknownNickname),
                                 trailing: TextButton(
                                   onPressed: blockProvider.isLoading
                                       ? null
                                       : () => _handleUnblock(user.id),
-                                  child: const Text('해제'),
+                                  child: const Text(unblockLabel),
                                 ),
                               );
                             },

@@ -1,4 +1,5 @@
 import 'package:parrokit/features/community/shell/data/repositories/community_repository.dart';
+import 'package:parrokit/data/models/user.dart' show guestAccountId;
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ToggleLikeUseCase {
@@ -26,7 +27,8 @@ class ToggleCommentLikeUseCase {
 
   ToggleCommentLikeUseCase(this._repository);
 
-  Future<void> execute(String postId, String commentId, String userId, bool targetState) async {
+  Future<void> execute(
+      String postId, String commentId, String userId, bool targetState) async {
     await _repository.toggleCommentLike(postId, commentId, userId, targetState);
   }
 }
@@ -48,7 +50,7 @@ class IncrementViewCountUseCase {
 
   Future<bool> execute(String postId, {String? userId}) async {
     final prefs = await SharedPreferences.getInstance();
-    final key = 'viewed_${userId ?? "guest"}_$postId';
+    final key = 'viewed_${userId ?? guestAccountId}_$postId';
     final lastViewedStr = prefs.getString(key);
 
     var shouldIncrement = false;

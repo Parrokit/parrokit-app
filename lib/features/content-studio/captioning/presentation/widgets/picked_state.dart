@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:parrokit/core/shared/theme/app_tokens.dart';
+import 'package:parrokit/core/shared/utils/speed_label.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:video_player/video_player.dart';
@@ -15,6 +17,8 @@ import '../../../../../core/shared/utils/show_toast.dart';
 import '../../domain/utils/timecode_service.dart';
 import '../models/edit_state.dart';
 import 'video_picker_sheet.dart';
+import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
+import 'package:parrokit/core/shared/widgets/app_bottom_sheet.dart';
 
 class PickedState extends StatefulWidget {
   const PickedState({
@@ -85,12 +89,12 @@ class _PickedStateState extends State<PickedState> {
     if (c == null || !c.value.isInitialized) return;
 
     final durMs = c.value.duration.inMilliseconds.toDouble();
-    if (durMs <= 3000.0) {
+    if (durMs <= minWaveformWindowMs) {
       showToast('이 영상은 3초 미만이라 더 이상 확대할 수 없어요.');
       return;
     }
 
-    final maxZoom = durMs / 3000.0;
+    final maxZoom = durMs / minWaveformWindowMs;
     if (_zoomFactor >= maxZoom) {
       showToast('더 이상 확대할 수 없어요.');
       return;
@@ -115,10 +119,6 @@ class _PickedStateState extends State<PickedState> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
 
-    // ignore: unused_local_variable
-    final ext = (widget.picked.extension ?? 'file').toLowerCase();
-    // ignore: unused_local_variable
-    final sizeMB = (widget.picked.size / (1024 * 1024));
     final bool showPlayer = widget.isPlayingInline &&
         widget.playerController != null &&
         widget.playerController!.value.isInitialized;
@@ -200,7 +200,7 @@ class _PickedStateState extends State<PickedState> {
                     height: 4,
                     decoration: BoxDecoration(
                       color: cs.onSurface.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(2),
+                      borderRadius: BorderRadius.circular(AppRadius.track),
                     ),
                   ),
                 ),
@@ -364,7 +364,7 @@ class _PickedStateState extends State<PickedState> {
     return Container(
       decoration: BoxDecoration(
         color: cs.surface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       child: Column(
@@ -375,20 +375,14 @@ class _PickedStateState extends State<PickedState> {
               Expanded(
                 child: Text(
                   '구간 #${index + 1}',
-                  style: TextStyle(
-                    color: cs.onSurface,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 13,
-                  ),
+                  style:
+                      context.texts.labelMedium.copyWith(color: cs.onSurface),
                 ),
               ),
               Text(
                 '$startText  -  $endText',
-                style: TextStyle(
-                  color: cs.onSurfaceVariant,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                ),
+                style: context.texts.labelSmall
+                    .copyWith(color: cs.onSurfaceVariant),
               ),
             ],
           ),
@@ -406,7 +400,7 @@ class _PickedStateState extends State<PickedState> {
                     decoration: BoxDecoration(
                       color: cs.surfaceContainerHighest,
                       borderRadius: const BorderRadius.horizontal(
-                        left: Radius.circular(12),
+                        left: Radius.circular(AppRadius.md),
                       ),
                     ),
                     child: Text(
@@ -431,7 +425,7 @@ class _PickedStateState extends State<PickedState> {
                     decoration: BoxDecoration(
                       color: cs.surfaceContainerHighest,
                       borderRadius: const BorderRadius.horizontal(
-                        right: Radius.circular(12),
+                        right: Radius.circular(AppRadius.md),
                       ),
                     ),
                     child: Text(
@@ -456,24 +450,17 @@ class _PickedStateState extends State<PickedState> {
     if (c == null || !c.value.isInitialized) return 1.0;
     final durationMs = c.value.duration.inMilliseconds;
     if (durationMs <= 0) return 1.0;
-    final minDur = math.min(3000.0, durationMs.toDouble());
-    final windowDurMs =
-        (durationMs / _zoomFactor).clamp(minDur, durationMs.toDouble()).toInt();
+    // 파형과 같은 창 길이로 센다(반복 306에서 모은 함수). 이 자리만 식을
+    // 따로 적고 있었다(정리 잡 반복 468).
+    final windowDurMs = waveformWindowMs(durationMs, _zoomFactor);
     final actualWindowDurMs = math.min(windowDurMs, durationMs);
     final width = MediaQuery.sizeOf(context).width - 32;
     if (width <= 0) return 1.0;
     return actualWindowDurMs / width;
   }
 
-  int? _parseMs(String value) {
-    final text = value.trim();
-    if (text.isEmpty) return null;
-    try {
-      return TimecodeService().parseToMs(text);
-    } catch (_) {
-      return null;
-    }
-  }
+  // 바꾸는 일은 TimecodeService.tryParseToMs 한 곳에 있다(반복 116).
+  int? _parseMs(String value) => TimecodeService.tryParseToMs(value);
 }
 
 class _VideoSettingsBar extends StatefulWidget {
@@ -554,9 +541,8 @@ class _VideoSettingsBarState extends State<_VideoSettingsBar> {
     final scrollController =
         FixedExtentScrollController(initialItem: initialIndex);
 
-    showModalBottomSheet(
+    showAppSheet(
       context: context,
-      isScrollControlled: true,
       builder: (context) {
         final cs = Theme.of(context).colorScheme;
         return SafeArea(
@@ -565,12 +551,8 @@ class _VideoSettingsBarState extends State<_VideoSettingsBar> {
             children: [
               const SizedBox(height: 24),
               Text(
-                '스킵 간격 (초)',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: cs.onSurface,
-                ),
+                '몇 초씩 건너뛸까요?',
+                style: context.texts.titleMedium.copyWith(color: cs.onSurface),
               ),
               const SizedBox(height: 16),
               SizedBox(
@@ -589,12 +571,9 @@ class _VideoSettingsBarState extends State<_VideoSettingsBar> {
                   children: skips.map((skip) {
                     return Center(
                       child: Text(
-                        '${skip.toStringAsFixed(skip == skip.truncateToDouble() ? 0 : 1)}초',
-                        style: TextStyle(
-                          fontSize: 18,
-                          color: cs.onSurface,
-                          fontWeight: FontWeight.w600,
-                        ),
+                        skipSecondsText(skip),
+                        style: context.texts.titleLarge
+                            .copyWith(color: cs.onSurface),
                       ),
                     );
                   }).toList(),
@@ -620,9 +599,8 @@ class _VideoSettingsBarState extends State<_VideoSettingsBar> {
     final scrollController =
         FixedExtentScrollController(initialItem: initialIndex);
 
-    showModalBottomSheet(
+    showAppSheet(
       context: context,
-      isScrollControlled: true,
       builder: (context) {
         final cs = Theme.of(context).colorScheme;
         return SafeArea(
@@ -632,11 +610,7 @@ class _VideoSettingsBarState extends State<_VideoSettingsBar> {
               const SizedBox(height: 24),
               Text(
                 '재생 속도',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: cs.onSurface,
-                ),
+                style: context.texts.titleMedium.copyWith(color: cs.onSurface),
               ),
               const SizedBox(height: 16),
               SizedBox(
@@ -655,12 +629,9 @@ class _VideoSettingsBarState extends State<_VideoSettingsBar> {
                   children: speeds.map((speed) {
                     return Center(
                       child: Text(
-                        '${speed.toStringAsFixed(2)}x',
-                        style: TextStyle(
-                          fontSize: 18,
-                          color: cs.onSurface,
-                          fontWeight: FontWeight.w600,
-                        ),
+                        speedLabel(speed),
+                        style: context.texts.titleLarge
+                            .copyWith(color: cs.onSurface),
                       ),
                     );
                   }).toList(),
@@ -681,9 +652,9 @@ class _VideoSettingsBarState extends State<_VideoSettingsBar> {
       builder: (context) {
         final cs = Theme.of(context).colorScheme;
         return AlertDialog(
-          title: const Text('동영상 지우기',
+          title: const Text('영상 지우기',
               style: TextStyle(fontWeight: FontWeight.w700)),
-          content: const Text('현재 선택된 동영상을 정말 지우시겠습니까?'),
+          content: const Text('지금 고른 영상을 지울까요?'),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
@@ -694,7 +665,8 @@ class _VideoSettingsBarState extends State<_VideoSettingsBar> {
                 Navigator.pop(context);
                 widget.onRemove();
               },
-              style: FilledButton.styleFrom(backgroundColor: cs.error),
+              style: FilledButton.styleFrom(
+                  backgroundColor: cs.error, foregroundColor: cs.onError),
               child: const Text('지우기'),
             ),
           ],
@@ -731,7 +703,8 @@ class _VideoSettingsBarState extends State<_VideoSettingsBar> {
             children: [
               _TabButton(
                 icon: Icons.auto_awesome_rounded,
-                label: '자동자막',
+                // 가격표·안내와 같은 띄어쓰기로(5차).
+                label: '자동 자막',
                 isActive: false,
                 isGradient: true,
                 onTap: widget.onSttRequest ?? () {},
@@ -739,7 +712,8 @@ class _VideoSettingsBarState extends State<_VideoSettingsBar> {
               const SizedBox(width: 8),
               _TabButton(
                 icon: Icons.list_alt_rounded,
-                label: 'A-B 리스트',
+                // 'A-B 리스트'는 반은 영어, 반은 외래어였다(5차).
+                label: '구간 목록',
                 isActive: _isExpanded[1],
                 onTap: () => setState(() => _isExpanded[1] = !_isExpanded[1]),
               ),
@@ -755,14 +729,17 @@ class _VideoSettingsBarState extends State<_VideoSettingsBar> {
               const SizedBox(width: 8),
               _TabButton(
                 icon: Icons.info_outline_rounded,
-                label: '메타데이터',
+                // '메타데이터'는 개발 용어다. 이 칸이 여는 것은 고른 영상
+                // 파일의 이름·길이·형식이다. 폴더·제목·태그는 접어도 늘
+                // 보이므로 '클립 정보'보다 '파일 정보'가 맞다(5차).
+                label: '파일 정보',
                 isActive: _isExpanded[0],
                 onTap: () => setState(() => _isExpanded[0] = !_isExpanded[0]),
               ),
               const SizedBox(width: 8),
               _TabButton(
                 icon: Icons.settings_rounded,
-                label: '동영상 설정',
+                label: '영상 설정',
                 isActive: _isExpanded[2],
                 onTap: () => setState(() => _isExpanded[2] = !_isExpanded[2]),
               ),
@@ -782,13 +759,13 @@ class _VideoSettingsBarState extends State<_VideoSettingsBar> {
                       height: 1, color: cs.onSurface.withValues(alpha: 0.1)),
                 ],
                 if (_isExpanded[1]) ...[
-                  // 1. A-B 리스트
+                  // 1. 구간 목록
                   if (widget.segmentsWidget != null) ...[
                     widget.segmentsWidget!,
                   ],
                 ],
                 if (_isExpanded[0]) ...[
-                  // 2. 메타 데이터
+                  // 2. 파일 정보
                   const SizedBox(height: 16),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16.0),
@@ -799,21 +776,17 @@ class _VideoSettingsBarState extends State<_VideoSettingsBar> {
                           children: [
                             SizedBox(
                               width: 70,
-                              child: Text('파일이름',
-                                  style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: cs.onSurfaceVariant)),
+                              child: Text('파일 이름',
+                                  style: context.texts.bodySmall
+                                      .copyWith(color: cs.onSurfaceVariant)),
                             ),
                             Expanded(
                               child: Text(
                                 widget.picked.name,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700,
-                                    color: cs.onSurface),
+                                style: context.texts.bodyMedium
+                                    .copyWith(color: cs.onSurface),
                               ),
                             ),
                           ],
@@ -823,20 +796,15 @@ class _VideoSettingsBarState extends State<_VideoSettingsBar> {
                           children: [
                             SizedBox(
                               width: 70,
-                              child: Text('동영상 길이',
-                                  style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: cs.onSurfaceVariant)),
+                              child: Text('영상 길이',
+                                  style: context.texts.bodySmall
+                                      .copyWith(color: cs.onSurfaceVariant)),
                             ),
                             Text(
                               _formatDuration(
                                   widget.controller?.value.duration),
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: cs.onSurface,
-                              ),
+                              style: context.texts.labelMedium
+                                  .copyWith(color: cs.onSurface),
                             ),
                           ],
                         ),
@@ -845,26 +813,24 @@ class _VideoSettingsBarState extends State<_VideoSettingsBar> {
                           children: [
                             SizedBox(
                               width: 70,
-                              child: Text('확장자',
-                                  style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: cs.onSurfaceVariant)),
+                              // '확장자'는 개발 용어다. 무엇으로 저장된
+                              // 영상인지 말한다(5차).
+                              child: Text('영상 형식',
+                                  style: context.texts.bodySmall
+                                      .copyWith(color: cs.onSurfaceVariant)),
                             ),
                             Container(
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 6, vertical: 2),
                               decoration: BoxDecoration(
                                 color: cs.surfaceContainerHighest,
-                                borderRadius: BorderRadius.circular(4),
+                                borderRadius:
+                                    BorderRadius.circular(AppRadius.xs),
                               ),
                               child: Text(
                                 ext,
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w800,
-                                  color: cs.onSurfaceVariant,
-                                ),
+                                style: context.texts.labelSmall
+                                    .copyWith(color: cs.onSurfaceVariant),
                               ),
                             ),
                           ],
@@ -874,7 +840,7 @@ class _VideoSettingsBarState extends State<_VideoSettingsBar> {
                   ),
                 ],
                 if (_isExpanded[2]) ...[
-                  // 3. 동영상 설정
+                  // 3. 영상 설정
                   const SizedBox(height: 16),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16.0),
@@ -886,8 +852,9 @@ class _VideoSettingsBarState extends State<_VideoSettingsBar> {
                             Expanded(
                               child: _OptionCard(
                                 icon: Icons.speed_rounded,
-                                title: '배속',
-                                value: '${currentSpeed.toStringAsFixed(2)}x',
+                                // 플레이어·TTS와 같은 말로(5차). 예전 '배속'.
+                                title: '속도',
+                                value: speedLabel(currentSpeed),
                                 onTap: () =>
                                     _showSpeedPickerBottomSheet(context),
                               ),
@@ -896,9 +863,9 @@ class _VideoSettingsBarState extends State<_VideoSettingsBar> {
                             Expanded(
                               child: _OptionCard(
                                 icon: Icons.skip_next_rounded,
-                                title: '스킵 간격',
-                                value:
-                                    '${widget.skipSeconds.toStringAsFixed(widget.skipSeconds == widget.skipSeconds.truncateToDouble() ? 0 : 1)}초',
+                                // 위 조작 줄이 '3초 전/후'라 부른다(5차).
+                                title: '건너뛰기',
+                                value: skipSecondsText(widget.skipSeconds),
                                 onTap: () =>
                                     _showSkipPickerBottomSheet(context),
                               ),
@@ -911,12 +878,13 @@ class _VideoSettingsBarState extends State<_VideoSettingsBar> {
                             Expanded(
                               child: _OptionCard(
                                 icon: Icons.swap_horiz_rounded,
-                                title: '다시 선택',
+                                // 눌러서 열리는 창 제목과 같은 말로(5차).
+                                title: '영상 다시 고르기',
                                 onTap: () {
                                   widget.controller?.pause();
                                   showVideoPickerSheet(
                                     context: context,
-                                    title: '동영상 다시 선택',
+                                    title: '영상 다시 고르기',
                                     onPickFile: widget.onReplace,
                                     onPickPhotos: widget.onPickFromPhotos,
                                   );
@@ -927,7 +895,9 @@ class _VideoSettingsBarState extends State<_VideoSettingsBar> {
                             Expanded(
                               child: _OptionCard(
                                 icon: Icons.delete_outline_rounded,
-                                title: '지우기',
+                                // 무엇을 지우는지 밝힌다. 확인 창도 '영상
+                                // 지우기'다(5차).
+                                title: '영상 지우기',
                                 accentColor: cs.error,
                                 onTap: () => _showDeleteConfirmDialog(context),
                               ),
@@ -977,19 +947,17 @@ class _TabButton extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           decoration: BoxDecoration(
             color: Colors.transparent,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(AppRadius.xl),
           ),
           child: Icon(icon, size: 28, color: color),
         ),
         const SizedBox(height: 6),
         Text(
           label,
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight:
-                isActive || isGradient ? FontWeight.w800 : FontWeight.w600,
-            color: color,
-          ),
+          style: context.texts.labelSmall.copyWith(
+              fontWeight:
+                  isActive || isGradient ? FontWeight.w800 : FontWeight.w600,
+              color: color),
         ),
       ],
     );
@@ -1007,7 +975,7 @@ class _TabButton extends StatelessWidget {
 
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(AppRadius.md),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
         child: child,
@@ -1045,8 +1013,8 @@ class _OptionCard extends StatelessWidget {
         padding: const EdgeInsets.all(AppSpacing.md),
         decoration: BoxDecoration(
           color: isDark
-              ? AppColors.surfaceContainerHighDark
-              : AppColors.surfaceContainer,
+              ? context.tokens.surfaceContainerHigh
+              : context.tokens.surfaceContainer,
           borderRadius: BorderRadius.circular(AppRadius.sm),
         ),
         child: Row(

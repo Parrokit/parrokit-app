@@ -1,0 +1,161 @@
+// 콘텐츠 제작에서 쓰던 것이 있으면 나가기 전에 묻는다(반복 739).
+//
+// `_handleBack`의 `shouldExit != true`면 그만(머무름)을 `==`로 바꿔도
+// 통과했다 - 허브 화면을 띄우는 테스트가 없었다(잃을 작업 셈은
+// `studio_hub_work_test`가 provider만 본다). 뒤집으면 **'머무르기'를 눌러도
+// 쓰던 것을 버리고 나가고, '나가기'를 누르면 남는다.**
+//
+// 실행: flutter test test/features/content_studio/studio_hub_leave_test.dart
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:parrokit/features/content-studio/chat-bot/presentation/widgets/chat_bot_fab.dart';
+import 'package:parrokit/core/state/provider/clip_provider.dart';
+import 'package:parrokit/core/state/provider/user_provider.dart';
+import 'package:parrokit/data/local/app_database.dart';
+import 'package:parrokit/data/models/user.dart';
+import 'package:parrokit/features/content-studio/hub/presentation/content_studio_hub_screen.dart';
+import 'package:parrokit/features/content-studio/hub/presentation/studio_tab_names.dart';
+import 'package:parrokit/features/content-studio/hub/presentation/content_studio_app_bar.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class _User extends ChangeNotifier implements UserProvider {
+  @override
+  AppUser? get currentUser => const AppUser(id: 'me', parrots: 10);
+  @override
+  int get coins => 10;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+void main() {
+  late AppDatabase db;
+  late ClipProvider clips;
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    db = AppDatabase.withExecutor(NativeDatabase.memory());
+    clips = ClipProvider(db);
+  });
+
+  tearDown(() async {
+    clips.dispose();
+    await db.close();
+  });
+
+  Future<void> open(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final router = GoRouter(routes: [
+      GoRoute(
+          path: '/',
+          builder: (_, __) => Builder(
+              builder: (context) => TextButton(
+                  onPressed: () => context.push('/studio'),
+                  child: const Text('홈')))),
+      GoRoute(
+          path: '/studio',
+          builder: (_, __) => const ContentStudioHubScreen(
+              initialIndex: ContentStudioHubScreen.voiceTab)),
+    ]);
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider<UserProvider>.value(value: _User()),
+        ChangeNotifierProvider<ClipProvider>.value(value: clips),
+        Provider<AppDatabase>.value(value: db),
+      ],
+      child: MaterialApp.router(routerConfig: router),
+    ));
+    await tester.tap(find.text('홈'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+  }
+
+  // 탭 안에 계속 도는 것이 있어 pumpAndSettle은 끝나지 않는다. 시트가 다
+  // 올라오고 내려갈 만큼 장면을 여러 번 흘린다.
+  Future<void> frames(WidgetTester tester) async {
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  bool inStudio() => find.byType(ContentStudioHubScreen).evaluate().isNotEmpty;
+
+  Future<void> writeAndGoBack(WidgetTester tester) async {
+    await tester.enterText(find.byType(TextField).first, '안녕하세요');
+    await tester.pump();
+    await tester.binding.handlePopRoute();
+    await frames(tester);
+    expect(find.text('콘텐츠 제작에서 나갈까요?'), findsOneWidget);
+  }
+
+  testWidgets('쓰던 것이 있으면 묻고, 계속 보기를 누르면 남는다', (tester) async {
+    await open(tester);
+    await writeAndGoBack(tester);
+
+    await tester.tap(find.text('계속 보기'));
+    await frames(tester);
+    expect(find.text('콘텐츠 제작에서 나갈까요?'), findsNothing);
+    expect(inStudio(), isTrue);
+  });
+
+  testWidgets('나가기를 누르면 들어온 화면으로 돌아간다', (tester) async {
+    await open(tester);
+    await writeAndGoBack(tester);
+
+    await tester.tap(find.text('나가기'));
+    await frames(tester);
+    expect(inStudio(), isFalse);
+    expect(find.text('홈'), findsOneWidget);
+  });
+
+  // 반복 740: 탭을 바꾸면 제목도 따라 바뀐다. 같은 탭이면 그만두는 두 자리
+  // (`_setPage`·`onPageChanged`의 `_selectedIndex == index`)를 `!=`로 바꿔도
+  // 통과했다. 그러면 다른 탭을 골라도 그 자리에 머물거나 제목이 안 바뀐다.
+  group('탭 바꾸기', () {
+    String title(WidgetTester tester) => tester
+        .widgetList<Text>(find.descendant(
+            of: find.byType(ContentStudioAppBar), matching: find.byType(Text)))
+        .map((t) => t.data)
+        .whereType<String>()
+        .firstWhere((t) => t == studioClipTabName || t == studioVoiceTabName);
+
+    testWidgets('아래 전환 단추로 고르면 그 탭으로 가고 제목이 바뀐다', (tester) async {
+      await open(tester);
+      expect(title(tester), studioVoiceTabName);
+
+      await tester.tap(find.text(studioClipTabName).last);
+      await frames(tester);
+      expect(title(tester), studioClipTabName);
+    });
+
+    testWidgets('옆으로 넘겨도 제목이 바뀐다', (tester) async {
+      await open(tester);
+      await tester.fling(find.byType(PageView), const Offset(400, 0), 1000);
+      await frames(tester);
+      expect(title(tester), studioClipTabName);
+    });
+  });
+
+  // 앱바의 옵션을 열고 'AI 챗봇 숨기기'를 누르면 챗봇 단추가 사라지고, 다시
+  // 누르면 돌아온다(정리 잡 반복 775, 부정 빼기). 열기·숨기기 두 토글이
+  // 뒤집히면 옵션이 안 열리거나 챗봇이 안 사라진다. 누르는 테스트가 없었다.
+  testWidgets('옵션을 열어 AI 챗봇을 숨기고 다시 켠다', (tester) async {
+    await open(tester);
+    expect(find.byType(ChatBotFab), findsOneWidget);
+
+    await tester.tap(find.byTooltip('옵션 열기'));
+    await frames(tester);
+    await tester.tap(find.text('AI 챗봇 숨기기'));
+    await frames(tester);
+    expect(find.byType(ChatBotFab), findsNothing);
+
+    await tester.tap(find.text('AI 챗봇 켜기'));
+    await frames(tester);
+    expect(find.byType(ChatBotFab), findsOneWidget);
+  });
+}

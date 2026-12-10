@@ -8,7 +8,8 @@ extension CommunityProviderVote on CommunityProvider {
 
   // 여러 투표글에 대한 내 투표 기록 일괄 조회 및 캐싱
   Future<void> fetchMyVotes(String userId) async {
-    final votePosts = _posts.where((p) => p.postType == 'vote').map((p) => p.id).toList();
+    final votePosts =
+        _posts.where((p) => p.postType == votePostType).map((p) => p.id).toList();
     if (votePosts.isEmpty) return;
 
     final fetchedVotes = await _repository.getMyVotes(userId, votePosts);
@@ -38,6 +39,10 @@ extension CommunityProviderVote on CommunityProvider {
 
   // 투표하기 (낙관적 UI 업데이트 포함)
   Future<bool> votePost(String postId, int optionIndex, String userId) async {
+    // 가짜 글(개발 빌드 전용)은 서버에 쓰지 않고 앱 안에서만 반영해 결과 화면을
+    // 볼 수 있게 한다. 예전엔 바로 끝나서 투표해도 아무 변화가 없었다.
+    final fake = isFakePost(postId);
+
     _isLoading = true;
     _errorMessage = null;
     final previousOption = myVotes[postId];
@@ -45,7 +50,7 @@ extension CommunityProviderVote on CommunityProvider {
     _notifyListenersSafe();
 
     try {
-      await votePostUseCase.execute(postId, userId, optionIndex);
+      if (!fake) await votePostUseCase.execute(postId, userId, optionIndex);
 
       final postIndex = _posts.indexWhere((p) => p.id == postId);
       if (postIndex != -1) {
@@ -73,7 +78,7 @@ extension CommunityProviderVote on CommunityProvider {
         myVotes[postId] = previousOption;
       }
       _isLoading = false;
-      _errorMessage = e.toString();
+      _errorMessage = communityErrorText(CommunityJob.vote, e);
       _notifyListenersSafe();
       return false;
     }

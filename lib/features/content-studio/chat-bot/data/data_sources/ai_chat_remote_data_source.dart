@@ -1,7 +1,16 @@
+import 'package:parrokit/core/shared/utils/remote_call_timeout.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import '../../domain/entities/ai_chat_message.dart';
 
 class AiChatRemoteDataSource {
+  /// 테스트가 서버 함수를 끼울 수 있게 받는다(정리 잡 반복 209). 안 주면 전처럼
+  /// `FirebaseFunctions.instance` - 부를 때 처음 연다.
+  AiChatRemoteDataSource({FirebaseFunctions? functions})
+      : _functions = functions;
+
+  final FirebaseFunctions? _functions;
+  FirebaseFunctions get _callables => _functions ?? FirebaseFunctions.instance;
+
   Future<Map<String, dynamic>> sendMessage(String text,
       List<AiChatMessage> history, String model, String chatbotMode) async {
     // 1. 대화 기록을 Genkit 및 Cloud Functions 요구 구조로 매핑 (시간순 정렬)
@@ -20,15 +29,14 @@ class AiChatRemoteDataSource {
         firstUserIndex != -1 ? mappedHistory.sublist(firstUserIndex) : [];
 
     // 3. Firebase Cloud Functions 호출
-    final callable =
-        FirebaseFunctions.instance.httpsCallable('generateChatbotResponse');
+    final callable = _callables.httpsCallable('generateChatbotResponse');
 
     final response = await callable.call({
       'message': text,
       'history': historyData,
       'model': model,
       'chatbotMode': chatbotMode,
-    });
+    }).timeout(generateCallTimeout);
 
     final Map<String, dynamic> data =
         Map<String, dynamic>.from(response.data as Map);
@@ -40,13 +48,14 @@ class AiChatRemoteDataSource {
         : null;
 
     String? recommendedPrompt;
-    if (actionType == 'video_trigger' && actionData != null) {
+    if (actionType == chatActionVideoTrigger && actionData != null) {
       recommendedPrompt = actionData['prompt'] as String?;
-    } else if (actionType == 'tts_trigger' && actionData != null) {
+    } else if (actionType == chatActionTtsTrigger && actionData != null) {
       recommendedPrompt = actionData['text'] as String?;
-    } else if (actionType == 'script_recommendation' && actionData != null) {
+    } else if (actionType == chatActionScriptRecommendation &&
+        actionData != null) {
       recommendedPrompt = actionData['text'] as String?;
-    } else if (actionType == 'video_prompt_recommendation' &&
+    } else if (actionType == chatActionVideoPromptRecommendation &&
         actionData != null) {
       final recommendations = actionData['recommendations'];
       if (recommendations is List && recommendations.isNotEmpty) {
@@ -68,6 +77,15 @@ class AiChatRemoteDataSource {
       'recommendedPrompt': recommendedPrompt,
       'actionType': actionType,
       'actionData': actionData,
+      'remainingToday': data['remainingToday'] as num?,
+      'dailyLimit': data['dailyLimit'] as num?,
     };
+  }
+
+  /// 채팅을 보내지 않고 오늘 사용량만 조회합니다.
+  Future<Map<String, dynamic>> fetchUsage() async {
+    final callable = _callables.httpsCallable('getChatbotUsage');
+    final response = await callable.call().timeout(shortCallTimeout);
+    return Map<String, dynamic>.from(response.data as Map);
   }
 }

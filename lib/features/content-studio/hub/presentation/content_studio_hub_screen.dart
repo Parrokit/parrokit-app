@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:parrokit/features/content-studio/hub/presentation/studio_tab_names.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:parrokit/core/app/router/app_routes.dart';
@@ -6,16 +7,21 @@ import 'package:parrokit/core/state/provider/user_provider.dart';
 import 'package:parrokit/features/content-studio/captioning/presentation/screens/captioning_screen.dart';
 import 'package:parrokit/features/content-studio/tts/presentation/screens/tts_screen.dart';
 import 'package:parrokit/features/content-studio/tts/presentation/providers/tts_provider.dart';
-import 'package:parrokit/features/content-studio/tts/domain/repositories/tts_generation_repository.dart';
+import 'package:parrokit/core/shared/utils/show_toast.dart';
+import 'package:parrokit/features/content-studio/video/domain/models/video_generation_models.dart';
 import 'package:parrokit/features/content-studio/video/presentation/video_screen.dart';
 import 'package:parrokit/features/content-studio/video/presentation/video_provider.dart';
 import 'package:parrokit/features/content-studio/chat-bot/presentation/chat_bot_provider.dart';
+import 'chatbot_action_apply.dart';
 import 'studio_hub_provider.dart';
 import 'package:parrokit/features/home/dashboard/presentation/widgets/dashboard_studio_switch_fab.dart';
-import 'package:parrokit/core/shared/theme/app_colors.dart';
+import 'package:parrokit/core/shared/theme/app_tokens.dart';
 import 'package:parrokit/features/content-studio/chat-bot/presentation/widgets/chat_bot_fab.dart';
 import 'content_studio_app_bar.dart';
 import 'widgets/content_studio_exit_confirm_sheet.dart';
+import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
+import 'package:parrokit/core/shared/theme/app_radius.dart';
+import 'package:parrokit/core/shared/widgets/app_bottom_sheet.dart';
 
 class ContentStudioHubScreen extends StatefulWidget {
   const ContentStudioHubScreen({
@@ -25,12 +31,46 @@ class ContentStudioHubScreen extends StatefulWidget {
 
   final int initialIndex;
 
+  /// 탭 자리. 숫자를 직접 적지 말고 이 이름을 쓴다(정리 잡 반복 233).
+  ///
+  /// 보관함은 탭 순서를 바꾼 뒤 숫자로 적어 둔 자리 하나가 엉뚱한 탭을 열었다
+  /// (단어 추가 → 클립 탭, 사용자 제보 2026-12-02). 허브도 숫자가 라우터·첫 화면·
+  /// 보관함 + 시트·챗봇에 흩어져 있어 같은 일이 날 수 있다. 순서는 아래
+  /// PageView의 자식 차례와 같아야 한다(테스트가 본다).
+  static const int clipTab = studioClipTab;
+  static const int voiceTab = studioVoiceTab;
+  static const int videoTab = studioVideoTab;
+
   @override
   State<ContentStudioHubScreen> createState() => _ContentStudioHubScreenState();
 }
 
+/// 영상 만들기를 숨겼을 때 알릴 말(5차 384).
+const String videoStudioRestingMessage = '영상 만들기는 지금 쉬고 있어요.';
+
+/// 들어온 탭 번호를 지금 열 수 있는 탭으로 맞춘다.
+///
+/// 영상 만들기를 숨기면 2번 탭이 없다. 전에는 말없이 음성 만들기로 밀어
+/// 넣어서, '영상 만들기' 길로 들어온 사람은 왜 다른 화면인지 몰랐다.
+({int index, bool moved}) studioInitialTab(
+  int requested, {
+  bool videoEnabled = kVideoStudioEnabled,
+}) {
+  final last = videoEnabled
+      ? ContentStudioHubScreen.videoTab
+      : ContentStudioHubScreen.voiceTab;
+  final index = requested.clamp(0, last);
+  return (index: index, moved: index != requested);
+}
+
 class _ContentStudioHubScreenState extends State<ContentStudioHubScreen> {
   late final PageController _pageController;
+
+  /// 마지막 탭 번호. 영상 만들기를 숨기면 TTS(1)가 끝이다.
+  static int get _lastIndex => kVideoStudioEnabled
+      ? ContentStudioHubScreen.videoTab
+      : ContentStudioHubScreen.voiceTab;
+
   late int _selectedIndex;
   bool _isAppBarExpanded = false;
   bool _isChatBotVisible = true;
@@ -39,14 +79,21 @@ class _ContentStudioHubScreenState extends State<ContentStudioHubScreen> {
   @override
   void initState() {
     super.initState();
-    _selectedIndex = widget.initialIndex.clamp(0, 2);
+    final start = studioInitialTab(widget.initialIndex);
+    _selectedIndex = start.index;
     _pageController = PageController(initialPage: _selectedIndex);
+    if (start.moved) {
+      // 영상 만들기 길로 들어왔는데 지금은 없다. 까닭을 알린다(5차 384).
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) showToast(videoStudioRestingMessage);
+      });
+    }
   }
 
   @override
   void didUpdateWidget(covariant ContentStudioHubScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final nextIndex = widget.initialIndex.clamp(0, 2);
+    final nextIndex = widget.initialIndex.clamp(0, _lastIndex);
     if (nextIndex == _selectedIndex) return;
     _selectedIndex = nextIndex;
     _pageController.jumpToPage(nextIndex);
@@ -59,6 +106,7 @@ class _ContentStudioHubScreenState extends State<ContentStudioHubScreen> {
   }
 
   void _setPage(int index) {
+    index = index.clamp(0, _lastIndex);
     if (_selectedIndex == index) return;
     setState(() => _selectedIndex = index);
     _pageController.animateToPage(
@@ -68,11 +116,25 @@ class _ContentStudioHubScreenState extends State<ContentStudioHubScreen> {
     );
   }
 
-  Future<void> _handleBack() async {
+  Future<void> _handleBack(StudioHubProvider hub) async {
     final router = GoRouter.of(context);
+    if (!hub.hasUnsavedWork) {
+      _leave(router);
+      return;
+    }
     final shouldExit = await showContentStudioExitConfirmSheet(context);
     if (shouldExit != true) return;
-    router.go(AppRoutes.dashboardPath);
+    _leave(router);
+  }
+
+  /// 콘텐츠 제작을 나간다. 들어온 화면이 쌓여 있으면 그리로 돌아가고(보관함의 +
+  /// 로 들어왔으면 보관함), 없으면 홈으로 간다. 예전엔 늘 홈으로 갔다(5차).
+  void _leave(GoRouter router) {
+    if (router.canPop()) {
+      router.pop();
+    } else {
+      router.go(AppRoutes.dashboardPath);
+    }
   }
 
   @override
@@ -80,18 +142,36 @@ class _ContentStudioHubScreenState extends State<ContentStudioHubScreen> {
     final theme = Theme.of(context);
     final userProvider = context.watch<UserProvider>();
     final isDark = theme.brightness == Brightness.dark;
-    final bg = isDark ? AppColors.surfaceDark : theme.colorScheme.surface;
+    final bg = isDark ? context.tokens.surface : theme.colorScheme.surface;
     final appBarTitle = switch (_selectedIndex) {
-      0 => '편집',
-      1 => 'TTS 생성',
-      _ => 'Video 생성',
+      // 같은 화면을 /clips/create로 바로 열면 제목이 '새 클립'이다. 허브
+      // 탭으로 열었을 때만 '편집'이라 새로 만드는 화면인데 고치러 온 것처럼
+      // 보였다(5차). 두 길의 이름을 '새 클립'으로 맞춘다.
+      ContentStudioHubScreen.clipTab => studioClipTabName,
+      // 들어온 입구와 같은 말로 둔다(보관함 +, 스튜디오 아래 칸. 5차).
+      ContentStudioHubScreen.voiceTab => studioVoiceTabName,
+      _ => studioVideoTabName,
     };
+    // 영상 만들기를 숨기면 챗봇이 영상 탭을 열려고 해도 열 곳이 없다.
+    void openFromChatbot(int tabIndex) {
+      if (tabIndex == ContentStudioHubScreen.videoTab && !kVideoStudioEnabled) {
+        showToast(videoStudioRestingMessage);
+        return;
+      }
+      _setPage(tabIndex);
+    }
 
     return MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => StudioHubProvider()),
-        ChangeNotifierProvider(create: (_) => TtsProvider()),
-        ChangeNotifierProvider(create: (_) => VideoProvider()),
+        ChangeNotifierProvider(
+          create: (context) =>
+              TtsProvider(userProvider: context.read<UserProvider>()),
+        ),
+        ChangeNotifierProvider(
+          create: (context) =>
+              VideoProvider(userProvider: context.read<UserProvider>()),
+        ),
         ChangeNotifierProvider(create: (_) => ChatBotProvider()),
       ],
       child: Builder(
@@ -112,7 +192,7 @@ class _ContentStudioHubScreenState extends State<ContentStudioHubScreen> {
             appBar: ContentStudioAppBar(
               title: appBarTitle,
               coins: userProvider.coins,
-              onBack: _handleBack,
+              onBack: () => _handleBack(hubProvider),
               backgroundColor: bg,
               onToggleExpand: () {
                 setState(() {
@@ -125,36 +205,32 @@ class _ContentStudioHubScreenState extends State<ContentStudioHubScreen> {
               canPop: false,
               onPopInvokedWithResult: (didPop, result) {
                 if (didPop) return;
-                _handleBack();
+                _handleBack(hubProvider);
               },
               child: SafeArea(
                 top: false,
                 child: Stack(
                   children: [
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 108),
-                      child: PageView(
-                        controller: _pageController,
-                        physics: _isSwipeEnabled
-                            ? const BouncingScrollPhysics()
-                            : const NeverScrollableScrollPhysics(),
-                        onPageChanged: (index) {
-                          if (_selectedIndex == index) return;
-                          setState(() => _selectedIndex = index);
-                        },
-                        children: [
-                          _StudioPageSlot(
-                            child: CaptioningScreen(
-                              showAppBar: false,
-                              onClose: (_) async => context.go(
-                                AppRoutes.dashboardPath,
-                              ),
-                            ),
+                    PageView(
+                      controller: _pageController,
+                      physics: _isSwipeEnabled
+                          ? const BouncingScrollPhysics()
+                          : const NeverScrollableScrollPhysics(),
+                      onPageChanged: (index) {
+                        if (_selectedIndex == index) return;
+                        setState(() => _selectedIndex = index);
+                      },
+                      children: [
+                        _StudioPageSlot(
+                          child: CaptioningScreen(
+                            showAppBar: false,
+                            onClose: (_) async => _leave(GoRouter.of(context)),
                           ),
-                          _StudioPageSlot(child: TtsScreen()),
+                        ),
+                        _StudioPageSlot(child: TtsScreen()),
+                        if (kVideoStudioEnabled)
                           _StudioPageSlot(child: VideoScreen()),
-                        ],
-                      ),
+                      ],
                     ),
                     Positioned(
                       left: 0,
@@ -179,62 +255,18 @@ class _ContentStudioHubScreenState extends State<ContentStudioHubScreen> {
                                       ChatBotFab(
                                         onTriggerAction:
                                             (tabIndex, actionData) {
-                                          if (tabIndex == 1) {
-                                            final ttsProv =
-                                                context.read<TtsProvider>();
-                                            if (actionData != null) {
-                                              if (actionData['text'] != null) {
-                                                ttsProv.updateText(
-                                                    actionData['text']
-                                                        as String);
-                                              }
-                                              if (actionData['language'] !=
-                                                  null) {
-                                                ttsProv.updateLanguage(
-                                                    actionData['language']
-                                                        as String);
-                                              }
-                                              if (actionData['provider'] !=
-                                                  null) {
-                                                final pType = actionData[
-                                                            'provider'] ==
-                                                        'elevenlabs'
-                                                    ? TtsProviderType.elevenlabs
-                                                    : TtsProviderType.google;
-                                                ttsProv
-                                                    .updateProviderType(pType);
-                                              }
-                                              if (actionData['voiceId'] !=
-                                                  null) {
-                                                ttsProv.updateVoiceId(
-                                                    actionData['voiceId']
-                                                        as String);
-                                              }
-                                            }
-                                          } else if (tabIndex == 2) {
-                                            final videoProv =
-                                                context.read<VideoProvider>();
-                                            if (actionData != null) {
-                                              if (actionData['prompt'] !=
-                                                  null) {
-                                                videoProv.updateScenePrompt(
-                                                    actionData['prompt']
-                                                        as String);
-                                              }
-                                              if (actionData['ratio'] != null) {
-                                                videoProv.updateRatio(
-                                                    actionData['ratio']
-                                                        as String);
-                                              }
-                                              if (actionData['script'] !=
-                                                  null) {
-                                                videoProv.updateDialogue(
-                                                    actionData['script']
-                                                        as String);
-                                              }
-                                            }
+                                          if (tabIndex ==
+                                              ContentStudioHubScreen.voiceTab) {
+                                            applyChatbotVoiceAction(
+                                                context.read<TtsProvider>(),
+                                                actionData);
+                                          } else if (tabIndex ==
+                                              ContentStudioHubScreen.videoTab) {
+                                            applyChatbotVideoAction(
+                                                context.read<VideoProvider>(),
+                                                actionData);
                                           }
-                                          _setPage(tabIndex);
+                                          openFromChatbot(tabIndex);
                                         },
                                       ),
                                     ],
@@ -298,8 +330,11 @@ class _ContentStudioHubScreenState extends State<ContentStudioHubScreen> {
                                     child: _AppBarOptionItem(
                                       icon: Icons.storefront_rounded,
                                       label: '패롯 충전',
-                                      iconColor: Colors.amber,
-                                      onTap: () {},
+                                      iconColor: context.tokens.warning,
+                                      onTap: () {
+                                        context.pushReplacement(
+                                            AppRoutes.morePath);
+                                      },
                                     ),
                                   ),
                                   SizedBox(
@@ -332,13 +367,8 @@ class _ContentStudioHubScreenState extends State<ContentStudioHubScreen> {
   }
 
   void _showSettingsSheet(BuildContext context) {
-    showModalBottomSheet(
+    showAppSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
       builder: (ctx) {
         return StatefulBuilder(
           builder: (context, setSheetState) {
@@ -349,15 +379,14 @@ class _ContentStudioHubScreenState extends State<ContentStudioHubScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Text(
+                    Text(
                       '스튜디오 설정',
-                      style:
-                          TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                      style: context.texts.titleLarge,
                     ),
                     const SizedBox(height: 24),
                     SwitchListTile(
                       title: const Text('화면 슬라이딩 이동 켜기'),
-                      subtitle: const Text('스와이프하여 탭을 이동할 수 있습니다.'),
+                      subtitle: const Text('옆으로 밀어서 탭을 옮길 수 있어요.'),
                       value: _isSwipeEnabled,
                       onChanged: (val) {
                         setSheetState(() {
@@ -418,7 +447,7 @@ class _AppBarOptionItem extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(AppRadius.md),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: Column(
@@ -428,7 +457,7 @@ class _AppBarOptionItem extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               label,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+              style: context.texts.bodySmall,
             ),
           ],
         ),

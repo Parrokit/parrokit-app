@@ -16,9 +16,11 @@ class TtsGenerationRepositoryImpl implements TtsGenerationRepository {
     double? speakingRate,
     double? pitch,
     ElevenLabsVoiceSettings? elevenLabsSettings,
+    bool serverCharge = false,
+    void Function(int chargedParrots)? onCharged,
   }) async {
     return remoteDataSource.generateTts(
-      text: text, 
+      text: text,
       language: language,
       provider: provider,
       voiceId: voiceId,
@@ -26,6 +28,8 @@ class TtsGenerationRepositoryImpl implements TtsGenerationRepository {
       speakingRate: speakingRate,
       pitch: pitch,
       elevenLabsSettings: elevenLabsSettings,
+      serverCharge: serverCharge,
+      onCharged: onCharged,
     );
   }
 

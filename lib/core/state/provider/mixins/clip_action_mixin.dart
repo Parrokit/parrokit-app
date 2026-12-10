@@ -14,6 +14,7 @@ import 'package:parrokit/core/shared/utils/app_logger.dart';
 import '../../../../../data/local/app_database.dart';
 import 'package:parrokit/core/domain/collection_clip/domain/repositories/clip_repository.dart';
 import 'package:parrokit/core/domain/collection_clip/domain/repositories/clip_migration_repository.dart';
+import 'package:parrokit/core/domain/collection_clip/domain/repositories/collection_repository.dart';
 import 'package:parrokit/core/domain/collection_clip/data/datasources/library_entity_sync_coordinator.dart';
 
 mixin ClipActionMixin on ChangeNotifier {
@@ -41,6 +42,13 @@ mixin ClipActionMixin on ChangeNotifier {
     if (!success) return false;
 
     // Refresh current view
+    if (selectedCollectionId == allClipsCollectionId) {
+      // "모든 클립"/"그룹 내 모든 클립" 가상 뷰: 실제 콜렉션이 아니므로
+      // 존재 여부를 조회할 필요 없이 같은 가상 뷰를 다시 불러온다.
+      await selectCollection(allClipsCollectionId);
+      return true;
+    }
+
     if (selectedCollectionId != null) {
       final exists = await (db.select(db.collections)
             ..where((c) => c.id.equals(selectedCollectionId!))
@@ -66,6 +74,11 @@ mixin ClipActionMixin on ChangeNotifier {
     }
 
     await libraryEntitySyncCoordinator.deleteCollection(collectionId);
+    // group_collections가 이 콜렉션을 참조하는 채로 두면 FK 제약(ON DELETE
+    // 지정 없음) 때문에 아래 delete가 예외를 던진다.
+    await (db.delete(db.groupCollections)
+          ..where((gc) => gc.collectionId.equals(collectionId)))
+        .go();
     await (db.delete(db.collections)..where((c) => c.id.equals(collectionId)))
         .go();
 

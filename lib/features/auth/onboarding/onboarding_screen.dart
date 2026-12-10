@@ -1,8 +1,13 @@
+import 'package:parrokit/features/auth/nickname_check.dart';
 import 'package:flutter/material.dart';
+import 'package:parrokit/core/shared/theme/app_tokens.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:parrokit/core/state/provider/user_provider.dart';
 import 'package:parrokit/core/shared/utils/show_toast.dart';
+import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
+import 'package:parrokit/core/shared/theme/app_radius.dart';
+import 'package:parrokit/core/shared/utils/nickname_rule.dart';
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
@@ -13,9 +18,10 @@ class OnboardingScreen extends StatefulWidget {
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
   final _nicknameController = TextEditingController();
-  
+
   bool _isNicknameAvailable = false;
   bool _hasCheckedNickname = false;
+  bool _isCheckingNickname = false;
   String? _nicknameCheckMessage;
 
   @override
@@ -27,76 +33,78 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   bool get _isLoading => context.watch<UserProvider>().isLoading;
 
   Future<void> _checkNickname() async {
+    if (_isCheckingNickname) return;
     final nickname = _nicknameController.text.trim();
-    if (nickname.isEmpty) {
-      setState(() {
-        _nicknameCheckMessage = '닉네임을 입력해주세요.';
-        _isNicknameAvailable = false;
-        _hasCheckedNickname = true;
-      });
-      return;
+    if (nickname.isNotEmpty) {
+      setState(() => _isCheckingNickname = true);
     }
 
-    final isAvailable = await context.read<UserProvider>().isNicknameAvailable(nickname);
+    // 세 갈래(빈 이름·중복·실패)를 어떻게 볼지는 nickname_check.dart 한 곳에
+    // 있다(반복 104). 전에는 이 37줄이 온보딩과 회원가입에 똑같이 있었다.
+    //
+    // mounted 검사는 여기 남는다. 네트워크가 흔들리는 사이 뒤로 가면 사라진
+    // 화면에 setState가 불려 터진다.
+    final result = await checkNicknameAvailability(
+      nickname: nickname,
+      isAvailable: context.read<UserProvider>().isNicknameAvailable,
+    );
+    if (!mounted) return;
     setState(() {
-      _isNicknameAvailable = isAvailable;
-      _hasCheckedNickname = true;
-      _nicknameCheckMessage = isAvailable ? '사용 가능한 닉네임입니다.' : '이미 사용 중인 닉네임입니다.';
+      _isCheckingNickname = false;
+      _isNicknameAvailable = result.available;
+      _hasCheckedNickname = result.checked;
+      _nicknameCheckMessage = result.message;
     });
   }
 
   Future<void> _onSubmit() async {
     final nickname = _nicknameController.text.trim();
-    
+
     if (nickname.isEmpty) {
-      showToast('닉네임을 입력해주세요.');
+      showToast(nicknameNeededMessage);
       return;
     }
-    
+
     if (!_hasCheckedNickname || !_isNicknameAvailable) {
-      showToast('닉네임 중복 확인을 먼저 해주세요.');
+      showToast(nicknameCheckNeededMessage);
       return;
     }
 
     try {
       await context.read<UserProvider>().updateDisplayName(nickname);
       if (!mounted) return;
-      showToast('닉네임 설정이 완료되었습니다!');
+      showToast('이름을 정했어요!');
       // 명시적으로 메인(대시보드)으로 이동
       context.go('/');
     } catch (e) {
       if (!mounted) return;
-      showToast('오류가 발생했습니다. 다시 시도해 주세요.');
+      showToast(nicknameSaveFailedMessage);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final MaterialStateColor iconColor =
-        MaterialStateColor.resolveWith((states) {
-      if (states.contains(MaterialState.focused)) {
-        return const Color(0xFF0066FF);
+    final WidgetStateColor iconColor = WidgetStateColor.resolveWith((states) {
+      if (states.contains(WidgetState.focused)) {
+        return context.tokens.primary;
       }
-      return Colors.grey.shade500;
+      return context.tokens.textTertiary;
     });
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: context.tokens.surface,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: context.tokens.surface,
         elevation: 0,
         scrolledUnderElevation: 0,
-        title: const Text(
+        title: Text(
           '프로필 설정',
-          style: TextStyle(
-            color: Colors.black,
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-          ),
+          style: context.texts.titleLarge
+              .copyWith(color: context.tokens.textPrimary),
         ),
         centerTitle: true,
         // 뒤로가기 방지 (필수 관문)
-        automaticallyImplyLeading: false, 
+        automaticallyImplyLeading: false,
       ),
       body: SafeArea(
         child: Align(
@@ -108,19 +116,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text(
+                  Text(
                     '환영합니다! 🎉',
-                    style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: -0.5),
+                    style: context.texts.headlineMedium
+                        .copyWith(letterSpacing: -0.5),
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    '커뮤니티에서 사용할 멋진 닉네임을 설정해주세요.',
-                    style: TextStyle(
-                        fontSize: 14,
-                        color: Colors.grey.shade600,
+                    '커뮤니티에서 사용할 멋진 닉네임을 설정해 주세요.',
+                    style: context.texts.bodyMedium.copyWith(
+                        color: context.tokens.textSecondary,
                         letterSpacing: -0.5),
                   ),
                   const SizedBox(height: 48),
@@ -131,6 +136,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       Expanded(
                         child: TextFormField(
                           controller: _nicknameController,
+                          maxLength: nicknameMaxLength,
                           onChanged: (val) {
                             setState(() {
                               _hasCheckedNickname = false;
@@ -140,16 +146,20 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           decoration: InputDecoration(
                             labelText: '닉네임',
                             labelStyle: TextStyle(
-                                color: Colors.grey.shade500, fontWeight: FontWeight.w500),
-                            floatingLabelStyle: const TextStyle(
-                                color: Color(0xFF0066FF), fontWeight: FontWeight.bold),
+                                color: context.tokens.textTertiary,
+                                fontWeight: FontWeight.w500),
+                            floatingLabelStyle: TextStyle(
+                                color: context.tokens.primary,
+                                fontWeight: FontWeight.bold),
                             prefixIconColor: iconColor,
                             prefixIcon: const Icon(Icons.badge),
                             enabledBorder: UnderlineInputBorder(
-                              borderSide: BorderSide(color: Colors.grey.shade400),
+                              borderSide: BorderSide(
+                                  color: context.tokens.borderStrong),
                             ),
-                            focusedBorder: const UnderlineInputBorder(
-                              borderSide: BorderSide(color: Color(0xFF0066FF), width: 2),
+                            focusedBorder: UnderlineInputBorder(
+                              borderSide: BorderSide(
+                                  color: context.tokens.primary, width: 2),
                             ),
                           ),
                         ),
@@ -158,12 +168,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       Padding(
                         padding: const EdgeInsets.only(top: 12),
                         child: ElevatedButton(
-                          onPressed: _nicknameController.text.trim().isEmpty ? null : _checkNickname,
+                          onPressed: _isCheckingNickname ||
+                                  _nicknameController.text.trim().isEmpty
+                              ? null
+                              : _checkNickname,
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF0066FF),
+                            backgroundColor: context.tokens.primary,
                             foregroundColor: Colors.white,
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
+                              borderRadius: BorderRadius.circular(AppRadius.sm),
                             ),
                           ),
                           child: const Text('중복 확인'),
@@ -171,17 +184,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       ),
                     ],
                   ),
-                  if (_hasCheckedNickname && _nicknameCheckMessage != null)
+                  if (_nicknameCheckMessage != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 8, left: 4),
                       child: Align(
                         alignment: Alignment.centerLeft,
                         child: Text(
                           _nicknameCheckMessage!,
-                          style: TextStyle(
-                            color: _isNicknameAvailable ? Colors.green : Colors.red,
-                            fontSize: 12,
-                          ),
+                          style: context.texts.bodySmall.copyWith(
+                              color: _isNicknameAvailable
+                                  ? context.tokens.success
+                                  : context.tokens.danger),
                         ),
                       ),
                     ),
@@ -192,7 +205,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     child: ElevatedButton(
                       onPressed: _isLoading ? null : _onSubmit,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF0066FF),
+                        backgroundColor: context.tokens.primary,
                         foregroundColor: Colors.white,
                         elevation: 0,
                         shape: RoundedRectangleBorder(
@@ -206,9 +219,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                               child: CircularProgressIndicator(
                                   color: Colors.white, strokeWidth: 2),
                             )
-                          : const Text(
+                          : Text(
                               '시작하기',
-                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                              style: context.texts.titleMedium,
                             ),
                     ),
                   ),

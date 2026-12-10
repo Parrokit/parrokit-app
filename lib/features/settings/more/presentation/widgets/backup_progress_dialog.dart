@@ -20,12 +20,87 @@
 //   ),
 // ============================================================================
 
+import 'package:parrokit/core/shared/utils/action_failed_text.dart';
+import 'package:parrokit/core/shared/utils/korean_josa.dart';
 import 'package:flutter/material.dart';
+import 'package:parrokit/core/infrastructure/services/backup_cancelled.dart';
 import 'package:parrokit/core/shared/theme/app_radius.dart';
+import 'package:parrokit/core/shared/utils/app_logger.dart';
+import 'package:parrokit/core/content/study_data_transfer.dart';
 
 enum BackupDialogType {
   backup,
   restore,
+}
+
+/// 실패했을 때 큰 글 아래에 덧붙일 안내를 고른다(5차).
+///
+/// 전에는 `e.toString()`을 그대로 보여 줘서 사용자가 고칠 수 없는 내부 글이
+/// 화면에 떴다. 앱이 직접 던진 짧은 한국어 안내는 도움이 되니 그대로 쓰고,
+/// 그 밖의 예외 글은 감추고 사람 말로 바꾼다. 자세한 내용은 AppLogger로 남긴다.
+///
+/// 큰 글이 이미 '백업하지 못했어요.'라고 말하므로 여기서는 되풀이하지 않고
+/// 다음에 할 것만 적는다(5차 362). 전에는 같은 말이 두 번 보였다.
+String backupFailureMessage(Object error, {required BackupDialogType type}) {
+  final raw = error.toString().replaceFirst('Exception: ', '').trim();
+  if (_isUserFacingMessage(raw)) return raw;
+  return type == BackupDialogType.backup
+      ? '저장 공간을 확인하고 다시 해 보세요.'
+      : '백업 파일이 맞는지 확인하고 다시 해 보세요.';
+}
+
+bool _isUserFacingMessage(String message) {
+  if (message.isEmpty || message.length > 60) return false;
+  // 한글이 없으면 내부 예외 글이다.
+  if (!RegExp(r'[가-힣]').hasMatch(message)) return false;
+  // 경로·클래스 이름·null이 섞인 글은 사람 말이 아니다.
+  if (RegExp(r'''[/\\{}<>()\[\]'"]|Exception|Error|null''').hasMatch(message)) {
+    return false;
+  }
+  return true;
+}
+
+/// 되돌리기가 진도를 덮어쓴다는 안내. 고른 갈래에 맞춰 적는다.
+String backupProgressOverwriteNotice(BackupParts parts) {
+  final what = <String>[
+    if (parts.sentences) '친밀도와 연습 기록',
+    if (parts.words) '복습 진도',
+  ];
+  // eunNeun은 조사만이 아니라 말과 조사를 함께 돌려준다. 앞에 말을 또
+  // 붙이면 두 번 적힌다(기기에서 봤다, 5차 566).
+  final subject = eunNeun(what.join(', '));
+  return '$subject 백업 때의 것으로 바뀌어요. 그 뒤에 쌓은 것은 사라져요.';
+}
+
+/// 확인 창에 적을 안내. 고른 것만 말한다(5차 521).
+///
+/// 순수 함수로 둬서 조합마다 글을 테스트로 지킬 수 있게 한다.
+String backupDialogDescription({
+  required BackupDialogType type,
+  required BackupParts parts,
+}) {
+  final lines = <String>[];
+  if (type == BackupDialogType.backup) {
+    lines.add('앞에서 고른 것을 파일 하나로 묶어 둬요.');
+    lines.add("묶은 파일은 앱 밖에 저장돼서, 나중에 '불러오기'로 다시 넣을 수 있어요.");
+    if (parts.clips) {
+      lines.add('클립과 자막은 영상 파일까지 담아서 파일이 커요.');
+    }
+    return lines.join('\n\n');
+  }
+  lines.add('백업해 둔 파일(.zip)에서 앞에서 고른 것만 불러와요.');
+  if (parts.needsStudyFile) {
+    lines.add('문장과 단어는 없는 것만 더해요(같은 것은 건너뛰어요).');
+    // 문장·단어는 더하지만 진도는 **덮어쓴다**. 둘이 다르게 움직이는데
+    // 한 줄로 뭉뚱그리면, 오늘 쌓은 기록이 백업 때로 되돌아간 것을
+    // 뒤늦게 알게 된다(5차 566).
+    lines.add(backupProgressOverwriteNotice(parts));
+  }
+  if (parts.clips) {
+    lines.add('클립과 자막은 지금 기기의 것이 모두 지워지고 백업 때의 것으로 바뀌어요. '
+        '다 되면 앱이 다시 시작돼요. 꺼지면 다시 열어 주세요.');
+  }
+  return lines.join('\n\n');
 }
 
 /// 백업/복원 진행 단계
@@ -74,6 +149,9 @@ class BackupProgress {
 class BackupProgressDialog extends StatefulWidget {
   final BackupDialogType type;
 
+  /// 앞 시트에서 고른 것(5차 521). 안내가 고르지 않은 것까지 말하지 않게 한다.
+  final BackupParts parts;
+
   /// 작업 실행 함수
   /// onProgress 콜백을 받아 진행 정보를 보고해야 함
   final Future<void> Function(Function(BackupProgress) onProgress) onStart;
@@ -82,6 +160,7 @@ class BackupProgressDialog extends StatefulWidget {
     super.key,
     required this.type,
     required this.onStart,
+    this.parts = const BackupParts.all(),
   });
 
   @override
@@ -114,25 +193,29 @@ class _BackupProgressDialogState extends State<BackupProgressDialog> {
 
   String get _title {
     if (_step == 2) {
-      if (_isSuccess == true) return '완료';
-      return '실패';
+      if (_isSuccess == true) return '다 됐어요';
+      return '안 됐어요';
     }
-    return widget.type == BackupDialogType.backup ? '데이터 백업' : '데이터 복원';
+    // 더보기 카드의 칸 이름('백업' · '불러오기')과 같은 말로 둔다(5차).
+    return widget.type == BackupDialogType.backup ? '데이터 백업' : '데이터 불러오기';
   }
 
-  String get _description {
-    if (widget.type == BackupDialogType.backup) {
-      return '현재 앱의 모든 데이터(클립, 자막 등)를 하나의 파일로 백업합니다.\n\n백업 파일은 외부 경로에 저장되며, 나중에 "복원하기"를 통해 다시 불러올 수 있습니다.';
-    } else {
-      return '백업 파일(.zip)을 선택하여 데이터를 복원합니다.\n\n⚠️ 체크: 복원 시 현재 앱의 기존 데이터는 모두 삭제되고 백업 시점의 데이터로 덮어씌워집니다.\n\n🔄 알림: 복원이 완료되면 앱이 종료되거나 재시작됩니다. 종료된 경우 다시 실행해 주세요.';
-    }
-  }
+  /// 앞 화면에서 고른 것(문장·단어·클립)만 담거나 되돌린다(5차 345).
+  /// 클립과 자막은 paro.db와 영상 파일이라 파일이 크고, 되돌리면 지금 것이
+  /// 모두 바뀐다. 문장과 단어는 없는 것만 더한다.
+  ///
+  /// 고르지 않은 것은 말하지 않는다(5차 521). 전에는 고른 것과 상관없이 늘
+  /// 같은 글이라, 단어만 담는데도 '클립과 자막은 영상 파일까지 담아서 파일이
+  /// 커요'가 떴다. 불러오는 쪽은 더 나빠서, 문장만 불러오는 사람도 '지금
+  /// 기기의 클립과 자막은 모두 지워지고'를 읽었다.
+  String get _description =>
+      backupDialogDescription(type: widget.type, parts: widget.parts);
 
   String get _startLabel =>
-      widget.type == BackupDialogType.backup ? '백업 시작' : '복원 시작';
+      widget.type == BackupDialogType.backup ? '백업 시작' : '불러오기 시작';
 
   String get _headerLabel =>
-      widget.type == BackupDialogType.backup ? '데이터 백업 중...' : '데이터 복원 중...';
+      widget.type == BackupDialogType.backup ? '백업하는 중' : '불러오는 중';
 
   // ─────────────────────────────────────────────────────────────────
   // Actions
@@ -162,18 +245,27 @@ class _BackupProgressDialogState extends State<BackupProgressDialog> {
           _currentState = BackupProgressState.done;
         });
       }
-    } catch (e) {
+    } on BackupCancelled {
+      // 사용자가 파일 고르기·저장 창을 닫은 것이다. 실패 화면 대신 처음
+      // 단계로 돌려놓아 다시 해 볼 수 있게 한다(5차 362).
       if (mounted) {
-        // "Exception: " 접두사 제거
-        String errorMsg = e.toString();
-        if (errorMsg.startsWith('Exception: ')) {
-          errorMsg = errorMsg.substring('Exception: '.length);
-        }
-
+        setState(() {
+          _step = 0;
+          _currentState = BackupProgressState.idle;
+          _sizeLabel = null;
+        });
+      }
+    } catch (e, stack) {
+      AppLogger.e(
+        widget.type == BackupDialogType.backup ? '백업 실패' : '불러오기 실패',
+        error: e,
+        stackTrace: stack,
+      );
+      if (mounted) {
         setState(() {
           _step = 2;
           _isSuccess = false;
-          _errorMessage = errorMsg;
+          _errorMessage = backupFailureMessage(e, type: widget.type);
           _currentState = BackupProgressState.done;
         });
       }
@@ -239,9 +331,9 @@ class _BackupProgressDialogState extends State<BackupProgressDialog> {
 
     // 복원 단계 정의
     final restoreSteps = [
-      (BackupProgressState.analyzing, '파일 분석', Icons.manage_search_rounded),
-      (BackupProgressState.extracting, '압축 해제', Icons.unarchive_rounded),
-      (BackupProgressState.restoring, '데이터 복원', Icons.restore_page_rounded),
+      (BackupProgressState.analyzing, '파일 확인', Icons.manage_search_rounded),
+      (BackupProgressState.extracting, '압축 풀기', Icons.unarchive_rounded),
+      (BackupProgressState.restoring, '데이터 넣기', Icons.restore_page_rounded),
     ];
 
     final steps = isBackup ? backupSteps : restoreSteps;
@@ -353,10 +445,11 @@ class _BackupProgressDialogState extends State<BackupProgressDialog> {
         isSuccess ? theme.colorScheme.primary : theme.colorScheme.error;
     final icon = isSuccess ? Icons.check_circle_rounded : Icons.error_rounded;
 
-    final successMessage = widget.type == BackupDialogType.backup
-        ? '백업이 완료되었습니다.'
-        : '복원이 완료되었습니다.';
-    final failureMessage = '작업 중 오류가 발생했습니다.';
+    final successMessage =
+        widget.type == BackupDialogType.backup ? '백업했어요.' : '다 불러왔어요.';
+    final failureMessage = widget.type == BackupDialogType.backup
+        ? '백업하지 못했어요.'
+        : loadFailedMessage;
 
     return Center(
       child: Column(
@@ -377,7 +470,7 @@ class _BackupProgressDialogState extends State<BackupProgressDialog> {
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
                 color: theme.colorScheme.errorContainer.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(AppRadius.sm),
               ),
               child: Text(
                 _errorMessage!,

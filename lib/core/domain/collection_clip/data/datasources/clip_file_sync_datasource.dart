@@ -10,18 +10,20 @@
 // Core > Collection Media > Data > Datasources
 // ============================================================================
 
+import 'package:parrokit/core/domain/collection_clip/data/utils/clip_lookup.dart';
 import 'dart:io';
 
 import 'package:drift/drift.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:path/path.dart' as p;
 
 import 'package:parrokit/data/local/app_database.dart';
 import 'package:parrokit/core/shared/utils/app_logger.dart';
 import 'package:parrokit/core/infrastructure/services/cloud/google_drive_storage_service.dart';
+import 'package:parrokit/core/infrastructure/services/cloud/user_file_storage.dart';
 import 'package:parrokit/core/domain/collection_clip/data/constants/clip_storage_constants.dart';
 import 'package:parrokit/core/domain/collection_clip/data/utils/clip_path_utils.dart';
 import 'clip_source_ref_datasource.dart';
+import 'package:parrokit/core/shared/utils/file_has_content.dart';
 
 class ClipFileSyncDatasource {
   final AppDatabase db;
@@ -39,19 +41,20 @@ class ClipFileSyncDatasource {
       final sourcePath = clip.sourceFilePath ?? clip.filePath;
       final absPath = await ClipPathUtils.absolutePathFor(sourcePath);
       final file = File(absPath);
-      if (await file.exists() && await file.length() > 0) {
+      if (await fileHasContent(file)) {
         return absPath;
       }
       throw StateError('로컬 파일을 찾을 수 없습니다.');
     }
 
-    final sourceRef = await sourceRefDatasource.requireCurrentClipSourceRef(clip);
+    final sourceRef =
+        await sourceRefDatasource.requireCurrentClipSourceRef(clip);
     final cacheEntry =
         await sourceRefDatasource.getClipCacheEntryForSourceRef(sourceRef);
     if (cacheEntry != null) {
       final absPath = await ClipPathUtils.absolutePathFor(cacheEntry.filePath);
       final file = File(absPath);
-      if (await file.exists() && await file.length() > 0) {
+      if (await fileHasContent(file)) {
         return absPath;
       }
     }
@@ -59,7 +62,8 @@ class ClipFileSyncDatasource {
     final relativePath = await ClipPathUtils.defaultCachePathForClip(
       clipId: clip.id,
       remoteDocId: sourceRef.remoteDocId,
-      extensionHint: sourceRef.provider == ClipStorageConstants.providerGoogleDrive
+      extensionHint: sourceRef.provider ==
+              ClipStorageConstants.providerGoogleDrive
           ? p.extension(sourceRef.storagePath ?? sourceRef.remoteFileId ?? '')
           : p.extension(sourceRef.storagePath ?? ''),
     );
@@ -97,12 +101,9 @@ class ClipFileSyncDatasource {
     }
 
     final cacheEntry = await sourceRefDatasource.getCurrentClipCacheEntry(clip);
-    if (cacheEntry != null) {
-      final absPath = await ClipPathUtils.absolutePathFor(cacheEntry.filePath);
-      final file = File(absPath);
-      if (await file.exists() && await file.length() > 0) {
-        return cacheEntry.filePath;
-      }
+    if (cacheEntry != null &&
+        await ClipPathUtils.hasContentAt(cacheEntry.filePath)) {
+      return cacheEntry.filePath;
     }
 
     await ensurePlayableClipFile(clip);
@@ -118,22 +119,17 @@ class ClipFileSyncDatasource {
     required ClipSourceRef sourceRef,
   }) async {
     final existingSource = target.sourceFilePath;
-    if (existingSource != null && existingSource.isNotEmpty) {
-      final absPath = await ClipPathUtils.absolutePathFor(existingSource);
-      final file = File(absPath);
-      if (await file.exists() && await file.length() > 0) {
-        return existingSource;
-      }
+    if (existingSource != null &&
+        existingSource.isNotEmpty &&
+        await ClipPathUtils.hasContentAt(existingSource)) {
+      return existingSource;
     }
 
     final cacheEntry =
         await sourceRefDatasource.getClipCacheEntryForSourceRef(sourceRef);
-    if (cacheEntry != null) {
-      final absPath = await ClipPathUtils.absolutePathFor(cacheEntry.filePath);
-      final file = File(absPath);
-      if (await file.exists() && await file.length() > 0) {
-        return cacheEntry.filePath;
-      }
+    if (cacheEntry != null &&
+        await ClipPathUtils.hasContentAt(cacheEntry.filePath)) {
+      return cacheEntry.filePath;
     }
 
     final sourcePath = await ClipPathUtils.defaultSourcePathForClip(
@@ -158,13 +154,8 @@ class ClipFileSyncDatasource {
   }
 
   Future<bool> clearRemoteClipCache(int clipId) async {
-    final clip = await (db.select(db.clips)
-          ..where((c) => c.id.equals(clipId))
-          ..limit(1))
-        .getSingleOrNull();
-    if (clip == null) {
-      throw StateError('클립을 찾을 수 없습니다.');
-    }
+    // 집는 일은 clip_lookup.dart 한 곳에 있다(반복 120).
+    final clip = await requireClipById(db, clipId);
     if (clip.storageMode == ClipStorageConstants.storageModeLocal) {
       throw StateError('로컬 저장본은 캐시로 지울 수 없습니다.');
     }
@@ -207,7 +198,8 @@ class ClipFileSyncDatasource {
   }) async {
     final entries = await (db.select(db.clipCacheEntries)
           ..where(
-            (c) => c.ownerScope.equals(ownerScope) & c.ownerKey.equals(ownerKey),
+            (c) =>
+                c.ownerScope.equals(ownerScope) & c.ownerKey.equals(ownerKey),
           ))
         .get();
     if (entries.isEmpty) return;
@@ -222,7 +214,8 @@ class ClipFileSyncDatasource {
 
     await (db.delete(db.clipCacheEntries)
           ..where(
-            (c) => c.ownerScope.equals(ownerScope) & c.ownerKey.equals(ownerKey),
+            (c) =>
+                c.ownerScope.equals(ownerScope) & c.ownerKey.equals(ownerKey),
           ))
         .go();
 
@@ -235,17 +228,19 @@ class ClipFileSyncDatasource {
     ClipSourceRef sourceRef,
     File destination,
   ) async {
-    final ref = sourceRef.storagePath != null && sourceRef.storagePath!.isNotEmpty
-        ? FirebaseStorage.instance.ref(sourceRef.storagePath!)
-        : (sourceRef.downloadUrl != null && sourceRef.downloadUrl!.isNotEmpty
-            ? FirebaseStorage.instance.refFromURL(sourceRef.downloadUrl!)
-            : null);
-    if (ref == null) {
+    final hasPath =
+        sourceRef.storagePath != null && sourceRef.storagePath!.isNotEmpty;
+    final hasUrl =
+        sourceRef.downloadUrl != null && sourceRef.downloadUrl!.isNotEmpty;
+    if (!hasPath && !hasUrl) {
       throw StateError('서버 파일 경로를 찾을 수 없습니다.');
     }
 
-    await destination.parent.create(recursive: true);
-    await ref.writeToFile(destination);
+    await UserFileStorage.instance.downloadToFile(
+      path: hasPath ? sourceRef.storagePath : null,
+      url: hasUrl ? sourceRef.downloadUrl : null,
+      destination: destination,
+    );
   }
 
   Future<void> _restoreCloudClipFile(

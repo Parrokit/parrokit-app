@@ -1,17 +1,28 @@
 import 'package:flutter/material.dart';
+import 'package:parrokit/core/shared/widgets/currency_icon.dart';
 import 'package:go_router/go_router.dart';
 import 'package:parrokit/core/app/router/app_routes.dart';
 import 'package:provider/provider.dart';
 import 'package:parrokit/data/models/post.dart';
 import 'package:parrokit/features/community/shell/presentation/providers/community_provider.dart';
+import 'package:parrokit/features/community/shared/presentation/widgets/post_list_paging.dart';
+import 'question_filter.dart';
 import 'package:parrokit/core/state/provider/user_provider.dart';
 import 'package:parrokit/features/community/shell/presentation/utils/community_post_ui_utils.dart';
-import 'package:parrokit/core/shared/theme/app_colors.dart';
+import 'package:parrokit/core/shared/theme/app_tokens.dart';
+import 'package:parrokit/core/shared/theme/components/typography/app_texts_theme.dart';
+import 'package:parrokit/core/shared/theme/app_radius.dart';
 
 class QuestionScreen extends StatefulWidget {
-  final String selectedFilter;
+  /// 거르기(전체·답변 대기·채택 완료)와 정렬(최신·공감·오래된)을 따로 받는다.
+  final String selectedStatus;
+  final String selectedSort;
 
-  const QuestionScreen({super.key, required this.selectedFilter});
+  const QuestionScreen({
+    super.key,
+    required this.selectedStatus,
+    required this.selectedSort,
+  });
 
   @override
   State<QuestionScreen> createState() => _QuestionScreenState();
@@ -43,14 +54,13 @@ class _QuestionScreenState extends State<QuestionScreen> {
 
     if (!mounted) return;
     await provider.fetchPosts(
-      postType: 'question',
+      postType: questionPostType,
       refresh: true,
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     final provider = context.watch<CommunityProvider>();
 
     if (_isInitialLoading) {
@@ -61,44 +71,54 @@ class _QuestionScreenState extends State<QuestionScreen> {
       return const Center(child: CircularProgressIndicator());
     }
 
-    // 1. postType이 'question'인 것만 먼저 필터링
-    var questionPosts = provider.posts.where((p) => p.postType == 'question').toList();
-
-    // 2. 선택된 탭(필터)에 따라 한 번 더 필터링
-    if (widget.selectedFilter == '채택 완료') {
-      questionPosts = questionPosts.where((p) => p.questionStatus == 'resolved').toList();
-    } else if (widget.selectedFilter == '답변 대기중') {
-      // 대기중이거나 만료된 것도 아직 채택 안 된 상태이므로 묶어서 보여주거나 필터링 가능. 일단 'waiting' 상태만
-      questionPosts = questionPosts.where((p) => p.questionStatus == 'waiting').toList();
-    }
+    // 질문만 골라 필터에 맞게 거르고 정렬한다(question_filter.dart).
+    final questionPosts = questionsFor(provider.posts,
+        status: widget.selectedStatus, sort: widget.selectedSort);
 
     if (questionPosts.isEmpty) {
-      return Center(
-        child: Text(
-          '해당 조건의 질문이 없습니다.',
-          style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 16),
-        ),
+      // "답변 대기"·"채택 완료"는 읽어 온 페이지에서 거른 것이라, 이 페이지에
+      // 맞는 질문이 없어도 더 오래된 질문에는 있을 수 있다. 남아 있으면 이어
+      // 읽는 단추는 PostListEmptyState가 단다.
+      return PostListEmptyState(
+        icon: Icons.live_help_outlined,
+        // 거르개가 '전체'인데 "다른 조건을 골라 보라"고 하면 할 수 있는 일이
+        // 아니다. 조건을 골라 둔 사람에게만 그 말을 한다(5차).
+        title: widget.selectedStatus == '전체'
+            ? '아직 질문이 없어요.'
+            : '고른 조건에 맞는 질문이 없어요.',
+        description: widget.selectedStatus == '전체'
+            ? '첫 질문을 올려 보세요.'
+            : '다른 조건을 골라 보거나 직접 질문해 보세요.',
       );
     }
 
     return RefreshIndicator(
-      onRefresh: () => context.read<CommunityProvider>().fetchPosts(postType: 'question', refresh: true),
-      child: ListView.separated(
-        padding: const EdgeInsets.only(bottom: 80), // Fab space
-        itemCount: questionPosts.length,
-        separatorBuilder: (context, index) => const Divider(
-          color: AppColors.disabled,
-          thickness: 8,
+      onRefresh: () => context
+          .read<CommunityProvider>()
+          .fetchPosts(postType: questionPostType, refresh: true),
+      child: PostListPaging(
+        child: ListView.separated(
+          padding: const EdgeInsets.only(bottom: 80), // Fab space
+          itemCount: questionPosts.length + 1,
+          separatorBuilder: (context, index) =>
+              index == questionPosts.length - 1
+                  ? const SizedBox.shrink()
+                  : Divider(
+                      color: context.tokens.disabled,
+                      thickness: 8,
+                    ),
+          itemBuilder: (context, index) {
+            if (index == questionPosts.length) return const PostListFooter();
+            return GestureDetector(
+              onTap: () {
+                context.push(AppRoutes.communityQuestionViewPathOf(
+                    questionPosts[index].id));
+              },
+              behavior: HitTestBehavior.opaque,
+              child: _buildFeedItem(questionPosts[index], provider),
+            );
+          },
         ),
-        itemBuilder: (context, index) {
-          return GestureDetector(
-            onTap: () {
-              context.push(AppRoutes.communityQuestionViewPathOf(questionPosts[index].id));
-            },
-            behavior: HitTestBehavior.opaque,
-            child: _buildFeedItem(questionPosts[index], provider),
-          );
-        },
       ),
     );
   }
@@ -117,12 +137,12 @@ class _QuestionScreenState extends State<QuestionScreen> {
       userProvider: userProvider,
     );
 
-    final isResolved = question.questionStatus == 'resolved';
-    final isExpired = question.questionStatus == 'expired';
+    final isResolved = question.questionStatus == questionResolved;
+    final isExpired = question.questionStatus == questionExpired;
 
-    String statusText = '답변 대기중';
-    Color statusColor = AppColors.primary;
-    Color statusBgColor = AppColors.primarySoft;
+    String statusText = '답변 대기';
+    Color statusColor = context.tokens.primary;
+    Color statusBgColor = context.tokens.primarySoft;
 
     if (isResolved) {
       statusText = '채택 완료';
@@ -130,8 +150,8 @@ class _QuestionScreenState extends State<QuestionScreen> {
       statusBgColor = colorScheme.surfaceContainerHigh;
     } else if (isExpired) {
       statusText = '만료됨';
-      statusColor = AppColors.danger;
-      statusBgColor = AppColors.dangerSoft;
+      statusColor = context.tokens.danger;
+      statusBgColor = context.tokens.dangerSoft;
     }
 
     return Padding(
@@ -149,8 +169,12 @@ class _QuestionScreenState extends State<QuestionScreen> {
                     CircleAvatar(
                       radius: 18,
                       backgroundColor: colorScheme.surfaceContainerHigh,
-                      backgroundImage: avatarUrl != null ? NetworkImage(avatarUrl) : null,
-                      child: avatarUrl == null ? Icon(Icons.person, color: colorScheme.onSurfaceVariant) : null,
+                      backgroundImage:
+                          avatarUrl != null ? NetworkImage(avatarUrl) : null,
+                      child: avatarUrl == null
+                          ? Icon(Icons.person,
+                              color: colorScheme.onSurfaceVariant)
+                          : null,
                     ),
                     const SizedBox(width: 10),
                     Expanded(
@@ -162,65 +186,32 @@ class _QuestionScreenState extends State<QuestionScreen> {
                               Flexible(
                                 child: Text(
                                   authorName,
-                                  style: const TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.bold,
-                                  ),
+                                  style: context.texts.bodyLarge,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ),
-                              const SizedBox(width: 8),
-                              // 크래커 보상 뱃지
-                              if (question.rewardCrackers > 0)
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.primarySoft,
-                                    borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(color: AppColors.primary.withValues(alpha: 0.35)),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const Text('🍪', style: TextStyle(fontSize: 10)),
-                                      const SizedBox(width: 2),
-                                      Text(
-                                        '${question.rewardCrackers}',
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.bold,
-                                          color: AppColors.primary,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
                             ],
                           ),
                           Text(
                             formatCommunityTimeAgo(question.createdAt),
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: colorScheme.onSurfaceVariant,
-                            ),
+                            style: context.texts.bodySmall
+                                .copyWith(color: colorScheme.onSurfaceVariant),
                           ),
                         ],
                       ),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
                         color: statusBgColor,
-                        borderRadius: BorderRadius.circular(4),
+                        borderRadius: BorderRadius.circular(AppRadius.xs),
                       ),
                       child: Text(
                         statusText,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: statusColor,
-                        ),
+                        style: context.texts.bodySmall
+                            .copyWith(color: statusColor),
                       ),
                     ),
                     const SizedBox(width: 4),
@@ -234,10 +225,7 @@ class _QuestionScreenState extends State<QuestionScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 16.0),
                 child: Text(
                   question.title,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: context.texts.titleMedium,
                 ),
               ),
               const SizedBox(height: 6),
@@ -245,10 +233,8 @@ class _QuestionScreenState extends State<QuestionScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 16.0),
                 child: Text(
                   question.snippet,
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: colorScheme.onSurface,
-                  ),
+                  style: context.texts.bodyMedium
+                      .copyWith(color: colorScheme.onSurface),
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -265,8 +251,9 @@ class _QuestionScreenState extends State<QuestionScreen> {
                   child: Image.network(
                     question.imageUrls.first,
                     fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) =>
-                        Icon(Icons.image_not_supported, color: colorScheme.onSurfaceVariant),
+                    errorBuilder: (context, error, stackTrace) => Icon(
+                        Icons.image_not_supported,
+                        color: colorScheme.onSurfaceVariant),
                   ),
                 ),
 
@@ -275,21 +262,73 @@ class _QuestionScreenState extends State<QuestionScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 16.0),
                 child: Row(
                   children: [
-                    Icon(Icons.favorite_border, size: 24, color: colorScheme.onSurface),
-                    const SizedBox(width: 6),
-                    Text(
-                      '${question.likeCount}',
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                    // 글 공감은 엄지(커뮤니티 메뉴 규칙, 게시판과 같게).
+                    // 아이콘만 있으면 화면 읽기로 숫자만 읽혀서 이름을
+                    // 붙인다(5차, 게시판 목록과 같게).
+                    Semantics(
+                      label: '공감 ${question.likeCount}',
+                      excludeSemantics: true,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.thumb_up_outlined,
+                              size: 24, color: colorScheme.onSurface),
+                          const SizedBox(width: 6),
+                          Text(
+                            '${question.likeCount}',
+                            style: context.texts.bodyMedium,
+                          ),
+                        ],
+                      ),
                     ),
                     const SizedBox(width: 16),
-                    Icon(Icons.chat_bubble_outline, size: 22, color: colorScheme.onSurface),
-                    const SizedBox(width: 6),
-                    Text(
-                      '${question.commentCount}',
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                    Semantics(
+                      label: '댓글 ${question.commentCount}',
+                      excludeSemantics: true,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.chat_bubble_outline,
+                              size: 22, color: colorScheme.onSurface),
+                          const SizedBox(width: 6),
+                          Text(
+                            '${question.commentCount}',
+                            style: context.texts.bodyMedium,
+                          ),
+                        ],
+                      ),
                     ),
                     const Spacer(),
-                    Icon(Icons.bookmark_border, size: 24, color: colorScheme.onSurface),
+                    // 채택 보상은 답할 사람에게 가장 큰 이유다(design-research 5).
+                    // 예전엔 닉네임 옆 작은 칩이라 잘 안 보였다. 행동 줄 오른쪽에
+                    // "답하면 🍪 50"으로 크게 둔다. 채택이 끝났으면 흐리게.
+                    if (question.rewardCrackers > 0)
+                      Container(
+                        key: ValueKey('question-reward-${question.id}'),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 5),
+                        margin: const EdgeInsets.only(right: 10),
+                        decoration: BoxDecoration(
+                          color: isResolved
+                              ? colorScheme.surfaceContainerHigh
+                              : context.tokens.primarySoft,
+                          borderRadius: BorderRadius.circular(AppRadius.full),
+                        ),
+                        child: CurrencyAmount(
+                          Currency.cracker,
+                          question.rewardCrackers,
+                          prefix: isResolved ? '채택 ' : '답하면 ',
+                          iconSize: 18,
+                          style: context.texts.labelLarge.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: isResolved
+                                ? colorScheme.onSurfaceVariant
+                                : context.tokens.primary,
+                          ),
+                        ),
+                      ),
+                    Icon(Icons.bookmark_border,
+                        size: 24, color: colorScheme.onSurface),
                   ],
                 ),
               ),
