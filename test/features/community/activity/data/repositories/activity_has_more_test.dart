@@ -177,6 +177,42 @@ void main() {
     });
   });
 
+  // 남의 것·다른 게시판 것은 섞지 않는다(정리 잡 반복 916). 쓴 댓글·쓴 글의 질의
+  // 거르기(`where(authorId)`·`where(postType)`)를 빼도 통과했다 - 내 것만, 그
+  // 게시판 것만 넣은 테스트뿐이었다. 빠지면 **남이 쓴 댓글이 '내 댓글'에** 뜨고,
+  // 투표 글에 단 댓글·투표 글이 게시판 탭에 섞인다.
+  group('내 것만, 이 게시판 것만', () {
+    test('쓴 댓글: 남의 댓글과 다른 게시판 댓글은 빼고', () async {
+      await post('b1', 'board');
+      await post('v1', 'vote');
+      await comment('b1', 'mine', 1);
+      await comment('b1', 'theirs', 2, author: 'other');
+      await comment('v1', 'onVote', 3, type: 'vote');
+      final got = await page('board', commentedActivity, 10);
+      expect([for (final i in got.items) i.id], ['mine']);
+    });
+
+    test('쓴 글: 다른 게시판 글은 빼고', () async {
+      for (final (id, type) in [('mb', 'board'), ('mv', 'vote')]) {
+        await firestore.collection('posts').doc(id).set({
+          'postType': type,
+          'category': 'free',
+          'title': id,
+          'content': 'c',
+          'authorId': 'me',
+          'authorNickname': 'me',
+          'snippet': 's',
+          'createdAt': DateTime(2026, 6, 1),
+          'likeCount': 0,
+          'commentCount': 0,
+          'viewCount': 0,
+        });
+      }
+      final got = await page('board', writtenActivity, 10);
+      expect([for (final i in got.items) i.id], ['mb']);
+    });
+  });
+
   // 아무것도 없는 사람(정리 잡 반복 903). '이 쪽에 문서가 있을 때만 다음 쪽 자리를
   // 만든다'를 뒤집어도 통과했다 - 그러면 꽉 찬 쪽에 다음 자리가 없어 넘기기가
   // 멈추고, 빈 쪽은 `docs.last`에서 던진다.
