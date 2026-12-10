@@ -21971,3 +21971,13 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5723개 통과(작�
 - 다음 자 `q16`: `.where(...)` 거르기 빼기(`lib/core`·data·domain 51개 파일 151곳)
 
 lib·test는 손대지 않았다.
+
+## 반복 915 — 폴더 경로 다듬기가 겹친 '/'·끝 '/'를 버리는지 묶는다 (테스트만), 새 자 `q16` 도는 중
+
+**새 자 `q16`**: `.where(...)`(한 줄 안에 닫히는 것)를 통째로 빼기. `lib/core`·data·domain(커밋 안 된 파일 뺌) 46개 파일 123곳, `wt_sweep`에서 도는 중이다(결과는 scratchpad `q16/results.txt`).
+- `library_entity_sync_coordinator` #4(`_normPath`의 `.where((s) => s.isNotEmpty)`) — `nested_folder_sync_test`의 '경로 계산'은 앞뒤 빈칸 칸만 봤다. 빠지면 **'여행//일본'이 이름 바꾼 뒤 '여행2//일본'으로 남아 다른 폴더가 된다**. 그 테스트에 줄 하나(`r('여행//일본/', '여행/', '/여행2') == '여행2/일본'`). 잡힌다. 새 테스트가 아니라 줄이라 수는 그대로다
+  - `dart format`이 그 파일의 상관없는 스무 줄을 다시 감쌌다 — HEAD 판에 내 네 줄만 얹었다
+- 닿지 않음: `google_drive_storage_service` #2·#3(`_folderSegmentsForStoragePath`·`_fileNameForStoragePath`의 빈 칸 거르기 - 앱이 짓는 드라이브 경로는 `clips/<id>/video<ext>`라 빈 칸이 없다)
+- 시간 초과: `clip_provider` 일곱(그 파일을 부르는 테스트가 많아 120초를 넘는다) — 훑기가 끝나면 늘린 시간으로 다시 잰다
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5723개 통과(`q16`이 함께 도는 중에도 깨끗했다, 작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
