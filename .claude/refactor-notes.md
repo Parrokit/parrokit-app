@@ -22180,3 +22180,17 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5752개 통과(작�
   - `merge` 끄기(반복 933의 #1·#2·#5)는 여전히 못 묶는다 — 그쪽은 다른 칸이 남는지를 봐야 해서 덮어쓰는 fake와 맞출 길이 없다
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5754개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 937 — 새 자 `q26`(`limit` 빼기), 같은 것이 둘 이상일 때 '있나'·찾기가 터지지 않는지 묶는다 (테스트만)
+
+**새 자 `q26`**: Firestore `.limit(...)`와 drift `..limit(...)`를 뺀다. 커밋 안 된 파일을 뺀 20개 파일 34곳. 잡힘 10, **살아남음 24**, 전부 되돌림 확인. 결과는 scratchpad `q26/results.txt`.
+- 묶음 7 — 모두 `..limit(1)` 뒤 `getSingleOrNull()`이라, 빠지면 **맞는 줄이 둘 이상일 때 `StateError`로 터진다**:
+  - `library_entity_sync_coordinator` #1(`deleteEmptyFolderPath`의 '클립 있나')·#2(`_reconcileGoneEntities`의 '클립 남았나')·#3(같은 곳 '폴더 남았나') — 테스트는 다 하나씩이었다. `folder_path_manage_test.dart`에 1개(클립 둘인 폴더는 false), `library_structure_reconcile_test.dart`에 1개(클립 둘·폴더 둘이면 둔다). 셋 다 잡힌다
+  - `collections_dao`·`groups_dao` #2(`findByRemoteId`)·#3(`findByNameAndStorageMode`) — 이름·저장 방식이 같은 줄은 실제로 둘 생긴다(서버 id가 다른 같은 이름은 정리가 따로 만든다). 빠지면 **그다음 동기화에서 이름으로 찾다가 터져 당겨 오기가 멈춘다**. `collections_dao_test.dart`·`groups_dao_test.dart`에 1개씩. 넷 다 잡힌다
+- 같은 뜻(묶을 것 없음):
+  - `id.equals(...)`로 찾는 `..limit(1)` 13곳(`clip_activity_provider`·`clip_action_mixin`·`clip_cloud_metadata_datasource`·`clip_remote_library_sync_datasource` #1·#3·`collection_group_mirror_datasource`·`clip_repository_impl` #1·#2·`clip_migration_repository_impl`·`tag_filter_provider`·`clip_load_service`·두 DAO의 `findById`) — 기본 키라 늘 하나
+  - `firebase_user_service` #1(닉네임 겹침 확인) — 결과는 '있나'만 본다
+  - `shared_sentence_repository` #1(`_fetchLimit` 200) — 읽기 비용 상한. 돌려주는 개수는 뒤의 `take(limit)`이 정한다
+- 못 묶음(적기만): `clip_remote_library_sync_datasource` #2·`clip_source_ref_datasource` #1(원격 문서 id·제공자·주인으로 연결 찾기) — 기본 키가 `{clipId, provider, ownerScope, ownerKey}`라 원격 문서 id가 같은 클립이 둘이면 터질 수 있다. 앱이 그런 줄을 만드는지는 확인하지 못했다
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5758개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.

@@ -78,6 +78,17 @@ void main() {
     expect(docs.docs, isEmpty, reason: '서버 폴더 문서도 지운다');
   });
 
+  // 클립이 둘이어도 안 지운다(정리 잡 반복 937). '클립이 있나'를 `..limit(1)` 뒤
+  // `getSingleOrNull()`로 묻는데, 위 테스트는 클립 하나라 `limit`을 빼도 통과했다 -
+  // 빠지면 **클립이 둘 이상인 폴더를 지우려 할 때 false 대신 오류가 난다.**
+  test('클립이 둘인 폴더는 지우지 않고 false', () async {
+    final c = await coordinator.createCollection('둘 있음', 'local');
+    await clipIn(c.id);
+    await clipIn(c.id);
+    expect(await coordinator.deleteEmptyFolderPath('둘 있음'), isFalse);
+    expect(await names(), contains('둘 있음'));
+  });
+
   // 그 폴더의 그룹 연결만(정리 잡 반복 921). 위 테스트들은 그룹 연결이 없어서 두
   // 거르기를 빼도 통과했다 - 빈 폴더를 지울 때 **다른 폴더의 그룹 연결까지 지우고**,
   // 서버 폴더 이름을 바꿀 때 **다른 폴더의 그룹까지** 서버 문서에 적는다.

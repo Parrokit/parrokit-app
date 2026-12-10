@@ -6,6 +6,7 @@
 // 한 줄로 합쳐진다.
 //
 // 실행: flutter test test/data/local/groups_dao_test.dart
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parrokit/data/local/app_database.dart';
@@ -78,5 +79,18 @@ void main() {
     await dao.deleteGroupById(a);
     expect(await dao.findById(a), isNull);
     expect(await dao.findById(b), isNotNull);
+  });
+
+  // 같은 것이 둘이어도 하나를 돌려준다(정리 잡 반복 937). 찾기 둘이 `..limit(1)` 뒤
+  // `getSingleOrNull()`인데, 테스트는 다 하나씩이라 `limit`을 빼도 통과했다. 이름·저장
+  // 방식이 같은 줄은 실제로 둘 생긴다(서버 id가 다른 같은 이름은 정리가 따로 만든다) -
+  // 빠지면 **그다음 동기화에서 이름으로 찾다가 오류가 나 당겨 오기가 멈춘다.**
+  test('이름·저장 방식이나 원격 id가 같은 줄이 둘이어도 하나를 돌려준다', () async {
+    for (var i = 0; i < 2; i++) {
+      await db.into(db.groups).insert(GroupsCompanion.insert(
+          name: '같음', storageMode: const Value('server'), remoteId: const Value('r1')));
+    }
+    expect(await db.groupsDao.findByNameAndStorageMode('같음', 'server'), isNotNull);
+    expect(await db.groupsDao.findByRemoteId('r1'), isNotNull);
   });
 }

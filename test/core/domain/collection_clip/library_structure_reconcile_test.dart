@@ -127,6 +127,27 @@ void main() {
       expect(await coordinator.reconcileServerAfterClips('u1'), 0);
       expect(await folderNames(), {'클립 있음'});
     });
+
+    // 둘 이상이어도 둔다(정리 잡 반복 937). '아직 있나'를 `..limit(1)` 뒤
+    // `getSingleOrNull()`로 묻는데, 위 테스트들은 클립·폴더가 하나뿐이라 `limit`을 빼도
+    // 통과했다 - 빠지면 **둘 이상일 때 `getSingleOrNull`이 터져 정리가 통째로 멈춘다.**
+    test('클립이 둘 남은 폴더, 폴더가 둘 남은 그룹도 서버에서 지워져도 둔다', () async {
+      final f = await folder('클립 둘', remoteId: 'c-gone');
+      for (final t in ['a', 'b']) {
+        await db.into(db.clips).insert(ClipsCompanion.insert(
+            title: t, filePath: '', durationMs: 1, collectionId: Value(f)));
+      }
+      final g = await addGroup('폴더 둘', remoteId: 'g-gone');
+      for (final name in ['하나', '둘']) {
+        final kept = await folder(name, remoteId: 'c-$name');
+        await remote('collections', 'c-$name', {'name': name});
+        await link(g, kept);
+      }
+
+      expect(await coordinator.reconcileServerAfterClips('u1'), 0);
+      expect(await folderNames(), {'클립 둘', '하나', '둘'});
+      expect(await groupNames(), {'폴더 둘'});
+    });
   });
 
   group('당겨 오기', () {
