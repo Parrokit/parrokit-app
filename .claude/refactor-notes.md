@@ -21888,3 +21888,18 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5711개 통과(작�
 - **`q9` 훑기 끝**(40개 파일 72곳): 잡힘 38, 살아남음 34 → 묶음 4(반복 904·905), 같은 뜻·닿지 않음·표시 30. 뒤집을 수 없음 1
 
 lib·test는 손대지 않았다. 다음 자 후보: `lib/features` 화면 쪽 `.isEmpty`↔`.isNotEmpty`(334곳 - 나눠서), `min`↔`max`, `.abs()` 빼기.
+
+## 반복 907 — 새 자 `.clamp` 빼기(`q10`), 읽어 온 값의 범위를 묶는다 (테스트만)
+
+`min`↔`max`(3곳)와 `.abs()` 빼기(3곳)를 먼저 손으로 쟀다. `min`/`max`는 셋 다 잡히고, `.abs()`는 `rewardCrackerCount`의 음수 길 하나만 살아남는다 — 부르는 곳이 모두 0 이상만 넘겨 닿지 않는다.
+`.clamp(...)`를 통째로 빼는 `q10`을 `lib/core`·data·domain(커밋 안 된 파일 뺌) 17개 파일 35곳에 돌렸다(결과는 scratchpad `q10/results.txt`). 잡힘 17, **살아남음 18**.
+- 묶은 것(**저장·동기화로 들어온 값을 바로잡는 줄 11곳**, 다 잡힌다):
+  - `sentence_activity_store` #1~#8(`SentenceActivity.fromJson`의 횟수·점수 `clamp(0, 1 << 31)`, `topLevel`의 `clamp(0, 99)`) — 빠지면 깨진 기록의 음수가 친밀도 점수를 깎고, `topLevel`(XP를 이미 준 단계)이 음수면 그 아래 단계 몫까지 다시 센다. `sentence_activity_store_test.dart`에 1개
+  - `practice_log` #1·#2(`PracticeAttempt.fromJson`의 점수 `clamp(0, 1)`·걸린 시간 `clamp(0, …)`) — 빠지면 `PracticeLogSummary.build`의 최고·최근 점수와 합친 연습 시간이 어긋난다. `practice_log_test.dart`에 1개
+  - `practice_calendar` #1(`load`의 하루 목표 `clamp(1, 100)`) — 적는 쪽도 묶지만 옛 판·백업 되돌리기 값은 모른다. 빠지면 0이 들어올 때 연습 전에도 '목표 달성'(`todayCount >= dailyGoal`). `practice_calendar_test.dart`에 1개(0 → 1, 500 → 100)
+- 같은 뜻: `sentence_activity_store` #9(`practiceGain`의 점수 `clamp(0, 1)` - 0.60·0.85 문턱이라 밖이어도 1·3), #11(듣기 몫 첫 `clamp` - 다음 줄이 다시 묶는다), `speaking_xp` #2(`fraction < 1`이라 내림은 늘 `xp - 1` 이하), `sentence_mastery` #1(`progress` - 점수는 늘 그 단계의 `[floor, next)`)
+- 닿지 않음: `practice_reward` #2(`daysPerWeek`를 넘기는 곳이 없다 - 늘 기본 7)
+- 화면: `sheet_scroll_body` #2(그라데이션 멈춤 자리), `sentence_affinity_bar` #1(단계는 1~7, 색은 7개)
+- 테스트 주석 셋을 코드로 다시 보고 고쳤다(`topLevel`은 뱃지가 아니라 XP 계산, 요약 함수 이름 `PracticeLogSummary.build`, 하루 목표를 적는 쪽도 이미 묶음)
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5714개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.

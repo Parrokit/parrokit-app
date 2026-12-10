@@ -87,4 +87,44 @@ void main() {
     await SentenceActivityStore.setMemo('a', 's1', '  다음엔 천천히  ');
     expect((await SentenceActivityStore.load('a', 's1')).memo, '다음엔 천천히');
   });
+
+  // 저장·동기화로 들어온 값의 범위(정리 잡 반복 907). `fromJson`은 수를 0 이상으로
+  // 묶고 단계는 0~99로 묶는데, 정상 값만 넣는 테스트뿐이라 여덟 `clamp`를 하나씩
+  // 빼도 통과했다 - 그러면 깨진 기록의 음수 횟수·점수가 그대로 들어와 친밀도
+  // 점수를 깎고, 'XP를 이미 준 단계'(`topLevel`)가 음수면 그 아래 단계 몫까지 다시 센다.
+  test('읽어 온 음수 횟수·점수는 0, 단계는 0~99로 묶는다', () {
+    final a = SentenceActivity.fromJson(const <String, dynamic>{
+      'parrotSpeakCount': -3,
+      'practiceCount': -2,
+      'practicePoints': -9,
+      'listenCount': -1,
+      'listenPoints': -7,
+      'dayPoints': -5,
+      'listenDayPoints': -4,
+      'topLevel': 150,
+    });
+    expect([
+      a.parrotSpeakCount,
+      a.practiceCount,
+      a.practicePoints,
+      a.listenCount,
+      a.listenPoints,
+      a.dayPoints,
+      a.listenDayPoints,
+      a.topLevel,
+    ], [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      99
+    ]);
+    expect(
+        SentenceActivity.fromJson(const <String, dynamic>{'topLevel': -1})
+            .topLevel,
+        0);
+  });
 }

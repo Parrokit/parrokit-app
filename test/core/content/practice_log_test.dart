@@ -101,4 +101,21 @@ void main() {
     expect(PracticeAttempt.fromJson({'at': 'bad'}), isNull);
     expect(PracticeAttempt.fromJson(null), isNull);
   });
+
+  // 읽어 온 점수·걸린 시간의 범위(정리 잡 반복 907). 정상 값만 넣는 테스트뿐이라
+  // `fromJson`의 두 `clamp`를 빼도 통과했다 - 그러면 깨진 기록의 1을 넘는 점수나
+  // 음수 시간이 그대로 들어와 요약(`PracticeLogSummary.build`)의 최고·최근 점수와 합친
+  // 연습 시간이 어긋난다.
+  test('읽어 온 점수는 0~1, 걸린 시간은 0 이상으로 묶는다', () {
+    final high = PracticeAttempt.fromJson(const <String, dynamic>{
+      'at': 0,
+      'sentenceId': 's',
+      'score': 1.7,
+      'durationMs': -500,
+    })!;
+    expect([high.score, high.durationMs], [1.0, 0]);
+    final low = PracticeAttempt.fromJson(
+        const <String, dynamic>{'at': 0, 'sentenceId': 's', 'score': -0.2})!;
+    expect(low.score, 0.0);
+  });
 }

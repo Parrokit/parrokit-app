@@ -297,4 +297,16 @@ void main() {
       expect(source, contains('PracticeCalendar.recordWordReview('));
     });
   });
+
+  // 적힌 하루 목표의 범위(정리 잡 반복 907). 적는 쪽도 1~100으로 묶지만, 옛 판·백업
+  // 되돌리기로 들어온 값은 모른다. 범위 안 값만 보는 테스트뿐이라 `load`의
+  // `clamp(1, 100)`을 빼도 통과했다 - 그러면 0이 들어오면 연습 전에도 '목표 달성'(`todayCount >= dailyGoal`),
+  // 터무니없이 큰 값은 영영 못 채운다.
+  test('적힌 하루 목표가 범위 밖이면 1~100으로 묶어 읽는다', () async {
+    SharedPreferences.setMockInitialValues({PracticeCalendar.goalKey('me'): 0});
+    expect((await PracticeCalendar.load('me')).dailyGoal, 1);
+    SharedPreferences.setMockInitialValues(
+        {PracticeCalendar.goalKey('me'): 500});
+    expect((await PracticeCalendar.load('me')).dailyGoal, 100);
+  });
 }
