@@ -12,6 +12,7 @@ import 'package:parrokit/core/content/assist_usage_text.dart';
 import 'package:parrokit/core/content/my_word_store.dart';
 import 'package:parrokit/core/content/sentence_assist.dart';
 import 'package:parrokit/features/collection/shell/presentation/widgets/word_collection_preview.dart';
+import 'package:parrokit/features/collection/shell/presentation/widgets/word_example_fill.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakeAssist implements SentenceAssist {
@@ -272,6 +273,29 @@ void main() {
   // 적는 중인 낱말의 앞뒤 빈칸(정리 잡 반복 891). 위 테스트는 저장된 낱말 그대로
   // 보내서 `_fillExamples`가 보내는 낱말의 `.trim()`을 빼도 통과했다 - 그러면
   // 낱말 칸에 빈칸이 붙어 있을 때 서버에 ' run '이 간다.
+  // 예문을 하나도 못 받으면 알린다(정리 잡 반복 908). 빈 답을 받는 고치기 창 테스트가
+  // 없어서 `suggestion.examples.isEmpty`를 뒤집어도 통과했다 - 그러면 못 받았을 때는
+  // 조용하고, 잘 받았을 때 '받지 못했어요'가 뜬다.
+  for (final (got, shows) in [
+    (const <SuggestedExample>[], true),
+    (const [SuggestedExample(text: 'I run a shop.')], false),
+  ]) {
+    testWidgets('고치기 창: 예문 ${got.length}개를 받으면 못 받았다는 말 ${shows ? '있음' : '없음'}',
+        (tester) async {
+      await MyWordStore.add('guest', language: '영어', word: 'run');
+      final word = (await MyWordStore.loadFor('guest', '영어')).single;
+      await _openDetail(tester, word, _FakeAssist(examples: got));
+      await tester.tap(find.byKey(const ValueKey('edit-word')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('edit-word-fill-examples')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('example-count-1')));
+      await tester.pumpAndSettle();
+      expect(find.text(exampleFillFailedNote),
+          shows ? findsOneWidget : findsNothing);
+    });
+  }
+
   testWidgets('예문을 만들 때 적는 중인 낱말의 앞뒤 빈칸을 떼고 보낸다', (tester) async {
     await MyWordStore.add('guest', language: '영어', word: 'run');
     final word = (await MyWordStore.loadFor('guest', '영어')).single;

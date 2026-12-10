@@ -848,6 +848,24 @@ void main() {
             .memo,
         '');
   });
+  // 저장해 둔 메모를 열 때 채운다(정리 잡 반복 908). 위 테스트는 이름과 달리 다시
+  // 열어 보지 않아서, '칸이 비었을 때만 불러온 메모를 넣는다'를 뒤집어도 통과했다 -
+  // 그러면 문장을 열 때 적어 둔 메모가 빈칸으로 보인다.
+  testWidgets('적어 둔 메모가 있으면 문장 상세의 메모 칸에 보인다', (tester) async {
+    await seedSentences();
+    await SentenceActivityStore.setMemo(
+        'guest', seedId('Hello there!'), '인사할 때 쓰기');
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('내 문장'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hello there!'));
+    await tester.pumpAndSettle();
+    final memo = find.byKey(const ValueKey('sentence-memo'));
+    await tester.ensureVisible(memo);
+    expect(tester.widget<TextField>(memo).controller!.text, '인사할 때 쓰기');
+  });
+
   testWidgets('메모는 다른 활동 기록을 지우지 않는다', (tester) async {
     await seedSentences();
     await SentenceActivityStore.incrementPractice(

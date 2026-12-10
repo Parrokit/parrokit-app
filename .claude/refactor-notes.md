@@ -21903,3 +21903,12 @@ lib·test는 손대지 않았다. 다음 자 후보: `lib/features` 화면 쪽 `
 - 테스트 주석 셋을 코드로 다시 보고 고쳤다(`topLevel`은 뱃지가 아니라 XP 계산, 요약 함수 이름 `PracticeLogSummary.build`, 하루 목표를 적는 쪽도 이미 묶음)
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5714개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 908 — 새 자 `q11`(보관함 화면의 `.isEmpty`↔`.isNotEmpty`), 예문 못 받음 알림과 저장된 메모 보이기를 묶는다 (테스트만)
+
+참거짓 기본값(`?? false`↔`?? true`) 뒤집기는 반복 790 무렵에 이미 했다. 그래서 `.isEmpty`↔`.isNotEmpty`를 **화면 쪽**으로 넓힌다. 화면 쪽은 334곳이라 폴더로 나눈다. 첫 묶음 `q11`은 `lib/features/collection`의 data·domain 밖(커밋 안 된 파일 뺌) 29개 파일 142곳. `wt_sweep`에서 도는 중이다(결과는 scratchpad `q11/results.txt`).
+- `word_edit_sheet` #13(`_fillExamples`의 `if (suggestion.examples.isEmpty) note = exampleFillFailedNote`) — 빈 답을 받는 고치기 창 테스트가 없었다. 뒤집으면 **못 받았을 때는 조용하고, 잘 받았을 때 '받지 못했어요'가 뜬다**. `word_example_fill_test.dart`에 2개(예문 0개 → 알림 있음 / 1개 → 없음). 잡힌다. 같은 줄이 `word_collection_preview`(단어 추가 쪽)에도 있는데 그 파일은 사용자의 커밋 안 된 고침이 있어 훑기에서 뺐다
+- `sentence_collection_preview` #38(`if (memoController.text.isEmpty) memoController.text = loaded.memo`) — '메모를 쓰면 저장되고 **다시 열면 보인다**'는 테스트가 이름과 달리 다시 열어 보지 않았다. 뒤집으면 **문장을 열 때 적어 둔 메모가 빈칸으로 보인다**. `sentence_collection_preview_test.dart`에 1개(메모를 적어 두고 열면 칸에 보임). 잡힌다
+- 나머지 살아남음은 훑기가 끝난 뒤 판정한다(지금까지: `collection_shell_screen` #1·#2 '모두 고르기', 공유 문장이 빌 때의 안내 여럿, `sentence_review_sheet` #3 등)
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5717개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
