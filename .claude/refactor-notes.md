@@ -21784,3 +21784,13 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5690개 통과(작�
 - 같은 뜻으로 판정: `learning_language_picker` #2(`searchTerms`가 처음부터 모두 소문자 상수), `tts_language_selection_sheet` #2·#3(표시 이름 `'영어 (en-US)'`에 코드가 들어 있어 한쪽을 빼도 다른 쪽이 찾는다)
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5692개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 897 — 새 자 `.take(n)` 빼기(`q5`): 묶을 자리가 없다 (적기만)
+
+`.take(...)`를 통째로 빼는 자를 커밋 안 된 파일을 뺀 14개 파일 18곳에 돌렸다(깨끗한 작업 폴더 `wt_sweep`, 결과는 scratchpad `q5/results.txt`). **살아남음 8**, 테스트 없음·시간 초과 0, 전부 되돌림 확인.
+- 실패에 붙은 'COMPILE ERROR' 표시 넷(`my_word_store`, `tiered_header`, `shared_sentence_repository` 둘)은 로그 글자를 잘못 집은 것이었다. 자리마다 `dart analyze`로 다시 보니 오류가 없다 — **진짜로 잡힌 것이다.** 다음 자에서는 `lib/...: Error:` 꼴만 본다
+- 같은 뜻: `library_search` #1·#2(`take(limit + 1)` 뒤에 `cut()`이 `limit`으로 다시 자르고 '더 있음'도 `length > limit`로 같다 — 일만 덜 한다), `sentence_transfer` #1(받은 파일이 HTML인지 볼 때 앞 200바이트만 읽는다. 다 읽어도 `startsWith`는 같다)
+- 가짜 저장소로 닿지 않음: `activity_repository_impl` #1(`_fetchFallbackPostDocs`의 `filtered.take(limit)`). 이 길은 시각 순 질의가 비었을 때만 탄다 — 진짜 Firestore는 `createdAt`이 없는 글을 `orderBy`에서 빼지만 **`fake_cloud_firestore`는 남긴다**(한 줄짜리 시험으로 확인: 칸 없는 글이 1개 나온다). 그래서 테스트를 썼다가 그 길에 닿지 않는 것을 보고 지웠다. 빠지면 시각 없는 옛 글이 한 쪽에 전부 실린다
+- 화면 표시: `sentence_collection_preview` #1(둘러보기 줄 8개 — 가로 목록이라 그려진 것만 셀 수 있다), `clip_list_view` #1(목록 줄의 태그 칩 수), `speech_practice_view`·`stage_preview_screen` #1(말풍선 글자 하나씩 보이기)
+
+lib·test는 손대지 않았다. 다음 자 후보: `.where(...)` 거르기 빼기, `sort` 빼기(순서가 뜻인 목록).
