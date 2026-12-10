@@ -21837,3 +21837,11 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5697개 통과(작�
 - 다음 자 `q8`: 같은 뒤집기를 `lib/features`의 data·domain(커밋 안 된 파일 뺌) 32개 파일 93곳에 돌리는 중
 
 analyze 깨끗, 전체 테스트 5700개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 902 — 파일에서 영상 고르기(`VideoPickerFiles`)를 가짜 `FilePicker`로 묶는다 (테스트만)
+
+`q8`(`lib/features`의 data·domain, `.isEmpty`↔`.isNotEmpty`)에서 살아남은 둘을 봤다.
+- `clip_form_data` #1~#5(`SegmentInput.isEmpty`의 다섯 칸) — 뒤집어도 통과하는 까닭은 **부르는 곳이 없어서다.** 게터 이름을 바꾸고 `dart analyze lib test`를 돌려 오류 0개로 다시 확인했다. 이미 '남은 결정(승인 필요)'에 적힌 쓰는 곳 없는 코드다(반복 700대). 지우지 않았다
+- `video_picker_files` #1(`result.files.isEmpty`) — 이 고르개를 부르는 테스트가 없었다(반복 700대에 '테스트 없음'으로 적었다). 백업 테스트가 이미 쓰던 꼴(`FilePicker` + `MockPlatformInterfaceMixin`)로 가짜를 끼우면 닿는다. 새 파일 `test/features/content_studio/video_picker_files_test.dart`에 3개(닫음·빈 목록 → null / 고른 파일은 경로와 **실제 파일 크기**, 고를 수 있는 확장자에 영상·소리가 있음 / 경로 없는 파일·갤러리 요청 → null). 빈 목록 뒤집기, 경로 null 검사 빼기, 크기를 고르개가 준 값으로 바꾸기 셋 다 잡힌다
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5703개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
