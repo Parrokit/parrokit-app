@@ -82,15 +82,16 @@ void main() {
       expect(tts.providerType, TtsProviderType.google);
     });
 
-    // 지금 동작(결함 후보): 'elevenlabs'가 아니면 무엇이든 Google이 된다.
-    // 챗봇이 Gemini를 고르라고 보내도 Google로 간다.
-    test("엔진 이름이 'elevenlabs'가 아니면 Google이다(gemini도, 지금 동작)", () {
-      tts.updateProviderType(TtsProviderType.elevenlabs);
+    // 전에는 'elevenlabs'가 아니면 무엇이든 Google이 됐다(반복 395에서 찾음).
+    test("엔진 이름 'gemini'는 Gemini로, 모르는 이름은 Google로 둔다", () {
       applyChatbotVoiceAction(tts, {'provider': 'gemini'});
+      expect(tts.providerType, TtsProviderType.gemini);
+
+      applyChatbotVoiceAction(tts, {'provider': 'google'});
       expect(tts.providerType, TtsProviderType.google);
 
       tts.updateProviderType(TtsProviderType.elevenlabs);
-      applyChatbotVoiceAction(tts, {'provider': 'google'});
+      applyChatbotVoiceAction(tts, {'provider': 'unknown'});
       expect(tts.providerType, TtsProviderType.google);
     });
 

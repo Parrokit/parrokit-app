@@ -248,10 +248,10 @@ void main() {
     expect(vm.started, isEmpty);
   });
 
-  // 긴 영상은 몇 분이 걸린다. 그 사이 시트를 내려 닫을 수 있고(막지 않는다),
-  // 끝나면 '맨 위 화면'을 닫는다 - 그때 맨 위는 시트가 아니라 편집 화면이다.
-  // 결함 후보로 적어 둔다(refactor-notes 반복 355). 고치면 이 테스트를 바꾼다.
-  testWidgets('도는 사이에 시트를 닫으면, 끝날 때 편집 화면이 닫힌다(지금 동작)', (tester) async {
+  // 긴 영상은 몇 분이 걸린다. 그 사이 시트를 내려 닫을 수 있다(막지 않는다).
+  // 전에는 끝날 때 '맨 위 화면'을 닫아 편집 화면이 닫혔다(반복 355에서 찾음,
+  // 2026-12-03 고침). 이제 시트가 떠 있을 때만 시트를 닫는다.
+  testWidgets('도는 사이에 시트를 닫아도, 끝날 때 편집 화면은 그대로다', (tester) async {
     final vm = _Vm(duration: 25000)..gate = Completer<void>();
     await open(tester, vm);
     await tester.tap(startButton());
@@ -267,10 +267,10 @@ void main() {
     vm.gate!.complete();
     await tester.pumpAndSettle();
 
-    expect(find.text('편집 화면'), findsNothing);
-    expect(find.text('앞 화면'), findsOneWidget);
+    expect(find.text('편집 화면'), findsOneWidget);
     expect(
-        tester.state<NavigatorState>(find.byType(Navigator)).canPop(), isFalse);
+        tester.state<NavigatorState>(find.byType(Navigator)).canPop(), isTrue,
+        reason: '앞 화면 위에 편집 화면이 남아 있다');
   });
 
   testWidgets('편집 화면까지 사라진 뒤에 끝나면 아무것도 닫지 않는다', (tester) async {

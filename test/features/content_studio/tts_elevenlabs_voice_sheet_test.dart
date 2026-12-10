@@ -153,13 +153,9 @@ void main() {
 
   // 맨 먼저 돈다: 아직 아무것도 들고 있지 않을 때.
   //
-  // 지금 동작(결함 후보, 디버그에서만): '다시 시도'는
-  // `setState(() => _voices = _load())`다. 화살표 함수가 Future를 돌려줘서
-  // 디버그에서는 setState가 예외를 내고 **화면을 다시 그리지 않는다.** 새로
-  // 읽기는 시작됐으므로 다른 까닭으로 다시 그려지면 목록이 뜬다. 릴리스에는
-  // 그 검사가 없어 바로 뜰 것이다(확인 못 함).
-  testWidgets('못 읽으면 알리고 다시 시도 단추를 보인다. 누르면 새로 읽는다(디버그에서는 예외와 함께)',
-      (tester) async {
+  // 전에는 '다시 시도'가 setState에 Future를 돌려줘 디버그에서 예외를 내고
+  // 다시 그리지 않았다(반복 384에서 찾음, 2026-12-03 고침).
+  testWidgets('못 읽으면 알리고, 다시 시도를 누르면 그 자리에서 다시 읽는다', (tester) async {
     expect(TtsVoiceCache().elevenLabsVoices, isNull,
         reason: '이 테스트가 이 파일에서 맨 먼저 돌아야 한다');
     // 테스트에는 Firebase가 없어 서버를 부르는 데서 넘어진다.
@@ -174,21 +170,12 @@ void main() {
     // 넘어진 것을 들고 있지 않는다.
     expect(TtsVoiceCache().elevenLabsVoices, isNull);
 
-    // 이제 읽을 수 있게 됐다.
+    // 이제 읽을 수 있게 됐다. 창을 닫지 않고 누르기만 하면 목록이 뜬다.
     await seed(tester);
     await tester.tap(retry);
-    await tester.pump();
-
-    final error = tester.takeException();
-    expect(error, isFlutterError);
-    expect(
-        '$error', contains('setState() callback argument returned a Future'));
-    expect(find.text(voiceListLoadFailedMessage), findsOneWidget,
-        reason: '디버그에서는 다시 그리지 않아 그대로다');
-
-    // 다시 그려지면(여기서는 화면 크기가 바뀌어) 새로 읽은 목록이 뜬다.
-    tester.view.physicalSize = const Size(441, 1400);
     await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
     expect(find.text(voiceListLoadFailedMessage), findsNothing);
     expect(
         shown(tester), ['Rachel', 'George', 'Kenji', 'Aria', 'Hans', 'Plain']);
@@ -297,18 +284,19 @@ void main() {
       expect(provider.picked, ['kenji']);
     });
 
-    // 지금 동작(결함 후보): 아직 안 골랐을 때 '첫 줄'은 걸러진 목록의 첫 줄이다.
-    // 거르면 체크가 다른 목소리로 옮겨 간다 — 아무것도 고르지 않았는데.
-    testWidgets('아직 안 골랐을 때 거르면 걸러진 첫 줄에 체크가 붙는다(지금 동작)', (tester) async {
+    // 아직 안 골랐을 때 '첫 줄'은 전체 목록의 첫 목소리다. 전에는 걸러진
+    // 목록의 첫 줄이라 거를 때마다 체크가 옮겨 갔다(반복 384, 2026-12-03 고침).
+    testWidgets('아직 안 골랐을 때 걸러도 체크는 전체의 첫 목소리에 남는다', (tester) async {
       final provider = await open(tester);
       expect(checked(tester), ['Rachel']);
 
       await filterBy(tester, tag(voice('george')));
-
       expect(shown(tester), ['George']);
-      expect(checked(tester), ['George']);
+      expect(checked(tester), isEmpty);
+
+      await filterBy(tester, tag(voice('rachel')));
+      expect(checked(tester), ['Rachel']);
       expect(provider.picked, isEmpty);
-      expect(provider.voiceId, isEmpty);
     });
   });
 }

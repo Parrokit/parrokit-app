@@ -34,6 +34,8 @@ Future<void> showSttConfirmDialog(
   return showAppSheet<void>(
     context: context,
     builder: (ctx) {
+      // 시트 자체의 자리. 안쪽 빌더들이 ctx를 덮어써서 따로 잡아 둔다.
+      final sheetContext = ctx;
       AsrEngine selected =
           visibleEngines.contains(initial) ? initial : AsrEngine.whisper;
       final cs = Theme.of(ctx).colorScheme;
@@ -158,8 +160,13 @@ Future<void> showSttConfirmDialog(
                                       ? null
                                       : () async {
                                           await vm.startStt(selected);
-                                          if (context.mounted) {
-                                            Navigator.pop(context);
+                                          // 시트가 아직 떠 있을 때만 시트를
+                                          // 닫는다. 전에는 부른 쪽 context로
+                                          // 맨 위를 닫아, 도는 사이 시트를
+                                          // 내렸으면 편집 화면이 닫혔다
+                                          // (반복 355에서 찾음).
+                                          if (sheetContext.mounted) {
+                                            Navigator.pop(sheetContext);
                                           }
                                         },
                                   style: FilledButton.styleFrom(

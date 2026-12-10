@@ -6,8 +6,9 @@ import 'package:parrokit/features/content-studio/video/presentation/video_provid
 ///
 /// 전에는 허브 화면의 `build` 안, 챗봇 단추의 콜백에 마흔 줄로 들어 있었다.
 /// 화면을 띄우지 않고는 볼 수 없어 한 줄도 테스트가 안 돌았다. 하는 일은
-/// 그대로 옮겼다 — 실려 온 칸만 바꾸고, 엔진 이름이 'elevenlabs'가 아니면
-/// Google로 둔다(지금 동작, 'gemini'도 Google이 된다).
+/// 그대로 옮겼다 — 실려 온 칸만 바꾼다. 엔진 이름은 'elevenlabs'·'gemini'만
+/// 알아듣고 나머지는 Google로 둔다(전에는 'gemini'도 Google이 됐다 — 서버의
+/// 챗봇 답 꼴은 엔진 이름을 글로 받는다, 2026-12-03 고침).
 void applyChatbotVoiceAction(TtsProvider tts, Map<String, dynamic>? data) {
   if (data == null) return;
   if (data['text'] != null) {
@@ -17,9 +18,11 @@ void applyChatbotVoiceAction(TtsProvider tts, Map<String, dynamic>? data) {
     tts.updateLanguage(data['language'] as String);
   }
   if (data['provider'] != null) {
-    final type = data['provider'] == 'elevenlabs'
-        ? TtsProviderType.elevenlabs
-        : TtsProviderType.google;
+    final type = switch (data['provider']) {
+      'elevenlabs' => TtsProviderType.elevenlabs,
+      'gemini' => TtsProviderType.gemini,
+      _ => TtsProviderType.google,
+    };
     tts.updateProviderType(type);
   }
   if (data['voiceId'] != null) {

@@ -207,7 +207,9 @@ void main() {
       host.initSegmentForms();
       host.removeSegment(0);
       await tester.pump();
-      expect(find.text('구간은 하나 이상 있어야 해요.'), findsOneWidget);
+      // 구간 화면과 같은 말이다(2026-12-03 하나로 맞춤).
+      expect(find.text(lastSegmentDeleteBlockedMessage), findsOneWidget);
+      expect(lastSegmentDeleteBlockedMessage, '마지막 구간은 지울 수 없어요.');
     });
 
     testWidgets('옮겼으면 이유를 알리고, 안 옮겼으면 알리지 않는다', (tester) async {

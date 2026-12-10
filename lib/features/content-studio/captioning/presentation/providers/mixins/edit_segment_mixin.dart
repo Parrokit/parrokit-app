@@ -24,6 +24,10 @@ import '../../models/edit_state.dart';
 /// 어긋난다.
 const int minSegmentGapMs = 50;
 
+/// 하나 남은 구간을 지우려 할 때 하는 말. 구간 화면과 이 믹스인이 다른 말을
+/// 따로 적고 있었다(반복 379에서 찾음, 2026-12-03 하나로 맞춤).
+const String lastSegmentDeleteBlockedMessage = '마지막 구간은 지울 수 없어요.';
+
 /// 세그먼트 관리 mixin.
 mixin EditSegmentMixin on ChangeNotifier {
   // 의존성 (추상 getter)
@@ -72,7 +76,7 @@ mixin EditSegmentMixin on ChangeNotifier {
   /// (최소 1개는 유지해야 합니다)
   void removeSegment(int index) {
     if (segmentForms.length <= 1) {
-      showToast('구간은 하나 이상 있어야 해요.');
+      showToast(lastSegmentDeleteBlockedMessage);
       return;
     }
     final f = segmentForms.removeAt(index);

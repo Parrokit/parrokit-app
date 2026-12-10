@@ -1,3 +1,4 @@
+import '../providers/mixins/edit_segment_mixin.dart';
 import 'package:flutter/material.dart';
 import 'package:parrokit/core/shared/theme/app_tokens.dart';
 import 'package:parrokit/core/shared/utils/show_toast.dart';
@@ -46,7 +47,7 @@ class _SegmentsSectionState extends State<SegmentsSection> {
   void _deleteCurrentAndAdjust() {
     final total = widget.vm.segmentForms.length;
     if (total <= 1) {
-      showToast('마지막 구간은 지울 수 없어요.');
+      showToast(lastSegmentDeleteBlockedMessage);
       return;
     }
 
@@ -100,6 +101,10 @@ class _SegmentsSectionState extends State<SegmentsSection> {
     final vm = widget.vm;
     final total = vm.segmentForms.length;
     final cs = Theme.of(context).colorScheme;
+    // 자동 자막이 구간 수를 줄이면 보던 구간이 사라질 수 있다. 전에는 카드가
+    // 아예 안 떠서 칩을 눌러야 돌아왔다(정리 잡 반복 379에서 찾음). 남은 마지막
+    // 구간을 보여 준다.
+    if (total > 0 && _currentPage >= total) _currentPage = total - 1;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -114,20 +119,19 @@ class _SegmentsSectionState extends State<SegmentsSection> {
             colorScheme: cs,
             scrollController: _scrollCtrl,
           ),
-          if (_currentPage < total)
-            SegmentCard(
-              playerController: widget.playerController,
-              startCtl: vm.segmentForms[_currentPage].startCtl,
-              endCtl: vm.segmentForms[_currentPage].endCtl,
-              originalCtl: vm.segmentForms[_currentPage].originalCtl,
-              pronCtl: vm.segmentForms[_currentPage].pronCtl,
-              koCtl: vm.segmentForms[_currentPage].koCtl,
-              onStartCommitted: () => vm.validateSegmentAt(_currentPage),
-              onEndCommitted: () => vm.validateSegmentAt(_currentPage),
-              onRangeUpdated: () => vm.validateSegmentAt(_currentPage),
-              enabled: !vm.isSttProcessing,
-              onDelete: vm.isSttProcessing ? null : _deleteCurrentAndAdjust,
-            ),
+          SegmentCard(
+            playerController: widget.playerController,
+            startCtl: vm.segmentForms[_currentPage].startCtl,
+            endCtl: vm.segmentForms[_currentPage].endCtl,
+            originalCtl: vm.segmentForms[_currentPage].originalCtl,
+            pronCtl: vm.segmentForms[_currentPage].pronCtl,
+            koCtl: vm.segmentForms[_currentPage].koCtl,
+            onStartCommitted: () => vm.validateSegmentAt(_currentPage),
+            onEndCommitted: () => vm.validateSegmentAt(_currentPage),
+            onRangeUpdated: () => vm.validateSegmentAt(_currentPage),
+            enabled: !vm.isSttProcessing,
+            onDelete: vm.isSttProcessing ? null : _deleteCurrentAndAdjust,
+          ),
         ],
       ],
     );

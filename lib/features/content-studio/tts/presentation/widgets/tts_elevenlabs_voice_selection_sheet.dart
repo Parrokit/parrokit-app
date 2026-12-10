@@ -113,7 +113,11 @@ class _TtsElevenLabsVoiceSelectionSheetState
                         const SizedBox(height: AppSpacing.md),
                         FilledButton.tonal(
                           key: const ValueKey('retry-elevenlabs-voices'),
-                          onPressed: () => setState(() => _voices = _load()),
+                          // 화살표로 쓰면 setState가 Future를 돌려받아 디버그에서
+                          // 예외를 내고 다시 그리지 않았다(반복 384에서 찾음).
+                          onPressed: () => setState(() {
+                            _voices = _load();
+                          }),
                           child: const Text('다시 시도'),
                         ),
                       ],
@@ -174,10 +178,13 @@ class _TtsElevenLabsVoiceSelectionSheetState
                               itemCount: filteredVoices.length,
                               itemBuilder: (context, index) {
                                 final voice = filteredVoices[index];
-                                // 첫 로드 시 voiceId가 빈 값이면 첫 번째를 선택된 것으로 간주
-                                final isSelected = provider.voiceId ==
-                                        voice.id ||
-                                    (provider.voiceId.isEmpty && index == 0);
+                                // 아직 안 골랐으면 전체 목록의 첫 목소리를 고른
+                                // 것으로 본다. 전에는 걸러진 목록의 첫 줄이라
+                                // 억양을 고를 때마다 체크가 옮겨 갔다(반복 384).
+                                final isSelected =
+                                    provider.voiceId == voice.id ||
+                                        (provider.voiceId.isEmpty &&
+                                            voice.id == voices.first.id);
 
                                 return ListTile(
                                   title: Text(

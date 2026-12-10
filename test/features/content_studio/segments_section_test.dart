@@ -246,9 +246,9 @@ void main() {
 
       expect(originals(), ['three']);
       expect(shown(), 0);
-      expect(find.text('마지막 구간은 지울 수 없어요.'), findsOneWidget);
-      // Provider에도 같은 막음이 있지만(다른 말) 여기까지 오지 않는다.
-      expect(find.text('구간은 하나 이상 있어야 해요.'), findsNothing);
+      expect(find.text(lastSegmentDeleteBlockedMessage), findsOneWidget);
+      // Provider에도 같은 막음이 있고, 이제 같은 말을 쓴다(2026-12-03).
+      // 화면이 먼저 막으므로 알림은 한 번만 뜬다.
     });
   });
 
@@ -386,22 +386,25 @@ void main() {
     });
   });
 
-  // 지금 동작(결함 후보): 자동 자막이 구간 수를 줄여 보던 구간이 사라지면
-  // 카드가 뜨지 않는다. 칩을 눌러야 다시 보인다.
-  testWidgets('보던 구간이 밖에서 사라지면 카드가 안 보이고, 칩을 누르면 다시 보인다(지금 동작)',
-      (tester) async {
+  // 자동 자막이 구간 수를 줄여 보던 구간이 사라지면 남은 마지막 구간을
+  // 보여 준다. 전에는 카드가 안 떠서 칩을 눌러야 돌아왔다(반복 379에서 찾음).
+  testWidgets('보던 구간이 밖에서 사라지면 남은 마지막 구간의 카드가 보인다', (tester) async {
     await open(tester);
     await select(tester, 3);
 
+    vm.ensureSegmentFormsLength(2);
+    await tester.pumpAndSettle();
+    expect(find.text('구간 #3'), findsNothing);
+    expect(shown(), 1);
+
     vm.ensureSegmentFormsLength(1);
     await tester.pumpAndSettle();
+    expect(shown(), 0);
+    expect(find.text('one'), findsOneWidget);
 
-    expect(find.text('구간 #1'), findsOneWidget);
-    expect(find.text('구간 #2'), findsNothing);
-    expect(shown(), -1);
-    expect(find.byType(TextField), findsNothing);
-
-    await select(tester, 1);
+    // 다시 늘어나도 보던 자리(첫 구간)에 머문다.
+    vm.ensureSegmentFormsLength(3);
+    await tester.pumpAndSettle();
     expect(shown(), 0);
   });
 }
