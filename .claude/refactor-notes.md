@@ -21991,3 +21991,12 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5723개 통과(`q16
 - 닿지 않음: #5·#6(`_fetchFallbackPostDocs`의 같은 거르기 - 반복 897의 그 길)
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5725개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 917 — `q16`(`.where(...)` 빼기) 훑기 끝 (적기만)
+
+**`q16` 끝**(`lib/core`·data·domain 46개 파일 123곳): 잡힘 96, **살아남음 8**, 잘못 자른 변이 19, 전부 되돌림 확인. 결과는 scratchpad `q16/results.txt`.
+- 살아남은 8은 다 처리했다: 묶음 4(반복 915 `_normPath`, 916 내 활동 거르기 셋), 닿지 않음 4(`google_drive_storage_service` 둘 - 앱이 짓는 경로에 빈 칸이 없다, `activity_repository_impl` #5·#6 - 시각 없는 글 길)
+- **잘못 자른 변이 19**(`clip_provider` 일곱, `clip_repository_impl` 둘, `collections_dao` 아홉, `groups_dao` 하나 등): 식이 drift의 이어 부르기 `..where(...)`에서 `.where(...)`만 떼어 점 하나가 남았다(`(db.update(db.clips).).write(`). 빌드가 안 돼 120초를 다 쓰고 끝났다 — **판정이 아니다.** 그 자리는 `..where(...)`를 통째로 빼는 다음 자 `q17`이 제대로 본다
+- 배운 것: 바꿀 글자를 고를 때 **앞에 붙는 글자까지** 본다(`.where`와 `..where`는 다른 것이다). `q17`은 `\.\.where\(`로 잡고 시간을 240초로 늘렸다
+
+lib·test는 손대지 않았다.
