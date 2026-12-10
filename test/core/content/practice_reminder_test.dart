@@ -584,4 +584,26 @@ void main() {
       expect('return _cycleTo(usable, count);'.allMatches(code).length, 2);
     });
   });
+
+  // 흔들어도 칸마다 알림 하나(정리 잡 반복 904). 흔드는 폭은 간격의 반으로 묶여
+  // 있어 새 시각이 앞 것과 같을 수 있는데, 그러면 흔들기 전 시각으로 되돌려 넣는다.
+  // 그 비교의 '앞 것'을 목록의 처음(`times.first`)으로 바꿔도 다른 테스트는 통과했다 -
+  // 그러면 같은 시각이 된 칸이 통째로 빠져 알림이 줄어든다. 간격 2분이면 폭이 ±1분이라
+  // 같은 시각이 자주 나온다.
+  test('여러 씨앗에서 칸마다 알림이 하나씩, 늘 앞 것보다 뒤에 온다', () {
+    for (var seed = 0; seed < 200; seed++) {
+      final times = reminderTimes(DateTime(2026, 11, 14, 8), 9, 0,
+          days: 1,
+          maxCount: 1000,
+          intervalMinutes: 2,
+          endHour: 10,
+          jitterMinutes: 30,
+          seed: seed);
+      expect(times, hasLength(31), reason: 'seed $seed: 9:00~10:00, 2분마다');
+      for (var i = 1; i < times.length; i++) {
+        expect(times[i].isAfter(times[i - 1]), isTrue,
+            reason: 'seed $seed: ${times[i - 1]} → ${times[i]}');
+      }
+    }
+  });
 }

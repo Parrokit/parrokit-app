@@ -21855,3 +21855,15 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5703개 통과(작�
 - **`q8` 훑기 끝**(`lib/features`의 data·domain 32개 파일 93곳): 잡힘 83, **살아남음 10**, 테스트 없음·뒤집을 수 없음 0, 전부 되돌림 확인. 살아남은 10은 `SegmentInput.isEmpty` 다섯(쓰는 곳 없음, 남은 결정), `video_picker_files` 하나(반복 902), 이 넷
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5707개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 904 — 새 자 `.first`↔`.last`(`q9`), 연습 알림이 칸마다 하나씩 오는지 묶는다 (테스트만)
+
+`.first`/`.last`(뒤에 이름·괄호가 붙지 않는 것)를 서로 바꾸는 자를 커밋 안 된 파일을 뺀 40개 파일 72곳에 돌렸다(결과는 scratchpad `q9/results.txt`). 잡힘 38, **살아남음 34**, 뒤집을 수 없음 1(`practice_reminder_tile`의 이름 붙은 인자 `this.first`), 전부 되돌림 확인.
+- 묶은 것: `practice_reminder` #1(`reminderTimes`의 `!kept.isAfter(times.last)` — 흔든 시각이 앞 알림과 같으면 흔들기 전 시각으로). 흔드는 폭은 간격의 반으로 묶여 새 시각은 앞 것과 **같을 수는 있어도 앞설 수는 없다.** 그래서 `.first`로 바꾸면 겹치는 게 아니라 **같은 시각이 된 칸이 통째로 빠져 알림이 준다**
+  - 처음엔 '늘 앞 것보다 뒤'만 봐서 살아남았다(빠지는 것은 차례를 안 깬다). 간격 60분은 같은 시각이 거의 안 나와 2분(폭 ±1분)으로 바꾸고, **씨앗 200개에서 9:00~10:00 2분마다 31개**인지 본다. `.first` 바꾸기와 되돌리는 줄 빼기 둘 다 잡힌다
+  - #2(`kept.isAfter(times.last)` 쪽)는 같은 뜻 — #1이 같은 경우를 `at`으로 바꾼 뒤라 늘 참이다
+- 닿지 않음: `practice_reward` #1(뽑기 반복 뒤 줄 - `r < 합`이라 반복 안에서 늘 돌아간다), `sentence_mastery` #1(단계는 7개, 표는 8칸), `video_generation_models` #1(`normalizeVeo31ModelId`가 모르는 id를 Lite로), `tts_language` #3(배우는 첫 말 영어에 늘 짝이 있다), `tts_provider` #2·`tts_screen` #1(모델 id는 고르개가 같은 목록에서만 넣는다)
+- 꾸밈: `assist_fill_button` 셋·`chat_bubble` #1(그라데이션 색 끝)
+- 남은 판정(다음 반복): `sentence_transfer` #3, `my_word_store` #3·#4 등
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5708개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
