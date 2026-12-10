@@ -130,7 +130,8 @@ void main() {
   }
 
   Future<Clip> serverClip(
-      {String? storagePath = 'users/u1/clips/r1/video.mov'}) async {
+      {String? storagePath = 'users/u1/clips/r1/video.mov',
+      String? downloadUrl}) async {
     final c = await clip(
         storageMode: 'server',
         ownerScope: 'app_account',
@@ -143,7 +144,8 @@ void main() {
         ownerScope: 'app_account',
         ownerKey: 'u1',
         remoteDocId: 'r1',
-        storagePath: Value(storagePath)));
+        storagePath: Value(storagePath),
+        downloadUrl: Value(downloadUrl)));
     return c;
   }
 
@@ -187,6 +189,16 @@ void main() {
       expect(storage.downloads, ['users/u1/clips/r1/video.mov -']);
       expect(
           await cacheRows(), ['${c.id}/u1/media/cache/r1/clip_${c.id}.mov/42']);
+    });
+
+    // 주소만 남은 서버 클립(정리 잡 반복 900). 다른 테스트는 경로가 있거나 둘 다
+    // 없는 것만 봐서 `downloadUrl!.isNotEmpty`를 뒤집어도 통과했다 - 그러면 저장
+    // 경로 없이 주소만 가진 클립을 '경로를 찾을 수 없다'며 못 받는다.
+    test('서버 경로 없이 주소만 있으면 주소로 받는다', () async {
+      final c =
+          await serverClip(storagePath: null, downloadUrl: 'https://r2/v.mov');
+      await sync.ensurePlayableClipFile(c);
+      expect(storage.downloads, ['- https://r2/v.mov']);
     });
 
     test('서버 경로도 주소도 없으면 받지 않고 캐시 줄도 안 적는다', () async {

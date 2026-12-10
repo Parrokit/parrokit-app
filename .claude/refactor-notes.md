@@ -21815,3 +21815,12 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5694개 통과(작�
 - 아직 안 봄: `clip_cloud_metadata_datasource` #1(`groupNames`를 적는지), `clip_file_sync_datasource` #4 — 다음 반복
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5696개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 900 — 저장 경로 없이 주소만 가진 서버 클립을 주소로 받는지 묶는다 (테스트만)
+
+`q7`에서 `clip_file_sync_datasource` #4(`_restoreServerClipFile`의 `downloadUrl!.isNotEmpty`)가 살아남았다.
+- 있던 테스트는 경로가 있거나 둘 다 없는 서버 클립만 봤다 — 뒤집으면 **경로 없이 주소만 가진 클립을 '서버 파일 경로를 찾을 수 없습니다'로 못 받는다**(둘 다 있으면 주소를 버린다)
+- `clip_file_sync_datasource_test.dart`의 `serverClip`에 `downloadUrl`을 받게 하고 1개(경로 null + 주소 → `'- https://r2/v.mov'`로 받음). #3(경로 쪽)까지 둘 다 잡힌다
+- 쓰기만 하는 참고 칸이라 거리 아님: `clip_cloud_metadata_datasource` #1(`groupNames`) — 앱·`functions/` 어디서도 다시 읽지 않는다(주석도 '참고용 정보일 뿐 pull sync에서 자동으로 적용하지 않는다'). 뒤집으면 서버 문서의 그 칸만 달라진다
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5697개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
