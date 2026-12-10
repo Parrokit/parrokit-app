@@ -199,4 +199,29 @@ void main() {
       expectUserKept(await userDoc());
     });
   });
+
+  // 안 읽은 수를 하나 줄인다(정리 잡 반복 936). 트랜잭션 두 곳의 `increment(-1)`을
+  // `increment(0)`으로 바꿔도 통과했다 - 줄지 않으면 **읽거나 지운 뒤에도 뱃지 숫자가
+  // 그대로 남는다.** 위 주석대로 이 fake는 트랜잭션 쓰기에서 기존 값을 버리고 0에서
+  // 센다. 그래서 **카운터를 0에서 시작하게 두면** fake와 실제 Firestore가 같은 값(-1)을
+  // 낸다 - 줄였는지(0이 아닌지)만 그 자리에서 볼 수 있다.
+  group('트랜잭션에서 안 읽은 수를 하나 줄인다', () {
+    setUp(() async {
+      await seedNotifications(1);
+      await firestore
+          .collection('users')
+          .doc(userId)
+          .set({'unreadNotificationCount': 0});
+    });
+
+    test('하나 읽음', () async {
+      await repository.markAsRead(userId: userId, notificationId: 'n_0');
+      expect(await unreadCount(), -1);
+    });
+
+    test('안 읽은 알림 하나 지우기', () async {
+      await repository.deleteNotification(userId: userId, notificationId: 'n_0');
+      expect(await unreadCount(), -1);
+    });
+  });
 }

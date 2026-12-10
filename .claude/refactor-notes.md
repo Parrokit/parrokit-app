@@ -22171,3 +22171,12 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5749개 통과(작�
 - 테스트 도우미 `_seedComment`에 `createdAt`(선택, 기본값 그대로)을 더했다
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5752개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 936 — 새 자 `q25`(`FieldValue.increment` 값을 0으로), 알림 하나 읽기·지우기가 안 읽은 수를 줄이는지 묶는다 (테스트만)
+
+**새 자 `q25`**: 조회수·좋아요 수·안 읽은 수 등을 바꾸는 `FieldValue.increment(...)`를 `increment(0)`으로. 커밋 안 된 파일을 뺀 4개 파일 12곳. 잡힘 10, **살아남음 2**, 전부 되돌림 확인. 결과는 scratchpad `q25/results.txt`.
+- `community_notification_repository_impl` #1·#2(`markAsRead`·`deleteNotification` 트랜잭션의 `increment(-1)`) — 줄지 않으면 **읽거나 지운 뒤에도 뱃지 숫자가 그대로 남는다**. 기존 '지우면 안 읽은 수를 고친다'는 `isNot(3)`만 봐서 fake의 덮어쓰기(0으로 떨어짐)에 통과했다.
+  - 반복 933에서 이 fake는 트랜잭션 쓰기가 덮어쓰기라 못 묶는다고 적었는데, **카운터를 0에서 시작하게 두면** fake(0에서 -1)와 실제 Firestore(기존 0에서 -1)가 같은 값을 낸다. `community_notification_repository_impl_test.dart`에 2개(둘 다 -1). 둘 다 잡힌다
+  - `merge` 끄기(반복 933의 #1·#2·#5)는 여전히 못 묶는다 — 그쪽은 다른 칸이 남는지를 봐야 해서 덮어쓰는 fake와 맞출 길이 없다
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5754개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
