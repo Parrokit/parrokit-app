@@ -374,7 +374,8 @@ class _WordTile extends StatelessWidget {
                     key: ValueKey('word-grade-${word.id}'),
                     grade: wordGradeOf(review)),
                 Text(
-                  WordReviewStore.nextSeenLabel(review?.dueAt, DateTime.now()),
+                  // 짧게 D-N으로 적는다(2026-12-09, 사용자 요청).
+                  WordReviewStore.dDayLabel(review?.dueAt, DateTime.now()),
                   key: ValueKey('word-due-${word.id}'),
                   style: context.texts.labelSmall.copyWith(
                       color: colors.onSurfaceVariant.withValues(alpha: 0.8)),
@@ -911,6 +912,40 @@ class _WordDetailSheetState extends State<_WordDetailSheet>
                     ].join(' · '),
                     key: const ValueKey('word-detail-meta'),
                     style: muted),
+                // 복습에서 고른 답을 센다(2026-12-09, 사용자 요청). 이 칸이
+                // 생기기 전에 고른 것은 남아 있지 않아 0부터 센다.
+                const SizedBox(height: 12),
+                Row(
+                  key: const ValueKey('word-detail-rating-counts'),
+                  children: [
+                    for (final (index, (rating, count)) in [
+                      (ReviewRating.again, review?.againCount ?? 0),
+                      (ReviewRating.known, review?.knownCount ?? 0),
+                      (ReviewRating.easy, review?.easyCount ?? 0),
+                    ].indexed) ...[
+                      if (index > 0) const SizedBox(width: 8),
+                      Expanded(
+                        child: Container(
+                          key: ValueKey('word-detail-count-${rating.name}'),
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          decoration: BoxDecoration(
+                            color: context.tokens.surfaceContainer,
+                            borderRadius: BorderRadius.circular(AppRadius.md),
+                          ),
+                          child: Column(
+                            children: [
+                              Text('$count',
+                                  style: context.texts.titleMedium
+                                      .copyWith(fontWeight: FontWeight.w800)),
+                              const SizedBox(height: 2),
+                              Text(reviewRatingLabel(rating), style: muted),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
                 const SizedBox(height: 16),
                 SizedBox(
                   width: double.infinity,
@@ -1641,11 +1676,6 @@ class _AddWordSheetState extends State<AddWordSheet> {
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.xs),
-          // 언어 이름은 뺐다(2026-12-09, 사용자 요청 - 여러 언어 단어장이다).
-          Text('단어만 넣어도 저장돼요',
-              style: context.texts.bodySmall.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant)),
         ],
       ),
     );

@@ -43,12 +43,18 @@ class SpacedReviewBook {
     DateTime? time(String key) => json[key] is int
         ? DateTime.fromMillisecondsSinceEpoch(json[key] as int)
         : null;
+    // 칸이 생기기 전 기록에는 없다. 없거나 이상하면 0.
+    int count(String key) =>
+        json[key] is int && (json[key] as int) > 0 ? json[key] as int : 0;
     return WordReview(
       step: json['step'] is int ? json['step'] as int : 0,
       dueAt: time('dueAt'),
       lastReviewedAt: time('lastReviewedAt'),
       ease: (json['ease'] as num?)?.toDouble(),
       intervalDays: (json['intervalDays'] as num?)?.toInt(),
+      againCount: count('againCount'),
+      knownCount: count('knownCount'),
+      easyCount: count('easyCount'),
     );
   }
 
@@ -78,6 +84,9 @@ class SpacedReviewBook {
       lastReviewedAt: at,
       ease: ease,
       intervalDays: interval,
+      againCount: current.againCount + (rating == ReviewRating.again ? 1 : 0),
+      knownCount: current.knownCount + (rating == ReviewRating.known ? 1 : 0),
+      easyCount: current.easyCount + (rating == ReviewRating.easy ? 1 : 0),
     );
     all[itemId] = next;
     final prefs = await SharedPreferences.getInstance();
@@ -94,6 +103,9 @@ class SpacedReviewBook {
               'dueAt': e.value.dueAt!.millisecondsSinceEpoch,
             if (e.value.lastReviewedAt != null)
               'lastReviewedAt': e.value.lastReviewedAt!.millisecondsSinceEpoch,
+            if (e.value.againCount > 0) 'againCount': e.value.againCount,
+            if (e.value.knownCount > 0) 'knownCount': e.value.knownCount,
+            if (e.value.easyCount > 0) 'easyCount': e.value.easyCount,
           },
       }),
     );

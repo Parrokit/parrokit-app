@@ -22,6 +22,9 @@ class WordReview {
     this.lastReviewedAt,
     this.ease,
     this.intervalDays,
+    this.againCount = 0,
+    this.knownCount = 0,
+    this.easyCount = 0,
   });
 
   /// 몇 번 연달아 맞췄는지. 0이면 새 단어거나 "다시"를 누른 단어.
@@ -38,6 +41,13 @@ class WordReview {
 
   /// 지금 간격(일). 예전 기록에는 없어서 null이면 [step]으로 환산한다.
   final int? intervalDays;
+
+  /// '다시'·'알아요'·'쉬워요'를 누른 횟수(2026-12-09, 사용자 요청). 단어
+  /// 상세가 보여 준다. 이 칸이 생기기 전에 누른 것은 남아 있지 않아 0부터
+  /// 센다.
+  final int againCount;
+  final int knownCount;
+  final int easyCount;
 
   double get easeOrDefault => ease ?? WordReviewStore.defaultEase;
 
@@ -162,6 +172,16 @@ class WordReviewStore {
   /// 위의 배너('오늘 다시 볼 단어 N개')와 같은 결로 적는다(5차).
   static String nextSeenLabel(DateTime? dueAt, DateTime now) =>
       '${dueLabel(dueAt, now)} 다시';
+
+  /// 단어 목록 줄에 적는 짧은 기한(2026-12-09, 사용자 요청). 'N일 뒤 다시'
+  /// 대신 오늘이거나 지났으면 'D-day', 아니면 'D-N'.
+  static String dDayLabel(DateTime? dueAt, DateTime now) {
+    if (dueAt == null) return 'D-day';
+    final days = DateTime(dueAt.year, dueAt.month, dueAt.day)
+        .difference(DateTime(now.year, now.month, now.day))
+        .inDays;
+    return days <= 0 ? 'D-day' : 'D-$days';
+  }
 
   /// 기한까지 며칠 남았는지 적는 말. 지났거나 오늘이면 '오늘'.
   static String dueLabel(DateTime? dueAt, DateTime now) {
