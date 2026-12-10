@@ -206,8 +206,7 @@ class _BoardViewScreenState extends State<BoardViewScreen>
                       currentUser: currentUser,
                       cachedAuthor: cachedAuthor,
                       isMe: isMe,
-                      timeAgoText:
-                          '${formatCommunityTimeAgo(post.createdAt)}${post.editHistory.isNotEmpty ? ' (수정됨)' : ''}',
+                      timeAgoText: boardPostTimeLabel(post),
                     ),
                     const SizedBox(height: 28),
                     BoardPostContentSection(post: post),
@@ -272,3 +271,11 @@ class _BoardViewScreenState extends State<BoardViewScreen>
     );
   }
 }
+
+/// 글 머리의 시각 줄. 고친 적이 있으면 '(수정됨)'을 붙인다.
+///
+/// 화면 안 한 줄이던 것을 그대로 뗐다(정리 잡 반복 911) - 화면을 띄우지 않고
+/// 표시를 볼 수 있게. 투표·질문 화면은 이 표시를 쓰지 않는다.
+String boardPostTimeLabel(Post post, {DateTime? now}) =>
+    '${formatCommunityTimeAgo(post.createdAt, now: now)}'
+    '${post.editHistory.isNotEmpty ? ' (수정됨)' : ''}';

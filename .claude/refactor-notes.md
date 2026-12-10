@@ -21931,3 +21931,16 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5719개 통과(작�
 - 다음: `q12`(커뮤니티 화면 23개 파일 53곳) 도는 중
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5720개 통과(두 번째 실행, 작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 911 — 게시판 글 머리의 '(수정됨)' 줄을 `boardPostTimeLabel`로 떼어 묶는다, `q12` 훑기 끝
+
+**`q12` 훑기 끝**(`lib/features/community` 화면 쪽, 커밋 안 된 파일 뺌, 23개 파일 53곳, `.isEmpty`↔`.isNotEmpty`): 잡힘 48, **살아남음 5**, 전부 되돌림 확인. 결과는 scratchpad `q12/results.txt`.
+- `board_view_screen` #3(글 머리 `timeAgoText`의 `post.editHistory.isNotEmpty ? ' (수정됨)' : ''`) — 화면 안 한 줄이었고 보는 테스트가 없었다. 뒤집으면 **고친 글에는 표시가 없고 안 고친 글에 '(수정됨)'이 붙는다**
+  - 그 줄을 같은 파일의 맨 아래 함수 `boardPostTimeLabel(Post, {now})`로 **그대로** 뗐다(값 그대로, 동작 안 바뀜). `now`는 테스트가 시각을 고정하려고 `formatCommunityTimeAgo`에 넘긴다
+  - `board_view_screen_test.dart`는 사용자의 커밋 안 된 고침이 있어 새 파일 `test/features/community/board/board_post_time_label_test.dart`에 2개(안 고친 글은 시각만·고친 글은 ' (수정됨)' / 화면이 이 함수를 쓴다). 뒤집기와 화면이 함수를 안 쓰게 하기 둘 다 잡힌다
+  - **`dart format`을 파일 전체에 돌렸더니 상관없는 세 곳(mixin 줄, 빈 줄, `MissingPostView` 줄바꿈)이 바뀌었다.** HEAD 판에 내 고침만 다시 얹어 되돌렸다 — 큰 화면 파일은 포맷을 돌리지 않는다
+  - 다른 점(동작 변경이라 사용자 몫으로 적기만): '(수정됨)'은 **게시판에만** 있다. 투표·질문 글 화면은 고친 글이어도 표시하지 않는다
+- 화면 표시라 거리 아님: `board_post_author_row` #1(사진이 빈 주소일 때 첫 글자 동그라미), `community_notification_list_section` #1·`question_screen` #1(불러오는 중 빙글이 - 목록이 비었을 때만), `blocked_users_screen` #4(차단 목록이 빌 때 안내)
+- 다음 자 `q13`: 같은 뒤집기를 `lib/features/content-studio` 화면 쪽 21개 파일 77곳에
+
+analyze 깨끗, 전체 테스트 5722개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
