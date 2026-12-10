@@ -290,6 +290,19 @@ void main() {
       expect((await p.getCollectionIdsForGroup(g1))..sort(), [c1, c2]..sort());
       expect(await p.getGroupIdsForCollection(c1), unorderedEquals([g1, g2]));
     });
+
+    // 한 콜렉션의 매핑만 바꾼다(정리 잡 반복 918). 위 테스트는 다른 콜렉션에 연결이
+    // 없어서 지우기의 `..where(collectionId)`를 빼도 통과했다 - 그러면 **한 폴더의
+    // 그룹을 바꿀 때 다른 모든 폴더가 그룹에서 빠진다.**
+    test('한 콜렉션의 그룹을 바꿔도 다른 콜렉션의 그룹은 그대로', () async {
+      final g1 = await addGroup('g1');
+      final g2 = await addGroup('g2');
+      final c1 = await addCollection('c1', inGroup: g1);
+      final c2 = await addCollection('c2', inGroup: g1);
+      await p.updateGroupsForCollection(c1, [g2]);
+      expect(await p.getGroupIdsForCollection(c1), [g2]);
+      expect(await p.getGroupIdsForCollection(c2), [g1]);
+    });
   });
 
   group('선택·메뉴·덮개', () {

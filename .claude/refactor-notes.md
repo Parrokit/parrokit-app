@@ -22000,3 +22000,13 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5725개 통과(작�
 - 배운 것: 바꿀 글자를 고를 때 **앞에 붙는 글자까지** 본다(`.where`와 `..where`는 다른 것이다). `q17`은 `\.\.where\(`로 잡고 시간을 240초로 늘렸다
 
 lib·test는 손대지 않았다.
+
+## 반복 918 — 새 자 `q17`(drift `..where(...)` 통째로 빼기), 폴더 지우기·그룹 바꾸기가 다른 폴더를 건드리지 않는지 묶는다 (테스트만)
+
+**새 자 `q17`**: drift 이어 부르기 `..where(...)`를 점 둘까지 통째로 빼기 — 빠지면 '이것만 고치기·지우기'가 **전부 고치기·지우기**가 된다. 커밋 안 된 파일을 뺀 25개 파일 82곳, 시간 240초. `wt_sweep`에서 도는 중이다(결과는 scratchpad `q17/results.txt`).
+- `clip_action_mixin` #2·#3·#4(`deleteCollectionById`의 클립 고르기·`groupCollections` 지우기·`collections` 지우기) — 있던 테스트는 **콜렉션이 하나뿐**이라 통째로 빼도 같았다. 빠지면 **폴더 하나를 지우는데 모든 클립·모든 그룹 연결·모든 폴더가 지워진다**. `clip_action_mixin_test.dart`에 1개(A를 지워도 B·B의 클립·B의 연결이 남음). 셋 다 잡힌다
+- `clip_provider` #6(`updateGroupsForCollection`의 `groupCollections` 지우기) — 있던 테스트의 다른 콜렉션은 처음부터 그룹이 없었다. 빠지면 **한 폴더의 그룹을 바꿀 때 다른 모든 폴더가 그룹에서 빠진다**. `clip_provider_library_test.dart`에 1개(c1을 바꿔도 c2는 g1에 남음). 잡힌다
+  - `dart format`이 그 파일의 상관없는 줄 넷을 다시 감쌌다 - HEAD 판에 내 테스트만 얹었다
+- 다음에 볼 것: `clip_provider` #3(목록 만들 때 클립마다 구간 고르기 - 빠지면 클립마다 모든 클립의 구간이 붙는다), `clip_activity_provider` #1(썸네일 고를 클립), `clip_cloud_metadata_datasource` #2, `clip_remote_library_sync_datasource` #2
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5727개 통과(`q17`이 함께 도는 중, 작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.

@@ -171,6 +171,34 @@ void main() {
       expect(host.calls, ['group 7']);
     });
 
+    // 다른 콜렉션은 건드리지 않는다(정리 잡 반복 918). 위 테스트는 콜렉션이 하나뿐이라
+    // 세 질의의 거르기(`..where(...)`)를 통째로 빼도 통과했다 - 그러면 **폴더 하나를
+    // 지우는데 모든 클립·모든 그룹 연결·모든 폴더가 지워진다.**
+    test('지우는 콜렉션의 클립·연결·콜렉션만 지우고 다른 콜렉션은 그대로', () async {
+      final col = await collection('A');
+      final keep = await collection('B');
+      final a = await clipIn(col);
+      final b = await clipIn(keep);
+      final group =
+          await db.into(db.groups).insert(GroupsCompanion.insert(name: 'G'));
+      for (final c in [col, keep]) {
+        await db.into(db.groupCollections).insert(
+            GroupCollectionsCompanion.insert(groupId: group, collectionId: c));
+      }
+
+      expect(await host.deleteCollectionById(col), isTrue);
+      expect(clips.deleted, [a]);
+      expect(clips.deleted, isNot(contains(b)));
+      expect([
+        for (final gc in await db.select(db.groupCollections).get())
+          gc.collectionId
+      ], [
+        keep
+      ]);
+      expect(await db.collectionsDao.findById(col), isNull);
+      expect(await db.collectionsDao.findById(keep), isNotNull);
+    });
+
     // 결함 후보(반복 217, 사용자 몫): 클립 하나를 못 지워도(원격 실패 등) 결과를 안 보고
     // **원격 콜렉션을 먼저 지운다.** 그 뒤 기기 콜렉션을 지우려다 남은 클립의 FK에 걸려
     // 던진다 - 원격 콜렉션은 이미 없고 기기 콜렉션은 남는다.
