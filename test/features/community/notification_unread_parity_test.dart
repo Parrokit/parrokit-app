@@ -156,6 +156,25 @@ void main() {
       expect(await badge(), 1);
     });
 
+    // 다시 세도 사용자 문서의 다른 칸은 그대로(정리 잡 반복 934). 위 테스트는 숫자만 봐서
+    // `SetOptions(merge: true)`를 `false`로 바꿔도 통과했다 - 빠지면 **알림 화면을 열 때마다
+    // 사용자 문서(패롯·닉네임 등)가 안 읽은 수 하나만 남기고 지워진다.**
+    test('다시 세도 사용자 문서의 다른 칸은 그대로다', () async {
+      await seedFromServer(count: 1);
+      await firestore.collection('users').doc(userId).update({
+        'nickname': '앵무',
+        'credits': 30,
+      });
+
+      await FirebaseUserService(firestore: firestore)
+          .syncUnreadNotificationCount(uid: userId);
+
+      final user = (await firestore.collection('users').doc(userId).get()).data();
+      expect(user?['nickname'], '앵무');
+      expect(user?['credits'], 30);
+      expect(await badge(), 1);
+    });
+
     test('읽음으로 바꾸면 그 칸을 고친다', () async {
       // **숫자는 보지 않는다.** `fake_cloud_firestore`는 트랜잭션의
       // `set(merge)`에서 `increment`를 기존 값이 아니라 늘 0 기준으로 센다

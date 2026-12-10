@@ -22154,3 +22154,12 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5746개 통과(작�
 - 다음 차례: `firebase_user_service` #3, `clip_migration_repository_impl` #1
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5748개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 934 — `q23` 남은 둘: 안 읽은 수 다시 세기가 사용자 문서의 다른 칸을 두는지 묶는다 (테스트만)
+
+- `firebase_user_service` #3(`syncUnreadNotificationCount`의 사용자 문서 쓰기) — 기존 테스트는 숫자만 봤다. `merge: false`면 **알림 화면을 열 때마다 사용자 문서(패롯·닉네임 등)가 안 읽은 수 하나만 남기고 지워진다**. `notification_unread_parity_test.dart`에 1개(닉네임·패롯 칸이 남고 수는 1). 잡힌다
+- `clip_migration_repository_impl` #1(서버로 옮긴 클립 문서 쓰기) — **못 묶는다, 적기만**. 그 문서를 채우는 곳은 이 한 곳뿐이고 매번 모든 칸을 쓰므로(빈 값은 `FieldValue.delete()`) fake에서는 덮어써도 결과가 같다. 실제 Firestore는 `merge` 없는 `set`의 `FieldValue.delete()`를 거절하므로 옮기기가 실패할 텐데, `fake_cloud_firestore`가 그 거절을 흉내 내지 않는다(확인하지 못함)
+
+`q23` 12곳 정리: 잡힘 4 + 테스트로 묶음 4(#3·#4·#6 알림, 사용자 서비스 #3) + fake 한계로 못 묶음 4(알림 트랜잭션 셋, 클립 옮기기 하나).
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5749개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
