@@ -125,6 +125,13 @@ void main() {
       expect(rewardCrackerCount(5000), '5,000');
     });
 
+    // 0에는 빼기 표시가 없다(정리 잡 반복 939). `crackers < 0`을 `<= 0`으로 바꿔도
+    // 통과했다 - 바뀌면 **상한이 0인 안내가 '-0개까지예요'로 보인다.**
+    test('0은 그냥 0, 음수만 빼기 표시', () {
+      expect(rewardCrackerCount(0), '0');
+      expect(rewardCrackerCount(-1200), '-1,200');
+    });
+
     test('상한 안내는 세 기간을 모두 말한다', () {
       expect(practiceRewardCapSummary, contains('300'));
       expect(practiceRewardCapSummary, contains('1,500'));

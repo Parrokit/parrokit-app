@@ -27,4 +27,18 @@ void main() {
             title: '제목', content: '내용', category: '   ', tags: const []),
         '주제를 골라 주세요.');
   });
+
+  // 한도와 꼭 같으면 받는다(정리 잡 반복 939). 태그 수·태그 길이 검사를 `>`에서 `>=`로
+  // 바꿔도 통과했다 - 바뀌면 **안내는 '20개까지'·'10글자 이하'인데 꼭 그만큼 적으면
+  // 글이 안 올라간다.**
+  test('태그 20개, 10글자 태그는 받고 21개, 11글자는 막는다', () {
+    void create(List<String> tags) => PostValidator.validateForCreate(
+        title: '제목', content: '내용', category: '자유', tags: tags);
+    final twenty = [for (var i = 0; i < PostValidator.maxTags; i++) '태그$i'];
+    create(twenty);
+    create(['가' * PostValidator.maxTagLength]);
+    expect(() => create([...twenty, '하나 더']), throwsArgumentError);
+    expect(() => create(['가' * (PostValidator.maxTagLength + 1)]),
+        throwsArgumentError);
+  });
 }

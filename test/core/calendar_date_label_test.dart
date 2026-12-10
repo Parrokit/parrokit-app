@@ -29,6 +29,17 @@ void main() {
     expect(relativeDayLabel(now, now.subtract(const Duration(days: 1))), '어제');
   });
 
+  // 꼭 일주일이면 날짜로(정리 잡 반복 939). 위 테스트는 3일·1일·한 해 전만 봐서 `days < 7`을
+  // `<= 7`로 바꿔도 통과했다 - 바뀌면 **문장 친밀도만 일주일 전을 '7일 전'으로 적어 커뮤니티
+  // 글('11월 …일')과 말이 어긋난다.**
+  test('6일 전까지는 며칠 전, 꼭 일주일이면 날짜', () {
+    final six = now.subtract(const Duration(days: 6));
+    final seven = now.subtract(const Duration(days: 7));
+    expect(relativeDayLabel(now, six), '6일 전');
+    expect(relativeDayLabel(now, seven), calendarDateLabel(seven, now));
+    expect(relativeDayLabel(now, seven), formatCommunityTimeAgo(seven, now: now));
+  });
+
   test('홈과 둘러보기 카드도 같은 곳에서 가져다 쓴다', () {
     // 경과 시간 말은 sentence_age_label.dart 한 곳에 있다(5차 339).
     // 그 안에서 일주일이 넘으면 calendarDateLabel을 부른다.

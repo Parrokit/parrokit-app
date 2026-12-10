@@ -22206,3 +22206,16 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5758개 통과(작�
 - 로그 글만 다름(적기만): Drive `_maskAccount`(`@`가 둘째 자리면 가리는 모양)·`_maskFileName`(12자면 가리는 모양)
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5760개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 939 — 새 자 `q28`(`>`·`<` 경계 한 칸 넓히기), 일주일 날짜·크래커 0·태그·자막 길이 한도를 묶는다 (테스트만)
+
+**새 자 `q28`**: ` > `를 ` >= `로, ` < `를 ` <= `로(문서 주석 줄은 뺌). 화면 파일과 커밋 안 된 파일을 뺀 57개 파일 172곳. 잡힘 109, 멈춤 1, **살아남음 62**, 전부 되돌림 확인. 결과는 scratchpad `q28/results.txt`.
+- 묶음 5(전부 잡힌다):
+  - `sentence_mastery` #7(`relativeDayLabel`의 `days < 7`) — 넓히면 **문장 친밀도만 꼭 일주일 전을 '7일 전'으로 적어 커뮤니티 글과 말이 어긋난다**. `calendar_date_label_test.dart`에 1개(6일은 '6일 전', 7일은 날짜이고 커뮤니티와 같음)
+  - `practice_reward` #9(`rewardCrackerCount`의 `crackers < 0`) — 넓히면 **0이 '-0'으로**. `practice_reward_test.dart`에 1개(0은 '0', -1200은 '-1,200')
+  - `post_validator` #1·#2(태그 수·태그 길이) — 안내는 '20개까지'·'10글자 이하'인데 넓히면 **꼭 그만큼 적은 글이 안 올라간다**. `post_validator_blank_test.dart`에 1개(20개·10글자는 받고 21개·11글자는 막음)
+  - `remote_caption_draft_service` #1(`durationMs > maxCaptionDurationMs`) — 넓히면 **꼭 3분짜리 영상이 '3분 이하만'과 함께 거절된다**. `remote_caption_draft_service_test.dart`에 1개
+- 못 묶음(적기만): `app_database` #1·#2(`from < 2`·`from < 3` 옮기기 단계) — 넓히면 v2·v3에서 올리는 기기가 이미 한 단계를 또 돌린다. 옛 판 DB를 꾸며야 해서 이번엔 안 했다
+- 같은 뜻·실제로는 같음(55): 같은 값에서 어느 쪽을 골라도 같은 곳(`progress_cloud_sync` #4·#5, `practice_reward` #1, `word_grade` #1·#3, `practice_log` #2, `speech_match` #1·#2, `clip_validator` #6·#7, `sentence_mastery` #2 등), 0에서 같은 결과(`sentence_activity_store` #3, `subtitle_burn` #1, `storage_segment_bar` 여럿, `theme_provider` #1·#2는 0번이 기본값), 빈 묶음을 한 번 더 도는 곳(`progress_cloud_sync` #2, `db_clip_segment_source` #1, 알림 저장소 배치 #1·#2, `practice_reminder` #7은 안쪽 반복이 이미 멈춤, `local_notification_service` #2는 진짜 알림을 다 건 뒤 잡히는 오류 로그만), 닿지 않는 값(`sentence_mastery` #3·#4는 단계가 7을 안 넘음, `my_word_store` #8은 두 목록 길이가 같다는 약속, `clip_activity_provider` #2는 꼭 100개면 지울 줄이 없음, Drive `deleteFile`은 204를 받음), 시각이 꼭 같은 순간만 다른 곳(`practice_reminder` #3, `cloud_sentence_assist` #2, `file_staging_service` #1, `phrase_recognizer` 로그 간격), 쓸모없는 후보만 달라지는 `word_base_form` #2(`_undouble`)
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5764개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.

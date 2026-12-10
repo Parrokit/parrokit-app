@@ -216,6 +216,14 @@ void main() {
     expect(functions.sent, isEmpty);
   });
 
+  // 한도와 꼭 같은 길이는 받는다(정리 잡 반복 939). 안내가 '3분 이하'인데 위 테스트는
+  // 한도+1만 봐서 `>`를 `>=`로 바꿔도 통과했다 - 바뀌면 **꼭 3분짜리 영상이 '3분 이하만'
+  // 안내와 함께 거절된다.**
+  test('한도와 꼭 같은 길이는 올리고 부른다', () async {
+    await generate(durationMs: ClipValidator.maxDurationMs);
+    expect(functions.sent.single['durationMs'], ClipValidator.maxDurationMs);
+  });
+
   // 정리 잡 반복 495: 고른 wav가 그새 없어졌으면 올리기 전에 멈춘다.
   test('wav 파일이 없으면 올리지도 부르지도 않고 까닭을 말한다', () async {
     await File(wav).delete();
