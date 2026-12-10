@@ -22219,3 +22219,12 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5760개 통과(작�
 - 같은 뜻·실제로는 같음(55): 같은 값에서 어느 쪽을 골라도 같은 곳(`progress_cloud_sync` #4·#5, `practice_reward` #1, `word_grade` #1·#3, `practice_log` #2, `speech_match` #1·#2, `clip_validator` #6·#7, `sentence_mastery` #2 등), 0에서 같은 결과(`sentence_activity_store` #3, `subtitle_burn` #1, `storage_segment_bar` 여럿, `theme_provider` #1·#2는 0번이 기본값), 빈 묶음을 한 번 더 도는 곳(`progress_cloud_sync` #2, `db_clip_segment_source` #1, 알림 저장소 배치 #1·#2, `practice_reminder` #7은 안쪽 반복이 이미 멈춤, `local_notification_service` #2는 진짜 알림을 다 건 뒤 잡히는 오류 로그만), 닿지 않는 값(`sentence_mastery` #3·#4는 단계가 7을 안 넘음, `my_word_store` #8은 두 목록 길이가 같다는 약속, `clip_activity_provider` #2는 꼭 100개면 지울 줄이 없음, Drive `deleteFile`은 204를 받음), 시각이 꼭 같은 순간만 다른 곳(`practice_reminder` #3, `cloud_sentence_assist` #2, `file_staging_service` #1, `phrase_recognizer` 로그 간격), 쓸모없는 후보만 달라지는 `word_base_form` #2(`_undouble`)
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5764개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 940 — 반복 939의 '못 묶음' 고침: `app_database` 옮기기 단계 둘은 같은 뜻이다 (적기만)
+
+반복 939에서 `app_database` #1·#2(`from < 2`·`from < 3`을 `<=`로)를 '옛 판 DB를 꾸며야 해서 못 묶음'으로 적었는데, 코드로 재 보니 **둘 다 동작이 같다**:
+- `from < 2` 갈래는 비어 있다(`// v1 -> v2 migration (none for now)`). 더 돌아도 하는 일이 없다
+- `schemaVersion`이 3이라 `onUpgrade`의 `from`은 늘 3보다 작다. `from <= 3`도 `from < 3`과 같은 때에만 참이다
+- v2 → v3 옮기기 자체는 이미 `test/data/local/migrations/migration_v2_to_v3_test.dart`가 v2 모양을 손으로 만들어 묶고 있다
+
+lib·test는 손대지 않았다.
