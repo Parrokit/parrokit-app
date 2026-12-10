@@ -22124,3 +22124,4 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5744개 통과(작�
 - 로그 줄은 자에서 뺐다(바뀌어도 동작이 같다)
 
 lib·test는 손대지 않았다.
+- 덧붙여 drift 넣기 방식 둘(`InsertMode.insertOrIgnore` → `insert`, `library_entity_sync_coordinator`·`clip_tagging`)도 손으로 쟀다 — 둘 다 잡힌다(같은 연결·같은 태그를 두 번 넣는 테스트가 있다)
