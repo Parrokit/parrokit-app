@@ -309,4 +309,14 @@ void main() {
         {PracticeCalendar.goalKey('me'): 500});
     expect((await PracticeCalendar.load('me')).dailyGoal, 100);
   });
+
+  // 계정마다 따로(정리 잡 반복 929). 날짜별 목표 표(`goalsKey`)는 한 계정만 보는 테스트뿐이라
+  // 키에서 계정 id를 빼도 통과했다 - 빠지면 **한 계정이 정한 그날 목표가 다른 계정의
+  // 달력에도 적힌다**(로그아웃·계정 바꾸기 뒤).
+  test('한 계정의 날짜별 목표는 다른 계정에 섞이지 않는다', () async {
+    final day = DateTime(2026, 12, 1);
+    await PracticeCalendar.setDailyGoal('a', 7, now: day);
+    expect((await PracticeCalendar.load('a')).goals[PracticeCalendar.dateKey(day)], 7);
+    expect((await PracticeCalendar.load('b')).goals, isEmpty);
+  });
 }

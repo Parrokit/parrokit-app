@@ -22108,3 +22108,11 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5741개 통과(작�
 - **`q17`·`q18`을 합쳐 drift 거르기 100곳**: 살아남은 32곳 중 묶음 28. 데이터를 고치는 자리의 테스트는 거의 모두 '대상 하나'였다
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5743개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 929 — 새 자 `q19`(계정별 저장 키에서 계정 빼기), 날짜별 목표가 계정마다 따로인지 묶는다 (테스트만)
+
+**새 자 `q19`**: 기기 저장 키의 `$accountId`를 빼서 모든 계정이 한 키를 쓰게 한다. 커밋 안 된 파일을 뺀 7개 파일 12곳(`practice_calendar` 다섯, `speaking_xp` 둘, `sentence_activity_store`·`practice_log`·`parrot_xp_day`·`my_word_store`·`my_sentence_store` 하나씩). 잡힘 11, **살아남음 1**, 전부 되돌림 확인. 결과는 scratchpad `q19/results.txt`.
+- `practice_calendar` #3(`goalsKey` - 날짜별 목표 표) — 한 계정만 보는 테스트뿐이었다. 빠지면 **한 계정이 정한 그날 목표가 다른 계정의 달력에도 적힌다**(로그아웃·계정 바꾸기 뒤). `practice_calendar_test.dart`에 1개(a의 목표는 b에 없음). 잡힌다
+- 빠진 곳: `spaced_review_book`(복습 덱 키)은 사용자의 커밋 안 된 고침이 있어 이번에 안 봤다
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5744개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
