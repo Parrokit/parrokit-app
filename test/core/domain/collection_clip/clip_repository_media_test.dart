@@ -603,4 +603,99 @@ void main() {
       }
     });
   });
+
+  // 옆 클립은 그대로(정리 잡 반복 922). 위 테스트들은 클립이 하나뿐이라 아래 거르기
+  // (`..where(clipId)`)를 통째로 빼도 통과했다. 빠지면 만들기·고치기가 **모든 클립의
+  // 썸네일·제목·태그를 바꾸거나 지우고**, 읽기는 **모든 클립의 구간을** 붙이고,
+  // 지우기는 **다른 클립이 받아 둔 영상까지** 지운다.
+  group('옆 클립은 그대로', () {
+    late int bystander;
+    setUp(() async {
+      final col = await db.collectionsDao.findOrCreate('옆 폴더', 'local');
+      bystander = await db.into(db.clips).insert(ClipsCompanion.insert(
+            title: '옆',
+            filePath: 'media/side.mp4',
+            thumbnailFilePath: const Value('media/thumbnails/side.jpg'),
+            durationMs: 5,
+            collectionId: Value(col.id),
+          ));
+      await db.into(db.segments).insert(SegmentsCompanion.insert(
+          clipId: bystander,
+          startMs: 0,
+          endMs: 1,
+          original: '옆 구간',
+          pron: '',
+          trans: ''));
+      final tag =
+          await db.into(db.tags).insert(TagsCompanion.insert(name: '옆 태그'));
+      await db
+          .into(db.clipTags)
+          .insert(ClipTagsCompanion.insert(clipId: bystander, tagId: tag));
+    });
+
+    Future<Clip> side() => (db.select(db.clips)
+          ..where((c) => c.id.equals(bystander)))
+        .getSingle();
+
+    test('다른 클립을 만들고 고쳐도 제목·썸네일·폴더·구간·태그가 그대로', () async {
+      final before = await side();
+      await repo.addMedia(
+          collectionName: '새',
+          clipTitle: '새 클립',
+          filePath: video,
+          durationMs: 1,
+          segments: [_seg(0, 'n')],
+          tags: ['새 태그']);
+      final added = (await db.select(db.clips).get())
+          .singleWhere((c) => c.id != bystander);
+      await repo.updateMedia(
+          clipId: added.id,
+          collectionName: '새',
+          clipTitle: '고친 클립',
+          filePath: '',
+          durationMs: 2,
+          segments: [_seg(0, 'm')],
+          tags: ['고친 태그']);
+
+      final after = await side();
+      expect(
+          [after.title, after.thumbnailFilePath, after.collectionId],
+          [before.title, before.thumbnailFilePath, before.collectionId]);
+      expect(await segmentTexts(bystander), ['옆 구간']);
+      expect(await tagNames(bystander), {'옆 태그'});
+    });
+
+    test('하나 읽기는 그 클립의 구간만', () async {
+      final mine = await db.into(db.clips).insert(ClipsCompanion.insert(
+          title: 'm', filePath: 'rel.mp4', durationMs: 1));
+      await db.into(db.segments).insert(SegmentsCompanion.insert(
+          clipId: mine,
+          startMs: 7,
+          endMs: 8,
+          original: '내 구간',
+          pron: '',
+          trans: ''));
+      final view = (await repo.fetchClipById(mine))!;
+      expect([for (final s in view.segments) s.original], ['내 구간']);
+    });
+
+    test('지우기는 그 클립이 받아 둔 파일만', () async {
+      final keep = File('${docs.path}/media/cache/side.mp4');
+      await keep.parent.create(recursive: true);
+      await keep.writeAsString('x');
+      await db.into(db.clipCacheEntries).insert(
+          ClipCacheEntriesCompanion.insert(
+              clipId: bystander,
+              provider: 'server',
+              ownerScope: 'app_account',
+              ownerKey: 'u1',
+              filePath: 'media/cache/side.mp4'));
+      final gone = await db.into(db.clips).insert(ClipsCompanion.insert(
+          title: 'g', filePath: '', durationMs: 1));
+
+      expect(await repo.deleteClipById(gone), isTrue);
+      expect(keep.existsSync(), isTrue);
+      expect(await side(), isNotNull);
+    });
+  });
 }
