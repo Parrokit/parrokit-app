@@ -22163,3 +22163,11 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5748개 통과(작�
 `q23` 12곳 정리: 잡힘 4 + 테스트로 묶음 4(#3·#4·#6 알림, 사용자 서비스 #3) + fake 한계로 못 묶음 4(알림 트랜잭션 셋, 클립 옮기기 하나).
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5749개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 935 — 새 자 `q24`(정렬 방향 뒤집기), 내 활동의 첫 쪽이 가장 최근 것인지 묶는다 (테스트만)
+
+**새 자 `q24`**: `descending: true`·`OrderingMode.desc`·`OrderingTerm.desc(`를 오름차순으로 뒤집는다. 커밋 안 된 파일을 뺀 3개 파일 9곳. 잡힘 6, **살아남음 3**, 전부 되돌림 확인. 결과는 scratchpad `q24/results.txt`.
+- `activity_repository_impl` #1(참여한 투표 `votedAt`)·#3(답변·답변의 댓글 `collectionGroup(comments)`)·#5(좋아요한 댓글 `comment_likes`) — `getActivities` 끝의 `activities.sort(최신순)`이 한 쪽 안의 순서를 다시 맞춰서, 기존 'votedAt 내림차순' 테스트도 뒤집기를 못 봤다. 뒤집히면 **쪽 크기보다 많을 때 첫 쪽에 가장 오래된 것이 나오고 최근 것은 뒤로 밀린다**. `activity_repository_impl_test.dart`에 3개(`limit: 1`로 둘 중 최근 것만 나오는지). 셋 다 잡힌다
+- 테스트 도우미 `_seedComment`에 `createdAt`(선택, 기본값 그대로)을 더했다
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5752개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
