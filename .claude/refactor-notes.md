@@ -22144,3 +22144,13 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5745개 통과(작�
   - `edit_file_mixin` #1(파형 임시 PCM 지우기) — ffmpeg(플랫폼 채널)가 돌아야 닿는다
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5746개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 933 — 새 자 `q23`(`SetOptions(merge: true)` 끄기), 알림 전체 읽음·지우기가 다른 칸을 두는지 묶는다 (테스트만)
+
+**새 자 `q23`**: 서버 문서 쓰기의 `merge: true`를 `false`로 바꾸면 쓰는 칸 말고는 **문서가 통째로 지워진다**. 커밋 안 된 파일을 뺀 5개 파일 12곳. 잡힘 4, **살아남음 8**, 전부 되돌림 확인. 결과는 scratchpad `q23/results.txt`.
+- `community_notification_repository_impl` #1~#6(알림 문서 읽음 표시, 사용자 문서 안 읽은 수) — 여섯 다 살아남았다. 빠지면 **알림을 읽거나 지울 때 사용자 문서(패롯·닉네임 등)가 통째로 지워진다**.
+  - #3·#4·#6(전체 읽음의 배치 쓰기, 전체 읽음·전체 지우기 뒤 사용자 문서): `community_notification_repository_impl_test.dart`에 2개(닉네임·패롯 칸과 알림 종류가 남는지). 셋 다 잡힌다
+  - #1·#2·#5(하나 읽음·하나 지우기, 트랜잭션): **이 fake로는 못 묶는다** — `fake_cloud_firestore` 4.4.0의 `Transaction.set`은 옵션을 버리고 늘 `documentReference.set(data)`로 덮어써서, 고치기 전 코드에서도 다른 칸이 사라진다(테스트를 써 보니 깨끗한 코드에서 실패). 파일 위 주석의 'increment가 늘 0 기준'도 같은 원인이다
+- 다음 차례: `firebase_user_service` #3, `clip_migration_repository_impl` #1
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5748개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.

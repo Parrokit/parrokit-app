@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart' show SetOptions;
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parrokit/features/community/notification/data/repositories/community_notification_repository_impl.dart';
@@ -151,6 +152,51 @@ void main() {
           userId: userId, notificationId: 'n_0');
 
       expect(await unreadCount(), 0);
+    });
+  });
+
+  // 다른 칸은 그대로 둔다(정리 잡 반복 933). 알림 문서와 사용자 문서에 쓰는 여섯 곳이 다
+  // `SetOptions(merge: true)`인데, `merge: false`로 바꿔도 모든 테스트가 통과했다 - 빠지면
+  // **전체 읽음·전체 지우기 때 사용자 문서(패롯·닉네임 등)가 통째로 지워지고**, 읽음
+  // 처리한 알림은 종류·내용 칸을 잃는다.
+  // 하나 읽음·하나 지우기(트랜잭션)는 여기서 못 묶는다: fake_cloud_firestore 4.4.0의
+  // `Transaction.set`은 옵션을 버리고 늘 덮어써서 고치기 전 코드에서도 다른 칸이 사라진다.
+  group('쓸 때 다른 칸을 지우지 않는다', () {
+    Future<Map<String, dynamic>> userDoc() async =>
+        (await firestore.collection('users').doc(userId).get()).data() ?? {};
+
+    Future<Map<String, dynamic>> notificationDoc(String id) async =>
+        (await firestore
+                    .collection('users')
+                    .doc(userId)
+                    .collection('notifications')
+                    .doc(id)
+                    .get())
+                .data() ??
+            {};
+
+    setUp(() async {
+      await seedNotifications(2);
+      await firestore
+          .collection('users')
+          .doc(userId)
+          .set({'nickname': '앵무', 'credits': 30}, SetOptions(merge: true));
+    });
+
+    void expectUserKept(Map<String, dynamic> user) {
+      expect(user['nickname'], '앵무');
+      expect(user['credits'], 30);
+    }
+
+    test('전체 읽음', () async {
+      await repository.markAllAsRead(userId);
+      expectUserKept(await userDoc());
+      expect((await notificationDoc('n_1'))['type'], 'comment');
+    });
+
+    test('전체 지우기', () async {
+      await repository.deleteAllNotifications(userId);
+      expectUserKept(await userDoc());
     });
   });
 }
