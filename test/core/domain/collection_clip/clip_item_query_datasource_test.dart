@@ -131,6 +131,9 @@ void main() {
     expect([for (final t in itemA.tags) t.name], ['노래']);
     expect([for (final s in itemA.segments) s.startMs], [100, 200]);
     expect(items.firstWhere((i) => i.clip.id == b).tags, isEmpty);
+    // 구간도 제 것만(정리 잡 반복 925). 이 줄이 없을 때는 구간 고르기의
+    // `..where(clipId)`를 빼도 통과했다 - 빠지면 b에도 a의 구간이 붙는다.
+    expect(items.firstWhere((i) => i.clip.id == b).segments, isEmpty);
   });
 
   test('틀 경로: 원격은 받아 둔 파일, 기기는 원본, 없으면 그대로', () async {

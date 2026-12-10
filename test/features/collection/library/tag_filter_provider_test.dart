@@ -87,6 +87,15 @@ void main() {
           pron: '',
           trans: ''));
     }
+    // 다른 클립의 구간은 섞지 않는다(정리 잡 반복 925). 구간이 c에만 있어서 구간
+    // 고르기의 `..where(clipId)`를 빼도 통과했다 - 빠지면 클립마다 모든 클립의 구간이 붙는다.
+    await db.into(db.segments).insert(SegmentsCompanion.insert(
+        clipId: clips['a']!,
+        startMs: 50,
+        endMs: 60,
+        original: 'a 구간',
+        pron: '',
+        trans: ''));
     await filter.applyOrByTagNames(['노래']);
     await filter.applyNow();
     final item = filter.items.single;

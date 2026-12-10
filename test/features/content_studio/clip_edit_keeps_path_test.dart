@@ -97,6 +97,22 @@ void main() {
       expect(result.mode.existingFilePath, 'videos/a.mp4');
     });
 
+    // 고르는 클립의 경로(정리 잡 반복 925). 위 테스트는 클립이 하나뿐이라 DB 줄 고르기의
+    // `..where(id)`를 빼도 통과했다 - 빠지면 **다른 클립의 경로를 '기존 파일'로 넘겨**,
+    // 영상을 안 바꾸고 저장해도 그 클립의 경로가 다른 클립 것으로 바뀐다.
+    test('클립이 여럿이면 고친 클립의 경로를 넘긴다', () async {
+      for (final name in ['first', 'second']) {
+        File('$docs/videos/$name.mp4')
+          ..createSync(recursive: true)
+          ..writeAsBytesSync([0]);
+      }
+      await insertClip('videos/first.mp4');
+      final id = await insertClip('videos/second.mp4');
+      final result =
+          await ClipLoadService(clipProvider: ClipProvider(db)).loadForEdit(id);
+      expect(result.mode.existingFilePath, 'videos/second.mp4');
+    });
+
     test('영상을 바꾸지 않은 저장은 경로·크기를 그대로 두고 제목만 바꾼다', () async {
       final id = await insertClip('videos/a.mp4');
       await ClipProvider(db).service.updateMedia(

@@ -22069,3 +22069,14 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5737개 통과(반�
 - 다음: `library_entity_sync_coordinator` #4·#5, `clip_item_query_datasource` #1, `tag_filter_provider` #2·#4, `clip_load_service` #1, `shorts_repository` #1, `clip_activity_provider` #1
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5739개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 925 — 태그 거르기·저장 방식별 목록의 구간과 편집 불러오기의 경로가 그 클립 것인지 묶는다 (테스트만)
+
+`q17`에서 남은 셋.
+- `tag_filter_provider` #4(`_getOrBuild`의 구간 고르기) — 구간이 한 클립에만 있었다. 빠지면 **클립마다 모든 클립의 구간이 붙는다**. `tag_filter_provider_test.dart`의 '클립마다 구간은 시작 순' 테스트에 다른 클립 구간을 하나 더해 넣었다(줄). 잡힌다
+- `clip_item_query_datasource` #1(`buildClipItems`의 구간 고르기) — `clip_item_query_datasource_test.dart`의 '저장 방식별' 테스트에 'b는 구간 없음' 한 줄. 잡힌다
+- `clip_load_service` #1(`loadForEdit`의 DB 줄 고르기) — 있던 테스트는 클립이 하나뿐이었다. 빠지면 **다른 클립의 경로를 '기존 파일'로 넘겨, 영상을 안 바꾸고 저장해도 그 클립의 경로가 다른 클립 것으로 바뀐다**. `clip_edit_keeps_path_test.dart`에 1개(클립 둘 - 고친 것의 경로). 잡힌다. 처음엔 영상 파일을 안 만들어 조건을 빼기 전부터 '로컬 파일을 찾을 수 없습니다'로 실패했다 - 파일을 만들었다
+- 같은 뜻: `tag_filter_provider` #2(`_ensureTagIndex`의 `isIn(missing)` - 빼면 모든 태그를 색인에 넣을 뿐 값은 맞다)
+- 다음(`q17` 남은 것): `library_entity_sync_coordinator` #4·#5, `shorts_repository` #1, `clip_activity_provider` #1, 그 밖은 화면·읽기 하나
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5740개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
