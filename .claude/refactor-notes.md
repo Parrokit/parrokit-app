@@ -21794,3 +21794,13 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5692개 통과(작�
 - 화면 표시: `sentence_collection_preview` #1(둘러보기 줄 8개 — 가로 목록이라 그려진 것만 셀 수 있다), `clip_list_view` #1(목록 줄의 태그 칩 수), `speech_practice_view`·`stage_preview_screen` #1(말풍선 글자 하나씩 보이기)
 
 lib·test는 손대지 않았다. 다음 자 후보: `.where(...)` 거르기 빼기, `sort` 빼기(순서가 뜻인 목록).
+
+## 반복 898 — 새 자 정렬 뒤집기(`q6`), 공유 문장 '공감 많은 순'을 묶는다 (테스트만)
+
+`a.compareTo(b)`를 `b.compareTo(a)`로 바꾸는 자를 커밋 안 된 파일을 뺀 18개 파일에 돌렸다(깨끗한 작업 폴더 `wt_sweep`, 결과는 scratchpad `q6/results.txt`).
+- 세는 식에 잡는 묶음이 둘이라 파일마다 자리 수를 **두 배로** 셌다. 그래서 64번 중 32번은 아무것도 안 바꾸고 돌았다(바뀐 줄이 빈 칸). **진짜 뒤집기 32곳 중 살아남음 5**, 시간 초과 0, 전부 되돌림 확인. 다음 자부터는 잡는 묶음 없이 센다
+- 묶은 것: `sentence_collection_preview` #1(둘러보기 '인기순'의 `visibleShared.sort`)·#2(문장 탭 둘러보기 한 줄의 `..sort`) — 공유 문장이 하나뿐인 테스트만 있었다. 뒤집으면 **공감 적은 문장부터 보인다**. `sentence_collection_preview_test.dart`에 2개(공감 1·9인 두 문장 → 9가 위/앞). 둘 다 잡힌다
+- 가짜 저장소로 닿지 않음: `activity_repository_impl` #2~#4 — 반복 897과 같은 `_fetchFallbackPostDocs` 길(시각 없는 글은 진짜 Firestore만 `orderBy`에서 뺀다)
+- 다음 자 `q7`: `.isEmpty`↔`.isNotEmpty`를 `lib/core`(반복 621이 본 `lib/core/content`는 뺌) 46개 파일 153곳에 돌리는 중
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5694개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.

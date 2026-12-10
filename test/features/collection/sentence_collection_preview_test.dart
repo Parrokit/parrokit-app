@@ -902,6 +902,38 @@ void main() {
     expect(find.text('7'), findsOneWidget);
   });
 
+  // 공감 많은 순(정리 잡 반복 898). 공유 문장이 하나뿐인 테스트만 있어서 화면의
+  // `likeCount` 정렬 두 곳을 거꾸로 해도 통과했다 - 그러면 둘러보기 '인기순'과 문장
+  // 탭의 둘러보기 한 줄이 공감 적은 문장부터 보인다.
+  Future<void> seedTwoShared() async {
+    await seedSentence(firestore, 'low',
+        ownerId: 'mina',
+        text: 'Few likes here',
+        visibility: 'public',
+        likeCount: 1);
+    await seedSentence(firestore, 'high',
+        ownerId: 'mina',
+        text: 'Many likes here',
+        visibility: 'public',
+        likeCount: 9);
+  }
+
+  testWidgets('둘러보기 인기순은 공감 많은 문장이 위에 온다', (tester) async {
+    await seedTwoShared();
+    await tester.pumpWidget(exploreApp());
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.text('Many likes here')).dy,
+        lessThan(tester.getTopLeft(find.text('Few likes here')).dy));
+  });
+
+  testWidgets('문장 탭 둘러보기 한 줄도 공감 많은 문장이 앞에 온다', (tester) async {
+    await seedTwoShared();
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.text('Many likes here')).dx,
+        lessThan(tester.getTopLeft(find.text('Few likes here')).dx));
+  });
+
   testWidgets('문장 탭은 둘러보기 한 줄과 내 문장을 함께 보여준다', (tester) async {
     await seedSentences();
     await seedShared();
