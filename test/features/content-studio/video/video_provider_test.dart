@@ -21,6 +21,8 @@ import 'package:parrokit/features/content-studio/video/domain/usecases/check_vid
 import 'package:parrokit/features/content-studio/video/domain/usecases/generate_video_usecase.dart';
 import 'package:parrokit/features/content-studio/video/domain/usecases/list_recent_video_generations_usecase.dart';
 import 'package:parrokit/features/content-studio/video/presentation/video_provider.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
 class _Wallet implements UserProvider {
   _Wallet(this.coins);
@@ -345,5 +347,45 @@ void main() {
       expect(states.first, isTrue);
       expect(vp.isExportingForCaptioning, isFalse);
     });
+
+    // 받다 끊기면 반쯤 쓰인 파일을 지운다(정리 잡 반복 932). 위 실패 테스트는 400으로
+    // 파일을 만들기 전에 끝나서, 끊긴 뒤 지우는 줄(`partialFile.delete()`)을 빼도
+    // 통과했다 - 빠지면 **끊길 때마다 반쯤 받은 mp4가 임시 폴더에 쌓인다.**
+    test('받다 끊기면 반쯤 받은 파일을 임시 폴더에 남기지 않는다', () async {
+      final tmp = await Directory.systemTemp.createTemp('vp_partial');
+      addTearDown(() => tmp.delete(recursive: true));
+      final before = PathProviderPlatform.instance;
+      PathProviderPlatform.instance = _TempPaths(tmp.path);
+      addTearDown(() => PathProviderPlatform.instance = before);
+
+      // 머리와 앞부분만 보내고 연결을 끊는 서버.
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      server.listen((req) async {
+        req.response.contentLength = 1 << 20;
+        final socket = await req.response.detachSocket();
+        socket.add(List.filled(4096, 1));
+        await socket.flush();
+        socket.destroy();
+      });
+
+      final result = await HttpOverrides.runZoned(() async {
+        vp.showSavedVideo('http://127.0.0.1:${server.port}/v.mp4');
+        return vp.prepareGeneratedVideoForCaptioning();
+      }, createHttpClient: (c) => _RealHttp().createHttpClient(c));
+
+      expect(result, isNull);
+      expect(vp.errorMessage, contains('자막 편집기'));
+      expect(tmp.listSync(), isEmpty);
+    });
   });
+}
+
+class _RealHttp extends HttpOverrides {}
+
+class _TempPaths extends PathProviderPlatform with MockPlatformInterfaceMixin {
+  _TempPaths(this.tmp);
+  final String tmp;
+  @override
+  Future<String?> getTemporaryPath() async => tmp;
 }

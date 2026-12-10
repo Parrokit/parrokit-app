@@ -22133,3 +22133,14 @@ lib·test는 손대지 않았다.
 - 같은 뜻: `clip_row_deletion` #4(`deleteClipRows`의 `clipTags` 지우기) — `clip_tags.clipId`가 `onDelete: KeyAction.cascade`이고 `PRAGMA foreign_keys = ON`이라 클립을 지우면 따라 지워진다
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5745개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 932 — 새 자 `q22`(`.delete()` 빼기), 받다 끊긴 영상의 반쪽 파일을 지우는지 묶는다 (테스트만)
+
+**새 자 `q22`**: 문서·파일을 지우는 `.delete()`를 빼면 그 지우기가 **조용히 안 일어난다**. 커밋 안 된 파일을 뺀 17개 파일 28곳(`FieldValue.delete()`는 칸 지우기 값이라 뺐다). 잡힘 23(컴파일 깨짐 5 포함), **살아남음 5**, 전부 되돌림 확인. 결과는 scratchpad `q22/results.txt`.
+- `video_provider` #1(`prepareGeneratedVideoForCaptioning`의 `partialFile.delete()`) — 실패 테스트는 400으로 파일을 만들기 전에 끝났다. 빠지면 **받다 끊길 때마다 반쯤 받은 mp4가 임시 폴더에 쌓인다**. `video_provider_test.dart`에 1개(머리와 앞 4KB만 보내고 끊는 로컬 서버, 진짜 `HttpClient`·임시 경로 바꿔치기, 끝난 뒤 임시 폴더가 비었는지). 잡힌다
+- 묶지 못함(적기만):
+  - `backup_service` #4·#5(복원 때 옮기기의 `src`·`tmpManifest` 지우기) — `rename`이 실패할 때만 가는 예비 길(다른 디스크로 옮길 때). 테스트에서 `rename`을 실패시킬 방법이 없다
+  - `r2_storage_service` #2(받은 파일 자리의 옛 파일 지우기) — macOS·Linux의 `rename`은 같은 이름을 덮어써서 빼도 결과가 같다
+  - `edit_file_mixin` #1(파형 임시 PCM 지우기) — ffmpeg(플랫폼 채널)가 돌아야 닿는다
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5746개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
