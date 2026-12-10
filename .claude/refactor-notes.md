@@ -22058,3 +22058,14 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5737개 통과(반�
 - 다음(`q17` 남은 데이터 쪽): `library_entity_sync_coordinator` #4·#5(원격에서 사라진 폴더 치우기), `collections_dao` #8, `clip_item_query_datasource` #1, `clip_cloud_metadata_datasource` #2, `collection_group_mirror_datasource` #1, `tag_filter_provider` #2·#4, `clip_load_service` #1, `shorts_repository` #1, `clip_activity_provider` #1
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5737개 통과(반복 922와 같은 실행). 푸시하지 않았다.
+
+## 반복 924 — 빈 폴더 치우기의 연결 지우기와 클립 옮길 때 본뜰 폴더 고르기를 묶는다 (테스트만)
+
+`q17`에서 남은 데이터 쪽 둘.
+- `collections_dao` #8(`pruneIfEmpty`의 `groupCollections` 지우기) — 있던 테스트는 콜렉션이 하나뿐이었다. 빠지면 **빈 폴더 하나를 치울 때 다른 모든 폴더가 그룹에서 빠진다**(클립을 옮겨 폴더가 비면 이 길을 탄다 - 그 함수 주석에 적힌 대로). `collections_dao_test.dart`에 1개(빈 폴더를 치워도 남는 폴더의 연결 그대로). 잡힌다
+- `collection_group_mirror_datasource` #1(`mirrorCollectionForClip`의 원래 폴더 고르기) — 진짜 거울을 쓰는 테스트(`nested_folder_sync_test`)는 폴더가 하나뿐이었다. 빠지면 **클립을 옮길 때 첫 폴더를 본떠 엉뚱한 이름의 폴더로 간다**. 그 파일에 1개(먼저 만든 다른 폴더가 있어도 '여행/일본'을 본뜸). 잡힌다
+  - 처음엔 반복 923의 서버 옮기기 테스트에 줄을 더했는데 살아남았다 — 그 테스트는 **가짜 거울(`_Mirror`)**을 쓴다. 그 줄은 지우고 진짜 거울 테스트로 옮겼다
+- 거리 아님: `clip_cloud_metadata_datasource` #2(`groupNamesForCollection` - 반복 900의 쓰기만 하는 `groupNames` 칸)
+- 다음: `library_entity_sync_coordinator` #4·#5, `clip_item_query_datasource` #1, `tag_filter_provider` #2·#4, `clip_load_service` #1, `shorts_repository` #1, `clip_activity_provider` #1
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5739개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.

@@ -74,6 +74,27 @@ void main() {
       expect(await db.collectionsDao.fetchAll(), isEmpty);
       expect(await db.select(db.groupCollections).get(), isEmpty);
     });
+    // 그 콜렉션의 연결만(정리 잡 반복 924). 위 테스트는 콜렉션이 하나뿐이라 연결 지우기의
+    // `..where(collectionId)`를 빼도 통과했다 - 빠지면 **빈 폴더 하나를 치울 때 다른
+    // 모든 폴더가 그룹에서 빠진다**(클립을 옮겨 폴더가 비면 이 길을 탄다).
+    test('빈 콜렉션을 치워도 다른 콜렉션의 그룹 연결은 남는다', () async {
+      final empty = await db.collectionsDao.findOrCreate('빈', 'local');
+      final keep = await db.collectionsDao.findOrCreate('남', 'local');
+      await db.into(db.clips).insert(ClipsCompanion.insert(
+          title: 'c', filePath: '', durationMs: 1, collectionId: Value(keep.id)));
+      final groupId = await db.groupsDao.insertGroup('올해', 'local');
+      for (final c in [empty, keep]) {
+        await db.into(db.groupCollections).insert(GroupCollectionsCompanion.insert(
+            groupId: groupId, collectionId: c.id));
+      }
+
+      await db.collectionsDao.pruneIfEmpty(empty.id);
+
+      expect((await db.collectionsDao.fetchAll()).map((c) => c.name), ['남']);
+      expect(
+          [for (final gc in await db.select(db.groupCollections).get()) gc.collectionId],
+          [keep.id]);
+    });
     test('클립이 남아 있으면 지우지 않는다', () async {
       final collection =
           await db.collectionsDao.findOrCreate('여행', 'local');

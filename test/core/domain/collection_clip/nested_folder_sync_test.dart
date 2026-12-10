@@ -276,6 +276,20 @@ void main() {
         newId);
   });
 
+  // 본뜰 폴더는 id로 고른다(정리 잡 반복 924). 위 테스트는 폴더가 하나뿐이라 고르기의
+  // `..where(id)`를 빼도 통과했다 - 빠지면 **클립을 옮길 때 첫 폴더를 본떠 엉뚱한
+  // 이름의 폴더로 간다.**
+  test('폴더가 여럿이어도 옮기는 클립의 폴더를 본뜬다', () async {
+    await db.collectionsDao.findOrCreate('먼저 만든 폴더', 'server');
+    final source = await db.collectionsDao.findOrCreate('여행/일본', 'server');
+    final mirror = CollectionGroupMirrorDatasource(db, coordinatorFor(db));
+    final newId = await mirror.mirrorCollectionForClip(
+      currentCollectionId: source.id,
+      destinationStorageMode: 'local',
+    );
+    expect((await db.collectionsDao.findById(newId!))!.name, '여행/일본');
+  });
+
   test('하위 폴더의 마지막 클립을 지우면 그 폴더만 정리되고 위·옆 폴더는 남는다', () async {
     final drive = GoogleDriveStorageService();
     final sourceRef = ClipSourceRefDatasource(db, drive);
