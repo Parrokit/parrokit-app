@@ -21824,3 +21824,16 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5696개 통과(작�
 - 쓰기만 하는 참고 칸이라 거리 아님: `clip_cloud_metadata_datasource` #1(`groupNames`) — 앱·`functions/` 어디서도 다시 읽지 않는다(주석도 '참고용 정보일 뿐 pull sync에서 자동으로 적용하지 않는다'). 뒤집으면 서버 문서의 그 칸만 달라진다
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5697개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 901 — 옮길 영상의 원격 확장자 규칙 세 벌을 `ClipPathUtils.videoExtensionOf` 하나로 모은다, `q7` 훑기 끝
+
+**`q7` 훑기 끝**(`lib/core`에서 `lib/core/content`를 뺀 46개 파일 153곳, `.isEmpty`↔`.isNotEmpty`): 잡힘 137, **살아남음 12**, 테스트 없음 4, 뒤집을 수 없음 3(`BackupParts`·`RewardGrant`는 `isEmpty`만 있다), 전부 되돌림 확인. 결과는 scratchpad `q7/results.txt`. 살아남은 것의 판정은 반복 899·900과 아래.
+
+`clip_path_utils` #4·`clip_migration_repository_impl` #1·#4가 같은 줄이었다 — "경로의 확장자, 없으면 `.mp4`"가 **세 곳에 손으로**(드라이브 파일 이름 `buildDriveFileName`, 서버로 옮기기, 드라이브로 옮기기). 옮기기 쪽 둘은 확장자 없는 파일을 아무도 안 봐서 뒤집어도 통과했다. 하나만 바뀌면 확장자 없는 영상의 원격 이름이 길마다 달라진다.
+- `ClipPathUtils.videoExtensionOf(path)`를 더하고 세 곳이 부른다. 옮기기 쪽 `p.extension` + 삼항 두 줄이 한 줄이 되어 `package:path` import가 필요 없어져 뺐다
+- **`normalizedVideoExtension`을 쓰지 않은 까닭**: 그것은 앞뒤 빈칸을 떼고 점을 붙인다. 경로에서 읽은 확장자에 끝 빈칸이 있으면(`a.mp4 `) 값이 달라진다 — 동작을 그대로 두려고 따로 뒀다
+- 새 파일 `test/core/domain/clip_video_extension_test.dart`에 3개(있으면 그대로·없으면 .mp4 / 드라이브 이름도 같음 / **`lib/` 전체에서 `isEmpty ? '.mp4'`가 그 한 곳뿐이고 옮기기가 `videoExtensionOf(absPath)`를 두 번 부른다** — 반복 101의 '가드는 범위로'). 규칙 뒤집기, 옮기기 한 곳을 손으로 다른 꼴로 적기, 드라이브 이름 바꾸기 셋 다 잡힌다
+- 쓰기만 하는 칸이라 거리 아님: `clip_migration_repository_impl` #2(서버로 옮길 때의 `groupNames` - 반복 900과 같은 칸)
+- 다음 자 `q8`: 같은 뒤집기를 `lib/features`의 data·domain(커밋 안 된 파일 뺌) 32개 파일 93곳에 돌리는 중
+
+analyze 깨끗, 전체 테스트 5700개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.

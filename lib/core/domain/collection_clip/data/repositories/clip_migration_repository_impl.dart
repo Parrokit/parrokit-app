@@ -21,7 +21,6 @@ import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart' as fb;
 import 'package:mime/mime.dart';
-import 'package:path/path.dart' as p;
 import 'package:drift/drift.dart';
 
 import 'package:parrokit/data/local/app_database.dart';
@@ -119,8 +118,7 @@ class ClipMigrationRepositoryImpl implements ClipMigrationRepository {
 
     final remoteDocId =
         previousSourceRef?.remoteDocId ?? remoteDocIdResolver.newClipDocId();
-    final extension = p.extension(absPath);
-    final normalizedExtension = extension.isEmpty ? '.mp4' : extension;
+    final normalizedExtension = ClipPathUtils.videoExtensionOf(absPath);
     final contentType = lookupMimeType(absPath) ?? 'application/octet-stream';
     final fileSize = await file.length();
     onProgress?.call(0, fileSize, '영상 파일을 확인하고 있어요');
@@ -437,8 +435,7 @@ class ClipMigrationRepositoryImpl implements ClipMigrationRepository {
 
     final remoteDocId =
         previousSourceRef?.remoteDocId ?? remoteDocIdResolver.newClipDocId();
-    final extension = p.extension(absPath);
-    final normalizedExtension = extension.isEmpty ? '.mp4' : extension;
+    final normalizedExtension = ClipPathUtils.videoExtensionOf(absPath);
     onProgress?.call(0, 0, 'Google Drive 연결을 확인하고 있어요');
     final fileName = ClipPathUtils.buildDriveFileName(absPath);
     final cloudStoragePath = 'clips/$remoteDocId/video$normalizedExtension';

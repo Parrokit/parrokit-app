@@ -111,10 +111,19 @@ class ClipPathUtils {
     return 'media/local/${safeTitle}_$remoteDocId$ext';
   }
 
-  static String buildDriveFileName(String absPath) {
-    final extension = p.extension(absPath);
-    return 'video${extension.isEmpty ? '.mp4' : extension}';
+  /// 파일 경로의 확장자. 없으면 `.mp4`.
+  ///
+  /// 서버·드라이브로 옮길 때 원격 파일 이름(`video.mov`)을 짓는 규칙이다. 전에는
+  /// 이 한 줄이 드라이브 파일 이름과 옮기기 두 길(서버·드라이브)에 따로 적혀
+  /// 있었다(정리 잡 반복 901). [normalizedVideoExtension]과 달리 앞뒤 빈칸을
+  /// 떼거나 점을 붙이지 않는다 - 경로에서 읽은 확장자를 그대로 쓴다.
+  static String videoExtensionOf(String path) {
+    final extension = p.extension(path);
+    return extension.isEmpty ? '.mp4' : extension;
   }
+
+  static String buildDriveFileName(String absPath) =>
+      'video${videoExtensionOf(absPath)}';
 
   static String extensionOf(String path) => p.extension(path);
 }
