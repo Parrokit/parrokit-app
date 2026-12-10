@@ -21877,3 +21877,14 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5708개 통과(작�
 - `q9` 남은 판정: `clip_provider` #1·`clip_activity_provider` #1·`firebase_user_service` #1·`google_drive_storage_service` 둘·화면 쪽(`stage_preview_screen`·`parrot_frames`·`level_tier`·`trending_sentences_preview` 셋·`daily_goal_sheet`·`audio_waveform_bar`·`board_view_screen`·`community_provider_post` 둘)·`backup_service` #1·`subtitle_burn_service` #1·`video_picker_files` #1 - 다음 반복
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5711개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 906 — `q9` 남은 살아남음 판정, 훑기 끝 (적기만)
+
+반복 904·905가 묶고 남은 `q9` 살아남음을 하나씩 코드로 쟀다. **묶을 자리가 더 없다.**
+- 하나뿐이라 같은 뜻(목록에 늘 0~1개): `clip_provider` #1(`createCollection`의 `groupIds` - 고른 그룹 하나 또는 빈 목록), `clip_activity_provider` #1(`COUNT(*)` 결과 한 줄), `firebase_user_service` #1(`limit(1)`), `google_drive_storage_service` #1·#2(드라이브 질의 `pageSize: '1'` 두 곳), `board_view_screen` #1·`community_provider_post` #1·#2·`trending_sentences_preview` 셋(id로 거른 것 - id는 하나), `video_picker_files` #1(`allowMultiple: false`), `backup_service` #1(`sha256.bind(...)`는 값 하나를 내는 흐름)
+- 양쪽 다 같은 답: `level_tier` #1(범위 밖 판단의 `first.from`→`last.from` - 아래로 벗어나면 둘 다 첫 구간, 위로 벗어나면 둘 다 끝 구간)
+- 닿지 않음: `parrot_frames` #2(`frameAt`의 반복 뒤 `frames.last` - `t`가 `[0, 합)`이라 반복 안에서 늘 돌아간다)
+- 화면 표시·기록: `stage_preview_screen` #1(경험치 알림에 붙는 말 - 여럿일 때 처음 것), `audio_waveform_bar` #1(겹친 구간을 눌렀을 때 고를 쪽), `daily_goal_sheet` #1(칩 사이 간격), `subtitle_burn_service` #1(실패 로그 줄)
+- **`q9` 훑기 끝**(40개 파일 72곳): 잡힘 38, 살아남음 34 → 묶음 4(반복 904·905), 같은 뜻·닿지 않음·표시 30. 뒤집을 수 없음 1
+
+lib·test는 손대지 않았다. 다음 자 후보: `lib/features` 화면 쪽 `.isEmpty`↔`.isNotEmpty`(334곳 - 나눠서), `min`↔`max`, `.abs()` 빼기.
