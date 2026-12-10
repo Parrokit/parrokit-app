@@ -197,6 +197,31 @@ void main() {
     expect(names, ['여행']);
   });
 
+  // 이 계정의 Drive 클립만 정리한다(정리 잡 반복 928). 위 테스트는 Drive 클립만 있어서
+  // 정리할 연결 고르기(`provider == gdrive & ownerKey == 이 계정`)를 통째로 빼도 통과했다 -
+  // 빠지면 **Drive를 받을 때 서버 클립과 다른 계정의 Drive 클립까지 이 기기에서 지운다.**
+  test('Drive를 받아도 서버 클립·다른 계정의 Drive 클립은 지우지 않는다', () async {
+    Future<int> keep(String title, String provider, String owner, String doc) async {
+      final id = await target.into(target.clips).insert(ClipsCompanion.insert(
+          title: title, filePath: '', durationMs: 1));
+      await target.into(target.clipSourceRefs).insert(
+          ClipSourceRefsCompanion.insert(
+              clipId: id,
+              provider: provider,
+              ownerScope: provider == 'server' ? 'app_account' : 'cloud_account',
+              ownerKey: owner,
+              remoteDocId: doc));
+      return id;
+    }
+
+    await keep('서버 클립', 'server', 'u1', 's1');
+    await keep('남의 Drive 클립', 'gdrive', 'other@x', 'd-other');
+
+    expect(await sync.pullCloudClips(account), 0);
+    expect((await target.select(target.clips).get()).map((c) => c.title).toSet(),
+        {'서버 클립', '남의 Drive 클립'});
+  });
+
   test('폴더 원격 id가 맞으면 이 기기에서 바꾼 이름의 폴더로 들어간다', () async {
     // 이 기기는 같은 폴더(원격 id c1)를 이미 '해외여행/일본'으로 바꿔 두었다.
     await target.collectionsDao

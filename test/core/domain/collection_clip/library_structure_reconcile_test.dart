@@ -111,6 +111,15 @@ void main() {
           [keep]);
     });
 
+    // 서버 정리는 서버 폴더만 본다(정리 잡 반복 928). 폴더 고르기(`storageMode == server &
+    // remoteId != null`)를 통째로 빼도 통과했다 - 빠지면 **서버를 맞출 때 서버 목록에 없는
+    // 빈 Drive 폴더까지 지운다.**
+    test('서버를 맞춰도 빈 Drive 폴더는 지우지 않는다', () async {
+      await folder('드라이브 폴더', remoteId: 'drive-1', mode: 'gdrive');
+      expect(await coordinator.reconcileServerAfterClips('u1'), 0);
+      expect(await folderNames(), {'드라이브 폴더'});
+    });
+
     test('클립이 남은 폴더는 서버에서 지워져도 둔다', () async {
       final f = await folder('클립 있음', remoteId: 'c-gone');
       await db.into(db.clips).insert(ClipsCompanion.insert(

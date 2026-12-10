@@ -22099,3 +22099,12 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5741개 통과(작�
 - 이 자에서 가장 큰 것: 거르기가 빠지면 **한 개 작업이 전부에 닿는** 자리(폴더 하나 지우기 → 모든 폴더, 클립 하나 옮기기 → 모든 클립의 영상 경로)를 기존 테스트가 하나도 못 잡았다. 모두 '대상이 하나뿐인 테스트' 때문이었다 — 데이터를 고치는 테스트에는 **옆에 손대면 안 되는 것을 하나 더 둔다**
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5741개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 928 — 새 자 `q18`(여러 줄 `..where(...)` 빼기), Drive 받기 정리와 서버 맞추기가 제 것만 보는지 묶는다 (테스트만)
+
+**새 자 `q18`**: `q17`은 한 줄 안에 닫히는 `..where(...)`만 봤다. 여러 줄에 걸친 것 18곳(10개 파일)을 괄호 짝을 세는 작은 바꾸개(scratchpad `q18/mut.py`)로 통째로 뺐다. 잡힘 16, **살아남음 2**, 전부 되돌림 확인.
+- `clip_remote_library_sync_datasource` 여러 줄 #2(`_pruneLocalClipsGoneFromCloud`의 연결 고르기 `provider == gdrive & ownerKey == 이 계정`) — Drive 받기 테스트에는 Drive 클립만 있었다. 빠지면 **Drive를 받을 때 이 기기의 서버 클립과 다른 계정의 Drive 클립까지 지운다**. `drive_pull_folder_test.dart`에 1개(서버 클립·남의 Drive 클립이 받은 뒤에도 남음). 통째로 빼든 한쪽만 빼든 잡힌다(둘이 각각 provider·owner로 다르다)
+- `library_entity_sync_coordinator` 여러 줄 #1(`_reconcileGoneEntities`의 폴더 고르기 `storageMode == 맞출 곳 & remoteId != null`) — 빠지면 **서버를 맞출 때 서버 목록에 없는 빈 Drive 폴더까지 지운다**. `library_structure_reconcile_test.dart`에 1개. 잡힌다
+- **`q17`·`q18`을 합쳐 drift 거르기 100곳**: 살아남은 32곳 중 묶음 28. 데이터를 고치는 자리의 테스트는 거의 모두 '대상 하나'였다
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5743개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
