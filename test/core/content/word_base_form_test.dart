@@ -111,6 +111,34 @@ void main() {
       expect(found.first.word, 'run');
       expect(found.map((w) => w.word), containsAll(['run', 'runs']));
     });
+
+    // 하나만 필요할 때도 같은 낱말(정리 잡 반복 905). 위 테스트는 목록 차례만 보고
+    // `findSameOrBaseForm`은 찾는 것이 하나뿐인 경우만 봐서, 목록의 `.first`를
+    // `.last`로 바꿔도 통과했다 - 그러면 'run'과 'runs'가 다 있을 때 'runs'를 준다.
+    test('하나만 찾을 때도 같은 낱말을 어형보다 먼저 준다', () async {
+      await MyWordStore.add('guest', language: '영어', word: 'runs');
+      await MyWordStore.add('guest', language: '영어', word: 'run');
+      final found = await MyWordStore.findSameOrBaseForm('guest',
+          language: '영어', word: 'run');
+      expect(found?.word, 'run');
+    });
+
+    // 단어가 어느 문장에서 왔는지는 첫 예문이 정한다(정리 잡 반복 905). 예문이
+    // 하나뿐인 테스트만 있어서 `examples.first.sourceSentenceId`를 `.last`로 바꿔도
+    // 통과했다 - 그러면 예문을 더할 때마다 '처음 건진 문장'이 바뀐다.
+    test('처음 건진 문장은 첫 예문의 문장이다', () {
+      final word = MyWord(
+        id: 'w',
+        language: '영어',
+        word: 'run',
+        meaning: '달리다',
+        examples: const [
+          WordExample(text: 'I run.', sourceSentenceId: 's-first'),
+          WordExample(text: 'They run.', sourceSentenceId: 's-later'),
+        ],
+      );
+      expect(word.sourceSentenceId, 's-first');
+    });
   });
 
   // 앞뒤 공백(정리 잡 반복 577). 빼도 다 통과했다. 빠지면 ' 영어 '로 넘어온

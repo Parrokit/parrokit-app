@@ -129,6 +129,22 @@ void main() {
     expect([got.text, got.translation], ['Hello', '안녕']);
   });
 
+  // 시트가 여럿이면 첫 시트(정리 잡 반복 905). 시트가 하나뿐인 테스트만 있어서
+  // 이름 순으로 줄 세운 시트 목록의 `.first`를 `.last`로 바꿔도 통과했다 - 그러면
+  // 시트를 더 둔 파일에서 엉뚱한(뒤) 시트를 읽는다.
+  test('시트가 여럿이면 첫 시트(sheet1)를 읽는다', () {
+    String sheetOf(String text) => '<?xml version="1.0" encoding="UTF-8"?>'
+        '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'
+        '<row><c t="inlineStr"><is><t>문장</t></is></c></row>'
+        '<row><c t="inlineStr"><is><t>$text</t></is></c></row>'
+        '</sheetData></worksheet>';
+    final bytes = Uint8List.fromList(ZipEncoder().encode(Archive()
+      ..add(ArchiveFile.string('xl/worksheets/sheet2.xml', sheetOf('Second')))
+      ..add(ArchiveFile.string('xl/worksheets/sheet1.xml', sheetOf('First')))));
+
+    expect(SentenceTransfer.parse(bytes, 'two.xlsx').single.text, 'First');
+  });
+
   // 값(v)이 없는 칸과 표에 없는 글 번호(정리 잡 반복 851). 위 테스트들은 칸마다
   // 값을 적고 번호도 표 안에 있어서, 빈 칸의 `?? ''`을 `?? 'x'`로 바꿔도
   // 통과했다 - 그러면 엑셀이 서식만 남긴 빈 칸과 깨진 번호 칸이 'x'로 들어온다.

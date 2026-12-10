@@ -21867,3 +21867,13 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5707개 통과(작�
 - 남은 판정(다음 반복): `sentence_transfer` #3, `my_word_store` #3·#4 등
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5708개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 905 — 여러 시트 xlsx는 첫 시트, 단어 하나 찾기는 같은 낱말 먼저, 건진 문장은 첫 예문 (테스트만)
+
+`q9`에서 살아남은 데이터 쪽 셋.
+- `sentence_transfer` #3(`parse`의 xlsx 시트 고르기 `sheetName.first` - 이름 순) — 시트가 하나뿐인 테스트만 있었다. `.last`면 **시트를 더 둔 파일에서 뒤 시트를 읽는다**. `sentence_transfer_excel_test.dart`에 1개(sheet2를 먼저 넣고 sheet1에 'First' → 'First'). 잡힌다
+- `my_word_store` #4(`findSameOrBaseForm`의 `found.first`) — 목록 차례 테스트와 하나뿐인 테스트만 있었다. `.last`면 **'run'·'runs'가 다 있을 때 'runs'를 준다**. `word_base_form_test.dart`에 1개. 잡힌다
+- `my_word_store` #3(`MyWord.sourceSentenceId`의 `examples.first`) — 예문 하나뿐인 테스트만 있었다. `.last`면 **예문을 더할 때마다 '처음 건진 문장'이 바뀐다**. 같은 파일에 1개(예문 둘의 출처가 다름 → 첫 것). 잡힌다
+- `q9` 남은 판정: `clip_provider` #1·`clip_activity_provider` #1·`firebase_user_service` #1·`google_drive_storage_service` 둘·화면 쪽(`stage_preview_screen`·`parrot_frames`·`level_tier`·`trending_sentences_preview` 셋·`daily_goal_sheet`·`audio_waveform_bar`·`board_view_screen`·`community_provider_post` 둘)·`backup_service` #1·`subtitle_burn_service` #1·`video_picker_files` #1 - 다음 반복
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5711개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
