@@ -22029,3 +22029,14 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5728개 통과(`q17
 - 다음: `library_entity_sync_coordinator` #2·#4·#5·#9, `clip_item_query_datasource` #1, `clip_cloud_metadata_datasource` #2, `clip_activity_provider` #1
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5730개 통과(`q17`이 함께 도는 중, 작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 921 — 빈 폴더 지우기·서버 폴더 이름 바꾸기가 그 폴더의 그룹만 다루는지 묶는다 (테스트만)
+
+`q17`에서 `library_entity_sync_coordinator`의 그룹 연결 거르기 둘이 살아남았다.
+- #2(`deleteEmptyFolderPath`의 `groupCollections` 지우기) — 있던 빈 폴더 테스트에 그룹 연결이 없었다. 빠지면 **빈 폴더 하나를 지울 때 모든 폴더의 그룹 연결이 지워진다**
+- #9(`_groupIdsForCollection`) — 이름 바꾸기(`_renameOne`)가 서버 문서에 적을 그룹을 여기서 읽는다. 빠지면 **다른 폴더의 그룹까지 서버 문서에 적는다**
+- `folder_path_manage_test.dart`에 2개(빈 폴더를 지워도 남는 폴더의 연결은 그대로 / 이름 바꾼 서버 폴더의 `groupRemoteIds`는 제 그룹 하나). 둘 다 잡힌다
+  - 처음엔 `createCollection(groupIds:)`가 기기 쪽 연결도 넣는다고 짐작해 조건을 빼기 전부터 실패했다. 그 함수는 **서버 문서에만** 그룹을 적고 기기 쪽 연결은 부르는 쪽(`ClipProvider`)이 넣는다 — 테스트에서 연결을 직접 넣었다
+- 다음: #4·#5(`_reconcileGoneEntities` - 원격에서 사라진 폴더 치우기의 '클립이 남았나'·연결 지우기), `clip_item_query_datasource` #1, `clip_cloud_metadata_datasource` #2, `clip_activity_provider` #1
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5732개 통과(`q17`이 함께 도는 중, 작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
