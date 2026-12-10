@@ -21963,3 +21963,11 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5722개 통과(작�
 - **화면 쪽 `.isEmpty`↔`.isNotEmpty` 네 묶음 끝**(`q11` collection 142 · `q12` community 53 · `q13` content-studio 77 · `q14` home·settings·auth 62 = 334곳): 잡힘 277, 살아남음 56 → 묶음 9(반복 908~913), 나머지는 화면 표시·닿지 않음·화면을 띄우는 테스트 없음
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5723개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 914 — 새 자 `.reversed`·`.toSet()` 빼기(`q15`): 묶을 자리가 없다 (적기만)
+
+`lib/core`·data·domain(커밋 안 된 파일 뺌) 10개 파일 15곳(결과는 scratchpad `q15/results.txt`). 잡힘 4, 뒤집을 수 없음 7(`Set`이나 `List`가 필요한 자리라 빼면 빌드가 안 된다 - 셈에서 뺀다), **살아남음 4**, 전부 되돌림 확인.
+- 같은 뜻(넷 다): `my_word_store` #1(`findRelatedWords`의 원형 묶음 - `contains`만 한다), `clip_source_ref_datasource` #1(보이는 원격 클립 id - `contains`만), `clip_repository_impl` #1(콜렉션 id 묶음 - `contains`만), `clip_repository_impl` #2(`updateClip`의 `tags.toSet()` - 같은 이름이 둘이어도 `attachTagToClip`이 `(clipId, tagId)` 열쇠에 `insertOrIgnore`로 넣는다)
+- 다음 자 `q16`: `.where(...)` 거르기 빼기(`lib/core`·data·domain 51개 파일 151곳)
+
+lib·test는 손대지 않았다.
