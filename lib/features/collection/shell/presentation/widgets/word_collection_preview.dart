@@ -8,6 +8,7 @@ import 'package:parrokit/core/shared/utils/optional_field_label.dart';
 import 'package:parrokit/features/collection/shell/presentation/widgets/example_count_sheet.dart';
 import 'package:parrokit/features/collection/shell/presentation/widgets/word_edit_sheet.dart';
 import 'package:parrokit/features/collection/shell/presentation/widgets/word_review_entry.dart';
+import 'package:parrokit/features/collection/shell/presentation/widgets/word_test_maker_sheet.dart';
 import 'package:parrokit/features/collection/shell/presentation/widgets/word_review_deck.dart';
 import 'dart:async';
 
@@ -226,6 +227,15 @@ class _WordCollectionPreviewState extends State<WordCollectionPreview> {
                       .copyWith(color: colors.onSurfaceVariant),
                 ),
                 const Spacer(),
+                // 모은 단어로 A4 시험지를 만든다(2026-12-09, 사용자 요청).
+                if (languageWords.isNotEmpty)
+                  IconButton(
+                    key: const ValueKey('word-test-maker'),
+                    tooltip: '시험지 만들기',
+                    onPressed: () => openWordTestMaker(context,
+                        words: words, reviews: reviews, language: language),
+                    icon: const Icon(Icons.assignment_outlined),
+                  ),
                 IconButton(
                   key: const ValueKey('add-word'),
                   tooltip: '단어 추가',

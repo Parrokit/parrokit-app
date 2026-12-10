@@ -91,6 +91,8 @@ dependencies:
   flutter_file_dialog: ^3.0.2 # 시스템 파일 대화상자
   archive: ^4.0.7             # 압축/해제 (ZIP 등)
   mime: ^2.0.0                # MIME 타입 확인
+  pdf: ^3.11.3                # PDF 만들기 (단어 시험지)
+  printing: ^5.14.2           # 인쇄 미리보기·공유, PDF용 Google 글꼴
 
   # -----------------------------------------------------------
   # Monetization (Ads & Payment)
