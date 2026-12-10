@@ -187,6 +187,32 @@ void main() {
       expect(p.tagsByClip[id]?.single.name, '여행');
     });
 
+    // 클립마다 제 구간만(정리 잡 반복 919). 위 테스트는 클립이 하나뿐이라 구간 고르기의
+    // `..where(clipId)`를 빼도 통과했다 - 그러면 목록의 클립마다 모든 클립의 구간이
+    // 붙는다.
+    test('클립이 여럿이면 클립마다 제 구간만 붙인다', () async {
+      final a = await addClip('a');
+      final b = await addClip('b');
+      for (final (clip, start) in [(a, 10), (b, 20), (b, 30)]) {
+        await db.into(db.segments).insert(SegmentsCompanion.insert(
+            clipId: clip,
+            startMs: start,
+            endMs: start + 5,
+            original: 'o$start',
+            pron: '',
+            trans: ''));
+      }
+      await p.selectCollection(null);
+      final starts = {
+        for (final i in p.clipItems)
+          i.clip.title: [for (final s in i.segments) s.startMs]
+      };
+      expect(starts, {
+        'a': [10],
+        'b': [20, 30],
+      });
+    });
+
     test('기기 클립은 원본 경로가 있으면 그걸 쓴다', () async {
       await addClip('a', source: '/orig/a.mp4');
       await addClip('b');

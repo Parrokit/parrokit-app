@@ -22010,3 +22010,12 @@ lib·test는 손대지 않았다.
 - 다음에 볼 것: `clip_provider` #3(목록 만들 때 클립마다 구간 고르기 - 빠지면 클립마다 모든 클립의 구간이 붙는다), `clip_activity_provider` #1(썸네일 고를 클립), `clip_cloud_metadata_datasource` #2, `clip_remote_library_sync_datasource` #2
 
 lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5727개 통과(`q17`이 함께 도는 중, 작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 919 — 목록의 클립마다 제 구간만 붙는지 묶는다 (테스트만)
+
+`q17`에서 `clip_provider` #3(`_buildClipItems`의 구간 고르기 `..where((s) => s.clipId.equals(c.id))`)이 살아남았다.
+- 있던 '태그와 구간(시작 순)을 붙인다'는 클립이 하나뿐이었다. 빠지면 **목록의 클립마다 모든 클립의 구간이 붙는다**
+- `clip_provider_library_test.dart`에 1개(a는 [10], b는 [20, 30]). 잡힌다. 이 파일은 `dart format`이 상관없는 줄을 바꾸므로 포맷을 돌리지 않고 맞춰 적었다
+- 다음(데이터가 걸린 `q17` 살아남음): `clip_remote_library_sync_datasource` #2(`_deleteLocalClip`의 캐시 줄 고르기 - 빠지면 원격에 없는 클립 하나를 치울 때 **모든 클립의 캐시 파일을 지운다**)·#3(`_backfillUncategorizedIfNeeded`의 클립 고르기)·#4(같은 함수의 `update(clips)` - 빠지면 **모든 클립을 '미분류'로 옮긴다**), `library_entity_sync_coordinator` #2·#4·#5·#9, `clip_item_query_datasource` #1
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5728개 통과(`q17`이 함께 도는 중, 작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
