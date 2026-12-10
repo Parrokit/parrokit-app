@@ -21944,3 +21944,13 @@ lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5720개 통과(두 
 - 다음 자 `q13`: 같은 뒤집기를 `lib/features/content-studio` 화면 쪽 21개 파일 77곳에
 
 analyze 깨끗, 전체 테스트 5722개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.
+
+## 반복 912 — 고치려고 연 클립의 저장된 구간을 칸에 채우는지 묶는다 (테스트만), `q13` 훑기 끝
+
+**`q13` 훑기 끝**(`lib/features/content-studio` 화면 쪽, 커밋 안 된 파일 뺌, 21개 파일 77곳): 잡힘 60, **살아남음 16**, 테스트 없음 1(`file_section`, 앞서 적음), 전부 되돌림 확인. 결과는 scratchpad `q13/results.txt`.
+- `captioning_provider` #8(`loadExistingClip`의 `if (form.segments.isEmpty) initSegmentForms() else _fillSegmentsFromDraft(...)`) — 구간 칸을 아무도 안 봤다. 뒤집으면 **고치려고 연 클립의 자막이 빈 칸 하나로 보인다**(지문도 같이 비어 '바뀐 것 없음' 판단은 그대로라 들키지 않았다). `captioning_untouched_test.dart`의 '불러온 그대로면 참' 테스트에 줄을 더했다(구간 칸이 `('00:00.000', 'hi', '안녕')` 하나). 잡힌다. 새 테스트가 아니라 줄을 더해 수는 그대로다
+- 화면을 띄우는 테스트 없음(반복 893에 적음): `video_screen` 아홉(나갈 때 작업 확인·추천 창 입력·영상 주소·최근 목록)
+- 화면 표시: `metadata_inputs_section` #5·#7(파일 고름 표시 색), `audio_waveform_bar` #2·#4(파형 그리기 - 빈 소리면 0으로 채움, 처음 한 번 그리기), `picked_state` #1(지켜볼 것이 없으면 그대로 그리기), `tts_screen` #7(나갈 때 작업 확인)
+- 다음 자 `q14`: 같은 뒤집기를 `lib/features`의 home·settings·auth 화면 쪽 24개 파일 62곳에
+
+lib은 손대지 않았다. analyze 깨끗, 전체 테스트 5722개 통과(작업 폴더에 같이 있는 Paywall 변경·단어 시험지 작업 포함, 그것들은 커밋하지 않았다). 푸시하지 않았다.

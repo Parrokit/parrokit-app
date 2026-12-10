@@ -165,6 +165,15 @@ void main() {
       await pumpEventQueue(times: 50);
       expect(vm.isLoadingForEdit, isFalse);
       expect(vm.titleCtl.text, '원래 제목');
+      // 저장된 구간을 칸에 채운다(정리 잡 반복 912). 구간 칸을 아무도 안 봐서
+      // '구간이 없으면 빈 칸 하나'를 뒤집어도 통과했다 - 그러면 고치려고 연
+      // 클립의 자막이 빈 칸 하나로 보인다.
+      expect([
+        for (final f in vm.segmentForms)
+          (f.startCtl.text, f.originalCtl.text, f.koCtl.text)
+      ], [
+        ('00:00.000', 'hi', '안녕')
+      ]);
       expect(vm.isUntouchedNew, isFalse);
       expect(vm.isUnchangedEdit, isTrue);
       vm.segmentForms.first.koCtl.text = '안녕하세요';
